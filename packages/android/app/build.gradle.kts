@@ -71,8 +71,8 @@ android {
     buildTypes {
         debug {
             // Beside a released copy, which a differently signed build can't replace.
-            applicationIdSuffix = ".debug.playercontrols"
-            resValue("string", "app_name", "AIOStreams Custom Player Controls Test")
+            applicationIdSuffix = ".debug.playercontrols2"
+            resValue("string", "app_name", "AIOStreams Custom Player Controls Test 2")
             val webUrl = providers.gradleProperty("aiostreams.webUrl").getOrElse("")
             buildConfigField("String", "WEB_URL", "\"$webUrl\"")
         }
