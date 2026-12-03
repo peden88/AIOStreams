@@ -464,6 +464,7 @@ msgstr "Actions"
 
 #: src/app/history/page.tsx
 #: src/app/home/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/cache.tsx
 #: src/app/settings/interface.tsx
@@ -953,6 +954,7 @@ msgstr "Cache size"
 
 #: src/app/calendar/page.tsx
 #: src/app/home/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
@@ -1099,6 +1101,10 @@ msgstr "Choose a server"
 #: src/components/media/item-menu.tsx
 msgid "Choose a version"
 msgstr "Choose a version"
+
+#: src/app/settings/_components/navigation-items.tsx
+msgid "Choose which pages appear in the navigation and use the arrows to change their order. Applies to every navigation style on this device. Some pages appear only when available."
+msgstr "Choose which pages appear in the navigation and use the arrows to change their order. Applies to every navigation style on this device. Some pages appear only when available."
 
 #: src/app/settings/cache.tsx
 #: src/app/settings/streaming.tsx
@@ -1608,6 +1614,7 @@ msgid "Discord refused the status: {message}"
 msgstr "Discord refused the status: {message}"
 
 #: src/app/discover/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
@@ -1720,6 +1727,7 @@ msgid "Downloading, {percent}%"
 msgstr "Downloading, {percent}%"
 
 #: src/app/downloads/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/interface.tsx
 #: src/app/settings/page.tsx
 #: src/components/shell/layout.tsx
@@ -1909,6 +1917,7 @@ msgstr "Favourite"
 
 #: src/app/discover/page.tsx
 #: src/app/favourites/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
@@ -2212,6 +2221,7 @@ msgstr "Hold"
 msgid "Hold to speed up"
 msgstr "Hold to speed up"
 
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/browsing.tsx
 #: src/app/settings/interface.tsx
@@ -2231,6 +2241,10 @@ msgstr "Home, posters, trailers and episodes"
 #: src/app/settings/theme.tsx
 msgid "Home, search and catalogs"
 msgstr "Home, search and catalogs"
+
+#: src/app/settings/_components/navigation-items.tsx
+msgid "Home, Settings and the profile menu are always available. Settings and the profile menu keep their positions."
+msgstr "Home, Settings and the profile menu are always available. Settings and the profile menu keep their positions."
 
 #: src/features/party/in-party.tsx
 msgid "Host"
@@ -2592,6 +2606,7 @@ msgstr "Live player controls"
 
 #: src/app/home/page.tsx
 #: src/app/live-tv/page.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/browsing.tsx
 #: src/app/settings/interface.tsx
 #: src/components/shell/layout.tsx
@@ -2603,6 +2618,7 @@ msgstr "Live TV"
 msgid "Loading"
 msgstr "Loading"
 
+#: src/app/live-tv/page.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/streaming.tsx
 msgid "Loading…"
@@ -2697,6 +2713,10 @@ msgstr "Maximise"
 msgid "Medium"
 msgstr "Medium"
 
+#: src/app/settings/_components/navigation-items.tsx
+msgid "Menu items"
+msgstr "Menu items"
+
 #: src/lib/input/keys.ts
 msgid "Menu key"
 msgstr "Menu key"
@@ -2772,10 +2792,12 @@ msgid "More like this"
 msgstr "More like this"
 
 #: src/app/settings/_components/common.tsx
+#: src/app/settings/_components/navigation-items.tsx
 msgid "Move {name} down"
 msgstr "Move {name} down"
 
 #: src/app/settings/_components/common.tsx
+#: src/app/settings/_components/navigation-items.tsx
 msgid "Move {name} up"
 msgstr "Move {name} up"
 
@@ -3878,6 +3900,7 @@ msgstr "Playing on and the next and previous buttons pass over episodes marked a
 msgid "Playlist"
 msgstr "Playlist"
 
+#: src/app/settings/_components/navigation-items.tsx
 #: src/components/shell/layout.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Playlists"
@@ -4285,6 +4308,10 @@ msgstr "Reset delay"
 msgid "Reset history"
 msgstr "Reset history"
 
+#: src/app/settings/_components/navigation-items.tsx
+msgid "Reset menu items"
+msgstr "Reset menu items"
+
 #: src/app/settings/theme.tsx
 msgid "Reset theme"
 msgstr "Reset theme"
@@ -4493,6 +4520,7 @@ msgstr "SDH, with sounds described"
 #: src/app/discover/page.tsx
 #: src/app/search/page.tsx
 #: src/app/settings/_components/licenses.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/apps.tsx
 #: src/components/shell/layout.tsx
@@ -6255,6 +6283,7 @@ msgid "Watch party"
 msgstr "Watch party"
 
 #: src/app/item/_components/actions.tsx
+#: src/app/settings/_components/navigation-items.tsx
 #: src/components/shell/layout.tsx
 #: src/features/party/in-party.tsx
 #: src/features/party/party-sheet.tsx
@@ -6414,8 +6443,8 @@ msgid "Whether the bar at the bottom, and tabs along the top, name each page."
 msgstr "Whether the bar at the bottom, and tabs along the top, name each page."
 
 #: src/app/settings/interface.tsx
-msgid "Whether the rail names each page only while you're in it, or all the time."
-msgstr "Whether the rail names each page only while you're in it, or all the time."
+msgid "Whether the rail names each page only while you're in it, all the time, or not at all."
+msgstr "Whether the rail names each page only while you're in it, all the time, or not at all."
 
 #: src/app/settings/interface.tsx
 msgid "Whether the rail names each page under its icon."

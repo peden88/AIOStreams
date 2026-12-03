@@ -479,6 +479,11 @@ export const settings = {
       TOUCH_NAVIGATIONS,
       ['aiostreams-web-touch-navigation']
     ),
+    /** Menu visibility and order, shared by every layout on this device. */
+    navigationItems: device<string>(
+      'aiostreams-web-interface-navigation-items',
+      ''
+    ),
     /** How a TV shows the navigation. */
     tvNavigation: device<TvNavigation>(
       'aiostreams-web-interface-tv-navigation',
@@ -502,7 +507,7 @@ export const settings = {
       RAIL_SHAPES,
       ['aiostreams-web-rail-shape']
     ),
-    /** `auto` names pages under each icon on a touch screen, and on a TV while the rail has focus. */
+    /** `auto` names pages under each icon on a touch screen, and on a TV while the rail has focus; `never` keeps icons alone. */
     railNames: device<RailNames>(
       'aiostreams-web-interface-rail-names',
       'auto',

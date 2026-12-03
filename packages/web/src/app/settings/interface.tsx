@@ -18,6 +18,7 @@ import {
 } from '@/lib/settings';
 import { SettingsCard } from './_components/settings-card';
 import { startPages } from '@/lib/start-page';
+import { NavigationItems } from './_components/navigation-items';
 
 function startPageName(page: StartPage): string {
   switch (page) {
@@ -114,6 +115,7 @@ function NavigationCard() {
           }
         />
       )}
+      <NavigationItems />
       {rail && (
         <Select
           label={t`Rail`}
@@ -132,7 +134,7 @@ function NavigationCard() {
           label={t`Page names`}
           help={
             tv
-              ? t`Whether the rail names each page only while you're in it, or all the time.`
+              ? t`Whether the rail names each page only while you're in it, all the time, or not at all.`
               : t`Whether the rail names each page under its icon.`
           }
           options={
@@ -140,6 +142,7 @@ function NavigationCard() {
               ? [
                   { value: 'auto', label: t`While you're in it` },
                   { value: 'always', label: t`Always` },
+                  { value: 'never', label: t`Hidden` },
                 ]
               : [
                   { value: 'auto', label: t`Shown` },
