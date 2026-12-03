@@ -1,18 +1,13 @@
 name: Android Check
 
-# Builds the Android app when it changes. A manual run leaves the debug APKs on
-# the run as artifacts.
+# Test-only build; the feature/PR branch remains free of packaging changes.
 on:
-  pull_request:
-    paths: &android
-      - 'packages/android/**'
-      - '!packages/android/**/*.md'
-      - '!packages/android/web-app.lock'
-      - '.github/workflows/android-*.yml'
   push:
-    branches: [main]
-    paths: *android
+    branches: [test/customisable-navigation]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 concurrency:
   group: android-check-${{ github.ref }}
@@ -20,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    if: "${{ !startsWith(github.head_ref, 'release-please--') && !startsWith(github.event.head_commit.message, 'chore(android): release ') }}"
+    if: github.ref == 'refs/heads/test/customisable-navigation'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,11 +48,34 @@ jobs:
           # The NDK and CMake the native code builds with, as the version catalog pins them.
           pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
           "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)" >/dev/null
-      - working-directory: packages/android
-        run: ./gradlew :app:assembleDebug
-      - if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v7
+      - name: Build isolated test APKs
+        working-directory: packages/android
+        run: |
+          code=$(( ($(date -u +%s) - 1704067200) / 60 ))
+          ./gradlew :app:assembleDebug -Paiostreams.version="$(cat version.txt)-customnav.${GITHUB_SHA:0:7}" -Paiostreams.versionCode="$code"
+      - name: Collect and verify APKs
+        run: |
+          mkdir -p test-apks
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            apk="test-apks/aiostreams-custom-navigation-$abi.apk"
+            cp "packages/android/app/build/outputs/apk/debug/app-$abi-debug.apk" "$apk"
+            "$tools/apksigner" verify --verbose "$apk"
+            "$tools/aapt" dump badging "$apk" | grep -E '^package:|^native-code:|^application-label:'
+          done
+          (cd test-apks && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
         with:
-          name: aiostreams-android-debug
-          path: packages/android/app/build/outputs/apk/debug/*.apk
+          name: aiostreams-custom-navigation-debug
+          path: test-apks
           compression-level: 0
+      - name: Publish test-only download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="test-customisable-navigation-${GITHUB_SHA:0:7}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" test-apks/* --clobber
+          else
+            gh release create "$tag" test-apks/* --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOStreams Custom Navigation Test (${GITHUB_SHA:0:7})" --notes "Debug APKs for testing the TV navigation feature at commit ${GITHUB_SHA:0:7}. This test app installs separately from AIOStreams and has automatic updates disabled."
+          fi

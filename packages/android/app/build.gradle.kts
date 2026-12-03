@@ -71,8 +71,8 @@ android {
     buildTypes {
         debug {
             // Beside a released copy, which a differently signed build can't replace.
-            applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "AIOStreams Debug")
+            applicationIdSuffix = ".debug.customnav"
+            resValue("string", "app_name", "AIOStreams Custom Navigation Test")
             val webUrl = providers.gradleProperty("aiostreams.webUrl").getOrElse("")
             buildConfigField("String", "WEB_URL", "\"$webUrl\"")
         }
