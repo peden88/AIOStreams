@@ -77,5 +77,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" test-apks/* --clobber
           else
-            gh release create "$tag" test-apks/* --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOStreams TV Navigation Test (${GITHUB_SHA:0:7})" --notes "Debug APKs for testing the TV navigation feature at commit 107ff92. This test app installs separately from AIOStreams and has automatic updates disabled."
+            gh release create "$tag" test-apks/* --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOStreams TV Navigation Test (${GITHUB_SHA:0:7})" --notes "Debug APKs for testing the TV navigation feature at commit ${GITHUB_SHA:0:7}. This test app installs separately from AIOStreams and has automatic updates disabled."
           fi
