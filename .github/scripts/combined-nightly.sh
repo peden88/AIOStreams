@@ -11,7 +11,7 @@ mkdir -p "$temp"
 die() { echo "::error::$*"; exit 1; }
 summary() { printf '%s\n' "$*" >> "${GITHUB_STEP_SUMMARY:?}"; }
 output() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:?}"; }
-# The Android build tools can label APK signers by index or by SDK range.
+# The Android build tools label APK signers by index, SDK range or signature scheme.
 # Ignore source-stamp/public-key fingerprints, reject missing/malformed/mixed
 # signer certificates and normalize both hex case and colon-delimited output.
 certificate_fingerprint() {
@@ -19,7 +19,7 @@ certificate_fingerprint() {
 import re, sys
 digests = set()
 for line in sys.stdin:
-    match = re.fullmatch(r"\s*Signer(?:\s+#\d+)?(?:\s+\(.*\))?\s+certificate SHA-256 digest:\s*(.*?)\s*", line)
+    match = re.fullmatch(r"\s*(?:V\d+(?:\.\d+)?\s+)?Signer(?:\s+#\d+)?(?:\s+\(.*\))?\s*:?\s+certificate SHA-256 digest:\s*(.*?)\s*", line)
     if not match:
         continue
     encoded = match.group(1)
@@ -44,7 +44,12 @@ test_certificate_fingerprint() {
   if printf 'Signer #1 certificate SHA-256 digest: %s\nSigner #2 certificate SHA-256 digest: %s\n' "$a" "$b" | certificate_fingerprint >/dev/null 2>&1; then die "Mixed signer parser self-test failed."; fi
   if certificate_fingerprint <<< "Source Stamp Signer certificate SHA-256 digest: $a" >/dev/null 2>&1; then die "Missing APK signer parser self-test failed."; fi
   if printf 'Signer #1 certificate SHA-256 digest: %s\nSigner #2 certificate SHA-256 digest: malformed\n' "$a" | certificate_fingerprint >/dev/null 2>&1; then die "Malformed signer parser self-test failed."; fi
-  echo "APK signing fingerprint parser: all seven self-tests passed."
+  # Captured format from the real Build Tools runner, including scheme labels.
+  [[ $(printf 'Verifies\nVerified using v2 scheme (APK Signature Scheme v2): true\nNumber of signers: 1\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: public key SHA-256 digest: %s\n' "$a" "$b" | certificate_fingerprint) == "$a" ]] || die "Scheme-labelled v2 signer parser self-test failed."
+  [[ $(printf 'V2 Signer: certificate SHA-256 digest: %s\nV3.2 Signer #1 (minSdkVersion=37, maxSdkVersion=2147483647): certificate SHA-256 digest: %s\n' "$a" "$colon" | certificate_fingerprint) == "$a" ]] || die "Multiple schemes with identical signer parser self-test failed."
+  if printf 'V2 Signer: certificate SHA-256 digest: %s\nV3.2 Signer: certificate SHA-256 digest: %s\n' "$a" "$b" | certificate_fingerprint >/dev/null 2>&1; then die "Mixed scheme signer parser self-test failed."; fi
+  if certificate_fingerprint <<< "V2 Signer: certificate SHA-256 digest: malformed" >/dev/null 2>&1; then die "Malformed scheme signer parser self-test failed."; fi
+  echo "APK signing fingerprint parser: all eleven self-tests passed."
 }
 current_manifest() {
   rm -f "$temp/current.json" "$temp/feed-present"
