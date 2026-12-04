@@ -29,6 +29,10 @@ export function applyUpdate(): void {
   appBridge()?.send({ type: 'update-apply' });
 }
 
+export function applyUpdateAutomatically(): void {
+  appBridge()?.send({ type: 'update-apply', automatic: true });
+}
+
 export const applyLabel = () =>
   appBridge()?.platform === 'android' ? t`Install` : t`Restart now`;
 

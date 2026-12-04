@@ -157,6 +157,8 @@ export type ShellMessage =
       type: 'update-state';
       state: 'checking' | 'downloading' | 'ready' | 'current' | 'error' | 'off';
       channel: 'stable' | 'nightly' | null;
+      combinedNightly?: boolean;
+      automaticAllowed?: boolean;
       version: string | null;
       error: string | null;
     }

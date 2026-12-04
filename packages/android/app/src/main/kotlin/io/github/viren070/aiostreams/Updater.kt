@@ -21,6 +21,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -38,15 +39,17 @@ import okhttp3.Request
 class Updater(
     private val activity: ComponentActivity,
     private val beforeInstall: (then: () -> Unit) -> Unit,
+    private val idleForUpdate: () -> Boolean,
     private val send: (JsonObject) -> Unit,
 ) {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "updates") }
     private val main = Handler(Looper.getMainLooper())
     private val client = OkHttpClient()
     private val folder = File(activity.cacheDir, "updates")
-    private val installed = if ("-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
+    private val installed = if (BuildConfig.COMBINED_NIGHTLY || "-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
     private var channel = installed
     private var ready: Ready? = null
+    private var applying = false
     /** Waiting on the user to let this app install apps. */
     private var installing = false
 
@@ -71,6 +74,7 @@ class Updater(
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
                     AppLog.w(TAG, "install failed: $message")
                     worker.execute {
+                        applying = false
                         report("error", ready?.version, activity.getString(R.string.update_install_failed, message))
                     }
                 }
@@ -90,7 +94,18 @@ class Updater(
     fun handle(type: String, message: JsonObject): Boolean {
         when (type) {
             "update-check" -> check(message["channel"]?.jsonPrimitive?.contentOrNull)
-            "update-apply" -> beforeInstall { worker.execute { apply() } }
+            "update-apply" -> {
+                val automatic = message["automatic"]?.jsonPrimitive?.booleanOrNull == true
+                if (automatic) {
+                    // Automatic installs are exclusive to this opt-in distribution.
+                    // Never open permission settings or interrupt native playback.
+                    if (BuildConfig.COMBINED_NIGHTLY && canInstall() && idleForUpdate()) {
+                        worker.execute { apply(automatic = true) }
+                    } else {
+                        worker.execute { ready?.let { report("ready", it.version, automaticBlocked = true) } }
+                    }
+                } else beforeInstall { worker.execute { apply() } }
+            }
             else -> return false
         }
         return true
@@ -113,14 +128,16 @@ class Updater(
     private fun check(requested: String?) = worker.execute {
         // A build the release workflow didn't sign can't take its updates.
         if (BuildConfig.DEBUG) return@execute report("off")
-        if (requested != null && requested != channel) {
+        if (!BuildConfig.COMBINED_NIGHTLY && requested != null && requested in listOf("stable", "nightly") && requested != channel) {
             channel = requested
             ready = null
         }
         ready?.let { return@execute report("ready", it.version) }
         report("checking")
         try {
-            val feed = "${BuildConfig.UPDATE_FEED}/${if (channel == "nightly") "android-nightly" else "android"}"
+            val feedTag = if (BuildConfig.COMBINED_NIGHTLY) "android-combined-nightly"
+                else if (channel == "nightly") "android-nightly" else "android"
+            val feed = "${BuildConfig.UPDATE_FEED}/$feedTag"
             val update = Json.parseToJsonElement(fetch("$feed/update.json").use { it.body.string() }).jsonObject
             val version = update["version"]!!.jsonPrimitive.content
             // Android installs nothing older, so leaving nightlies waits for the next release.
@@ -130,9 +147,15 @@ class Updater(
                 ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
             val apk = apks[abi]!!.jsonObject
             val name = apk["name"]!!.jsonPrimitive.content
+            val apkFeed = if (BuildConfig.COMBINED_NIGHTLY) {
+                val tag = update["releaseTag"]!!.jsonPrimitive.content
+                require(Regex("combined-nightly-[0-9]+").matches(tag)) { "Invalid combined release tag" }
+                require(name == "aiostreams-combined-nightly-$abi.apk") { "Invalid combined APK name" }
+                "${BuildConfig.UPDATE_FEED}/$tag"
+            } else feed
             report("downloading", version)
             val file = File(folder.apply { mkdirs() }, name)
-            fetch("$feed/$name").use { response -> file.outputStream().use { response.body.byteStream().copyTo(it) } }
+            fetch("$apkFeed/$name").use { response -> file.outputStream().use { response.body.byteStream().copyTo(it) } }
             if (sha256(file) != apk["sha256"]!!.jsonPrimitive.content) {
                 file.delete()
                 return@execute report("error", error = activity.getString(R.string.update_damaged))
@@ -149,8 +172,13 @@ class Updater(
     private fun canInstall() =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()
 
-    private fun apply() {
+    private fun apply(automatic: Boolean = false) {
         val update = ready ?: return
+        if (applying) return
+        if (automatic && !canInstall()) {
+            report("ready", update.version, automaticBlocked = true)
+            return
+        }
         if (!canInstall()) {
             installing = true
             activity.startActivity(
@@ -159,6 +187,7 @@ class Updater(
             return
         }
         try {
+            applying = true
             val installer = activity.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(activity.packageName)
@@ -183,6 +212,7 @@ class Updater(
                 session.commit(done.intentSender)
             }
         } catch (e: Exception) {
+            applying = false
             AppLog.w(TAG, "install", e)
             report("error", update.version, activity.getString(R.string.update_install_failed, e.message))
         }
@@ -195,13 +225,17 @@ class Updater(
         }
     }
 
-    private fun report(state: String, version: String? = null, error: String? = null) {
+    private fun report(state: String, version: String? = null, error: String? = null, automaticBlocked: Boolean = false) {
         val message = buildJsonObject {
             put("type", "update-state")
             put("state", state)
             put("channel", channel)
             put("version", version)
             put("error", error)
+            if (BuildConfig.COMBINED_NIGHTLY) {
+                put("combinedNightly", true)
+                put("automaticAllowed", !automaticBlocked && canInstall())
+            }
         }
         main.post { send(message) }
     }

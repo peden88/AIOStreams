@@ -38,6 +38,7 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
 
 function UpdatesCard() {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
+  const [autoInstall, setAutoInstall] = useSetting(settings.app.combinedAutoInstall);
   const update = useUpdateState();
   const channel =
     setting === 'installed' ? (update?.channel ?? 'stable') : setting;
@@ -45,16 +46,36 @@ function UpdatesCard() {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      <Select
-        label={t`Channel`}
-        help={t`Nightly builds come from every change, ahead of releases, and can break.`}
-        options={[
-          { value: 'stable', label: t`Stable` },
-          { value: 'nightly', label: t`Nightly` },
-        ]}
-        value={channel}
-        onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
-      />
+      {update?.combinedNightly ? (
+        <>
+          <SettingsRow
+            label={t`Channel`}
+            help={t`This installation only receives updates from the combined nightly feed.`}
+          >
+            <span>
+              <Trans>Combined Nightly</Trans>
+            </span>
+          </SettingsRow>
+          <Switch
+            side="right"
+            label={t`Automatically install updates`}
+            help={t`Install when the app is idle and not playing. Android may still ask for approval.`}
+            value={autoInstall}
+            onValueChange={setAutoInstall}
+          />
+        </>
+      ) : (
+        <Select
+          label={t`Channel`}
+          help={t`Nightly builds come from every change, ahead of releases, and can break.`}
+          options={[
+            { value: 'stable', label: t`Stable` },
+            { value: 'nightly', label: t`Nightly` },
+          ]}
+          value={channel}
+          onValueChange={(v) => setSetting(v as 'stable' | 'nightly')}
+        />
+      )}
       <SettingsRow label={t`Status`} help={updateStatus(update)}>
         {update?.state === 'ready' ? (
           <Button intent="white" className={button} onClick={applyUpdate}>

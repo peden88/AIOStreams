@@ -848,6 +848,9 @@ export const settings = {
         ['aiostreams-desktop-update-channel']
       )
     ),
+    combinedAutoInstall: local(
+      device<boolean>('aiostreams-web-combined-auto-install', false)
+    ),
     pip: device<boolean>('aiostreams-web-app-pip', true, undefined, [
       'aiostreams-android-pip',
     ]),

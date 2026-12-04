@@ -6,23 +6,53 @@ import { Button } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
 import { currentHost } from '@/lib/hosts';
 import { useRestoreFocus } from '@/lib/input';
+import { usePlayback, playbackNow } from '@/lib/playback/session';
+import { settings, useSetting } from '@/lib/settings';
 import {
   applyLabel,
   applyUpdate,
+  applyUpdateAutomatically,
   updateStatus,
   useUpdateState,
 } from '@/lib/hosts/shell';
 
 /** Offered once a run; Settings keeps offering them. */
 const offered = new Set<string>();
+const autoAttempted = new Set<string>();
 
 export function UpdatePrompt() {
   const update = useUpdateState();
   const ready = update?.state === 'ready' ? update : null;
+  const [autoInstall] = useSetting(settings.app.combinedAutoInstall);
+  const playing = !!usePlayback();
+  const version = ready?.version;
+  const automatic =
+    !!ready?.combinedNightly && !!ready.automaticAllowed && autoInstall;
   const [asking, setAsking] = React.useState<string | null>(null);
   const restoreFocus = useRestoreFocus(!!asking);
   React.useEffect(() => {
+    if (!automatic || !version || playing || autoAttempted.has(version)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== 'visible') return;
+      timer = setTimeout(() => {
+        if (playbackNow() || document.visibilityState !== 'visible') return;
+        autoAttempted.add(version);
+        applyUpdateAutomatically();
+      }, 60_000);
+    };
+    schedule();
+    const events = ['keydown', 'pointerdown', 'touchstart', 'visibilitychange'];
+    for (const event of events) document.addEventListener(event, schedule);
+    return () => {
+      clearTimeout(timer);
+      for (const event of events) document.removeEventListener(event, schedule);
+    };
+  }, [automatic, version, playing]);
+  React.useEffect(() => {
     if (!ready || offered.has(ready.version ?? '')) return;
+    if (automatic && !autoAttempted.has(ready.version ?? '')) return;
     offered.add(ready.version ?? '');
     const text = updateStatus(ready);
     // A remote can't reach a toast.
@@ -34,7 +64,7 @@ export function UpdatePrompt() {
       (id) => <UpdateCard text={text} onLater={() => toast.dismiss(id)} />,
       { duration: Infinity }
     );
-  }, [ready]);
+  }, [ready, automatic]);
   return (
     <Modal
       data-ui="dialog"

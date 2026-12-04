@@ -28,11 +28,14 @@ val bundleWebApp = tasks.register<BundleWebApp>("bundleWebApp") {
     output.set(layout.buildDirectory.dir("generated/webApp"))
 }
 
+val combinedNightly = providers.gradleProperty("aiostreams.combinedNightly")
+    .map(String::toBoolean).getOrElse(false)
+
 android {
     namespace = "io.github.viren070.aiostreams"
 
     defaultConfig {
-        applicationId = "io.github.viren070.aiostreams"
+        applicationId = if (combinedNightly) "io.github.viren070.aiostreams.combinednightly" else "io.github.viren070.aiostreams"
         // CI names nightlies and counts builds; release-please keeps version.txt.
         versionName = providers.gradleProperty("aiostreams.version")
             .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("version.txt")).asText.map(String::trim))
@@ -40,9 +43,10 @@ android {
         versionCode = providers.gradleProperty("aiostreams.versionCode").map(String::toInt).getOrElse(1)
         buildConfigField("String", "WEB_URL", "\"\"")
         val feed = providers.gradleProperty("aiostreams.updateFeed")
-            .getOrElse("https://github.com/Viren070/AIOStreams/releases/download")
+            .getOrElse(if (combinedNightly) "https://github.com/peden88/AIOStreams/releases/download" else "https://github.com/Viren070/AIOStreams/releases/download")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
-        resValue("string", "app_name", "AIOStreams")
+        buildConfigField("boolean", "COMBINED_NIGHTLY", combinedNightly.toString())
+        resValue("string", "app_name", if (combinedNightly) "AIOStreams Combined Nightly" else "AIOStreams")
         val inspectable = providers.gradleProperty("aiostreams.inspectable").getOrElse("false")
         buildConfigField("boolean", "INSPECTABLE", inspectable)
     }
@@ -71,8 +75,8 @@ android {
     buildTypes {
         debug {
             // Beside a released copy, which a differently signed build can't replace.
-            applicationIdSuffix = ".debug.allprs"
-            resValue("string", "app_name", "AIOStreams All PRs Test")
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "AIOStreams Debug")
             val webUrl = providers.gradleProperty("aiostreams.webUrl").getOrElse("")
             buildConfigField("String", "WEB_URL", "\"$webUrl\"")
         }

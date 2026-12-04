@@ -196,7 +196,10 @@ class MainActivity : ComponentActivity() {
         bridge = AppBridge(web, app.origins, identity, ::onMessage)
         Engines.send = { json -> runOnUiThread { bridge.send(json) } }
         Engines.start(this)
-        updater = Updater(this, ::askForNotifications) { bridge.send(it) }
+        updater = Updater(
+            this, ::askForNotifications,
+            idleForUpdate = { hasWindowFocus() && !player.hasFile },
+        ) { bridge.send(it) }
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
