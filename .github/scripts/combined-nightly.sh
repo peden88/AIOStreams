@@ -11,6 +11,41 @@ mkdir -p "$temp"
 die() { echo "::error::$*"; exit 1; }
 summary() { printf '%s\n' "$*" >> "${GITHUB_STEP_SUMMARY:?}"; }
 output() { printf '%s=%s\n' "$1" "$2" >> "${GITHUB_OUTPUT:?}"; }
+# The Android build tools can label APK signers by index or by SDK range.
+# Ignore source-stamp/public-key fingerprints, reject missing/malformed/mixed
+# signer certificates and normalize both hex case and colon-delimited output.
+certificate_fingerprint() {
+  python3 -c '
+import re, sys
+digests = set()
+for line in sys.stdin:
+    match = re.fullmatch(r"\s*Signer(?:\s+#\d+)?(?:\s+\(.*\))?\s+certificate SHA-256 digest:\s*(.*?)\s*", line)
+    if not match:
+        continue
+    encoded = match.group(1)
+    if not (re.fullmatch(r"[a-fA-F0-9]{64}", encoded) or
+            re.fullmatch(r"(?:[a-fA-F0-9]{2}:){31}[a-fA-F0-9]{2}", encoded)):
+        sys.exit("Malformed APK signer certificate SHA-256 fingerprint")
+    digests.add(encoded.replace(":", "").lower())
+if len(digests) != 1:
+    sys.exit("Expected exactly one distinct APK signer certificate SHA-256 fingerprint")
+print(digests.pop())
+'
+}
+test_certificate_fingerprint() {
+  local a b colon
+  a=$(printf 'ab%.0s' {1..32})
+  b=$(printf 'cd%.0s' {1..32})
+  colon=$(printf 'AB:%.0s' {1..32}); colon=${colon%:}
+  [[ $(certificate_fingerprint <<< "Signer #1 certificate SHA-256 digest: $a") == "$a" ]] || die "Legacy signer parser self-test failed."
+  [[ $(certificate_fingerprint <<< "Signer (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: $a") == "$a" ]] || die "SDK-range signer parser self-test failed."
+  [[ $(certificate_fingerprint <<< "Signer #1 (minSdkVersion=33 (dev release=true), maxSdkVersion=2147483647) certificate SHA-256 digest: $colon") == "$a" ]] || die "Normalized signer parser self-test failed."
+  [[ $(printf 'Signer #1 certificate SHA-256 digest: %s\nSigner (minSdkVersion=33, maxSdkVersion=99) certificate SHA-256 digest: %s\nSource Stamp Signer certificate SHA-256 digest: %s\nSigner #1 public key SHA-256 digest: %s\n' "$a" "$colon" "$b" "$b" | certificate_fingerprint) == "$a" ]] || die "Repeated signer/source-stamp parser self-test failed."
+  if printf 'Signer #1 certificate SHA-256 digest: %s\nSigner #2 certificate SHA-256 digest: %s\n' "$a" "$b" | certificate_fingerprint >/dev/null 2>&1; then die "Mixed signer parser self-test failed."; fi
+  if certificate_fingerprint <<< "Source Stamp Signer certificate SHA-256 digest: $a" >/dev/null 2>&1; then die "Missing APK signer parser self-test failed."; fi
+  if printf 'Signer #1 certificate SHA-256 digest: %s\nSigner #2 certificate SHA-256 digest: malformed\n' "$a" | certificate_fingerprint >/dev/null 2>&1; then die "Malformed signer parser self-test failed."; fi
+  echo "APK signing fingerprint parser: all seven self-tests passed."
+}
 current_manifest() {
   rm -f "$temp/current.json" "$temp/feed-present"
   # If an initial publication created the rolling release but failed to upload
@@ -30,6 +65,9 @@ current_manifest() {
   jq -e --arg package "$package" '.package == $package and (.versionCode|type == "number") and (.sourceCommit|test("^[0-9a-f]{40}$")) and (.signingSha256|test("^[0-9a-f]{64}$")) and (.releaseTag|test("^combined-nightly-[0-9]+$"))' "$temp/current.json" >/dev/null
 }
 case "${1:-}" in
+self-test)
+  test_certificate_fingerprint
+  ;;
 prepare)
   cd "$work"
   original=$(git rev-parse HEAD)
@@ -112,12 +150,20 @@ prepare)
 build)
   cd "$work/packages/android"
   validate="${VALIDATE_ONLY:-false}"
+  test_certificate_fingerprint
+  expected_fingerprint=''
   if [[ "$validate" != true ]]; then
     [[ -n "${KEYSTORE_BASE64:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${ANDROID_KEY_ALIAS:-}" && -n "${ANDROID_KEY_PASSWORD:-}" ]] || die "Missing COMBINED_ANDROID signing secrets. Configure them in the fork before publishing."
     export ANDROID_KEYSTORE="$temp/combined-release.keystore"
     umask 077
     printf %s "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
     trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+    # Export only the public certificate, never the key or password. This also
+    # checks the configured keystore/alias before doing an expensive build.
+    expected_fingerprint=$(keytool -exportcert -keystore "$ANDROID_KEYSTORE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1) || die "Cannot read the configured signing certificate."
+    [[ "$expected_fingerprint" =~ ^[a-f0-9]{64}$ ]] || die "Invalid keystore certificate fingerprint."
+    previous=$(jq -r '.signingSha256 // ""' "$temp/current.json")
+    [[ -z "$previous" || "$previous" == "$expected_fingerprint" ]] || die "Configured signing certificate differs from last published build. Refusing to publish an incompatible update."
   fi
   log="$temp/gradle.log"
   for attempt in 1 2 3; do
@@ -152,13 +198,20 @@ build)
     grep -Fq "native-code: '$abi'" <<<"$badging" || die "Wrong ABI: $abi."
     grep -Fq "application-label:'AIOStreams Combined Nightly'" <<<"$badging" || die "Wrong app label."
     if [[ "$validate" != true ]]; then
-      cert=$("$tools/apksigner" verify --verbose --print-certs "$out/$name")
-      digest=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$cert")
-      [[ "$digest" =~ ^[a-f0-9]{64}$ ]] || die "Missing signing certificate digest."
+      if ! cert=$("$tools/apksigner" verify --verbose --print-certs "$out/$name" 2>&1); then
+        printf '%s\n' "$cert" >&2
+        die "APK signature verification failed for $abi."
+      fi
+      if ! digest=$(certificate_fingerprint <<<"$cert"); then
+        # The certificate information is public; surface tool output on error
+        # so a future Android SDK format change is diagnosable.
+        printf '%s\n' "$cert" >&2
+        die "Cannot identify a unique APK signing certificate for $abi."
+      fi
+      [[ "$digest" == "$expected_fingerprint" ]] || die "APK signer for $abi does not match the configured keystore."
       [[ -z "$fingerprint" || "$fingerprint" == "$digest" ]] || die "APK signing certificate mismatch across ABIs."
       fingerprint="$digest"
-      previous=$(jq -r '.signingSha256 // ""' "$temp/current.json")
-      [[ -z "$previous" || "$previous" == "$digest" ]] || die "Signing certificate differs from last published build. Refusing to publish an incompatible update."
+      echo "Verified $abi APK signing certificate SHA-256: $digest"
     fi
     apks=$(jq --arg abi "$abi" --arg name "$name" --arg sha256 "$(sha256sum "$out/$name" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$out/$name")" '.[$abi] = {name:$name,sha256:$sha256,size:$size}' <<<"$apks")
   done
@@ -231,5 +284,5 @@ PY
     gh release delete "$previous" --cleanup-tag --yes || echo "::warning::Could not prune $previous"
   done
   ;;
-*) die "Usage: $0 prepare|build|publish";;
+*) die "Usage: $0 self-test|prepare|build|publish";;
 esac
