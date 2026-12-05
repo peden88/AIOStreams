@@ -1,3 +1,4 @@
+import { fixtureManifest, rawFixtureId, openFixture } from '@/lib/fixtureline/aio-fix';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
@@ -163,7 +164,7 @@ export function VersionPickerProvider({
   const addDownloads = useAddDownloads();
   const downloaded = useFindDownloaded();
   const [autoPick] = useSetting(settings.playback.autoPlayFirst);
-  const { base } = useSession().client;
+  const {client:{base},user} = useSession();
   const latest = React.useRef({
     straight,
     queryClient,
@@ -173,6 +174,7 @@ export function VersionPickerProvider({
     downloaded,
     autoPick,
     base,
+    userId:user.Id!,
   });
   latest.current = {
     straight,
@@ -183,6 +185,7 @@ export function VersionPickerProvider({
     downloaded,
     autoPick,
     base,
+    userId:user.Id!,
   };
 
   const value = React.useMemo<PickerValue>(() => {
@@ -274,16 +277,15 @@ export function VersionPickerProvider({
     };
     return {
       askIfUnaired,
-      open: (item, opts) =>
+      open: (item, opts) => {
+        const raw=rawFixtureId(item.Id,item.Path);
+        if (!opts?.playing && raw && fixtureManifest(latest.current.base,latest.current.userId)) {openFixture(raw,item.Name);return;}
         askIfUnaired(opts?.playing ? [] : [item], () =>
-          setRequest({
-            item,
-            startMs: opts?.startMs ?? 0,
-            playing: opts?.playing,
-            playlist: opts?.playlist,
-          })
-        ),
+          setRequest({item,startMs:opts?.startMs??0,playing:opts?.playing,playlist:opts?.playlist}));
+      },
       play: (item, opts) => {
+        const raw=rawFixtureId(item.Id,item.Path);
+        if (raw && fixtureManifest(latest.current.base,latest.current.userId)) {openFixture(raw,item.Name);return;}
         const startMs = opts?.startMs ?? 0;
         const version = opts?.version;
         const replace = opts?.replace;

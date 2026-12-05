@@ -69,6 +69,7 @@ function image(
   size: Size = {}
 ): string | null {
   if (!itemId || !tag) return null;
+  if (itemId.startsWith('aiofix-') && /^https?:\/\//i.test(tag)) return tag;
   const path =
     type === 'Backdrop'
       ? `/Items/${itemId}/Images/Backdrop/0`

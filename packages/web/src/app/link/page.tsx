@@ -1,3 +1,5 @@
+import { useFixturePlayback } from '@/lib/fixtureline/aio-fix';
+import type { PlayLink } from '@/lib/playback/links';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -65,10 +67,12 @@ export function LinkPage({
   startMs?: number;
   mini: boolean;
 }) {
-  const link = React.useMemo(() => {
+  const fixture=useFixturePlayback(text);
+  const link = React.useMemo<PlayLink | null>(() => {
+    if (fixture.raw) return fixture.query.data ? {kind:'url',url:fixture.query.data,name:name||'FixtureLine'} : null;
     const parsed = parseLink(text);
     return parsed && name ? { ...parsed, name } : parsed;
-  }, [text, name]);
+  }, [text, name, fixture.raw, fixture.query.data]);
   // Kept, as a new one would open the release again.
   const engineSource = React.useMemo(
     (): EngineSource | null =>
@@ -95,6 +99,8 @@ export function LinkPage({
     stop,
     minimise,
   };
+  if (fixture.raw && fixture.query.isLoading) return <Waiting name={name||'FixtureLine'} view={view}/>;
+  if (fixture.raw && !link) return <Unplayed name={name||'FixtureLine'} error="Fixture unavailable" view={view}><PlayerFailure message="Fixture is not confirmed live or no matched feed is available." onBack={stop}/></Unplayed>;
   const problem = linkProblem(link);
   if (link && !problem) {
     if (link.kind === 'url' || link.kind === 'file')

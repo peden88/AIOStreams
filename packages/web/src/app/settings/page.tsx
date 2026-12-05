@@ -1,3 +1,4 @@
+import { FixtureSettings } from '@/features/fixtureline/fixtureline';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -88,6 +89,7 @@ function sections(): Section[] {
   const host = currentHost();
   const picture = !!shellHost() || (!host.player && canPlayWithWebGpu());
   return [
+    { id:'aio-fix', label:'AIO FIX', description:'FixtureLine direct connection', icon:LuTv, group:'app' as const, holds:['device'], Content:FixtureSettings },
     {
       id: 'playback',
       label: t`Playback`,

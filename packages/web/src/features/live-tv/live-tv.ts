@@ -1,3 +1,4 @@
+import { FIX_LIVE, FIX_UPCOMING, fixtureChannel, fixtureEvent, fixtureGroup, fixtureProgrammes, useFixtureState } from '@/lib/fixtureline/aio-fix';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import {
@@ -141,6 +142,7 @@ export function useChannelGroups(): {
   groups: ChannelGroup[];
   isLoading: boolean;
 } {
+  const fix = useFixtureState();
   const view = useLiveTvView();
   // Elsewhere the view's genres are its programmes', which channels aren't listed by.
   const grouped =
@@ -163,8 +165,11 @@ export function useChannelGroups(): {
     ],
     [hasFavourites, hasRecents, genres.data]
   );
+  const direct = fix.data;
+  const dynamic = direct ? [ ...(direct.liveGuide ? [{id:FIX_LIVE,name:direct.liveGroup}] : []), ...(direct.upcomingGuide ? [{id:FIX_UPCOMING,name:direct.upcomingGroup}] : []) ] : [];
+  const merged = [...groups.filter(g=>!dynamic.some(d=>d.name===g.name)),...dynamic];
   return {
-    groups,
+    groups: merged,
     isLoading: view.isLoading || genres.isLoading || recent.isLoading,
   };
 }
@@ -174,12 +179,19 @@ export function useChannelPages(
   opts: { pageSize?: number; enabled?: boolean; keepPrevious?: boolean } = {}
 ) {
   const { client, user } = useSession();
+  const fix = useFixtureState();
+  const direct = fixtureGroup(group);
   const pageSize = opts.pageSize ?? CHANNEL_PAGE;
   const recent = group === RECENT ? recentChannels(user.Id!) : null;
   return useInfiniteQuery({
-    queryKey: [...useKey(), 'live-channels', group, pageSize, recent?.join()],
+    queryKey: [...useKey(), 'live-channels', group, pageSize, recent?.join(), ...(direct ? fix.queryKey.slice(-1) : [])],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
+      if (direct) {
+        const snap=await fix.read();
+        const items=snap.events.filter(e=>group===FIX_LIVE ? e.phase==='live' : e.phase==='upcoming'||e.phase==='awaiting').map(e=>fixtureChannel(e,snap));
+        return {Items:items,TotalRecordCount:items.length};
+      }
       if (recent) {
         const ids = recent;
         const found = ids.length
@@ -216,9 +228,11 @@ export function useChannelPages(
         ? loaded
         : undefined;
     },
-    enabled: opts.enabled ?? true,
-    placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
-    staleTime: 5 * 60_000,
+    enabled: (opts.enabled ?? true) && (!direct || !!fix.manifest),
+    placeholderData: !direct && opts.keepPrevious ? keepPreviousData : undefined,
+    staleTime: direct ? 0 : 5 * 60_000,
+    refetchInterval: direct ? 5000 : false,
+    refetchOnWindowFocus: direct ? 'always' : true,
   });
 }
 
@@ -292,8 +306,10 @@ export function useSchedules(
   const from =
     opts.from ?? Math.floor(Date.now() / WINDOW_STEP_MS) * WINDOW_STEP_MS;
   const to = opts.to ?? from + SCHEDULE_AHEAD_MS;
-  return useQueries({
-    queries: batches.map((ids) => ({
+  const fix = useFixtureState();
+  const ordinary = batches.map(ids=>ids.filter(id=>!id.startsWith('aiofix-')));
+  const schedules = useQueries({
+    queries: ordinary.map((ids) => ({
       queryKey: [...key, 'live-schedules', ids.join(), from, to],
       queryFn: () =>
         client.post<BaseItemDtoQueryResult>('/LiveTv/Programs', {
@@ -310,6 +326,13 @@ export function useSchedules(
     })),
     combine: mergeSchedules,
   });
+  if (!fix.data) return schedules;
+  const merged = new Map(schedules);
+  for (const id of batches.flat()) {
+    const event=fixtureEvent(fix.data,id);
+    if (event) merged.set(id,fixtureProgrammes(event,id,from,to));
+  }
+  return merged;
 }
 
 function mergeSchedules(

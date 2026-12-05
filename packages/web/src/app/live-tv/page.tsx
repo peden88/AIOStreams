@@ -1,3 +1,4 @@
+import { fixtureEvent, rawFixtureId, openFixture, useFixtureState } from '@/lib/fixtureline/aio-fix';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -241,7 +242,8 @@ export function LiveTvPage({
   React.useEffect(() => {
     if (!switchingGroup) setLineup(channels);
   }, [channels, switchingGroup]);
-  const now = useNow();
+  const fix = useFixtureState();
+  const now = useNow(fix.manifest ? 1000 : 30000);
   const playback = titleOf(usePlayback());
   const docked = !!playback?.mini;
   const playingId = docked ? playback.itemId : undefined;
@@ -429,6 +431,12 @@ export function LiveTvPage({
   const shownProgrammes = shown ? schedules.get(shown.Id!) : undefined;
 
   const play = (channel: BaseItemDto) => {
+    const event=fixtureEvent(fix.data,channel.Id,channel.Path);
+    const raw=event?.id || rawFixtureId(channel.Id,channel.Path);
+    if (fix.manifest && raw) {
+      if (!event?.playable) { toast.info('Awaiting live confirmation'); return; }
+      openFixture(raw,event.title); return;
+    }
     if (canPreview())
       playDocked({
         itemId: channel.Id!,
@@ -555,6 +563,8 @@ export function LiveTvPage({
   // One on now plays its channel, an earlier one from its start where the
   // channel keeps it, and a later one sets a reminder.
   const playFromGuide = (channel: BaseItemDto, programme?: BaseItemDto) => {
+    const event=fixtureEvent(fix.data,channel.Id,channel.Path);
+    if (fix.manifest && event?.playable) { watch(channel); return; }
     if (!programme || (startOf(programme) <= now && now < endOf(programme)))
       watch(channel);
     else if (startOf(programme) > now) remind(programme);

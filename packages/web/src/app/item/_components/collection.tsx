@@ -1,3 +1,5 @@
+import { useFixtureState, fixtureCollection } from '@/lib/fixtureline/aio-fix';
+import { FixtureCollection } from '@/features/fixtureline/fixtureline';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -25,6 +27,13 @@ import type {
 import { Section } from './section';
 
 export function Collection({ parent }: { parent: BaseItemDto }) {
+  const state=useFixtureState();
+  const slug=fixtureCollection(state.data,parent);
+  if (state.manifest && slug) return <FixtureCollection slug={slug}/>;
+  return <StockCollection parent={parent}/>;
+}
+
+function StockCollection({ parent }: { parent: BaseItemDto }) {
   const extension = (parent as { aiostreams?: CollectionExtension }).aiostreams;
   const parts = extension?.sources ?? [];
   const [picked, setPicked] = useSearchParam('part');

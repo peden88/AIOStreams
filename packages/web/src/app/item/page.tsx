@@ -1,3 +1,5 @@
+import { useFixtureState, fixtureEvent } from '@/lib/fixtureline/aio-fix';
+import { FixtureEventPage } from '@/features/fixtureline/fixtureline';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
@@ -28,7 +30,13 @@ import { Details } from './_components/details';
 import { Similar } from './_components/similar';
 import { ItemTrailerContext, useItemTrailer } from './_components/trailer';
 
-export function ItemPage({
+export function ItemPage(props: Parameters<typeof StockItemPage>[0]) {
+  const state=useFixtureState();
+  if (props.itemId.startsWith('aiofix-') || (state.manifest && fixtureEvent(state.data,props.itemId))) return <FixtureEventPage itemId={props.itemId}/>;
+  return <StockItemPage {...props}/>;
+}
+
+function StockItemPage({
   itemId,
   seasonId,
   episodeId,
