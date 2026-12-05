@@ -1,0 +1,28 @@
+name: Publish AIO FIX 1.0.0 test APKs
+on:
+  push:
+    branches: ['test/aio-fix']
+    paths: ['.github/workflows/aio-fix-publish.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Retrieve and verify the original signed artifacts
+        run: |
+          gh run download 47541539839 --name AIO-FIX-1.0.0 --dir dist
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Publish isolated pre-release
+        run: |
+          gh release create aio-fix-v1.0.0 dist/*.apk dist/SHA256SUMS dist/*-certificate.txt \
+            --target c56bfd5670d24b92daee7d8606627470c0b07b6a \
+            --title 'AIO FIX 1.0.0 - FixtureLine test' \
+            --prerelease --latest=false \
+            --notes 'Isolated AIO FIX Android TV test build for FixtureLine 0.9.17. Original signed APKs from build 47541539839; use armeabi-v7a for 32-bit Android TV. Does not replace Combined Nightly or the official server. One-off signing key: later test builds may require reinstalling.'
