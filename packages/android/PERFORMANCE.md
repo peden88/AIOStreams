@@ -71,3 +71,27 @@ network loss/recovery, and updating from one signed version to the next. Compare
 cold and warm startup, time from selecting a title to details, episode list
 latency and memory use under each profile on the same device/server. These
 device measurements are not established by unit tests or a production web build.
+
+## Performance V2
+
+Select **Settings → Performance → Profile → Ultra** on a more capable Android TV.
+The original presets and stored custom values remain available. Ultra requests
+10 approximate rows ahead, 16 artwork items per row, six background tasks,
+150 ms focus dwell, three adjacent seasons per direction, and 96 MB each for
+the processed-artwork and saved-image URL retention caches. These are retention
+budgets, not an app-wide memory cap: displayed/decoded images also use memory.
+
+The Android host supplies available/total system memory, the system threshold
+and low-memory flag. The web client polls every 10 seconds while visible,
+temporarily lowers effective limits on pressure, and waits for two healthy
+samples before restoring full limits. New speculative work pauses during
+playback; work already running may finish. Foreground requests remain independent.
+
+For a comparison, start a 60-second browsing capture in Performance diagnostics,
+leave Settings, browse and open titles/seasons, then return and export the JSON.
+The report stores aggregate request-function timings and frame intervals, not
+titles, credentials, URLs or query keys. It is not a hardware GPU benchmark
+or an end-to-end title render measurement. Compare warm and cold browsing
+separately, on the same device and account. Keep vertical virtualisation
+enabled unless specifically testing it. Re-run Settings and VOD/Live TV
+navigation tests after each update.
