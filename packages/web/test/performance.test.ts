@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { QueryClient } from '@tanstack/react-query';
 import {
   adjacentIds,
   matchingProfile,
@@ -140,4 +141,59 @@ test('vertical row window preserves a focused row and only parks measured rows',
     draw: true,
     parked: false,
   });
+});
+
+// Exercise the same shared cache pattern the row/metadata hooks use.
+test('foreground query joins an already-running speculation instead of requesting twice', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+  });
+  const queue = new BackgroundQueue(() => 1);
+  const signal = new AbortController().signal;
+  const gate = deferred();
+  let requests = 0;
+  const options = {
+    queryKey: ['jf', 'server', 'user', 'seasons', 'series'],
+    queryFn: async () => {
+      requests++;
+      await gate.promise;
+      return ['season1', 'season2'];
+    },
+  };
+  const speculative = queue.enqueue(
+    JSON.stringify(options.queryKey),
+    0,
+    signal,
+    () => client.prefetchQuery(options)
+  );
+  await tick();
+  const visible = client.fetchQuery(options);
+  gate.resolve();
+  assert.deepEqual(await visible, ['season1', 'season2']);
+  await speculative;
+  assert.equal(requests, 1);
+  assert.deepEqual(await client.fetchQuery(options), ['season1', 'season2']);
+  assert.equal(requests, 1);
+  client.clear();
+});
+
+test('foreground metadata does not wait for a saturated speculative queue', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const queue = new BackgroundQueue(() => 1);
+  const signal = new AbortController().signal;
+  const gate = deferred();
+  const speculation = queue.enqueue('artwork', 5, signal, () => gate.promise);
+  await tick();
+  assert.equal(
+    await client.fetchQuery({
+      queryKey: ['jf', 'server', 'user', 'item', 'title'],
+      queryFn: async () => 'visible title',
+    }),
+    'visible title'
+  );
+  gate.resolve();
+  await speculation;
+  client.clear();
 });
