@@ -6898,3 +6898,39 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "Title to frame p95 (ms)"
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Continue watching card action"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Choose what happens when you select a card in Continue Watching."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Automatic (existing behaviour)"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Resume playback"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Open versions"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Open title page"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show premieres in Continue Watching"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Include unwatched first episodes of followed series that aired in the past 7 days."
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Premiere"
+msgstr ""

@@ -641,7 +641,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (started) updater.onResume()
+        if (started) {
+            updater.onResume()
+            // WebView visibility alone is not guaranteed to track activity resume.
+            if (bridge.connected) bridge.send(buildJsonObject { put("type", "app-resumed") })
+        }
         // Not in onStart, which runs before the lifecycle reaches STARTED.
         noteDoing()
     }

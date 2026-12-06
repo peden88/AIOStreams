@@ -6899,3 +6899,39 @@ msgstr "Temporarily reduce speculative work and artwork processing when browsing
 #: src/app/settings/performance.tsx
 msgid "Title to frame p95 (ms)"
 msgstr "Title to frame p95 (ms)"
+
+#: src/app/settings/browsing.tsx
+msgid "Continue watching card action"
+msgstr "Continue watching card action"
+
+#: src/app/settings/browsing.tsx
+msgid "Choose what happens when you select a card in Continue Watching."
+msgstr "Choose what happens when you select a card in Continue Watching."
+
+#: src/app/settings/browsing.tsx
+msgid "Automatic (existing behaviour)"
+msgstr "Automatic (existing behaviour)"
+
+#: src/app/settings/browsing.tsx
+msgid "Resume playback"
+msgstr "Resume playback"
+
+#: src/app/settings/browsing.tsx
+msgid "Open versions"
+msgstr "Open versions"
+
+#: src/app/settings/browsing.tsx
+msgid "Open title page"
+msgstr "Open title page"
+
+#: src/app/settings/browsing.tsx
+msgid "Show premieres in Continue Watching"
+msgstr "Show premieres in Continue Watching"
+
+#: src/app/settings/browsing.tsx
+msgid "Include unwatched first episodes of followed series that aired in the past 7 days."
+msgstr "Include unwatched first episodes of followed series that aired in the past 7 days."
+
+#: src/app/home/page.tsx
+msgid "Premiere"
+msgstr "Premiere"

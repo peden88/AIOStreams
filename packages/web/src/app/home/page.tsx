@@ -57,6 +57,11 @@ import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { currentHost } from '@/lib/hosts';
+import { useContinueWatching } from '@/lib/jellyfin/use-continue-watching';
+import { continueKey } from '@/lib/jellyfin/continue-watching';
+import { usePageShown } from '@/lib/page-shown';
+import { focusOn } from '@/lib/input';
+import { remember } from '@/lib/input/focus';
 
 const HERO_ITEMS = 8;
 const HERO_MAX = 10;
@@ -93,12 +98,9 @@ export function HomePage() {
   const views = useViews();
   const [featured] = useSetting(settings.interface.featured);
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
-  const continueItems = React.useMemo(
-    () =>
-      mergeRows(resume.data?.Items, mergeNextUp ? nextUp.data?.Items : null),
-    [resume.data, nextUp.data, mergeNextUp]
-  );
-  const continueLoading = resume.isLoading || (mergeNextUp && nextUp.isLoading);
+  const [showPremieres] = useSetting(settings.interface.continuePremieres);
+  const { items: continueItems, loading: continueLoading, premiereIds } =
+    useContinueWatching(resume, nextUp, mergeNextUp, showPremieres);
   const warmTargets = React.useMemo(() => mergeRows(resume.data?.Items, nextUp.data?.Items), [resume.data, nextUp.data]);
   useWatchedTitleWarmup(warmTargets);
 
@@ -153,6 +155,7 @@ export function HomePage() {
         title={t`Continue watching`}
         items={continueItems}
         loading={continueLoading}
+        premiereIds={premiereIds}
         action={
           <Button
             size="sm"
@@ -222,6 +225,49 @@ export function HomePage() {
   );
 }
 
+/** React may blur an element when its keyed DOM node is moved. Capture the
+ * active card before the DOM commit, and restore only that row's focus if it
+ * moved. Never steal focus from another row, a dialog or a hidden page. */
+class ContinueMediaRow extends React.Component<
+  React.ComponentProps<typeof MediaRow> & { shown: boolean }
+> {
+  private row = React.createRef<HTMLElement>();
+
+  getSnapshotBeforeUpdate() {
+    const active = document.activeElement;
+    if (!this.props.shown || !this.props.stableCards || !this.row.current?.contains(active)) return null;
+    const address = active?.getAttribute('data-href');
+    const index = active?.closest('[data-row-index]')?.getAttribute('data-row-index');
+    return address && index !== null && index !== undefined ? { address, index } : null;
+  }
+
+  componentDidUpdate(
+    _previous: Readonly<React.ComponentProps<typeof MediaRow> & { shown: boolean }>,
+    _state: Readonly<unknown>,
+    snapshot: { address: string; index: string } | null
+  ) {
+    const row = this.row.current;
+    if (!snapshot || !row || !this.props.shown || row.closest('[inert]')) return;
+    const target = Array.from(row.querySelectorAll<HTMLElement>('[data-href]'))
+      .find((el) => el.getAttribute('data-href') === snapshot.address);
+    const active = document.activeElement;
+    if (!target || (active !== document.body && active !== target && active !== null)) return;
+    const index = target.closest('[data-row-index]')?.getAttribute('data-row-index');
+    if (index === snapshot.index && active === target) return;
+    if (!target.getClientRects().length) return;
+    // NativeRow's focus handler normally reveals the card. A moved, still
+    // focused element does not send another focusin, so reveal it explicitly.
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    focusOn(target);
+    remember(target);
+  }
+
+  render() {
+    const { shown: _shown, ...props } = this.props;
+    return <MediaRow {...props} rowRef={this.row} />;
+  }
+}
+
 /**
  * Resume points and next episodes play from the row, or list their versions
  * on their own page, which stays behind.
@@ -232,8 +278,10 @@ function EpisodeRow({
   items,
   loading,
   action,
+  premiereIds,
 }: {
   id: string;
+  premiereIds?: ReadonlySet<string | undefined | null>;
   action?: React.ReactNode;
   title: string;
   items: BaseItemDto[] | null | undefined;
@@ -242,8 +290,13 @@ function EpisodeRow({
   const { client } = useSession();
   const picker = useVersionPicker();
   const straight = useStraightPlay();
+  const [continueAction] = useSetting(settings.interface.continueAction);
+  const shown = usePageShown();
+  const continuing = id === 'resume';
   return (
-    <MediaRow
+    <ContinueMediaRow
+      shown={shown}
+      stableCards={continuing}
       id={id}
       title={title}
       shape="wide"
@@ -252,14 +305,22 @@ function EpisodeRow({
     >
       {items?.map((item) => {
         const left = remainingMs(item);
+        const identity = continuing ? continueKey(item) : item.Id;
         return (
-          <ItemMenu key={item.Id} item={item}>
+          <ItemMenu key={identity} item={item}>
             <WideCard
+              focusAddress={continuing ? `continue:${identity}` : undefined}
               onClick={() => {
                 const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
-                if (straight(item, startMs)) picker.play(item, { startMs });
+                if (continuing && continueAction === 'details') navigate(itemPath(item));
+                else if (continuing && continueAction === 'versions') picker.open(item, { startMs });
+                else if (continuing && continueAction === 'resume') picker.play(item, { startMs, forceStraight: true });
+                else if (straight(item, startMs)) picker.play(item, { startMs });
                 else navigate(versionsPath(item));
               }}
+              badge={premiereIds?.has(item.Id) ? (
+                <Badge size="sm" intent="gray-solid"><Trans>Premiere</Trans></Badge>
+              ) : undefined}
               image={(width) =>
                 landscapeUrls(client, item, { maxWidth: width })
               }
@@ -273,7 +334,7 @@ function EpisodeRow({
           </ItemMenu>
         );
       })}
-    </MediaRow>
+    </ContinueMediaRow>
   );
 }
 

@@ -1,3 +1,4 @@
+import { CONTINUE_ACTIONS, type ContinueAction } from '@/lib/jellyfin/continue-watching';
 import { PRESETS, PERFORMANCE_CHOICES, type Effects } from '@/lib/performance/policy';
 import { HEADER_PRESETS } from '@aiostreams/core/src/utils/http/header-presets';
 import { storage } from '@/lib/storage';
@@ -440,6 +441,8 @@ export const settings = {
       }
     ),
     mergeNextUp: syncedFlag('mergeNextUp'),
+    continueAction: syncedChoice<ContinueAction>('continueAction', CONTINUE_ACTIONS, 'auto'),
+    continuePremieres: syncedFlag('continuePremieres'),
     combineSearch: syncedFlag('combineSearch'),
     blurSpoilers: syncedFlag('blurSpoilers'),
     heroMode: syncedChoice<HeroMode>('heroMode', HERO_MODES, 'rotate'),

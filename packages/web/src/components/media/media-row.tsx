@@ -458,6 +458,7 @@ export function MediaRow({
   startIndex,
   action,
   rowRef,
+  stableCards = false,
   children,
 }: {
   id?: string;
@@ -476,6 +477,8 @@ export function MediaRow({
   startIndex?: number;
   action?: React.ReactNode;
   rowRef?: React.Ref<HTMLElement>;
+  /** Keep keyed cards mounted by title even when a refreshed row reorders. */
+  stableCards?: boolean;
   children?: React.ReactNode;
 }) {
   const restoreKey = useEntryKey(id);
@@ -488,6 +491,12 @@ export function MediaRow({
   );
   const { drawn, fades, onView } = useWindow(items.length, start);
   const focused = React.useRef(start);
+  const focusedKey = React.useRef<React.Key | null>(null);
+  const cardKey = (child: React.ReactNode, index: number) =>
+    stableCards && React.isValidElement(child) ? child.key ?? index : index;
+  const focusedIndex = stableCards && focusedKey.current !== null
+    ? items.findIndex((child, index) => cardKey(child, index) === focusedKey.current)
+    : focused.current;
   // A finger scrolls a plain scroller on the compositor; Embla is for a mouse to drag.
   const touch = useMediaQuery('(pointer: coarse)');
   if (!loading && !items.length) return null;
@@ -508,12 +517,12 @@ export function MediaRow({
     ...(loading
       ? skeletons(waiting ? 1 : 8)
       : items.map((child, i) =>
-          (drawn(i) || (currentHost().tv && i === focused.current)) ? (
-            <Slide key={i} index={i} className={width} fade={fades(i) ? i : undefined}>
+          (drawn(i) || (currentHost().tv && i === focusedIndex)) ? (
+            <Slide key={cardKey(child, i)} index={i} className={width} fade={fades(i) ? i : undefined}>
               {child}
             </Slide>
           ) : (
-            <Slide key={i} index={i} className={width} />
+            <Slide key={cardKey(child, i)} index={i} className={width} />
           )
         )),
     ...(!loading && loadingMore ? skeletons(4) : []),
@@ -547,7 +556,10 @@ export function MediaRow({
       ref={rowRef}
       onFocusCapture={(e) => {
         const index = e.target.closest<HTMLElement>('[data-row-index]')?.dataset.rowIndex;
-        if (index !== undefined) focused.current = Number(index);
+        if (index !== undefined) {
+          focused.current = Number(index);
+          focusedKey.current = cardKey(items[Number(index)], Number(index));
+        }
       }}
       data-ui="media-row"
       data-row={id}

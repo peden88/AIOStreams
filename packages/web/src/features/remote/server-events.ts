@@ -1,5 +1,6 @@
 import React from 'react';
 import { currentHost } from '@/lib/hosts';
+import { appBridge } from '@/lib/hosts/shell/bridge';
 import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
 import { REMOTE_CAPABILITIES } from '@/lib/remote/capabilities';
 import {
@@ -46,6 +47,15 @@ export function useServerEvents(playing: boolean): void {
     let settle: ReturnType<typeof setTimeout> | undefined;
     let keepAlive: ReturnType<typeof setInterval> | undefined;
 
+    const scheduleRefresh = () => {
+      clearTimeout(settle);
+      if (isPlaying.current) { held.current = true; return; }
+      settle = setTimeout(() => {
+        if (isPlaying.current) held.current = true;
+        else void refresh.current();
+      }, SETTLE_MS);
+    };
+
     const connect = () => {
       const ws = new WebSocket(socketUrl(client.base, token, client.deviceId));
       socket = ws;
@@ -72,9 +82,7 @@ export function useServerEvents(playing: boolean): void {
               ws.send(JSON.stringify({ MessageType: 'KeepAlive' }));
           }, seconds * 500);
         } else if (message.MessageType === 'UserDataChanged') {
-          if (isPlaying.current) return void (held.current = true);
-          clearTimeout(settle);
-          settle = setTimeout(() => void refresh.current(), SETTLE_MS);
+          scheduleRefresh();
         } else {
           const command = commandOf(message.MessageType, message.Data);
           if (command && !ignored(command)) sendRemote(command);
@@ -87,8 +95,23 @@ export function useServerEvents(playing: boolean): void {
         retry = setTimeout(connect, wait);
       };
     };
+    // Refetch even if a socket missed a watch-state change while Android was
+    // backgrounded. Share the existing debounce and defer work during playback.
+    let wasHidden = document.hidden;
+    const onVisibility = () => {
+      if (document.hidden) { wasHidden = true; return; }
+      if (!wasHidden) return;
+      wasHidden = false;
+      scheduleRefresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const unsubscribe = appBridge()?.subscribe((message) => {
+      if (message.type === 'app-resumed') scheduleRefresh();
+    });
     connect();
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      unsubscribe?.();
       closed = true;
       clearTimeout(retry);
       clearTimeout(settle);

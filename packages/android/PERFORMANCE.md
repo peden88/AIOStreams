@@ -135,3 +135,35 @@ RTL/custom CSS), select a title, change seasons, back to the previous card,
 switch profiles and toggle compact rows, use context menus and Live TV, and
 verify an in-app update from V2. Use the 60-second capture to compare like for
 like; no target device frame-rate claim is made by the build.
+
+## Performance V4 — Continue Watching
+
+V4 is a targeted Home-screen pass and preserves V1–V3, the signed package,
+update channel and existing playback settings. No server upgrade is required.
+
+- Returning to the Android app or revealing the WebView refreshes the current
+  profile's watch state through the existing debounced invalidation. It is
+  deferred while a player is active and keeps stream-version caches intact.
+- Continue Watching retains the last settled cards during background fetches,
+  then replaces them with the new result, including a legitimately empty row.
+- TV focus and return navigation identify a series or movie rather than its
+  current row index or episode, so watching an episode and returning to a
+  reordered row keeps the title selected.
+- Duplicate movie/series entries match exact IDs, shared episode IDs or
+  explicit provider IDs; conflicting provider IDs veto weaker matches. The
+  resumable card takes priority over a matching Next Up card. Unknown aliases
+  are not merged by title text. A separate Next Up row keeps its old behaviour.
+- Settings → Browsing → Home → Show premieres in Continue Watching is off by
+  default. It appends up to 12 unwatched first episodes aired within seven days
+  from followed/watchlisted series (library series on stock Jellyfin), labelled
+  Premiere. Existing resume and Next Up entries take priority.
+- Continue watching card action offers Automatic (unchanged default), Resume
+  playback (remembered version or a playable fallback), Open versions and Open
+  title page. Both options are profile settings, not global player overrides.
+
+On TV, verify a refresh after changing watch state from another device; return
+from a partially played or completed episode and confirm the selected title
+moves without losing focus; change profiles and verify no retained cards leak;
+try all four actions, including a title with multiple versions and no available
+version; toggle premieres and verify only recently aired unwatched first
+episodes appear. Verify the existing performance controls and in-app update.

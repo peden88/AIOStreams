@@ -108,6 +108,7 @@ export function useResume() {
         userId: user.Id,
         Limit: 24,
         MediaTypes: 'Video',
+        Fields: 'ProviderIds',
       }),
   });
 }
@@ -122,6 +123,7 @@ export function useNextUp() {
         userId: user.Id,
         Limit: 24,
         EnableResumable: false,
+        Fields: 'ProviderIds',
       }),
   });
 }

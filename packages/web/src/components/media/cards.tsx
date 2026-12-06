@@ -487,6 +487,8 @@ export function PosterCard(props: PosterCardProps) {
 
 export interface WideCardProps {
   href?: string;
+  /** Stable return-focus address for button cards whose episode can change. */
+  focusAddress?: string;
   onClick?: () => void;
   image: ArtworkSource;
   title: string;
@@ -617,6 +619,7 @@ export function WideCard(props: WideCardProps) {
         <button
           type="button"
           onClick={onClick}
+          data-href={props.focusAddress}
           data-focus="own"
           className="group/wide-link block w-full space-y-2 text-start"
         >

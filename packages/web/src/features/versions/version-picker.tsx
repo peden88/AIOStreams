@@ -53,6 +53,8 @@ interface PickerValue {
     opts?: {
       startMs?: number;
       held?: boolean;
+      /** Explicit resume action, independent of the global autoplay preference. */
+      forceStraight?: boolean;
       version?: string;
       replace?: boolean;
       playlist?: string;
@@ -303,6 +305,7 @@ export function VersionPickerProvider({
         askIfUnaired([item], () => {
           if (
             version ||
+            opts?.forceStraight ||
             latest.current.straight(item, startMs) !== !!opts?.held
           )
             void playStraight(item, startMs, { version, replace, playlist });

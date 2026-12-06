@@ -1,3 +1,4 @@
+import type { ContinueAction } from '@/lib/jellyfin/continue-watching';
 import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
@@ -38,6 +39,8 @@ function HomeCard() {
   const [mergeNextUp, setMergeNextUp] = useSetting(
     settings.interface.mergeNextUp
   );
+  const [continueAction, setContinueAction] = useSetting(settings.interface.continueAction);
+  const [continuePremieres, setContinuePremieres] = useSetting(settings.interface.continuePremieres);
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
   const hasLiveTv = !!useLiveTvView().data;
 
@@ -115,6 +118,25 @@ function HomeCard() {
         help={t`Shows next episodes in the continue watching row, after what you are partway through.`}
         value={mergeNextUp}
         onValueChange={setMergeNextUp}
+      />
+      <Select
+        label={t`Continue watching card action`}
+        help={t`Choose what happens when you select a card in Continue Watching.`}
+        options={[
+          option('auto', t`Automatic (existing behaviour)`),
+          option('resume', t`Resume playback`),
+          option('versions', t`Open versions`),
+          option('details', t`Open title page`),
+        ]}
+        value={continueAction}
+        onValueChange={(value) => setContinueAction(value as ContinueAction)}
+      />
+      <Switch
+        side="right"
+        label={t`Show premieres in Continue Watching`}
+        help={t`Include unwatched first episodes of followed series that aired in the past 7 days.`}
+        value={continuePremieres}
+        onValueChange={setContinuePremieres}
       />
       {hasLiveTv && (
         <Select
