@@ -26,8 +26,10 @@ function update() {
   listeners.forEach((listener) => listener());
 }
 export function configureResources(next: PerformancePolicy) {
+  const wasActive = active;
   active = true;
   policy = next;
+  if (!wasActive) listeners.forEach((listener) => listener());
   update();
 }
 

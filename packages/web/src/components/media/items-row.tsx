@@ -23,6 +23,8 @@ import { settings, useSetting } from '@/lib/settings';
 import { background, tvPerformance } from '@/lib/performance';
 import { StandardItemsRow } from './items-row-standard';
 import { useRowWindow } from '@/lib/performance/rows';
+import { useLimits } from '@/lib/performance/resources';
+import { shouldPageAhead } from '@/lib/performance/policy';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
 import { drawnArtwork, artworkKey } from '@/lib/artwork/drawn';
 import { preloadImage } from '@/lib/cache/images';
@@ -54,7 +56,10 @@ function TvItemsRow({
   const { client } = useSession();
   const queryClient = useQueryClient();
   const row = useRowWindow(first);
-  const [artwork] = useSetting(settings.performance.artwork);
+  const limits = useLimits();
+  const artwork = limits.artwork;
+  const [focusedIndex, setFocusedIndex] = React.useState(-1);
+  const [horizontalDirection, setHorizontalDirection] = React.useState<1 | -1>(1);
   const [ratio] = useSetting(settings.performance.ratio);
   const options = useItemPagesOptions(parentId, {
     ...query,
@@ -94,12 +99,21 @@ function TvItemsRow({
 
   React.useEffect(() => {
     const el = row.ref.current;
-    if (!row.speculative || !artwork || !items.length || !el) return;
+    const horizontal = focusedIndex >= 0 && limits.rows >= 6;
+    if ((!row.speculative && !horizontal) || !row.shown || !artwork || !items.length || !el) return;
     const controller = new AbortController();
     const px = drawnRatio();
     // Home card widths are responsive. Warm a close rendition and let the
     // worker reuse it by artwork key; visible cards can refine if necessary.
-    for (const item of items.slice(0, artwork)) {
+    const start = !horizontal ? 0 : horizontalDirection > 0
+      ? Math.max(0, focusedIndex - 2)
+      : Math.max(0, focusedIndex - artwork + 3);
+    const end = horizontal && horizontalDirection < 0
+      ? Math.min(items.length, focusedIndex + 3) : start + artwork;
+    const warm = items.slice(start, end);
+    if (horizontal && horizontalDirection < 0) warm.reverse();
+    const timer = setTimeout(() => {
+    for (const item of warm) {
       const shape = landscape ? 'landscape' : cardShape(item);
       const css = shape === 'landscape' ? 320 : 184;
       const width = Math.round(css * px);
@@ -110,10 +124,11 @@ function TvItemsRow({
       if (!src) continue;
       void background.enqueue(
         `art:${artworkKey(src)}:${width}x${height}`,
-        5,
+        horizontal ? 4 : 5,
         controller.signal,
         async () => {
-          if (drawnArtwork(src)) return;
+          const kept = drawnArtwork(src);
+          if (kept && kept.width >= width && kept.height >= height) return;
           if (!canShrink) return preloadImage(src);
           const job = shrinkArtwork(src, width, height, el, true);
           const result = await job.promise;
@@ -122,8 +137,9 @@ function TvItemsRow({
         }
       );
     }
-    return () => controller.abort();
-  }, [row.speculative, row.ref, artwork, ratio, items, landscape, client]);
+    }, horizontal ? 120 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [row.speculative, row.shown, row.ref, artwork, ratio, items, landscape, client, focusedIndex, horizontalDirection, limits.rows]);
 
   const cards = React.useMemo(
     () =>
@@ -157,7 +173,7 @@ function TvItemsRow({
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   const more = React.useCallback(() => {
     if (row.foreground && row.shown && hasNextPage && !isFetchingNextPage)
-      void fetchNextPage();
+      void fetchNextPage({ cancelRefetch: false });
   }, [
     row.foreground,
     row.shown,
@@ -165,6 +181,18 @@ function TvItemsRow({
     isFetchingNextPage,
     fetchNextPage,
   ]);
+
+  React.useEffect(() => {
+    if (!row.shown || !hasNextPage || pages.isFetching || pages.isFetchNextPageError ||
+        !shouldPageAhead(focusedIndex, items.length, limits.rows)) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void background.enqueue('page:' + key, 2, controller.signal, () =>
+        fetchNextPage({ cancelRefetch: false })
+      );
+    }, 150);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [row.shown, hasNextPage, pages.isFetching, pages.isFetchNextPageError, focusedIndex, items.length, limits.rows, key, fetchNextPage]);
 
   // Seed the native focus engine after remounting the same catalog row.
   // Never actually move focus from the current row.
@@ -189,14 +217,22 @@ function TvItemsRow({
       onFocusCapture={(e) => {
         row.focus(true);
         const target = e.target.closest('[data-ui="media-row-item"]');
-        if (!target || !target.parentElement) return;
-        row.focusIndex.current = Array.from(
-          target.parentElement.children
-        ).indexOf(target);
+        if (!target || !target.parentElement) {
+          setFocusedIndex(-1);
+          return;
+        }
+        const next = Array.from(target.parentElement.children).indexOf(target);
+        const previous = row.focusIndex.current;
+        if (next !== previous) setHorizontalDirection(next > previous ? 1 : -1);
+        row.focusIndex.current = next;
+        setFocusedIndex(next);
         row.focusAddress.current = e.target.getAttribute('href');
       }}
       onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) row.focus(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          row.focus(false);
+          setFocusedIndex(-1);
+        }
       }}
     >
       {row.parked ? (

@@ -17,6 +17,7 @@ import {
   useResume,
   useUpcoming,
   useViews,
+  useWatchedTitleWarmup,
 } from '@/lib/jellyfin/queries';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import {
@@ -98,6 +99,8 @@ export function HomePage() {
     [resume.data, nextUp.data, mergeNextUp]
   );
   const continueLoading = resume.isLoading || (mergeNextUp && nextUp.isLoading);
+  const warmTargets = React.useMemo(() => mergeRows(resume.data?.Items, nextUp.data?.Items), [resume.data, nextUp.data]);
+  useWatchedTitleWarmup(warmTargets);
 
   const all = views.data?.Items ?? [];
   const noCatalogs = views.isSuccess && !all.length;

@@ -6769,8 +6769,8 @@ msgid "Rendered catalog rows"
 msgstr "Rendered catalog rows"
 
 #: src/app/settings/performance.tsx
-msgid "Rendered row margin (percent of screen height)"
-msgstr "Rendered row margin (percent of screen height)"
+msgid "Rendered row margin (percent of viewport width)"
+msgstr "Rendered row margin (percent of viewport width)"
 
 #: src/app/settings/performance.tsx
 msgid "Saved image URLs"

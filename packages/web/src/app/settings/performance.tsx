@@ -121,7 +121,7 @@ export function PerformanceSection() {
           onValueChange={(n) => s.cacheMb(Number(n))}
         />
         <Select
-          label={t`Rendered row margin (percent of screen height)`}
+          label={t`Rendered row margin (percent of viewport width)`}
           options={numbers(PERFORMANCE_CHOICES.renderMargin)}
           value={String(v.renderMargin)}
           onValueChange={(n) => s.renderMargin(Number(n))}

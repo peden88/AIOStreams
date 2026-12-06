@@ -3,7 +3,7 @@ import test from 'node:test';
 import { nextLinearControl } from '../src/lib/input/linear-settings.ts';
 
 const controls = ['profile', 'rows', 'artwork', 'concurrency', 'virtualize',
-  'ratio', 'effects', 'focus', 'delay', 'adjacent'];
+  'ratio', 'effects', 'cacheMb', 'renderMargin', 'focus', 'delay', 'adjacent', 'homeTitles', 'export'];
 const enabled = () => true;
 
 test('Performance form reaches every setting in both directions', () => {

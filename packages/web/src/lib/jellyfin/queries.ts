@@ -16,6 +16,9 @@ import { useFeature, useServerInfo } from './server-info';
 import { settings, useSetting } from '@/lib/settings';
 import { background, tvPerformance } from '@/lib/performance';
 import { adjacentIds } from '@/lib/performance/policy';
+import { getLimits, useLimits } from '@/lib/performance/resources';
+import { backdropUrl, logoUrl, landscapeUrl } from '@/lib/artwork/urls';
+import { preloadImage } from '@/lib/cache/images';
 import { usePageShown } from '@/lib/page-shown';
 import { episodeMarks, lacksDetails, pickable } from '@/lib/format';
 import type {
@@ -640,8 +643,96 @@ export function useShowAhead(
 
 /** Focus speculation shares the exact foreground query keys. Each network request
  * takes one queue slot, not a nested chain holding one while waiting for another. */
+function warmTitleArt(server: JellyfinClient, item: BaseItemDto, signal: AbortSignal) {
+  for (const url of [
+    backdropUrl(server, item, { maxWidth: 1920 }),
+    logoUrl(server, item, { maxWidth: 640 }),
+  ]) if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url));
+}
+
+function warmEpisodes(server: JellyfinClient, items: BaseItemDto[], signal: AbortSignal) {
+  for (const item of items.slice(0, 6)) {
+    const url = landscapeUrl(server, item, { maxWidth: 320 });
+    if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url));
+  }
+}
+
+/** Warm only a small number of watched titles after Home has settled. */
+export function useWatchedTitleWarmup(items: BaseItemDto[]) {
+  const queryClient = useQueryClient();
+  const { client: server } = useSession();
+  const itemOptions = useItemOptions();
+  const show = useShowOptions();
+  const shown = usePageShown();
+  const limits = useLimits();
+  const targets = React.useMemo(() => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const id = item.Type === 'Episode' ? item.SeriesId : item.Id;
+      if (!id || seen.has(id) || !['Series', 'Episode', 'Movie'].includes(item.Type ?? '')) return false;
+      seen.add(id);
+      return true;
+    }).slice(0, limits.homeTitles);
+  }, [items, limits.homeTitles]);
+  React.useEffect(() => {
+    if (!tvPerformance() || !shown || !targets.length) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let controller: AbortController | undefined;
+    let completed = false;
+    const run = () => {
+      controller = new AbortController();
+      const { signal } = controller;
+      const work: Promise<void>[] = [];
+      for (const target of targets) {
+        const id = target.Type === 'Episode' ? target.SeriesId : target.Id;
+        if (!id) continue;
+        const info = itemOptions(id);
+        work.push(background.enqueue(JSON.stringify(info.queryKey), 3, signal, () =>
+          queryClient.prefetchQuery(info)
+        ).then(() => {
+          if (signal.aborted) return;
+          const data = queryClient.getQueryData(info.queryKey);
+          if (data) warmTitleArt(server, data, signal);
+        }));
+        if (target.Type !== 'Episode' && target.Type !== 'Series') continue;
+        const seasons = show.seasons(id);
+        work.push(background.enqueue(JSON.stringify(seasons.queryKey), 3, signal, () =>
+          queryClient.prefetchQuery(seasons)
+        ).then(async () => {
+          if (signal.aborted) return;
+          const season = target.SeasonId ?? openingSeason(queryClient.getQueryData(seasons.queryKey)?.Items ?? [])?.Id;
+          if (!season) return;
+          const episodes = show.episodes(id, season);
+          await background.enqueue(JSON.stringify(episodes.queryKey), 3, signal, () =>
+            queryClient.prefetchQuery(episodes)
+          );
+          if (!signal.aborted) warmEpisodes(server, queryClient.getQueryData(episodes.queryKey)?.Items ?? [], signal);
+        }));
+      }
+      void Promise.allSettled(work).then(() => {
+        if (!signal.aborted) completed = true;
+      });
+    };
+    const idle = () => {
+      clearTimeout(timer);
+      controller?.abort();
+      if (!completed) timer = setTimeout(run, 1500);
+    };
+    idle();
+    window.addEventListener('keydown', idle, true);
+    window.addEventListener('pointerdown', idle, true);
+    return () => {
+      clearTimeout(timer);
+      controller?.abort();
+      window.removeEventListener('keydown', idle, true);
+      window.removeEventListener('pointerdown', idle, true);
+    };
+  }, [shown, targets, queryClient, itemOptions, show, server]);
+}
+
 export function useFocusedTitlePrefetch() {
   const client = useQueryClient();
+  const { client: server } = useSession();
   const item = useItemOptions();
   const show = useShowOptions();
   const [enabled] = useSetting(settings.performance.focus);
@@ -684,7 +775,11 @@ export function useFocusedTitlePrefetch() {
           0,
           signal,
           () => client.prefetchQuery(details)
-        );
+        ).then(() => {
+          if (signal.aborted || getLimits().artwork < 8) return;
+          const info = client.getQueryData(details.queryKey);
+          if (info) warmTitleArt(server, info, signal);
+        });
         if (!isShow) return;
         const seasons = show.seasons(id);
         const next = show.nextUp(id);
@@ -710,12 +805,15 @@ export function useFocusedTitlePrefetch() {
               0,
               signal,
               () => client.prefetchQuery(episodes)
-            );
+            ).then(() => {
+              if (signal.aborted || getLimits().artwork < 8) return;
+              warmEpisodes(server, client.getQueryData(episodes.queryKey)?.Items ?? [], signal);
+            });
           });
       }, delay);
       pending.current = { timer, controller, owner };
     },
-    [cancel, client, delay, enabled, item, show]
+    [cancel, client, delay, enabled, item, show, server]
   );
   return React.useMemo(() => ({ focus, cancel }), [focus, cancel]);
 }
@@ -730,7 +828,8 @@ export function useAdjacentSeasons(
   const show = useShowOptions();
   const shown = usePageShown();
   const [count] = useSetting(settings.performance.adjacent);
-  const ids = adjacentIds(seasons, selected ?? '', count).join(',');
+  const limits = useLimits();
+  const ids = adjacentIds(seasons, selected ?? '', limits.concurrency === 0 ? 0 : Math.min(count, limits.concurrency >= 4 ? 4 : 2)).join(',');
   React.useEffect(() => {
     if (!tvPerformance() || !shown || !ids) return;
     const controller = new AbortController();
