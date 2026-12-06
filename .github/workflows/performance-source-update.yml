@@ -1,0 +1,14 @@
+name: Performance source update
+
+on:
+  push:
+    branches: [test/performance]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.repository == 'peden88/AIOStreams' && github.actor != 'github-actions[bot]'
+    uses: peden88/AIOStreams/.github/workflows/performance-nightly.yml@main
+    secrets: inherit
