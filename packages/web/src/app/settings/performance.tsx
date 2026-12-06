@@ -1,16 +1,24 @@
+import React from 'react';
 import { t } from '@lingui/core/macro';
+import { Button } from '@aiostreams/ui/button';
+import { appBridge } from '@/lib/hosts/shell/bridge';
+import { background } from '@/lib/performance';
+import { getLimits, getMemory } from '@/lib/performance/resources';
+import { drawnCacheStats } from '@/lib/artwork/drawn';
+import { imageCacheStats } from '@/lib/cache/images';
 import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
 import { usePerformance } from '@/lib/performance';
 import {
   matchingProfile,
   PRESETS,
+  PERFORMANCE_CHOICES,
   type Effects,
   type Profile,
 } from '@/lib/performance/policy';
 import { SettingsCard } from './_components/settings-card';
 
-const numbers = (values: number[]) =>
+const numbers = (values: readonly number[]) =>
   values.map((n) => ({ value: String(n), label: String(n) }));
 
 export function PerformanceSection() {
@@ -28,6 +36,9 @@ export function PerformanceSection() {
     s.focus(p.focus);
     s.delay(p.delay);
     s.adjacent(p.adjacent);
+    s.cacheMb(p.cacheMb);
+    s.renderMargin(p.renderMargin);
+    s.homeTitles(p.homeTitles);
   };
   return (
     <>
@@ -45,6 +56,7 @@ export function PerformanceSection() {
             { value: 'quality', label: t`Quality` },
             { value: 'balanced', label: t`Balanced` },
             { value: 'performance', label: t`Performance` },
+            { value: 'ultra', label: t`Ultra` },
             { value: 'custom', label: t`Custom` },
           ]}
         />
@@ -57,13 +69,13 @@ export function PerformanceSection() {
         <Select
           label={t`Catalog lookahead (approximate rows)`}
           help={t`Fetch upcoming rows in the direction you browse. Zero disables speculative row requests.`}
-          options={numbers([0, 1, 2, 3, 4, 5, 6])}
+          options={numbers(PERFORMANCE_CHOICES.rows)}
           value={String(v.rows)}
           onValueChange={(n) => s.rows(Number(n))}
         />
         <Select
           label={t`Artwork to preload per row`}
-          options={numbers([0, 2, 4, 6, 8, 10])}
+          options={numbers(PERFORMANCE_CHOICES.artwork)}
           value={String(v.artwork)}
           onValueChange={(n) => s.artwork(Number(n))}
         />
@@ -101,6 +113,19 @@ export function PerformanceSection() {
           value={v.effects}
           onValueChange={(n) => s.effects(n as Effects)}
         />
+        <Select
+          label={t`Artwork cache budget per cache (MB)`}
+          help={t`Limits encoded artwork and saved image URLs separately; decoded image memory is additional.`}
+          options={numbers(PERFORMANCE_CHOICES.cacheMb)}
+          value={String(v.cacheMb)}
+          onValueChange={(n) => s.cacheMb(Number(n))}
+        />
+        <Select
+          label={t`Rendered row margin (percent of screen height)`}
+          options={numbers(PERFORMANCE_CHOICES.renderMargin)}
+          value={String(v.renderMargin)}
+          onValueChange={(n) => s.renderMargin(Number(n))}
+        />
       </SettingsCard>
       <SettingsCard
         name="performance-titles"
@@ -116,18 +141,67 @@ export function PerformanceSection() {
         />
         <Select
           label={t`Focus delay (ms)`}
-          options={numbers([250, 300, 400, 500, 750, 1000])}
+          options={numbers(PERFORMANCE_CHOICES.delay)}
           value={String(v.delay)}
           onValueChange={(n) => s.delay(Number(n))}
           disabled={!v.focus}
         />
         <Select
           label={t`Adjacent seasons per direction`}
-          options={numbers([0, 1, 2])}
+          options={numbers(PERFORMANCE_CHOICES.adjacent)}
           value={String(v.adjacent)}
           onValueChange={(n) => s.adjacent(Number(n))}
         />
+        <Select
+          label={t`Watched titles to prepare on Home`}
+          options={numbers(PERFORMANCE_CHOICES.homeTitles)}
+          value={String(v.homeTitles)}
+          onValueChange={(n) => s.homeTitles(Number(n))}
+        />
       </SettingsCard>
+      <PerformanceDiagnostics />
     </>
+  );
+}
+
+function snapshot() {
+  return {
+    at: new Date().toISOString(),
+    memory: getMemory(),
+    limits: getLimits(),
+    queue: background.stats(),
+    artwork: drawnCacheStats(),
+    savedImages: imageCacheStats(),
+    mountedRows: document.querySelectorAll('[data-page]:not([inert]) [data-ui=media-row]').length,
+  };
+}
+
+function PerformanceDiagnostics() {
+  const [data, setData] = React.useState(snapshot);
+  React.useEffect(() => {
+    const timer = setInterval(() => setData(snapshot()), 1500);
+    return () => clearInterval(timer);
+  }, []);
+  const labels = { unknown: t`Unknown`, normal: t`Normal`, elevated: t`Elevated`, pressure: t`Pressure` };
+  const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
+  return (
+    <SettingsCard name="performance-diagnostics" title={t`Performance diagnostics`} holds="local">
+      <div className="space-y-2 text-sm">
+        <p>{t`Memory pressure`}: {labels[data.memory.level]}</p>
+        <p>{t`Available system memory (MB)`}: {data.memory.sample ? mb(data.memory.sample.available) : '—'}</p>
+        <p>{t`Active background tasks`}: {data.queue.running} / {data.limits.concurrency}</p>
+        <p>{t`Pending background tasks`}: {data.queue.pending} / {data.limits.pending}</p>
+        <p>{t`Processed artwork (MB)`}: {mb(data.artwork.bytes)} / {data.limits.cacheMb}</p>
+        <p>{t`Saved image URLs`}: {data.savedImages.entries} / {data.limits.urlLimit}</p>
+        <p>{t`Rendered catalog rows`}: {data.mountedRows}</p>
+        <p>{t`Effective catalog lookahead`}: {data.limits.rows}</p>
+      </div>
+      <Button data-performance-action onClick={() => appBridge()?.send({
+        type: 'save-file', name: 'aiostreams-performance.json', mime: 'application/json',
+        text: JSON.stringify(snapshot(), null, 2),
+      })} disabled={!appBridge()}>
+        {t`Export performance diagnostics`}
+      </Button>
+    </SettingsCard>
   );
 }

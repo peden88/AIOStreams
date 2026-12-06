@@ -6715,3 +6715,75 @@ msgstr "Titles and episodes"
 #: src/app/settings/performance.tsx
 msgid "Virtualise distant rows"
 msgstr "Virtualise distant rows"
+
+#: src/app/settings/performance.tsx
+msgid "Active background tasks"
+msgstr "Active background tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Artwork cache budget per cache (MB)"
+msgstr "Artwork cache budget per cache (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Available system memory (MB)"
+msgstr "Available system memory (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Effective catalog lookahead"
+msgstr "Effective catalog lookahead"
+
+#: src/app/settings/performance.tsx
+msgid "Elevated"
+msgstr "Elevated"
+
+#: src/app/settings/performance.tsx
+msgid "Export performance diagnostics"
+msgstr "Export performance diagnostics"
+
+#: src/app/settings/performance.tsx
+msgid "Limits encoded artwork and saved image URLs separately; decoded image memory is additional."
+msgstr "Limits encoded artwork and saved image URLs separately; decoded image memory is additional."
+
+#: src/app/settings/performance.tsx
+msgid "Memory pressure"
+msgstr "Memory pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Pending background tasks"
+msgstr "Pending background tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Performance diagnostics"
+msgstr "Performance diagnostics"
+
+#: src/app/settings/performance.tsx
+msgid "Pressure"
+msgstr "Pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Processed artwork (MB)"
+msgstr "Processed artwork (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Rendered catalog rows"
+msgstr "Rendered catalog rows"
+
+#: src/app/settings/performance.tsx
+msgid "Rendered row margin (percent of screen height)"
+msgstr "Rendered row margin (percent of screen height)"
+
+#: src/app/settings/performance.tsx
+msgid "Saved image URLs"
+msgstr "Saved image URLs"
+
+#: src/app/settings/performance.tsx
+msgid "Ultra"
+msgstr "Ultra"
+
+#: src/app/settings/performance.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#: src/app/settings/performance.tsx
+msgid "Watched titles to prepare on Home"
+msgstr "Watched titles to prepare on Home"

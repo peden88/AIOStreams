@@ -5,10 +5,19 @@ import { settings, useSetting, CUSTOM_CSS_OFF } from '@/lib/settings';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { currentHost } from '@/lib/hosts';
 import { clearArtBackground } from '@/lib/artwork/background';
+import { usePerformance } from '@/lib/performance';
+import { configureResources, monitorResources } from '@/lib/performance/resources';
 
 /** Last on the page, so the user's colours and CSS win ties. */
 export function ThemeStyles() {
-  const [effects] = useSetting(settings.performance.effects);
+  const { values } = usePerformance();
+  const effects = values.effects;
+  React.useEffect(() => {
+    if (currentHost().tv) configureResources(values);
+  }, [values]);
+  React.useEffect(() => {
+    if (currentHost().tv) return monitorResources();
+  }, []);
   React.useEffect(() => {
     if (!currentHost().tv) return;
     document.documentElement.dataset.browseEffects = effects;

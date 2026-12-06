@@ -1,4 +1,4 @@
-import { PRESETS, type Effects } from '@/lib/performance/policy';
+import { PRESETS, PERFORMANCE_CHOICES, type Effects } from '@/lib/performance/policy';
 import { HEADER_PRESETS } from '@aiostreams/core/src/utils/http/header-presets';
 import { storage } from '@/lib/storage';
 import { CACHE_CATEGORIES } from '@/lib/cache/store';
@@ -876,14 +876,14 @@ export const settings = {
       device<number>(
         'aiostreams-performance-rows',
         PRESETS.balanced.rows,
-        [0, 1, 2, 3, 4, 5, 6]
+        PERFORMANCE_CHOICES.rows
       )
     ),
     artwork: local(
       device<number>(
         'aiostreams-performance-artwork',
         PRESETS.balanced.artwork,
-        [0, 2, 4, 6, 8, 10]
+        PERFORMANCE_CHOICES.artwork
       )
     ),
     concurrency: local(
@@ -915,16 +915,19 @@ export const settings = {
       device<number>(
         'aiostreams-performance-delay',
         PRESETS.balanced.delay,
-        [250, 300, 400, 500, 750, 1000]
+        PERFORMANCE_CHOICES.delay
       )
     ),
     adjacent: local(
       device<number>(
         'aiostreams-performance-adjacent',
         PRESETS.balanced.adjacent,
-        [0, 1, 2]
+        PERFORMANCE_CHOICES.adjacent
       )
     ),
+    cacheMb: local(device<number>('aiostreams-performance-cache-mb', PRESETS.balanced.cacheMb, PERFORMANCE_CHOICES.cacheMb)),
+    renderMargin: local(device<number>('aiostreams-performance-render-margin', PRESETS.balanced.renderMargin, PERFORMANCE_CHOICES.renderMargin)),
+    homeTitles: local(device<number>('aiostreams-performance-home-titles', PRESETS.balanced.homeTitles, PERFORMANCE_CHOICES.homeTitles)),
   },
   cache: {
     enabled: local(device<boolean>('aiostreams-web-cache', true)),

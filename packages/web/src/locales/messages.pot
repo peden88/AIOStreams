@@ -6714,3 +6714,75 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "Virtualise distant rows"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Active background tasks"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Artwork cache budget per cache (MB)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Available system memory (MB)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Effective catalog lookahead"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Elevated"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Export performance diagnostics"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Limits encoded artwork and saved image URLs separately; decoded image memory is additional."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Memory pressure"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Pending background tasks"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Performance diagnostics"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Pressure"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Processed artwork (MB)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Rendered catalog rows"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Rendered row margin (percent of screen height)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Saved image URLs"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Ultra"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Unknown"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Watched titles to prepare on Home"
+msgstr ""

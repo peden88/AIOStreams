@@ -1,10 +1,13 @@
 import { currentHost } from '@/lib/hosts';
 import { settings, useSetting } from '@/lib/settings';
 import { BackgroundQueue } from './queue';
+import { getLimits, subscribeResources } from './resources';
 
-export const background = new BackgroundQueue(() =>
-  settings.performance.concurrency.read()
+export const background = new BackgroundQueue(
+  () => getLimits().concurrency,
+  () => getLimits().pending
 );
+subscribeResources(() => background.refresh());
 export const tvPerformance = () => !!currentHost().tv;
 
 export function usePerformance() {
@@ -21,6 +24,9 @@ export function usePerformance() {
   const [focus, setFocus] = useSetting(settings.performance.focus);
   const [delay, setDelay] = useSetting(settings.performance.delay);
   const [adjacent, setAdjacent] = useSetting(settings.performance.adjacent);
+  const [cacheMb, setCacheMb] = useSetting(settings.performance.cacheMb);
+  const [renderMargin, setRenderMargin] = useSetting(settings.performance.renderMargin);
+  const [homeTitles, setHomeTitles] = useSetting(settings.performance.homeTitles);
   return {
     values: {
       rows,
@@ -32,6 +38,7 @@ export function usePerformance() {
       focus,
       delay,
       adjacent,
+      cacheMb, renderMargin, homeTitles,
     },
     setters: {
       rows: setRows,
@@ -43,6 +50,7 @@ export function usePerformance() {
       focus: setFocus,
       delay: setDelay,
       adjacent: setAdjacent,
+      cacheMb: setCacheMb, renderMargin: setRenderMargin, homeTitles: setHomeTitles,
     },
   };
 }

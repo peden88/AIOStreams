@@ -16,10 +16,10 @@ export class BackgroundQueue {
   private pending = false;
 
   private readonly limit: () => number;
-  private readonly capacity: number;
-  constructor(limit: () => number, capacity = 64) {
+  private readonly capacity: () => number;
+  constructor(limit: () => number, capacity: number | (() => number) = 64) {
     this.limit = limit;
-    this.capacity = capacity;
+    this.capacity = typeof capacity === 'number' ? () => capacity : capacity;
   }
 
   enqueue(
@@ -49,7 +49,7 @@ export class BackgroundQueue {
     this.waiting.push(job);
     this.queued.set(key, promise);
     this.waiting.sort((a, b) => a.priority - b.priority);
-    while (this.waiting.length > this.capacity) this.drop(this.waiting.at(-1)!);
+    while (this.waiting.length > this.capacity()) this.drop(this.waiting.at(-1)!);
     this.pump();
     return promise;
   }
@@ -60,6 +60,17 @@ export class BackgroundQueue {
     job.finish();
   }
 
+  stats() {
+    return { running: this.running.size, pending: this.waiting.length, completed: this.completed };
+  }
+  private completed = 0;
+
+  refresh() {
+    for (const job of [...this.waiting]) if (job.signal.aborted) this.drop(job);
+    while (this.waiting.length > this.capacity()) this.drop(this.waiting.at(-1)!);
+    this.pump();
+  }
+
   private pump() {
     if (this.pending) return;
     this.pending = true;
@@ -67,11 +78,12 @@ export class BackgroundQueue {
     queueMicrotask(() => {
       this.pending = false;
       this.waiting.sort((a, b) => a.priority - b.priority);
-      while (
-        this.waiting.length &&
-        this.running.size < Math.max(1, this.limit())
-      ) {
-        const job = this.waiting.shift()!;
+      while (this.waiting.length && this.running.size < Math.max(0, this.limit())) {
+        const artRunning = [...this.running.keys()].filter((key) => key.startsWith('art:')).length;
+        const artLimit = Math.max(1, this.limit() - 1);
+        const at = this.waiting.findIndex((job) => !job.key.startsWith('art:') || artRunning < artLimit);
+        if (at < 0) break;
+        const [job] = this.waiting.splice(at, 1);
         const promise = this.queued.get(job.key)!;
         this.queued.delete(job.key);
         if (job.signal.aborted) {
@@ -84,6 +96,7 @@ export class BackgroundQueue {
           .catch(() => undefined)
           .finally(() => {
             this.running.delete(job.key);
+            this.completed++;
             job.finish();
             this.pump();
           });

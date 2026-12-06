@@ -263,6 +263,17 @@ class MainActivity : ComponentActivity() {
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
+            "performance-memory" -> {
+                val info = android.app.ActivityManager.MemoryInfo()
+                getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+                bridge.send(buildJsonObject {
+                    put("type", "performance-memory")
+                    put("available", info.availMem)
+                    put("total", info.totalMem)
+                    put("threshold", info.threshold)
+                    put("low", info.lowMemory)
+                })
+            }
             "app-info" -> bridge.send(buildJsonObject {
                 put("type", "app-info")
                 put("app", BuildConfig.VERSION_NAME)

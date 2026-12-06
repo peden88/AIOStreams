@@ -4,6 +4,7 @@ import { usePageShown } from '@/lib/page-shown';
 import { settings, useSetting } from '@/lib/settings';
 import { tvPerformance } from '.';
 import { rowMargins, rowWindow } from './policy';
+import { useLimits } from './resources';
 
 let direction: 1 | -1 = 1;
 let previousY = 0;
@@ -36,7 +37,8 @@ function subscribe(listener: () => void) {
  */
 export function useRowWindow(first: boolean) {
   const tv = tvPerformance();
-  const [lookahead] = useSetting(settings.performance.rows);
+  const limits = useLimits();
+  const lookahead = limits.rows;
   const [virtualize] = useSetting(settings.performance.virtualize);
   const dir = React.useSyncExternalStore(
     tv ? subscribe : () => () => {},
@@ -57,7 +59,7 @@ export function useRowWindow(first: boolean) {
   // Keep a generous symmetric mount window for D-pad targets and a longer
   // directional data window. A focus/menu owner is never unmounted.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS observer margin
-  const margin = virtual ? '100% 0px' : '400px';
+  const margin = virtual ? `${Math.round(innerHeight * limits.renderMargin / 100)}px 0px` : '400px';
   React.useEffect(() => {
     const el = ref.current;
     if (!el || !shown) return;

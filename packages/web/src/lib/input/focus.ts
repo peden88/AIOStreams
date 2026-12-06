@@ -868,7 +868,7 @@ export function move(dir: Direction): boolean {
   const linear = from.closest<HTMLElement>('[data-nav-linear]');
   if (linear && root.contains(linear) && (dir === 'up' || dir === 'down')) {
     const controls = [
-      ...linear.querySelectorAll<HTMLElement>('button[role=combobox], button[role=switch]'),
+      ...linear.querySelectorAll<HTMLElement>('button[role=combobox], button[role=switch], [data-performance-action]'),
     ];
     if (controls.includes(from)) {
       const next = nextLinearControl(controls, from, dir, (el) =>

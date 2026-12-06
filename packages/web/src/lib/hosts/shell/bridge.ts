@@ -142,6 +142,7 @@ export type ShellMessage =
       running: VideoOutput;
       chosen: VideoOutput;
     }
+  | { type: 'performance-memory'; available: number; total: number; threshold: number; low: boolean }
   | { type: 'diagnostics'; text: string }
   /** What the app ships besides the page, in the shape of the page's own list. */
   | ({ type: 'licenses' } & LicenseList)

@@ -1,5 +1,5 @@
 export type Effects = 'full' | 'reduced' | 'minimal';
-export type Profile = 'quality' | 'balanced' | 'performance';
+export type Profile = 'quality' | 'balanced' | 'performance' | 'ultra';
 export interface PerformancePolicy {
   rows: number;
   artwork: number;
@@ -10,6 +10,9 @@ export interface PerformancePolicy {
   focus: boolean;
   delay: number;
   adjacent: number;
+  cacheMb: number;
+  renderMargin: number;
+  homeTitles: number;
 }
 
 export const PRESETS: Record<Profile, PerformancePolicy> = {
@@ -23,6 +26,9 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     focus: true,
     delay: 500,
     adjacent: 1,
+    cacheMb: 24,
+    renderMargin: 100,
+    homeTitles: 0,
   },
   balanced: {
     rows: 4,
@@ -34,6 +40,9 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     focus: true,
     delay: 400,
     adjacent: 1,
+    cacheMb: 24,
+    renderMargin: 100,
+    homeTitles: 0,
   },
   performance: {
     rows: 5,
@@ -45,6 +54,14 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     focus: true,
     delay: 300,
     adjacent: 2,
+    cacheMb: 24,
+    renderMargin: 100,
+    homeTitles: 0,
+  },
+  ultra: {
+    rows: 10, artwork: 16, concurrency: 6, ratio: 1.5,
+    effects: 'minimal', virtualize: true, focus: true,
+    delay: 150, adjacent: 3, cacheMb: 96, renderMargin: 150, homeTitles: 3,
   },
 };
 
@@ -100,4 +117,53 @@ export function rowWindow(
     ? visible || foreground || focused
     : ever || foreground || focused;
   return { draw, parked: virtual && !draw && ever && height > 0 };
+}
+
+export const PERFORMANCE_CHOICES = {
+  rows: [0, 1, 2, 3, 4, 5, 6, 8, 10, 12],
+  artwork: [0, 2, 4, 6, 8, 10, 12, 16, 20],
+  delay: [100, 150, 200, 250, 300, 400, 500, 750, 1000],
+  adjacent: [0, 1, 2, 3, 4],
+  cacheMb: [24, 48, 64, 96, 128],
+  renderMargin: [50, 100, 150, 200],
+  homeTitles: [0, 1, 2, 3, 4, 5],
+} as const;
+
+export const shouldPageAhead = (index: number, total: number, lookahead: number) =>
+  lookahead >= 6 && index >= 0 && index < total &&
+  total - index <= Math.min(12, lookahead + 2);
+
+export type MemoryLevel = 'unknown' | 'normal' | 'elevated' | 'pressure';
+export interface MemorySample {
+  available: number;
+  total: number;
+  threshold: number;
+  low: boolean;
+}
+
+export function memoryLevel(sample: MemorySample): MemoryLevel {
+  const { available, total, threshold, low } = sample;
+  if (!Number.isFinite(available) || !Number.isFinite(total) ||
+      !Number.isFinite(threshold) || total <= 0 || available < 0 || threshold < 0)
+    return 'unknown';
+  if (low || available <= Math.max(threshold, 192 * 1024 ** 2)) return 'pressure';
+  if (available <= Math.max(threshold * 1.5, 384 * 1024 ** 2, total * 0.12))
+    return 'elevated';
+  return 'normal';
+}
+
+export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused: boolean) {
+  const cap = level === 'pressure' ? 24 : level === 'elevated' || level === 'unknown' ? 48 : 128;
+  const cacheMb = Math.min(p.cacheMb, cap);
+  const constrained = level === 'pressure' || level === 'elevated';
+  return {
+    rows: level === 'pressure' ? 0 : Math.min(p.rows, constrained ? 3 : level === 'unknown' ? 6 : 12),
+    artwork: level === 'pressure' ? 0 : Math.min(p.artwork, constrained ? 4 : level === 'unknown' ? 10 : 20),
+    renderMargin: Math.min(p.renderMargin, level === 'pressure' ? 50 : constrained || level === 'unknown' ? 100 : 200),
+    cacheMb,
+    urlLimit: Math.min(1200, Math.round(cacheMb / 24 * 400)),
+    pending: Math.min(192, Math.round(cacheMb / 24 * 64)),
+    concurrency: paused || level === 'pressure' ? 0 : Math.min(p.concurrency, constrained ? 2 : level === 'unknown' ? 4 : 6),
+    homeTitles: constrained || paused ? 0 : Math.min(p.homeTitles, level === 'unknown' ? 1 : 5),
+  };
 }

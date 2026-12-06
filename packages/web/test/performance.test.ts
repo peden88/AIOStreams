@@ -20,7 +20,7 @@ const deferred = () => {
 };
 
 test('presets round-trip and any override becomes Custom', () => {
-  for (const key of ['quality', 'balanced', 'performance'] as const) {
+  for (const key of ['quality', 'balanced', 'performance', 'ultra'] as const) {
     assert.equal(matchingProfile(PRESETS[key]), key);
     const changed = { ...PRESETS[key], artwork: 0 };
     assert.equal(matchingProfile(changed), 'custom');

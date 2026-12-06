@@ -5,10 +5,30 @@ import { isReachable } from '@/lib/jellyfin/connection';
 import { settings, useSetting } from '@/lib/settings';
 import { maybeSaved, noteSaved, schedulePrune } from '.';
 import { readImage, writeImage } from './store';
+import { getLimits, subscribeResources, tvResourcesActive } from '@/lib/performance/resources';
 
-const MAX_URLS = 400;
-
-const urls = new Map<string, BlobAddress>();
+const urls = new Map<string, BlobAddress & { bytes: number }>();
+let urlBytes = 0;
+const byteLimit = () => tvResourcesActive() ? getLimits().cacheMb * 1_000_000 : Infinity;
+export const imageCacheStats = () => ({ bytes: urlBytes, entries: urls.size, limit: byteLimit(), urlLimit: getLimits().urlLimit });
+function trimUrls(protect?: string) {
+  for (const [key, old] of urls) {
+    if (urls.size <= getLimits().urlLimit && urlBytes <= byteLimit()) break;
+    if (key === protect) continue;
+    urls.delete(key);
+    urlBytes -= old.bytes;
+    old.revoke();
+  }
+}
+subscribeResources(() => trimUrls());
+function cachedUrl(src: string) {
+  const hit = urls.get(src);
+  if (hit) {
+    urls.delete(src);
+    urls.set(src, hit);
+  }
+  return hit;
+}
 
 interface Lookup {
   url: Promise<string>;
@@ -22,13 +42,14 @@ const unreadable = new Set<string>();
 
 async function keep(src: string, blob: Blob): Promise<string> {
   const address = await blobAddress(blob);
-  urls.set(src, address);
-  if (urls.size > MAX_URLS) {
-    // An image already drawn keeps its picture after its URL is revoked.
-    const [oldest, old] = urls.entries().next().value!;
-    urls.delete(oldest);
+  const old = urls.get(src);
+  if (old) {
+    urlBytes -= old.bytes;
     old.revoke();
   }
+  urls.set(src, { ...address, bytes: blob.size });
+  urlBytes += blob.size;
+  trimUrls(src);
   return address.src;
 }
 
@@ -112,7 +133,7 @@ export function useSavedSrc(
   wanted: boolean
 ): string | undefined {
   const on = useArtworkSaved();
-  const known = src && on ? urls.get(src)?.src : undefined;
+  const known = src && on ? cachedUrl(src)?.src : undefined;
   const [found, setFound] = React.useState<{ src: string; url: string }>();
   React.useEffect(() => {
     if (!src || !on || known || !wanted) return;
