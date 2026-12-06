@@ -2,13 +2,13 @@ import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Button } from '@aiostreams/ui/button';
 import { appBridge } from '@/lib/hosts/shell/bridge';
-import { background } from '@/lib/performance';
+import { captureStats, startCapture } from '@/lib/performance/capture';
 import { getLimits, getMemory } from '@/lib/performance/resources';
 import { drawnCacheStats } from '@/lib/artwork/drawn';
 import { imageCacheStats } from '@/lib/cache/images';
 import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
-import { usePerformance } from '@/lib/performance';
+import { background, usePerformance } from '@/lib/performance';
 import {
   matchingProfile,
   PRESETS,
@@ -172,7 +172,7 @@ function snapshot() {
     queue: background.stats(),
     artwork: drawnCacheStats(),
     savedImages: imageCacheStats(),
-    mountedRows: document.querySelectorAll('[data-page]:not([inert]) [data-ui=media-row]').length,
+    capture: captureStats(),
   };
 }
 
@@ -193,9 +193,18 @@ function PerformanceDiagnostics() {
         <p>{t`Pending background tasks`}: {data.queue.pending} / {data.limits.pending}</p>
         <p>{t`Processed artwork (MB)`}: {mb(data.artwork.bytes)} / {data.limits.cacheMb}</p>
         <p>{t`Saved image URLs`}: {data.savedImages.entries} / {data.limits.urlLimit}</p>
-        <p>{t`Rendered catalog rows`}: {data.mountedRows}</p>
+        <p>{t`Browsing capture`}: {data.capture?.active ? t`Recording` : data.capture ? t`Finished` : t`Not started`}</p>
+        <p>{t`Peak rendered catalog rows`}: {data.capture?.peakRows ?? '—'}</p>
+        <p>{t`Frame interval p95 (ms)`}: {data.capture?.frameIntervals.p95Ms ?? '—'}</p>
+        <p>{t`Catalog request p95 (ms)`}: {data.capture?.catalog.p95Ms ?? '—'}</p>
+        <p>{t`Title request p95 (ms)`}: {data.capture?.title.p95Ms ?? '—'}</p>
+        <p>{t`Season request p95 (ms)`}: {data.capture?.seasons.p95Ms ?? '—'}</p>
+        <p>{t`Episode request p95 (ms)`}: {data.capture?.episodes.p95Ms ?? '—'}</p>
         <p>{t`Effective catalog lookahead`}: {data.limits.rows}</p>
       </div>
+      <Button data-performance-action onClick={() => { startCapture(); setData(snapshot()); }}>
+        {t`Start 60-second browsing capture`}
+      </Button>
       <Button data-performance-action onClick={() => appBridge()?.send({
         type: 'save-file', name: 'aiostreams-performance.json', mime: 'application/json',
         text: JSON.stringify(snapshot(), null, 2),

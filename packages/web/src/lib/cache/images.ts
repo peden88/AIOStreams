@@ -9,6 +9,22 @@ import { getLimits, subscribeResources, tvResourcesActive } from '@/lib/performa
 
 const urls = new Map<string, BlobAddress & { bytes: number }>();
 let urlBytes = 0;
+const held = new Map<string, number>();
+const retired = new Map<string, BlobAddress>();
+function retire(address: BlobAddress) {
+  if (held.has(address.src)) retired.set(address.src, address);
+  else address.revoke();
+}
+function hold(src: string) {
+  held.set(src, (held.get(src) ?? 0) + 1);
+  return () => {
+    const count = (held.get(src) ?? 1) - 1;
+    if (count > 0) { held.set(src, count); return; }
+    held.delete(src);
+    retired.get(src)?.revoke();
+    retired.delete(src);
+  };
+}
 const byteLimit = () => tvResourcesActive() ? getLimits().cacheMb * 1_000_000 : Infinity;
 export const imageCacheStats = () => ({ bytes: urlBytes, entries: urls.size, limit: byteLimit(), urlLimit: getLimits().urlLimit });
 function trimUrls(protect?: string) {
@@ -17,7 +33,7 @@ function trimUrls(protect?: string) {
     if (key === protect) continue;
     urls.delete(key);
     urlBytes -= old.bytes;
-    old.revoke();
+    retire(old);
   }
 }
 subscribeResources(() => trimUrls());
@@ -45,7 +61,7 @@ async function keep(src: string, blob: Blob): Promise<string> {
   const old = urls.get(src);
   if (old) {
     urlBytes -= old.bytes;
-    old.revoke();
+    retire(old);
   }
   urls.set(src, { ...address, bytes: blob.size });
   urlBytes += blob.size;
@@ -151,6 +167,9 @@ export function useSavedSrc(
       if (lookups.get(src) === lookup) lookups.delete(src);
     };
   }, [src, on, known, wanted]);
-  if (!src || !on) return src;
-  return known ?? (found?.src === src ? found.url : undefined);
+  const resolved = !src || !on ? src : known ?? (found?.src === src ? found.url : undefined);
+  React.useLayoutEffect(() => {
+    if (resolved && resolved !== src && resolved.startsWith('blob:')) return hold(resolved);
+  }, [resolved, src]);
+  return resolved;
 }

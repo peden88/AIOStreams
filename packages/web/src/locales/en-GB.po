@@ -6787,3 +6787,47 @@ msgstr "Unknown"
 #: src/app/settings/performance.tsx
 msgid "Watched titles to prepare on Home"
 msgstr "Watched titles to prepare on Home"
+
+#: src/app/settings/performance.tsx
+msgid "Browsing capture"
+msgstr "Browsing capture"
+
+#: src/app/settings/performance.tsx
+msgid "Catalog request p95 (ms)"
+msgstr "Catalog request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Episode request p95 (ms)"
+msgstr "Episode request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Finished"
+msgstr "Finished"
+
+#: src/app/settings/performance.tsx
+msgid "Frame interval p95 (ms)"
+msgstr "Frame interval p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Not started"
+msgstr "Not started"
+
+#: src/app/settings/performance.tsx
+msgid "Peak rendered catalog rows"
+msgstr "Peak rendered catalog rows"
+
+#: src/app/settings/performance.tsx
+msgid "Recording"
+msgstr "Recording"
+
+#: src/app/settings/performance.tsx
+msgid "Season request p95 (ms)"
+msgstr "Season request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Start 60-second browsing capture"
+msgstr "Start 60-second browsing capture"
+
+#: src/app/settings/performance.tsx
+msgid "Title request p95 (ms)"
+msgstr "Title request p95 (ms)"

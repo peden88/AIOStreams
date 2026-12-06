@@ -19,6 +19,7 @@ import { adjacentIds } from '@/lib/performance/policy';
 import { getLimits, useLimits } from '@/lib/performance/resources';
 import { backdropUrl, logoUrl, landscapeUrl } from '@/lib/artwork/urls';
 import { preloadImage } from '@/lib/cache/images';
+import { measureRequest } from '@/lib/performance/capture';
 import { usePageShown } from '@/lib/page-shown';
 import { episodeMarks, lacksDetails, pickable } from '@/lib/format';
 import type {
@@ -203,7 +204,7 @@ export function useItemPagesOptions(
     meta: { cache: 'home' },
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      client.get<BaseItemDtoQueryResult>(
+      measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
         '/Items',
         {
           userId: user.Id,
@@ -224,7 +225,7 @@ export function useItemPagesOptions(
           EnableTotalRecordCount: true,
         },
         signal
-      ),
+      )),
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + (p.Items?.length ?? 0), 0);
       return last.Items?.length && loaded < (last.TotalRecordCount ?? 0)
@@ -500,7 +501,7 @@ function useItemOptions() {
           keep: (item) => !lacksDetails(item as BaseItemDto),
         },
         // Dropped once nothing shows it, as the hero asks for each card it passes.
-        queryFn: ({ signal }) => requestItem(client, user.Id!, itemId, signal),
+        queryFn: ({ signal }) => measureRequest('title', () => requestItem(client, user.Id!, itemId, signal)),
       }),
     [client, user.Id, key]
   );
@@ -538,27 +539,27 @@ function useShowOptions() {
           queryKey: [...key, 'seasons', seriesId],
           meta: { cache: 'titles' },
           queryFn: ({ signal }) =>
-            client.get<BaseItemDtoQueryResult>(
+            measureRequest('seasons', () => client.get<BaseItemDtoQueryResult>(
               `/Shows/${seriesId}/Seasons`,
               {
                 userId: user.Id,
               },
               signal
-            ),
+            )),
         }),
       episodes: (seriesId: string, seasonId: string | undefined) =>
         queryOptions({
           queryKey: [...key, 'episodes', seriesId, seasonId],
           meta: { cache: 'titles' },
           queryFn: ({ signal }) =>
-            client.get<BaseItemDtoQueryResult>(
+            measureRequest('episodes', () => client.get<BaseItemDtoQueryResult>(
               `/Shows/${seriesId}/Episodes`,
               {
                 userId: user.Id,
                 SeasonId: seasonId,
               },
               signal
-            ),
+            )),
         }),
       nextUp: (seriesId: string) =>
         queryOptions({
