@@ -1,5 +1,6 @@
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
+import { onSettingsChange, settings } from '@/lib/settings';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 /** `maxWidth` is the widest the image is drawn at, in CSS pixels. */
@@ -14,7 +15,8 @@ const STEPS = [
  * wider than the screen.
  */
 function deviceWidth(css: number): number {
-  const { ratio, screenPx } = drawn();
+  const { screenPx } = drawn();
+  const ratio = drawnRatio();
   const px = Math.min(css * ratio, screenPx);
   const step = STEPS.find((s) => s >= px) ?? Math.ceil(px);
   // A step can round past the screen, as 1366 does to 1600.
@@ -59,7 +61,21 @@ function drawn() {
 }
 
 /** Device pixels per CSS pixel, as the page is drawn. */
-export const drawnRatio = () => drawn().ratio;
+let preferredRatio: number | undefined;
+let watchingRatio = false;
+export function drawnRatio() {
+  if (!currentHost().tv) return drawn().ratio;
+  if (!watchingRatio) {
+    watchingRatio = true;
+    onSettingsChange(() => {
+      preferredRatio = undefined;
+    });
+  }
+  return Math.min(
+    drawn().ratio,
+    (preferredRatio ??= settings.performance.ratio.read())
+  );
+}
 
 function image(
   client: JellyfinClient,

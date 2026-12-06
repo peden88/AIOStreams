@@ -59,7 +59,12 @@ const reducedMotion =
 const CARD_IN = Array.from(
   { length: 20 },
   (_, i) => (el: HTMLElement | null) => {
-    if (!el || !onScreen(el)) return;
+    if (
+      !el ||
+      !onScreen(el) ||
+      (currentHost().tv && settings.performance.effects.read() !== 'full')
+    )
+      return;
     el.animate(
       reducedMotion?.matches
         ? { opacity: [0, 1] }

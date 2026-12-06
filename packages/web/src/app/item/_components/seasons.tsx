@@ -8,7 +8,12 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { currentHost } from '@/lib/hosts';
 import { useSession } from '@/lib/jellyfin/session';
-import { useEpisodes, useSeasons, openingSeason } from '@/lib/jellyfin/queries';
+import {
+  useEpisodes,
+  useSeasons,
+  openingSeason,
+  useAdjacentSeasons,
+} from '@/lib/jellyfin/queries';
 import { posterUrl } from '@/lib/artwork/urls';
 import { isUnaired } from '@/lib/format';
 import { navigate, to } from '@/lib/paths';
@@ -70,6 +75,7 @@ export function Seasons({
     !currentHost().tv &&
     list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
+  useAdjacentSeasons(series.Id!, list, seasonId);
   const items = episodes.data?.Items ?? [];
   const loading = seasons.isLoading || episodes.isLoading;
   const summary = seasonSummary(season, items);

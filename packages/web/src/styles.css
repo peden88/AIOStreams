@@ -650,3 +650,13 @@ html[data-blur-spoilers]:not([data-tv])
     opacity: 0;
   }
 }
+
+/* Device-only browsing effects. Do not change video player, focus glides or menus. */
+html[data-browse-effects="reduced"] :is([data-ui="poster-card-image"], [data-ui="wide-card-image"]) [data-ui="artwork"],
+html[data-browse-effects="minimal"] :is([data-ui="poster-card-image"], [data-ui="wide-card-image"]) [data-ui="artwork"] {
+  transition-property: transform !important;
+}
+html[data-browse-effects="minimal"] :is([data-ui="poster-card-image"], [data-ui="wide-card-image"]) [data-ui="artwork"],
+html[data-browse-effects="minimal"] :is([data-ui="poster-card-shade"], [data-ui="wide-card-play"]) {
+  transition-duration: 0ms !important;
+}

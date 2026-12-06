@@ -46,7 +46,8 @@ class Updater(
     private val main = Handler(Looper.getMainLooper())
     private val client = OkHttpClient()
     private val folder = File(activity.cacheDir, "updates")
-    private val installed = if (BuildConfig.COMBINED_NIGHTLY || "-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
+    private val isolated = BuildConfig.COMBINED_NIGHTLY || BuildConfig.PERFORMANCE_NIGHTLY
+    private val installed = if (isolated || "-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
     private var channel = installed
     private var ready: Ready? = null
     private var applying = false
@@ -99,7 +100,7 @@ class Updater(
                 if (automatic) {
                     // Automatic installs are exclusive to this opt-in distribution.
                     // Never open permission settings or interrupt native playback.
-                    if (BuildConfig.COMBINED_NIGHTLY && canInstall() && idleForUpdate()) {
+                    if (isolated && canInstall() && idleForUpdate()) {
                         worker.execute { apply(automatic = true) }
                     } else {
                         worker.execute { ready?.let { report("ready", it.version, automaticBlocked = true) } }
@@ -128,15 +129,19 @@ class Updater(
     private fun check(requested: String?) = worker.execute {
         // A build the release workflow didn't sign can't take its updates.
         if (BuildConfig.DEBUG) return@execute report("off")
-        if (!BuildConfig.COMBINED_NIGHTLY && requested != null && requested in listOf("stable", "nightly") && requested != channel) {
+        if (!isolated && requested != null && requested in listOf("stable", "nightly") && requested != channel) {
             channel = requested
             ready = null
         }
         ready?.let { return@execute report("ready", it.version) }
         report("checking")
         try {
-            val feedTag = if (BuildConfig.COMBINED_NIGHTLY) "android-combined-nightly"
-                else if (channel == "nightly") "android-nightly" else "android"
+            val feedTag = when {
+                BuildConfig.PERFORMANCE_NIGHTLY -> "android-performance"
+                BuildConfig.COMBINED_NIGHTLY -> "android-combined-nightly"
+                channel == "nightly" -> "android-nightly"
+                else -> "android"
+            }
             val feed = "${BuildConfig.UPDATE_FEED}/$feedTag"
             val update = Json.parseToJsonElement(fetch("$feed/update.json").use { it.body.string() }).jsonObject
             val version = update["version"]!!.jsonPrimitive.content
@@ -147,10 +152,14 @@ class Updater(
                 ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
             val apk = apks[abi]!!.jsonObject
             val name = apk["name"]!!.jsonPrimitive.content
-            val apkFeed = if (BuildConfig.COMBINED_NIGHTLY) {
+            val apkFeed = if (isolated) {
                 val tag = update["releaseTag"]!!.jsonPrimitive.content
-                require(Regex("combined-nightly-[0-9]+").matches(tag)) { "Invalid combined release tag" }
-                require(name == "aiostreams-combined-nightly-$abi.apk") { "Invalid combined APK name" }
+                val prefix = if (BuildConfig.PERFORMANCE_NIGHTLY) "performance" else "combined-nightly"
+                require(Regex("$prefix-[0-9]+").matches(tag)) { "Invalid isolated release tag" }
+                require(name == "aiostreams-$prefix-$abi.apk") { "Invalid isolated APK name" }
+                if (BuildConfig.PERFORMANCE_NIGHTLY) {
+                    require(update["package"]?.jsonPrimitive?.contentOrNull == activity.packageName) { "Wrong update package" }
+                }
                 "${BuildConfig.UPDATE_FEED}/$tag"
             } else feed
             report("downloading", version)
@@ -232,8 +241,9 @@ class Updater(
             put("channel", channel)
             put("version", version)
             put("error", error)
-            if (BuildConfig.COMBINED_NIGHTLY) {
-                put("combinedNightly", true)
+            if (isolated) {
+                put("combinedNightly", BuildConfig.COMBINED_NIGHTLY)
+                put("performanceNightly", BuildConfig.PERFORMANCE_NIGHTLY)
                 put("automaticAllowed", !automaticBlocked && canInstall())
             }
         }

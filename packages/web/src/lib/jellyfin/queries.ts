@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import React from 'react';
 import {
   keepPreviousData,
+  infiniteQueryOptions,
   type QueryCache,
   queryOptions,
   useInfiniteQuery,
@@ -13,6 +14,9 @@ import type { JellyfinClient } from './client';
 import { useSession } from './session';
 import { useFeature, useServerInfo } from './server-info';
 import { settings, useSetting } from '@/lib/settings';
+import { background, tvPerformance } from '@/lib/performance';
+import { adjacentIds } from '@/lib/performance/policy';
+import { usePageShown } from '@/lib/page-shown';
 import { episodeMarks, lacksDetails, pickable } from '@/lib/format';
 import type {
   BaseItemDto,
@@ -173,10 +177,13 @@ export interface ItemPagesOptions {
  * The items of a library or collection, in the catalog's order. A library is
  * asked for recursively by its types, as a server may keep its movies in folders.
  */
-export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
+export function useItemPagesOptions(
+  parentId: string,
+  opts: ItemPagesOptions = {}
+) {
   const { client, user } = useSession();
   const pageSize = opts.pageSize ?? PAGE;
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey: [
       ...useKey(),
       'items',
@@ -192,25 +199,29 @@ export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
     ],
     meta: { cache: 'home' },
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      client.get<BaseItemDtoQueryResult>('/Items', {
-        userId: user.Id,
-        ParentId: parentId,
-        StartIndex: pageParam,
-        Limit: pageParam ? pageSize : Math.min(pageSize, FIRST_PAGE),
-        IncludeItemTypes: opts.types,
-        GenreIds: opts.genreId,
-        Genres: opts.genre,
-        Recursive: opts.recursive,
-        Filters: opts.filter ? FILTERS[opts.filter] : undefined,
-        SortBy: opts.sortBy,
-        SortOrder: opts.sortBy
-          ? opts.descending
-            ? 'Descending'
-            : 'Ascending'
-          : undefined,
-        EnableTotalRecordCount: true,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      client.get<BaseItemDtoQueryResult>(
+        '/Items',
+        {
+          userId: user.Id,
+          ParentId: parentId,
+          StartIndex: pageParam,
+          Limit: pageParam ? pageSize : Math.min(pageSize, FIRST_PAGE),
+          IncludeItemTypes: opts.types,
+          GenreIds: opts.genreId,
+          Genres: opts.genre,
+          Recursive: opts.recursive,
+          Filters: opts.filter ? FILTERS[opts.filter] : undefined,
+          SortBy: opts.sortBy,
+          SortOrder: opts.sortBy
+            ? opts.descending
+              ? 'Descending'
+              : 'Ascending'
+            : undefined,
+          EnableTotalRecordCount: true,
+        },
+        signal
+      ),
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + (p.Items?.length ?? 0), 0);
       return last.Items?.length && loaded < (last.TotalRecordCount ?? 0)
@@ -220,6 +231,10 @@ export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
     enabled: opts.enabled ?? true,
     staleTime: 5 * 60_000,
   });
+}
+
+export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
+  return useInfiniteQuery(useItemPagesOptions(parentId, opts));
 }
 
 export function useLibraryHeads(views: BaseItemDto[], limit: number) {
@@ -473,16 +488,19 @@ function listedItem(
 function useItemOptions() {
   const { client, user } = useSession();
   const key = useKey();
-  return (itemId: string) =>
-    queryOptions({
-      queryKey: [...key, 'item', itemId],
-      meta: {
-        cache: 'titles',
-        keep: (item) => !lacksDetails(item as BaseItemDto),
-      },
-      // Dropped once nothing shows it, as the hero asks for each card it passes.
-      queryFn: ({ signal }) => requestItem(client, user.Id!, itemId, signal),
-    });
+  return React.useCallback(
+    (itemId: string) =>
+      queryOptions({
+        queryKey: [...key, 'item', itemId],
+        meta: {
+          cache: 'titles',
+          keep: (item) => !lacksDetails(item as BaseItemDto),
+        },
+        // Dropped once nothing shows it, as the hero asks for each card it passes.
+        queryFn: ({ signal }) => requestItem(client, user.Id!, itemId, signal),
+      }),
+    [client, user.Id, key]
+  );
 }
 
 export function useFetchItem() {
@@ -510,38 +528,53 @@ export function useItem(itemId: string, opts: { page?: boolean } = {}) {
 function useShowOptions() {
   const { client, user } = useSession();
   const key = useKey();
-  return {
-    seasons: (seriesId: string) =>
-      queryOptions({
-        queryKey: [...key, 'seasons', seriesId],
-        meta: { cache: 'titles' },
-        queryFn: () =>
-          client.get<BaseItemDtoQueryResult>(`/Shows/${seriesId}/Seasons`, {
-            userId: user.Id,
-          }),
-      }),
-    episodes: (seriesId: string, seasonId: string | undefined) =>
-      queryOptions({
-        queryKey: [...key, 'episodes', seriesId, seasonId],
-        meta: { cache: 'titles' },
-        queryFn: () =>
-          client.get<BaseItemDtoQueryResult>(`/Shows/${seriesId}/Episodes`, {
-            userId: user.Id,
-            SeasonId: seasonId,
-          }),
-      }),
-    nextUp: (seriesId: string) =>
-      queryOptions({
-        queryKey: [...key, 'next-up', seriesId],
-        meta: { cache: 'titles' },
-        queryFn: () =>
-          client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
-            userId: user.Id,
-            SeriesId: seriesId,
-            Limit: 1,
-          }),
-      }),
-  };
+  return React.useMemo(
+    () => ({
+      seasons: (seriesId: string) =>
+        queryOptions({
+          queryKey: [...key, 'seasons', seriesId],
+          meta: { cache: 'titles' },
+          queryFn: ({ signal }) =>
+            client.get<BaseItemDtoQueryResult>(
+              `/Shows/${seriesId}/Seasons`,
+              {
+                userId: user.Id,
+              },
+              signal
+            ),
+        }),
+      episodes: (seriesId: string, seasonId: string | undefined) =>
+        queryOptions({
+          queryKey: [...key, 'episodes', seriesId, seasonId],
+          meta: { cache: 'titles' },
+          queryFn: ({ signal }) =>
+            client.get<BaseItemDtoQueryResult>(
+              `/Shows/${seriesId}/Episodes`,
+              {
+                userId: user.Id,
+                SeasonId: seasonId,
+              },
+              signal
+            ),
+        }),
+      nextUp: (seriesId: string) =>
+        queryOptions({
+          queryKey: [...key, 'next-up', seriesId],
+          meta: { cache: 'titles' },
+          queryFn: ({ signal }) =>
+            client.get<BaseItemDtoQueryResult>(
+              '/Shows/NextUp',
+              {
+                userId: user.Id,
+                SeriesId: seriesId,
+                Limit: 1,
+              },
+              signal
+            ),
+        }),
+    }),
+    [client, user.Id, key]
+  );
 }
 
 export function useSeasons(seriesId: string, enabled: boolean) {
@@ -585,19 +618,138 @@ export function useShowAhead(
 ) {
   const queryClient = useQueryClient();
   const show = useShowOptions();
-  if (!isShow) return;
-  const nextUp = show.nextUp(seriesId);
-  if (!queryClient.getQueryState(nextUp.queryKey))
+  const shown = usePageShown();
+  React.useEffect(() => {
+    if (!isShow || !shown) return;
+    let active = true;
+    const nextUp = show.nextUp(seriesId);
     void queryClient.prefetchQuery(nextUp);
-  const seasons = show.seasons(seriesId);
-  if (queryClient.getQueryState(seasons.queryKey)) return;
-  queryClient
-    .fetchQuery(seasons)
-    .then((result) => {
-      const id = seasonId ?? openingSeason(result.Items ?? [])?.Id;
-      if (id) void queryClient.prefetchQuery(show.episodes(seriesId, id));
-    })
-    .catch(() => {});
+    void queryClient
+      .fetchQuery(show.seasons(seriesId))
+      .then((result) => {
+        if (!active) return;
+        const id = seasonId ?? openingSeason(result.Items ?? [])?.Id;
+        if (id) void queryClient.prefetchQuery(show.episodes(seriesId, id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [queryClient, show, seriesId, isShow, seasonId, shown]);
+}
+
+/** Focus speculation shares the exact foreground query keys. Each network request
+ * takes one queue slot, not a nested chain holding one while waiting for another. */
+export function useFocusedTitlePrefetch() {
+  const client = useQueryClient();
+  const item = useItemOptions();
+  const show = useShowOptions();
+  const [enabled] = useSetting(settings.performance.focus);
+  const [delay] = useSetting(settings.performance.delay);
+  const pending = React.useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    controller: AbortController;
+    owner: HTMLElement;
+  } | null>(null);
+  const cancel = React.useCallback((owner?: HTMLElement) => {
+    const work = pending.current;
+    if (!work || (owner && work.owner !== owner)) return;
+    clearTimeout(work.timer);
+    work.controller.abort();
+    pending.current = null;
+  }, []);
+  React.useEffect(() => () => cancel(), [cancel, item, show, enabled, delay]);
+  const focus = React.useCallback(
+    (target: BaseItemDto, owner: HTMLElement) => {
+      cancel();
+      if (!tvPerformance() || !enabled || !target.Id) return;
+      const isShow =
+        target.Type === 'Series' ||
+        (target.Type === 'Episode' && !!target.SeriesId);
+      if (!isShow && target.Type !== 'Movie') return;
+      const id = target.Type === 'Episode' ? target.SeriesId! : target.Id;
+      const controller = new AbortController();
+      const { signal } = controller;
+      const timer = setTimeout(() => {
+        if (
+          signal.aborted ||
+          !owner.isConnected ||
+          owner.closest('[inert]') ||
+          !owner.contains(document.activeElement)
+        )
+          return;
+        const details = item(id);
+        void background.enqueue(
+          JSON.stringify(details.queryKey),
+          0,
+          signal,
+          () => client.prefetchQuery(details)
+        );
+        if (!isShow) return;
+        const seasons = show.seasons(id);
+        const next = show.nextUp(id);
+        void background.enqueue(JSON.stringify(next.queryKey), 1, signal, () =>
+          client.prefetchQuery(next)
+        );
+        void background
+          .enqueue(JSON.stringify(seasons.queryKey), 0, signal, () =>
+            client.fetchQuery(seasons)
+          )
+          .then(() => {
+            if (signal.aborted) return;
+            const season =
+              target.Type === 'Episode' && target.SeasonId
+                ? target.SeasonId
+                : openingSeason(
+                    client.getQueryData(seasons.queryKey)?.Items ?? []
+                  )?.Id;
+            if (!season) return;
+            const episodes = show.episodes(id, season);
+            void background.enqueue(
+              JSON.stringify(episodes.queryKey),
+              0,
+              signal,
+              () => client.prefetchQuery(episodes)
+            );
+          });
+      }, delay);
+      pending.current = { timer, controller, owner };
+    },
+    [cancel, client, delay, enabled, item, show]
+  );
+  return React.useMemo(() => ({ focus, cancel }), [focus, cancel]);
+}
+
+/** The active season remains foreground; the nearest siblings are speculative. */
+export function useAdjacentSeasons(
+  seriesId: string,
+  seasons: BaseItemDto[],
+  selected: string | undefined
+) {
+  const client = useQueryClient();
+  const show = useShowOptions();
+  const shown = usePageShown();
+  const [count] = useSetting(settings.performance.adjacent);
+  const ids = adjacentIds(seasons, selected ?? '', count).join(',');
+  React.useEffect(() => {
+    if (!tvPerformance() || !shown || !ids) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      for (const id of ids.split(',')) {
+        const options = show.episodes(seriesId, id);
+        void background.enqueue(
+          JSON.stringify(options.queryKey),
+          3,
+          controller.signal,
+          () => client.prefetchQuery(options)
+        );
+      }
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [client, show, seriesId, ids, shown]);
 }
 
 export function useSimilar(itemId: string, enabled: boolean) {

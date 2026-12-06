@@ -9,6 +9,7 @@ import {
   LuChevronRight,
   LuCirclePlay,
   LuDatabase,
+  LuGauge,
   LuDownload,
   LuHeart,
   LuInfo,
@@ -63,6 +64,7 @@ import { InterfaceSection } from './interface';
 import { BrowsingSection } from './browsing';
 import { ThemeSection } from './theme';
 import { CacheSection } from './cache';
+import { PerformanceSection } from './performance';
 import { DownloadsSection } from './downloads';
 import { AccountSection } from './account';
 import { AppSection, DesktopSection, AndroidSection } from './apps';
@@ -183,6 +185,18 @@ function sections(): Section[] {
             icon: LuDownload,
             group: 'app' as const,
             Content: DownloadsSection,
+          },
+        ]
+      : []),
+    ...(host.tv
+      ? [
+          {
+            id: 'performance',
+            label: t`Performance`,
+            description: t`Catalog lookahead, artwork, rendering and prefetching`,
+            icon: LuGauge,
+            group: 'app' as const,
+            Content: PerformanceSection,
           },
         ]
       : []),

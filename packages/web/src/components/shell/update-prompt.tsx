@@ -24,10 +24,16 @@ export function UpdatePrompt() {
   const update = useUpdateState();
   const ready = update?.state === 'ready' ? update : null;
   const [autoInstall] = useSetting(settings.app.combinedAutoInstall);
+  const [performanceAutoInstall] = useSetting(
+    settings.app.performanceAutoInstall
+  );
   const playing = !!usePlayback();
   const version = ready?.version;
   const automatic =
-    !!ready?.combinedNightly && !!ready.automaticAllowed && autoInstall;
+    !!ready?.automaticAllowed &&
+    (ready.performanceNightly
+      ? performanceAutoInstall
+      : !!ready.combinedNightly && autoInstall);
   const [asking, setAsking] = React.useState<string | null>(null);
   const restoreFocus = useRestoreFocus(!!asking);
   React.useEffect(() => {

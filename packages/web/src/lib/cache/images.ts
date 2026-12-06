@@ -80,6 +80,23 @@ function lookUp(src: string): Lookup {
   return lookup;
 }
 
+/** Best-effort background artwork warming; no extra fetch when already cached. */
+export async function preloadImage(src: string): Promise<void> {
+  if (
+    !settings.cache.enabled.read() ||
+    !settings.cache.categories.artwork.read() ||
+    urls.has(src)
+  )
+    return;
+  const lookup = lookUp(src);
+  lookup.users++;
+  try {
+    await lookup.url;
+  } finally {
+    lookup.users--;
+  }
+}
+
 function useArtworkSaved(): boolean {
   const [enabled] = useSetting(settings.cache.enabled);
   const [artwork] = useSetting(settings.cache.categories.artwork);

@@ -3,10 +3,19 @@ import { createPortal } from 'react-dom';
 import { themeVariables } from '@aiostreams/ui/utils/palette';
 import { settings, useSetting, CUSTOM_CSS_OFF } from '@/lib/settings';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
+import { currentHost } from '@/lib/hosts';
 import { clearArtBackground } from '@/lib/artwork/background';
 
 /** Last on the page, so the user's colours and CSS win ties. */
 export function ThemeStyles() {
+  const [effects] = useSetting(settings.performance.effects);
+  React.useEffect(() => {
+    if (!currentHost().tv) return;
+    document.documentElement.dataset.browseEffects = effects;
+    return () => {
+      delete document.documentElement.dataset.browseEffects;
+    };
+  }, [effects]);
   const [colors] = useSetting(settings.theme.colors);
   const [css] = useSetting(settings.theme.customCss);
   const [blurSpoilers] = useSetting(settings.interface.blurSpoilers);

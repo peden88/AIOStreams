@@ -49,6 +49,7 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { useFocusedTitlePrefetch } from '@/lib/jellyfin/queries';
 import { useHeroTarget } from './hero';
 import { useCardPreview } from './card-preview';
 import { useArtTarget } from '@/lib/artwork/background';
@@ -153,7 +154,12 @@ export const useOpenItemMenu = () => React.useContext(OpenMenu);
 const PHONE_MENU = 240 + 8;
 
 /** The one menu all cards open, so a page of cards doesn't mount one each. */
+const FocusPrefetch = React.createContext<ReturnType<
+  typeof useFocusedTitlePrefetch
+> | null>(null);
+
 export function ItemMenuHost({ children }: { children: React.ReactNode }) {
+  const prefetch = useFocusedTitlePrefetch();
   const [target, setTarget] = React.useState<MenuTarget | null>(null);
   const trigger = React.useRef<HTMLSpanElement>(null);
   const owner = React.useRef<Element>(undefined);
@@ -186,7 +192,9 @@ export function ItemMenuHost({ children }: { children: React.ReactNode }) {
   );
   return (
     <OpenMenu.Provider value={open}>
-      {children}
+      <FocusPrefetch.Provider value={prefetch}>
+        {children}
+      </FocusPrefetch.Provider>
       {/* Not modal: a modal menu turns the whole page's pointer events off and
           on, restyling every element as it opens and closes. */}
       <ContextMenu modal={false} onOpenChange={(on) => on || own()}>
@@ -208,6 +216,7 @@ export function ItemMenu({
   const preview = useCardPreview(target.item);
   const art = useArtTarget(target.item);
   const open = React.useContext(OpenMenu);
+  const prefetch = React.useContext(FocusPrefetch);
   const watched = {
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       heroTarget?.onPointerMove(e);
@@ -223,8 +232,11 @@ export function ItemMenu({
       heroTarget?.onFocus();
       preview?.onFocus(e);
       art?.onFocus(e);
+      if (!target.onPage) prefetch?.focus(target.item, e.currentTarget);
     },
-    onBlur: () => {
+    onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget))
+        prefetch?.cancel(e.currentTarget);
       preview?.onBlur();
       art?.onBlur();
     },

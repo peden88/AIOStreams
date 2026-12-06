@@ -38,7 +38,12 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
 
 function UpdatesCard() {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
-  const [autoInstall, setAutoInstall] = useSetting(settings.app.combinedAutoInstall);
+  const [autoInstall, setAutoInstall] = useSetting(
+    settings.app.combinedAutoInstall
+  );
+  const [performanceAutoInstall, setPerformanceAutoInstall] = useSetting(
+    settings.app.performanceAutoInstall
+  );
   const update = useUpdateState();
   const channel =
     setting === 'installed' ? (update?.channel ?? 'stable') : setting;
@@ -46,22 +51,36 @@ function UpdatesCard() {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      {update?.combinedNightly ? (
+      {update?.combinedNightly || update?.performanceNightly ? (
         <>
           <SettingsRow
             label={t`Channel`}
-            help={t`This installation only receives updates from the combined nightly feed.`}
+            help={
+              update.performanceNightly
+                ? t`This installation only receives Performance updates.`
+                : t`This installation only receives updates from the combined nightly feed.`
+            }
           >
             <span>
-              <Trans>Combined Nightly</Trans>
+              {update.performanceNightly ? (
+                <Trans>Performance</Trans>
+              ) : (
+                <Trans>Combined Nightly</Trans>
+              )}
             </span>
           </SettingsRow>
           <Switch
             side="right"
             label={t`Automatically install updates`}
             help={t`Install when the app is idle and not playing. Android may still ask for approval.`}
-            value={autoInstall}
-            onValueChange={setAutoInstall}
+            value={
+              update.performanceNightly ? performanceAutoInstall : autoInstall
+            }
+            onValueChange={
+              update.performanceNightly
+                ? setPerformanceAutoInstall
+                : setAutoInstall
+            }
           />
         </>
       ) : (

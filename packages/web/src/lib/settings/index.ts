@@ -1,3 +1,4 @@
+import { PRESETS, type Effects } from '@/lib/performance/policy';
 import { HEADER_PRESETS } from '@aiostreams/core/src/utils/http/header-presets';
 import { storage } from '@/lib/storage';
 import { CACHE_CATEGORIES } from '@/lib/cache/store';
@@ -848,6 +849,9 @@ export const settings = {
         ['aiostreams-desktop-update-channel']
       )
     ),
+    performanceAutoInstall: local(
+      device<boolean>('aiostreams-web-performance-auto-install', true)
+    ),
     combinedAutoInstall: local(
       device<boolean>('aiostreams-web-combined-auto-install', false)
     ),
@@ -865,6 +869,61 @@ export const settings = {
     usageStats: local(device<boolean>('aiostreams-web-app-usage-stats', true)),
     usageStatsNoticed: local(
       device<boolean>('aiostreams-web-app-usage-stats-noticed', false)
+    ),
+  },
+  performance: {
+    rows: local(
+      device<number>(
+        'aiostreams-performance-rows',
+        PRESETS.balanced.rows,
+        [0, 1, 2, 3, 4, 5, 6]
+      )
+    ),
+    artwork: local(
+      device<number>(
+        'aiostreams-performance-artwork',
+        PRESETS.balanced.artwork,
+        [0, 2, 4, 6, 8, 10]
+      )
+    ),
+    concurrency: local(
+      device<number>(
+        'aiostreams-performance-concurrency',
+        PRESETS.balanced.concurrency,
+        [1, 2, 3, 4, 5, 6]
+      )
+    ),
+    ratio: local(
+      device<number>(
+        'aiostreams-performance-ratio',
+        PRESETS.balanced.ratio,
+        [1, 1.5, 2]
+      )
+    ),
+    effects: local(
+      device<Effects>(
+        'aiostreams-performance-effects',
+        PRESETS.balanced.effects,
+        ['full', 'reduced', 'minimal']
+      )
+    ),
+    virtualize: local(
+      device<boolean>('aiostreams-performance-virtualize', true)
+    ),
+    focus: local(device<boolean>('aiostreams-performance-focus', true)),
+    delay: local(
+      device<number>(
+        'aiostreams-performance-delay',
+        PRESETS.balanced.delay,
+        [250, 300, 400, 500, 750, 1000]
+      )
+    ),
+    adjacent: local(
+      device<number>(
+        'aiostreams-performance-adjacent',
+        PRESETS.balanced.adjacent,
+        [0, 1, 2]
+      )
     ),
   },
   cache: {
