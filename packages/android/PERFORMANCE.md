@@ -41,7 +41,7 @@ if [ -e "$dir/performance.p12" ] || [ -e "$dir/password" ]; then
   echo "Signing files already exist. Do not regenerate the signing key." >&2
   exit 1
 fi
-openssl rand -hex 32 > "$dir/password"
+openssl rand -hex 32 | tr -d '\n' > "$dir/password"
 keytool -genkeypair -keystore "$dir/performance.p12" -storetype PKCS12 \
   -alias performance -keyalg RSA -keysize 3072 -validity 10000 \
   -dname "CN=AIOStreams Performance" -storepass:file "$dir/password" \
