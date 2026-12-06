@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { framePressure } from './v3';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { PRESETS, memoryLevel, resourceLimits, type MemoryLevel, type MemorySample, type PerformancePolicy } from './policy';
 
@@ -6,12 +7,13 @@ let policy = PRESETS.balanced;
 let level: MemoryLevel = 'unknown';
 let sample: MemorySample | null = null;
 let paused = false;
+let busy = false;
 let active = false;
-let limits = resourceLimits(policy, level, paused);
+let limits = resourceLimits(policy, level, paused, busy);
 const listeners = new Set<() => void>();
 export const getLimits = () => limits;
 export const tvResourcesActive = () => active;
-export const getMemory = () => ({ level, sample, paused });
+export const getMemory = () => ({ level, sample, paused, busy });
 export function subscribeResources(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -20,7 +22,7 @@ export function useLimits() {
   return useSyncExternalStore(subscribeResources, getLimits);
 }
 function update() {
-  const next = resourceLimits(policy, level, paused);
+  const next = resourceLimits(policy, level, paused, busy);
   if (Object.keys(next).every((key) => next[key as keyof typeof next] === limits[key as keyof typeof limits])) return;
   limits = next;
   listeners.forEach((listener) => listener());
@@ -29,6 +31,7 @@ export function configureResources(next: PerformancePolicy) {
   const wasActive = active;
   active = true;
   policy = next;
+  if (!policy.adaptive) busy = false;
   if (!wasActive) listeners.forEach((listener) => listener());
   update();
 }
@@ -67,10 +70,33 @@ export function monitorResources() {
   const observer = new MutationObserver(state);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', request);
+  // Measure only short bursts following real TV input; idle refresh rates aren't jank.
+  let frame = 0, previous = 0, until = 0, frames = 0, slow = 0, good = 0;
+  const tick = (now: number) => {
+    if (!policy.adaptive || paused || now > until) { frame = 0; previous = 0; return; }
+    if (previous) { frames++; if (now - previous > 34) slow++; }
+    previous = now;
+    if (frames >= 30) {
+      const result = framePressure(busy, good, slow / frames);
+      busy = result.busy; good = result.good;
+      frames = slow = 0;
+      update();
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const input = (event: KeyboardEvent) => {
+    if (!policy.adaptive || paused || !event.key.startsWith('Arrow')) return;
+    until = performance.now() + 1500;
+    if (!frame) { frames = slow = previous = 0; frame = requestAnimationFrame(tick); }
+  };
+  document.addEventListener('keydown', input, true);
   const timer = setInterval(request, 10_000);
   request();
   return () => {
     clearInterval(timer);
+    cancelAnimationFrame(frame);
+    document.removeEventListener('keydown', input, true);
+    busy = false;
     observer.disconnect();
     document.removeEventListener('visibilitychange', request);
     unsubscribe?.();

@@ -1,6 +1,7 @@
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { onSettingsChange, settings } from '@/lib/settings';
+import { getLimits, tvResourcesActive } from '@/lib/performance/resources';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 /** `maxWidth` is the widest the image is drawn at, in CSS pixels. */
@@ -73,7 +74,8 @@ export function drawnRatio() {
   }
   return Math.min(
     drawn().ratio,
-    (preferredRatio ??= settings.performance.ratio.read())
+    (preferredRatio ??= settings.performance.ratio.read()),
+    tvResourcesActive() ? getLimits().ratio : Infinity
   );
 }
 

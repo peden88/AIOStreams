@@ -6831,3 +6831,71 @@ msgstr "Start 60-second browsing capture"
 #: src/app/settings/performance.tsx
 msgid "Title request p95 (ms)"
 msgstr "Title request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Adapt to frame pressure"
+msgstr "Adapt to frame pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive performance"
+msgstr "Adaptive performance"
+
+#: src/app/settings/performance.tsx
+msgid "Compact long rows"
+msgstr "Compact long rows"
+
+#: src/app/settings/performance.tsx
+msgid "Episodes to frame p95 (ms)"
+msgstr "Episodes to frame p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Fast directional navigation"
+msgstr "Fast directional navigation"
+
+#: src/app/settings/performance.tsx
+msgid "Focus to frame p95 (ms)"
+msgstr "Focus to frame p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Frame pressure"
+msgstr "Frame pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Keep fewer offscreen elements while preserving scroll position."
+msgstr "Keep fewer offscreen elements while preserving scroll position."
+
+#: src/app/settings/performance.tsx
+msgid "Long tasks"
+msgstr "Long tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Low-latency browsing"
+msgstr "Low-latency browsing"
+
+#: src/app/settings/performance.tsx
+msgid "Metadata freshness (minutes)"
+msgstr "Metadata freshness (minutes)"
+
+#: src/app/settings/performance.tsx
+msgid "Peak rendered elements"
+msgstr "Peak rendered elements"
+
+#: src/app/settings/performance.tsx
+msgid "Predictive titles ahead"
+msgstr "Predictive titles ahead"
+
+#: src/app/settings/performance.tsx
+msgid "Progressive title rendering"
+msgstr "Progressive title rendering"
+
+#: src/app/settings/performance.tsx
+msgid "Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy."
+msgstr "Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy."
+
+#: src/app/settings/performance.tsx
+msgid "Temporarily reduce speculative work and artwork processing when browsing is under load."
+msgstr "Temporarily reduce speculative work and artwork processing when browsing is under load."
+
+#: src/app/settings/performance.tsx
+msgid "Title to frame p95 (ms)"
+msgstr "Title to frame p95 (ms)"

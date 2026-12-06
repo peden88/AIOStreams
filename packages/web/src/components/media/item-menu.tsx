@@ -49,6 +49,7 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { beginRender } from '@/lib/performance/capture';
 import { useFocusedTitlePrefetch } from '@/lib/jellyfin/queries';
 import { useHeroTarget } from './hero';
 import { useCardPreview } from './card-preview';
@@ -218,6 +219,11 @@ export function ItemMenu({
   const open = React.useContext(OpenMenu);
   const prefetch = React.useContext(FocusPrefetch);
   const watched = {
+    onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
+      if (target.onPage || !(e.target instanceof Element) || !e.target.closest('a[href]')) return;
+      beginRender('title');
+      if (target.item.Type === 'Series' || target.item.Type === 'Episode') beginRender('episodes');
+    },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       heroTarget?.onPointerMove(e);
       preview?.onPointerMove(e);

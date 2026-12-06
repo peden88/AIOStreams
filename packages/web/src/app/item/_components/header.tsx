@@ -135,7 +135,9 @@ export function Header({
   item,
   season,
   hero,
+  preloadReady = true,
 }: {
+  preloadReady?: boolean;
   item: BaseItemDto;
   season?: BaseItemDto;
   /** The page has art across its top. */
@@ -181,7 +183,7 @@ export function Header({
       : item.Type === 'Movie'
         ? item
         : undefined;
-  usePreloadVersions(target);
+  usePreloadVersions(preloadReady ? target : undefined);
   const resumeMs = ticksToMs(target?.UserData?.PlaybackPositionTicks);
   const code =
     target?.Type === 'Episode'

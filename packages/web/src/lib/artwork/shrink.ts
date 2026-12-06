@@ -4,6 +4,8 @@
  * lines into dots.
  */
 
+import { getLimits, tvResourcesActive, subscribeResources } from '@/lib/performance/resources';
+import { currentHost } from '@/lib/hosts';
 import { maybeSaved, noteSaved, saving, schedulePrune } from '@/lib/cache';
 import { artworkKey, drawnArtwork, keepDrawn, type Drawn } from './drawn';
 import type { ShrinkJob, ShrinkReply, WashJob } from './messages';
@@ -191,18 +193,33 @@ function start(): Slot | null {
 }
 
 // Started with the page, so the first artwork doesn't wait on the workers loading.
-if (canShrink) for (let i = 0; i < WORKERS; i++) start();
+if (canShrink) {
+  start();
+  setTimeout(() => {
+    if (!currentHost().tv) while (!broken && slots.length < WORKERS) {
+      if (!start()) break;
+    }
+  }, 0);
+}
 
 /** Starts another worker only while every one is busy. */
 function freeSlot(ahead: boolean): Slot | null {
   if (broken) return null;
-  const least = slots.reduce<Slot | null>(
-    (best, s) => (!best || s.busy < best.busy ? s : best),
-    null
+  const tv = tvResourcesActive();
+  if (tv && ahead && !getLimits().concurrency) return null;
+  const workers = tv ? Math.min(WORKERS, getLimits().workers) : WORKERS;
+  const maxInFlight = tv ? Math.max(1, workers * 2) : WORKERS * IN_FLIGHT;
+  if (tv) {
+    const active = [...running.values()].filter(({ job }) => !job.released).length;
+    if (active >= maxInFlight || running.size >= maxInFlight * 2 ||
+        (ahead && running.size >= maxInFlight)) return null;
+  }
+  const least = slots.slice(0, workers).reduce<Slot | null>(
+    (best, s) => (!best || s.busy < best.busy ? s : best), null
   );
-  if ((!least || least.busy > 0) && slots.length < WORKERS) return start();
+  if ((!least || least.busy > 0) && slots.length < workers) return start();
   if (!least) return null;
-  return least.busy < (ahead ? 1 : IN_FLIGHT) ? least : null;
+  return least.busy < (ahead ? 1 : tv ? 2 : IN_FLIGHT) ? least : null;
 }
 
 let scrolls = 0;
@@ -225,10 +242,13 @@ function rank() {
   if (queue.length < 2) return;
   const width = innerWidth;
   const height = innerHeight;
+  const distances = new Map<Element, number>();
   for (const job of queue) {
     if (job.at === scrolls) continue;
     job.at = scrolls;
-    job.distance = distance(job.box, width, height);
+    let measured = distances.get(job.box);
+    if (measured === undefined) { measured = distance(job.box, width, height); distances.set(job.box, measured); }
+    job.distance = measured;
   }
   queue.sort(
     (a, b) =>
@@ -239,6 +259,7 @@ function rank() {
 }
 
 let pumping = false;
+subscribeResources(() => pump());
 
 /** Hands jobs out after the next frame, when the page's layout is clean to measure. */
 function pump() {
@@ -256,6 +277,12 @@ function dispatch() {
   rank();
   while (queue.length) {
     const job = queue[0];
+    const kept = drawnArtwork(job.url);
+    if (kept && fits(kept, job.width, job.height)) {
+      queue.shift();
+      job.resolve({ src: kept.src });
+      continue;
+    }
     if (refused(job.url)) {
       queue.shift();
       job.resolve({ plain: true });
@@ -336,6 +363,7 @@ export function shrinkArtwork(
       job.cancelled = true;
       const at = queue.indexOf(job);
       if (at >= 0) queue.splice(at, 1);
+      job.resolve({ plain: true });
     },
   };
 }

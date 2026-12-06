@@ -95,3 +95,43 @@ or an end-to-end title render measurement. Compare warm and cold browsing
 separately, on the same device and account. Keep vertical virtualisation
 enabled unless specifically testing it. Re-run Settings and VOD/Live TV
 navigation tests after each update.
+
+## Performance V3 — Low-latency browsing
+
+V3 preserves the V2 device settings, signed identity, update channel and branch.
+The new options in Settings → Performance → Low-latency browsing are on by
+default (except Adaptive frame pressure, which is opt-in). Settings are TV-only.
+
+- Fast directional navigation uses a same-row shortcut for single-focus-target
+  cards, a short-lived mutation-invalidated candidate index, and per-move
+  geometry memoisation. Complex controls still use the existing focus engine.
+- Compact long rows collapse runs of empty slides into measured-width spacers.
+  The logical index, selected card and scroll restoration are retained. Rows
+  with detected nonuniform widths, custom gaps or margins use the original
+  placeholders. Large grids and lists keep a smaller near-screen content
+  window, retaining focused cells. Custom CSS may require disabling compaction.
+- Progressive titles prioritise the primary panel and episode data, delaying
+  secondary content, trailer and optional version prefetch by 120 ms.
+- Predictive title prefetch follows the focused catalog direction, is
+  bounded by the existing resource queue, and never asks for stream versions.
+  Adaptive mode raises focus dwell during rapid navigation.
+- Metadata freshness is adjustable (0 restores the original 30-second policy).
+  Seasons are capped at 30 minutes, episodes at 15 minutes, and Next Up stays
+  at 30 seconds. Watch-state invalidation is unchanged. Persisted results still
+  revalidate on first load, to protect against changes made on other devices.
+- Artwork workers start one at a time on TV, reuse completed renditions, share
+  identical in-flight network reads within a worker and throttle on pressure.
+  Adaptive adjusts worker count, artwork resolution and speculation based on
+  recent frame intervals during navigation. Existing memory/playback limits
+  still take precedence. The native player lifecycle and video resolution
+  are unchanged.
+- Capture exports bounded aggregate focus-to-frame, title/episode-to-frame,
+  cached first-render and long-task measurements where supported by WebView.
+  These are diagnostic timing proxies, not proof of physical display latency.
+
+Regression checks: run the web tests, web typecheck and standalone build
+before publishing. On a TV test held arrows in a row of 100+ titles (including
+RTL/custom CSS), select a title, change seasons, back to the previous card,
+switch profiles and toggle compact rows, use context menus and Live TV, and
+verify an in-app update from V2. Use the 60-second capture to compare like for
+like; no target device frame-rate claim is made by the build.

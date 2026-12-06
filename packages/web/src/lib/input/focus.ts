@@ -3,6 +3,9 @@ import { pageRtl } from '@/lib/direction';
 import { navigationBackEntry } from './navigation-back';
 import { nextLinearControl } from './linear-settings';
 import { navigationWaitApplies } from './navigation-wait';
+import { currentHost } from '@/lib/hosts';
+import { settings } from '@/lib/settings';
+import { beginRender, recordFocusMove } from '@/lib/performance/capture';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -129,11 +132,17 @@ const ruledOut = (el: HTMLElement) =>
   ) || !!el.closest('[inert], [aria-hidden=true], [data-nav=skip]');
 
 /** A focusable standing for its whole card (`data-nav-card`) is measured as its `data-nav-box`. */
+let moveRects: WeakMap<Element, DOMRect> | undefined;
 const rectOf = (el: HTMLElement) => {
   const box = el.hasAttribute('data-nav-card')
     ? (el.closest('[data-nav-box]') ?? el)
     : el;
-  return settled(box, box.getBoundingClientRect());
+  let rect = moveRects?.get(box);
+  if (!rect) {
+    rect = box.getBoundingClientRect();
+    moveRects?.set(box, rect);
+  }
+  return settled(box, rect);
 };
 
 const shifted = (r: DOMRect, x: number, y: number) =>
@@ -254,6 +263,28 @@ function clippedAway(group: Element, r: DOMRect, from?: Element): boolean {
  * screen or more away, wholly the other way, or sideways, beside focus's own
  * band.
  */
+let focusIndexTimer: ReturnType<typeof setTimeout> | undefined;
+let focusIndex: { root: Element; elements: HTMLElement[]; observer: MutationObserver; until: number; dirty: boolean } | undefined;
+function focusables(root: Element): HTMLElement[] {
+  if (!currentHost().tv || !settings.performance.fastNavigation.read()) return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (focusIndex?.root === root && !focusIndex.dirty && performance.now() < focusIndex.until &&
+      !focusIndex.observer.takeRecords().length) return focusIndex.elements;
+  focusIndex?.observer.disconnect();
+  clearTimeout(focusIndexTimer);
+  const entry = {
+    root, elements: [...root.querySelectorAll<HTMLElement>(FOCUSABLE)], until: performance.now() + 120,
+    dirty: false, observer: new MutationObserver(() => { entry.dirty = true; }),
+  };
+  entry.observer.observe(root, { subtree: true, childList: true, attributes: true,
+    attributeFilter: ['href', 'tabindex', 'contenteditable'] });
+  focusIndex = entry;
+  focusIndexTimer = setTimeout(() => {
+    entry.observer.disconnect();
+    if (focusIndex === entry) focusIndex = undefined;
+  }, 120);
+  return entry.elements;
+}
+
 function candidates(
   root: Element,
   from: HTMLElement,
@@ -261,7 +292,7 @@ function candidates(
   dir: Direction
 ): HTMLElement[] {
   const sideways = dir === 'left' || dir === 'right';
-  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const all = focusables(root);
   const group = from.closest(GROUP);
   const near = new Set<HTMLElement>();
   const at = all.indexOf(from);
@@ -300,6 +331,21 @@ function along(
 ): HTMLElement | null {
   const row = from.closest('[data-nav-row]');
   if (!row) return null;
+  if (currentHost().tv && settings.performance.fastNavigation.read()) {
+    const card = from.closest('[data-ui=media-row-item]');
+    if (card?.parentElement === row) {
+      const step = dir === 'right' ? 'nextElementSibling' : 'previousElementSibling';
+      // DOM order follows text direction, whereas direction is physical.
+      const sibling = card[pageRtl() ? (step === 'nextElementSibling' ? 'previousElementSibling' : 'nextElementSibling') : step];
+      const origin = [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !ruledOut(el));
+      const targets = sibling?.matches('[data-ui=media-row-item]')
+        ? [...sibling.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !ruledOut(el)) : [];
+      if (origin.length === 1 && origin[0] === from && targets.length === 1) {
+        const to = rectOf(targets[0]);
+        if (distance(rect, to, dir)?.inLine && canFocus(targets[0], to)) return targets[0];
+      }
+    }
+  }
   const all = [...row.querySelectorAll<HTMLElement>(FOCUSABLE)];
   const at = all.indexOf(from);
   if (at < 0) return null;
@@ -342,7 +388,7 @@ function nearest(
   if (next) return next;
   const scored: Candidate[] = [];
   const els = everything
-    ? [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    ? focusables(root).filter(
         (el) => !el.closest('[data-nav-out]')
       )
     : candidates(root, from, rect, dir);
@@ -849,6 +895,13 @@ export function navSide(value: string | undefined): Direction | undefined {
 
 /** Moves focus to the nearest thing that way; nothing focused starts at the first. */
 export function move(dir: Direction): boolean {
+  beginRender('focus');
+  moveRects = currentHost().tv && settings.performance.fastNavigation.read() ? new WeakMap() : undefined;
+  try { return moveInternal(dir); }
+  finally { moveRects = undefined; }
+}
+
+function moveInternal(dir: Direction): boolean {
   const root = scope();
   const from = document.activeElement;
   if (
@@ -948,6 +1001,7 @@ export function moveTo(to: HTMLElement, dir: Direction): void {
   // Into such a box, only its exit leads back.
   lastMove = { from, to, dir: exit ? OPPOSITE[exit] : dir };
   focusOn(to);
+  recordFocusMove();
 }
 
 const quiet = new WeakSet<Event>();

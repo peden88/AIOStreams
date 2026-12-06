@@ -16,6 +16,7 @@ import { useFeature, useServerInfo } from './server-info';
 import { settings, useSetting } from '@/lib/settings';
 import { background, tvPerformance } from '@/lib/performance';
 import { adjacentIds } from '@/lib/performance/policy';
+import { focusDwell, metadataFreshness, predictionIndices } from '@/lib/performance/v3';
 import { getLimits, useLimits } from '@/lib/performance/resources';
 import { backdropUrl, logoUrl, landscapeUrl } from '@/lib/artwork/urls';
 import { preloadImage } from '@/lib/cache/images';
@@ -468,6 +469,8 @@ function listsIn(data: unknown): unknown[][] {
   return [];
 }
 
+const listedIndexes = new WeakMap<object, Map<string, BaseItemDto>>();
+
 function listedItem(
   cache: QueryCache,
   base: string,
@@ -477,10 +480,19 @@ function listedItem(
   for (const query of cache.getAll()) {
     const [jf, server, user] = query.queryKey;
     if (jf !== 'jf' || server !== base || user !== userId) continue;
-    for (const list of listsIn(query.state.data)) {
-      const found = list.find((entry) => (entry as BaseItemDto)?.Id === itemId);
-      if (found) return found as BaseItemDto;
+    const data = query.state.data;
+    if (!data || typeof data !== 'object') continue;
+    let index = listedIndexes.get(data);
+    if (!index) {
+      index = new Map();
+      for (const list of listsIn(data)) for (const entry of list) {
+        const item = entry as BaseItemDto | null;
+        if (item?.Id && !index.has(item.Id)) index.set(item.Id, item);
+      }
+      listedIndexes.set(data, index);
     }
+    const found = index.get(itemId);
+    if (found) return found;
   }
   return undefined;
 }
@@ -492,10 +504,13 @@ function listedItem(
 function useItemOptions() {
   const { client, user } = useSession();
   const key = useKey();
+  const [minutes] = useSetting(settings.performance.metadataMinutes);
+  const staleTime = metadataFreshness(tvPerformance() ? minutes : 0, 'title');
   return React.useCallback(
     (itemId: string) =>
       queryOptions({
         queryKey: [...key, 'item', itemId],
+        staleTime,
         meta: {
           cache: 'titles',
           keep: (item) => !lacksDetails(item as BaseItemDto),
@@ -503,7 +518,7 @@ function useItemOptions() {
         // Dropped once nothing shows it, as the hero asks for each card it passes.
         queryFn: ({ signal }) => measureRequest('title', () => requestItem(client, user.Id!, itemId, signal)),
       }),
-    [client, user.Id, key]
+    [client, user.Id, key, staleTime]
   );
 }
 
@@ -533,11 +548,14 @@ export function useItem(itemId: string, opts: { page?: boolean } = {}) {
 function useShowOptions() {
   const { client, user } = useSession();
   const key = useKey();
+  const [minutes] = useSetting(settings.performance.metadataMinutes);
+  const freshness = tvPerformance() ? minutes : 0;
   return React.useMemo(
     () => ({
       seasons: (seriesId: string) =>
         queryOptions({
           queryKey: [...key, 'seasons', seriesId],
+          staleTime: metadataFreshness(freshness, 'seasons'),
           meta: { cache: 'titles' },
           queryFn: ({ signal }) =>
             measureRequest('seasons', () => client.get<BaseItemDtoQueryResult>(
@@ -551,6 +569,7 @@ function useShowOptions() {
       episodes: (seriesId: string, seasonId: string | undefined) =>
         queryOptions({
           queryKey: [...key, 'episodes', seriesId, seasonId],
+          staleTime: metadataFreshness(freshness, 'episodes'),
           meta: { cache: 'titles' },
           queryFn: ({ signal }) =>
             measureRequest('episodes', () => client.get<BaseItemDtoQueryResult>(
@@ -578,7 +597,7 @@ function useShowOptions() {
             ),
         }),
     }),
-    [client, user.Id, key]
+    [client, user.Id, key, freshness]
   );
 }
 
@@ -732,6 +751,31 @@ export function useWatchedTitleWarmup(items: BaseItemDto[]) {
   }, [shown, targets, queryClient, itemOptions, show, server]);
 }
 
+/** Predict the next titles in a focused catalog, not their streams or every season. */
+export function usePredictiveTitles(
+  items: readonly BaseItemDto[], index: number, direction: -1 | 1, shown: boolean
+) {
+  const client = useQueryClient();
+  const options = useItemOptions();
+  const limits = useLimits();
+  const [enabled] = useSetting(settings.performance.focus);
+  React.useEffect(() => {
+    if (!tvPerformance() || !shown || !enabled || index < 0 || !limits.predictiveTitles) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      for (const next of predictionIndices(index, items.length, direction, limits.predictiveTitles)) {
+        const target = items[next];
+        const id = target.Type === 'Episode' ? target.SeriesId : target.Id;
+        if (!id || !['Movie', 'Series', 'Episode'].includes(target.Type ?? '')) continue;
+        const query = options(id);
+        void background.enqueue(JSON.stringify(query.queryKey), 2, controller.signal,
+          () => client.prefetchQuery(query));
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [items, index, direction, shown, enabled, limits.predictiveTitles, client, options]);
+}
+
 export function useFocusedTitlePrefetch() {
   const client = useQueryClient();
   const { client: server } = useSession();
@@ -739,6 +783,8 @@ export function useFocusedTitlePrefetch() {
   const show = useShowOptions();
   const [enabled] = useSetting(settings.performance.focus);
   const [delay] = useSetting(settings.performance.delay);
+  const [adaptive] = useSetting(settings.performance.adaptive);
+  const lastFocus = React.useRef(-Infinity);
   const pending = React.useRef<{
     timer: ReturnType<typeof setTimeout>;
     controller: AbortController;
@@ -761,6 +807,9 @@ export function useFocusedTitlePrefetch() {
         (target.Type === 'Episode' && !!target.SeriesId);
       if (!isShow && target.Type !== 'Movie') return;
       const id = target.Type === 'Episode' ? target.SeriesId! : target.Id;
+      const now = performance.now();
+      const dwell = focusDwell(delay, now - lastFocus.current, adaptive);
+      lastFocus.current = now;
       const controller = new AbortController();
       const { signal } = controller;
       const timer = setTimeout(() => {
@@ -812,10 +861,10 @@ export function useFocusedTitlePrefetch() {
               warmEpisodes(server, client.getQueryData(episodes.queryKey)?.Items ?? [], signal);
             });
           });
-      }, delay);
+      }, dwell);
       pending.current = { timer, controller, owner };
     },
-    [cancel, client, delay, enabled, item, show, server]
+    [cancel, client, delay, adaptive, enabled, item, show, server]
   );
   return React.useMemo(() => ({ focus, cancel }), [focus, cancel]);
 }

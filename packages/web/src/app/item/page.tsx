@@ -10,6 +10,10 @@ import {
   backgroundVideoOf,
   posterUrl,
 } from '@/lib/artwork/urls';
+import { settings, useSetting } from '@/lib/settings';
+import { tvPerformance } from '@/lib/performance';
+import { usePageShown } from '@/lib/page-shown';
+import { recordRendered } from '@/lib/performance/capture';
 import { useArtBackground } from '@/lib/artwork/background';
 import { lacksDetails } from '@/lib/format';
 import { itemPath, navigate } from '@/lib/paths';
@@ -46,12 +50,26 @@ export function ItemPage({
   const { client } = useSession();
   const item = useItem(itemId, { page: true });
   const data = item.data;
+  const [progressive] = useSetting(settings.performance.progressiveDetails);
+  const shown = usePageShown();
+  const deferred = tvPerformance() && progressive;
+  const [secondary, setSecondary] = React.useState<string>();
+  const ready = !deferred || secondary === itemId;
+  React.useEffect(() => {
+    if (!shown || !deferred || !data || secondary === itemId || lacksDetails(data)) return;
+    const timeout = setTimeout(() => setSecondary(itemId), 120);
+    return () => clearTimeout(timeout);
+  }, [shown, deferred, !!data, itemId, secondary]);
+  React.useEffect(() => {
+    if (shown && data && data.Type !== 'Episode' && !lacksDetails(data))
+      recordRendered('title', item.dataUpdatedAt);
+  }, [shown, itemId, !!data, item.isPlaceholderData, item.isFetching]);
   useShowAhead(itemId, data?.Type === 'Series', seasonId);
-  useArtBackground(data);
+  useArtBackground(ready ? data : undefined);
   const [season, setSeason] = React.useState<BaseItemDto>();
   useExternalReturn();
   const trailer = useItemTrailer(
-    data && !lacksDetails(data) ? data : undefined
+    ready && data && !lacksDetails(data) ? data : undefined
   );
   // A collection's cover is made for a tile, never the top of its page.
   const collection = data?.Type === 'BoxSet';
@@ -64,7 +82,7 @@ export function ItemPage({
       : backdropUrls(client, data, { maxWidth: 1920 });
   const videoAllowed = useTrailersAllowed('item');
   const video =
-    collection && data && videoAllowed ? backgroundVideoOf(data) : undefined;
+    ready && collection && data && videoAllowed ? backgroundVideoOf(data) : undefined;
   const heroArt = [...art, video ?? ''].join('|');
   const [bare, setBare] = React.useState<string>();
   const onBare = React.useCallback(() => setBare(heroArt), [heroArt]);
@@ -129,7 +147,7 @@ export function ItemPage({
           <HeaderSkeleton />
         ) : (
           <ItemTrailerContext.Provider value={trailer.context}>
-            <Header item={data} season={season} hero={hero} />
+            <Header item={data} season={season} hero={hero} preloadReady={ready} />
             {data.Type === 'Series' && (
               <Seasons
                 series={data}
@@ -139,11 +157,13 @@ export function ItemPage({
               />
             )}
             {data.Type === 'BoxSet' && <Collection parent={data} />}
-            <CastAndCrew people={data.People} />
-            <Details item={data} />
-            {(data.Type === 'Movie' || data.Type === 'Series') && (
-              <Similar itemId={data.Id!} />
-            )}
+            {ready && <>
+              <CastAndCrew people={data.People} />
+              <Details item={data} />
+              {(data.Type === 'Movie' || data.Type === 'Series') && (
+                <Similar itemId={data.Id!} />
+              )}
+            </>}
           </ItemTrailerContext.Provider>
         )}
       </div>

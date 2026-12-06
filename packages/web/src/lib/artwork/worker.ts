@@ -177,7 +177,18 @@ function cover(w: number, h: number, width: number, height: number) {
   return [(w - sw) / 2, (h - sh) / 2, sw, sh] as const;
 }
 
-async function load(
+const loadingImages = new Map<string, Promise<ArrayBuffer | Omit<ShrinkReply, 'id'>>>();
+
+function load(url: string, accept: string, priority?: RequestPriority) {
+  const key = JSON.stringify([url, accept]);
+  const running = loadingImages.get(key);
+  if (running) return running;
+  const incoming = fetchImage(url, accept, priority).finally(() => loadingImages.delete(key));
+  loadingImages.set(key, incoming);
+  return incoming;
+}
+
+async function fetchImage(
   url: string,
   accept: string,
   priority?: RequestPriority

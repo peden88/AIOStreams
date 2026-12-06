@@ -1,5 +1,5 @@
 export type Effects = 'full' | 'reduced' | 'minimal';
-export type Profile = 'quality' | 'balanced' | 'performance' | 'ultra';
+export type Profile = 'quality' | 'balanced' | 'performance' | 'ultra' | 'adaptive';
 export interface PerformancePolicy {
   rows: number;
   artwork: number;
@@ -13,10 +13,22 @@ export interface PerformancePolicy {
   cacheMb: number;
   renderMargin: number;
   homeTitles: number;
+  fastNavigation: boolean;
+  compactRows: boolean;
+  progressiveDetails: boolean;
+  predictiveTitles: number;
+  metadataMinutes: number;
+  adaptive: boolean;
 }
+
+const V3 = {
+  fastNavigation: true, compactRows: true, progressiveDetails: true,
+  predictiveTitles: 2, metadataMinutes: 30, adaptive: false,
+};
 
 export const PRESETS: Record<Profile, PerformancePolicy> = {
   quality: {
+    ...V3,
     rows: 2,
     artwork: 4,
     concurrency: 2,
@@ -31,6 +43,7 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     homeTitles: 0,
   },
   balanced: {
+    ...V3,
     rows: 4,
     artwork: 6,
     concurrency: 3,
@@ -45,6 +58,7 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     homeTitles: 0,
   },
   performance: {
+    ...V3,
     rows: 5,
     artwork: 8,
     concurrency: 4,
@@ -59,9 +73,15 @@ export const PRESETS: Record<Profile, PerformancePolicy> = {
     homeTitles: 0,
   },
   ultra: {
+    ...V3,
     rows: 10, artwork: 16, concurrency: 6, ratio: 1.5,
     effects: 'minimal', virtualize: true, focus: true,
     delay: 150, adjacent: 3, cacheMb: 96, renderMargin: 150, homeTitles: 3,
+  },
+  adaptive: {
+    ...V3, adaptive: true, rows: 8, artwork: 12, concurrency: 5,
+    ratio: 1.5, effects: 'minimal', virtualize: true, focus: true,
+    delay: 200, adjacent: 2, cacheMb: 64, renderMargin: 100, homeTitles: 3,
   },
 };
 
@@ -127,6 +147,8 @@ export const PERFORMANCE_CHOICES = {
   cacheMb: [24, 48, 64, 96, 128],
   renderMargin: [50, 100, 150, 200],
   homeTitles: [0, 1, 2, 3, 4, 5],
+  predictiveTitles: [0, 1, 2, 3, 4],
+  metadataMinutes: [0, 5, 15, 30, 60],
 } as const;
 
 export const shouldPageAhead = (index: number, total: number, lookahead: number) =>
@@ -152,10 +174,11 @@ export function memoryLevel(sample: MemorySample): MemoryLevel {
   return 'normal';
 }
 
-export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused: boolean) {
+export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused: boolean, busy = false) {
+  const throttled = p.adaptive && busy;
   const cap = level === 'pressure' ? 24 : level === 'elevated' || level === 'unknown' ? 48 : 128;
   const cacheMb = Math.min(p.cacheMb, cap);
-  const constrained = level === 'pressure' || level === 'elevated';
+  const constrained = level === 'pressure' || level === 'elevated' || throttled;
   return {
     rows: level === 'pressure' ? 0 : Math.min(p.rows, constrained ? 3 : level === 'unknown' ? 6 : 12),
     artwork: level === 'pressure' ? 0 : Math.min(p.artwork, constrained ? 4 : level === 'unknown' ? 10 : 20),
@@ -165,6 +188,9 @@ export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused:
     urlLimit: Math.min(1200, Math.round(cacheMb / 24 * 400)),
     pending: Math.min(192, Math.round(cacheMb / 24 * 64)),
     concurrency: paused || level === 'pressure' ? 0 : Math.min(p.concurrency, constrained ? 2 : level === 'unknown' ? 4 : 6),
+    workers: level === 'pressure' || throttled ? 1 : level === 'elevated' || level === 'unknown' ? 2 : 3,
+    ratio: throttled || level === 'pressure' ? Math.min(1, p.ratio) : p.ratio,
+    predictiveTitles: paused || constrained ? 0 : p.predictiveTitles,
     homeTitles: constrained || paused ? 0 : Math.min(p.homeTitles, level === 'unknown' ? 1 : 5),
   };
 }

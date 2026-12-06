@@ -22,6 +22,7 @@ import {
 import { onScreen, RowScroller, ScrollRoot, watch } from '@/hooks/use-in-view';
 import { keyboardFocus } from '@/lib/input';
 import { easeLayers, GLIDE_LAYERS } from '@/lib/input/glide';
+import { spacerRuns } from '@/lib/performance/v3';
 
 /**
  * Each shape's card width, narrowed where a box sets `--row-card-h` so its
@@ -193,9 +194,11 @@ function slideClass(width: string): string {
 const Slide = React.memo(function Slide({
   className,
   fade,
+  index,
   children,
 }: {
   className: string;
+  index?: number;
   /** Where the card is among those fading in. */
   fade?: number;
   children?: React.ReactNode;
@@ -206,6 +209,7 @@ const Slide = React.memo(function Slide({
       aria-roledescription="slide"
       aria-hidden={children ? undefined : true}
       data-ui="media-row-item"
+      data-row-index={index}
       className={slideClass(className)}
     >
       {children && (
@@ -225,12 +229,13 @@ function useMarkOutOfView(
   count: number,
   root: React.RefObject<Element | null> | Element | null,
   rootMargin?: string,
-  enabled = true
+  enabled = true,
+  revision = ''
 ) {
   React.useEffect(() => {
     const cards = box.current?.children;
     if (!cards || !enabled) return;
-    const stops = [...cards].map((card) =>
+    const stops = [...cards].filter((card) => !card.hasAttribute('data-row-spacer')).map((card) =>
       watch(
         card,
         root && 'current' in root ? root.current : root,
@@ -239,7 +244,7 @@ function useMarkOutOfView(
       )
     );
     return () => stops.forEach((stop) => stop());
-  }, [box, count, root, rootMargin, enabled]);
+  }, [box, count, root, rootMargin, enabled, revision]);
 }
 
 const savedScroll = new Map<string, number>();
@@ -275,11 +280,47 @@ function NativeRow({
   const ref = React.useRef<HTMLDivElement>(null);
   const content = React.useRef<HTMLDivElement>(null);
   const layer = React.useRef<HTMLDivElement>(null);
+  const [compactRows] = useSetting(settings.performance.compactRows);
+  const compact = !!currentHost().tv && compactRows && count > WINDOWED;
+  const [pitch, setPitch] = React.useState(0);
+  const slides = React.Children.toArray(children);
+  // The slide's padding is the inter-card spacing. Only compact provably uniform rows;
+  // CSS with a different gap or variable widths keeps the original placeholder layout.
+  const runs = compact && pitch > 0 ? spacerRuns(slides.map((slide) =>
+    !React.isValidElement<{ children?: React.ReactNode }>(slide) || !!slide.props.children
+  )) : null;
+  const revision = runs?.map((run) => run.drawn ? run.start : 's' + run.count).join(',') ?? '';
+  const rendered = runs ? runs.map((run) => run.drawn ? slides[run.start] : (
+    <div key={'spacer-' + run.start} data-row-spacer aria-hidden="true"
+      style={{ flex: '0 0 ' + pitch * run.count + 'px', pointerEvents: 'none' }} />
+  )) : slides;
+  React.useLayoutEffect(() => {
+    const row = content.current;
+    if (!compact || !row) { setPitch(0); return; }
+    const measure = () => {
+      const cards = Array.from(row.querySelectorAll<HTMLElement>(':scope > [data-ui=media-row-item]'));
+      const widths = cards.slice(0, 4).map((card) => card.getBoundingClientRect().width);
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const margins = cards.slice(0, 4).some((card) => {
+        const style = getComputedStyle(card);
+        return (parseFloat(style.marginLeft) || 0) !== 0 || (parseFloat(style.marginRight) || 0) !== 0;
+      });
+      const valid = widths.length >= 2 && widths[0] > 0 && gap === 0 && !margins &&
+        widths.every((width) => Math.abs(width - widths[0]) < 0.05);
+      setPitch(valid ? widths[0] : 0);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    const first = row.querySelector<HTMLElement>(':scope > [data-ui=media-row-item]');
+    if (first) observer.observe(first);
+    return () => observer.disconnect();
+  }, [compact, count, revision]);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const saved = restoreKey ? savedScroll.get(restoreKey) : undefined;
-    const card = content.current?.children[start];
+    const card = content.current?.querySelector<HTMLElement>(`[data-row-index="${start}"]`) ?? content.current?.children[start];
     if (saved !== undefined) el.scrollLeft = saved;
     else if (start && card instanceof HTMLElement && content.current)
       scrollToStart(
@@ -330,7 +371,7 @@ function NativeRow({
       const range = el.scrollWidth - el.clientWidth;
       if (onEnd && (range <= 1 || scrolled(el) / range > 0.7)) onEnd();
       const row = content.current;
-      const [first, second] = row?.children ?? [];
+      const [first, second] = row?.querySelectorAll<HTMLElement>(':scope > [data-ui=media-row-item]') ?? [];
       if (
         !onView ||
         !row ||
@@ -339,8 +380,10 @@ function NativeRow({
       )
         return;
       // The cards are all one width.
-      const pitch = startOf(second, row) - startOf(first, row);
-      const from = scrolled(el) - startOf(row, el) - startOf(first, row);
+      const firstIndex = Number(first.dataset.rowIndex ?? 0);
+      const secondIndex = Number(second.dataset.rowIndex ?? firstIndex + 1);
+      const pitch = (startOf(second, row) - startOf(first, row)) / Math.max(1, secondIndex - firstIndex);
+      const from = scrolled(el) - startOf(row, el) - startOf(first, row) + firstIndex * pitch;
       if (pitch > 0)
         onView(
           Math.floor(from / pitch),
@@ -348,14 +391,18 @@ function NativeRow({
         );
     };
     // In a frame, which lays the row out anyway, rather than forcing it now.
-    const first = requestAnimationFrame(check);
-    el.addEventListener('scroll', check, { passive: true });
-    return () => {
-      cancelAnimationFrame(first);
-      el.removeEventListener('scroll', check);
+    let frame = requestAnimationFrame(() => { frame = 0; check(); });
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; check(); });
     };
-  }, [restoreKey, onEnd, onView, count]);
-  useMarkOutOfView(content, count, ref, undefined, !!currentHost().tv);
+    const listener = currentHost().tv ? schedule : check;
+    el.addEventListener('scroll', listener, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', listener);
+    };
+  }, [restoreKey, onEnd, onView, count, revision]);
+  useMarkOutOfView(content, count, ref, undefined, !!currentHost().tv, revision);
   return (
     <div
       ref={ref}
@@ -390,7 +437,7 @@ function NativeRow({
             "relative mt-3 ps-1.5 after:shrink-0 after:basis-4 after:content-['']"
           )}
         >
-          <RowScroller.Provider value={ref}>{children}</RowScroller.Provider>
+          <RowScroller.Provider value={ref}>{rendered}</RowScroller.Provider>
         </div>
       )}
     </div>
@@ -440,6 +487,7 @@ export function MediaRow({
     [children]
   );
   const { drawn, fades, onView } = useWindow(items.length, start);
+  const focused = React.useRef(start);
   // A finger scrolls a plain scroller on the compositor; Embla is for a mouse to drag.
   const touch = useMediaQuery('(pointer: coarse)');
   if (!loading && !items.length) return null;
@@ -460,12 +508,12 @@ export function MediaRow({
     ...(loading
       ? skeletons(waiting ? 1 : 8)
       : items.map((child, i) =>
-          drawn(i) ? (
-            <Slide key={i} className={width} fade={fades(i) ? i : undefined}>
+          (drawn(i) || (currentHost().tv && i === focused.current)) ? (
+            <Slide key={i} index={i} className={width} fade={fades(i) ? i : undefined}>
               {child}
             </Slide>
           ) : (
-            <Slide key={i} className={width} />
+            <Slide key={i} index={i} className={width} />
           )
         )),
     ...(!loading && loadingMore ? skeletons(4) : []),
@@ -497,6 +545,10 @@ export function MediaRow({
   return (
     <section
       ref={rowRef}
+      onFocusCapture={(e) => {
+        const index = e.target.closest<HTMLElement>('[data-row-index]')?.dataset.rowIndex;
+        if (index !== undefined) focused.current = Number(index);
+      }}
       data-ui="media-row"
       data-row={id}
       data-shape={shape}

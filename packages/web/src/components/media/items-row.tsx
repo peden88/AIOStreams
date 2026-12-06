@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/lib/jellyfin/session';
 import {
   useItemPagesOptions,
+  usePredictiveTitles,
   type ItemPagesOptions,
 } from '@/lib/jellyfin/queries';
 import {
@@ -80,6 +81,7 @@ function TvItemsRow({
     () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
     [pages.data]
   );
+  usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown);
   const landscape =
     items.length > 0 &&
     items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
@@ -131,9 +133,13 @@ function TvItemsRow({
           if (kept && kept.width >= width && kept.height >= height) return;
           if (!canShrink) return preloadImage(src);
           const job = shrinkArtwork(src, width, height, el, true);
-          const result = await job.promise;
-          if ('bitmap' in result) result.bitmap.close();
-          if ('plain' in result) await preloadImage(src);
+          const cancel = () => job.cancel();
+          controller.signal.addEventListener('abort', cancel, { once: true });
+          try {
+            const result = await job.promise;
+            if ('bitmap' in result) result.bitmap.close();
+            if ('plain' in result && !controller.signal.aborted) await preloadImage(src);
+          } finally { controller.signal.removeEventListener('abort', cancel); }
         }
       );
     }
@@ -221,7 +227,7 @@ function TvItemsRow({
           setFocusedIndex(-1);
           return;
         }
-        const next = Array.from(target.parentElement.children).indexOf(target);
+        const next = Number(target.getAttribute('data-row-index') ?? Array.from(target.parentElement.children).indexOf(target));
         const previous = row.focusIndex.current;
         if (next !== previous) setHorizontalDirection(next > previous ? 1 : -1);
         row.focusIndex.current = next;

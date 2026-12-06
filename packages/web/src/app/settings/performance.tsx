@@ -39,6 +39,9 @@ export function PerformanceSection() {
     s.cacheMb(p.cacheMb);
     s.renderMargin(p.renderMargin);
     s.homeTitles(p.homeTitles);
+    s.fastNavigation(p.fastNavigation); s.compactRows(p.compactRows);
+    s.progressiveDetails(p.progressiveDetails); s.predictiveTitles(p.predictiveTitles);
+    s.metadataMinutes(p.metadataMinutes); s.adaptive(p.adaptive);
   };
   return (
     <>
@@ -57,6 +60,7 @@ export function PerformanceSection() {
             { value: 'balanced', label: t`Balanced` },
             { value: 'performance', label: t`Performance` },
             { value: 'ultra', label: t`Ultra` },
+            { value: 'adaptive', label: t`Adaptive performance` },
             { value: 'custom', label: t`Custom` },
           ]}
         />
@@ -159,6 +163,24 @@ export function PerformanceSection() {
           onValueChange={(n) => s.homeTitles(Number(n))}
         />
       </SettingsCard>
+      <SettingsCard name="performance-v3" title={t`Low-latency browsing`} holds="local">
+        <Switch side="right" label={t`Fast directional navigation`}
+          value={v.fastNavigation} onValueChange={s.fastNavigation} />
+        <Switch side="right" label={t`Compact long rows`}
+          help={t`Keep fewer offscreen elements while preserving scroll position.`}
+          value={v.compactRows} onValueChange={s.compactRows} />
+        <Switch side="right" label={t`Progressive title rendering`}
+          value={v.progressiveDetails} onValueChange={s.progressiveDetails} />
+        <Select label={t`Predictive titles ahead`} value={String(v.predictiveTitles)}
+          options={numbers(PERFORMANCE_CHOICES.predictiveTitles)} onValueChange={(n) => s.predictiveTitles(Number(n))} />
+        <Select label={t`Metadata freshness (minutes)`}
+          help={t`Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy.`}
+          value={String(v.metadataMinutes)} options={numbers(PERFORMANCE_CHOICES.metadataMinutes)}
+          onValueChange={(n) => s.metadataMinutes(Number(n))} />
+        <Switch side="right" label={t`Adapt to frame pressure`}
+          help={t`Temporarily reduce speculative work and artwork processing when browsing is under load.`}
+          value={v.adaptive} onValueChange={s.adaptive} />
+      </SettingsCard>
       <PerformanceDiagnostics />
     </>
   );
@@ -200,6 +222,12 @@ function PerformanceDiagnostics() {
         <p>{t`Title request p95 (ms)`}: {data.capture?.title.p95Ms ?? '—'}</p>
         <p>{t`Season request p95 (ms)`}: {data.capture?.seasons.p95Ms ?? '—'}</p>
         <p>{t`Episode request p95 (ms)`}: {data.capture?.episodes.p95Ms ?? '—'}</p>
+        <p>{t`Peak rendered elements`}: {data.capture?.peakElements ?? '—'}</p>
+        <p>{t`Focus to frame p95 (ms)`}: {data.capture?.focusToFrame.p95Ms ?? '—'}</p>
+        <p>{t`Title to frame p95 (ms)`}: {data.capture?.titleToFrame.p95Ms ?? '—'}</p>
+        <p>{t`Episodes to frame p95 (ms)`}: {data.capture?.episodesToFrame.p95Ms ?? '—'}</p>
+        <p>{t`Long tasks`}: {data.capture?.longTasks.count ?? '—'}</p>
+        <p>{t`Frame pressure`}: {data.memory.busy ? t`Elevated` : t`Normal`}</p>
         <p>{t`Effective catalog lookahead`}: {data.limits.rows}</p>
       </div>
       <Button data-performance-action onClick={() => { startCapture(); setData(snapshot()); }}>

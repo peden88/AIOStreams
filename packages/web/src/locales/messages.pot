@@ -6830,3 +6830,71 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "Title request p95 (ms)"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Adapt to frame pressure"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive performance"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Compact long rows"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Episodes to frame p95 (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Fast directional navigation"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Focus to frame p95 (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Frame pressure"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Keep fewer offscreen elements while preserving scroll position."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Long tasks"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Low-latency browsing"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Metadata freshness (minutes)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Peak rendered elements"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Predictive titles ahead"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Progressive title rendering"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Temporarily reduce speculative work and artwork processing when browsing is under load."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Title to frame p95 (ms)"
+msgstr ""

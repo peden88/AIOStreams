@@ -30,6 +30,7 @@ import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { navWait, tab, tabList } from '@/lib/input';
+import { recordRendered, beginRender } from '@/lib/performance/capture';
 import { CachedImage } from '@/components/cached-image';
 import { Section } from './section';
 
@@ -59,6 +60,7 @@ export function Seasons({
   const seasonId = chosen ?? fallback;
   const pick = React.useCallback(
     (id: string) => {
+      beginRender('episodes');
       setChosen(id);
       navigate(`${to.item(series.Id!)}?season=${id}`, {
         replace: true,
@@ -78,6 +80,7 @@ export function Seasons({
   useAdjacentSeasons(series.Id!, list, seasonId);
   const items = episodes.data?.Items ?? [];
   const loading = seasons.isLoading || episodes.isLoading;
+  React.useEffect(() => { if (seasonId && episodes.data) recordRendered('episodes', episodes.dataUpdatedAt); }, [seasonId, episodes.data, episodes.isFetching]);
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
   const ownPosters = list.some(

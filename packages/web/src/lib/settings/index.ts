@@ -928,6 +928,12 @@ export const settings = {
     cacheMb: local(device<number>('aiostreams-performance-cache-mb', PRESETS.balanced.cacheMb, PERFORMANCE_CHOICES.cacheMb)),
     renderMargin: local(device<number>('aiostreams-performance-render-margin', PRESETS.balanced.renderMargin, PERFORMANCE_CHOICES.renderMargin)),
     homeTitles: local(device<number>('aiostreams-performance-home-titles', PRESETS.balanced.homeTitles, PERFORMANCE_CHOICES.homeTitles)),
+    fastNavigation: local(device<boolean>('aiostreams-performance-fast-navigation', true)),
+    compactRows: local(device<boolean>('aiostreams-performance-compact-rows', true)),
+    progressiveDetails: local(device<boolean>('aiostreams-performance-progressive-details', true)),
+    predictiveTitles: local(device<number>('aiostreams-performance-predictive-titles', PRESETS.balanced.predictiveTitles, PERFORMANCE_CHOICES.predictiveTitles)),
+    metadataMinutes: local(device<number>('aiostreams-performance-metadata-minutes', PRESETS.balanced.metadataMinutes, PERFORMANCE_CHOICES.metadataMinutes)),
+    adaptive: local(device<boolean>('aiostreams-performance-adaptive', false)),
   },
   cache: {
     enabled: local(device<boolean>('aiostreams-web-cache', true)),

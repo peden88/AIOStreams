@@ -27,6 +27,12 @@ export function usePerformance() {
   const [cacheMb, setCacheMb] = useSetting(settings.performance.cacheMb);
   const [renderMargin, setRenderMargin] = useSetting(settings.performance.renderMargin);
   const [homeTitles, setHomeTitles] = useSetting(settings.performance.homeTitles);
+  const [fastNavigation, setFastNavigation] = useSetting(settings.performance.fastNavigation);
+  const [compactRows, setCompactRows] = useSetting(settings.performance.compactRows);
+  const [progressiveDetails, setProgressiveDetails] = useSetting(settings.performance.progressiveDetails);
+  const [predictiveTitles, setPredictiveTitles] = useSetting(settings.performance.predictiveTitles);
+  const [metadataMinutes, setMetadataMinutes] = useSetting(settings.performance.metadataMinutes);
+  const [adaptive, setAdaptive] = useSetting(settings.performance.adaptive);
   return {
     values: {
       rows,
@@ -39,6 +45,7 @@ export function usePerformance() {
       delay,
       adjacent,
       cacheMb, renderMargin, homeTitles,
+      fastNavigation, compactRows, progressiveDetails, predictiveTitles, metadataMinutes, adaptive,
     },
     setters: {
       rows: setRows,
@@ -51,6 +58,8 @@ export function usePerformance() {
       delay: setDelay,
       adjacent: setAdjacent,
       cacheMb: setCacheMb, renderMargin: setRenderMargin, homeTitles: setHomeTitles,
+      fastNavigation: setFastNavigation, compactRows: setCompactRows, progressiveDetails: setProgressiveDetails,
+      predictiveTitles: setPredictiveTitles, metadataMinutes: setMetadataMinutes, adaptive: setAdaptive,
     },
   };
 }

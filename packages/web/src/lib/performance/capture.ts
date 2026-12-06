@@ -7,8 +7,35 @@ interface Samples {
   requests: Record<Kind, number[]>;
   failures: Record<Kind, number>;
   peakRows: number;
+  peakElements: number;
+  interactions: Record<InteractionKind, number[]>;
+  cacheHits: Record<RenderKind, number>;
+  longTasks: number[];
 }
+type RenderKind = 'title' | 'episodes';
+type InteractionKind = RenderKind | 'focus';
 let capture: Samples | undefined;
+let renderStart: Partial<Record<InteractionKind, { at: number; wall: number; id: number }>> = {};
+let longObserver: PerformanceObserver | undefined;
+let captureTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function beginRender(kind: InteractionKind) {
+  if (!capture || performance.now() >= capture.until) return;
+  renderStart[kind] = { at: performance.now(), wall: Date.now(), id: capture.id };
+}
+export function recordRendered(kind: InteractionKind, updatedAt?: number) {
+  const current = capture;
+  const start = renderStart[kind];
+  delete renderStart[kind];
+  if (!current || !start || start.id !== current.id || performance.now() - start.at > 15_000) return;
+  requestAnimationFrame((now) => {
+    if (capture !== current || now >= current.until) return;
+    if (current.interactions[kind].length >= 1000) return;
+    current.interactions[kind].push(Math.max(0, now - start.at));
+    if (kind !== 'focus' && updatedAt !== undefined && updatedAt < start.wall) current.cacheHits[kind]++;
+  });
+}
+export const recordFocusMove = () => recordRendered('focus');
 let serial = 0;
 let frame = 0;
 
@@ -21,13 +48,30 @@ export function summary(values: readonly number[]) {
 
 export function startCapture() {
   cancelAnimationFrame(frame);
+  longObserver?.disconnect();
+  clearTimeout(captureTimer);
+  renderStart = {};
   const current: Samples = {
     id: ++serial, until: performance.now() + 60_000, frames: [],
     requests: { catalog: [], title: [], seasons: [], episodes: [] },
     failures: { catalog: 0, title: 0, seasons: 0, episodes: 0 },
-    peakRows: 0,
+    peakRows: 0, peakElements: 0,
+    interactions: { focus: [], title: [], episodes: [] },
+    cacheHits: { title: 0, episodes: 0 }, longTasks: [],
   };
   capture = current;
+  // Optional API: unsupported WebViews still provide frame and request stats.
+  if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+    longObserver = new PerformanceObserver((list) => {
+      if (capture !== current || document.hidden || document.documentElement.classList.contains('playing')) return;
+      if (!document.querySelector('[data-page]:not([inert]):not([data-page=settings])')) return;
+      for (const entry of list.getEntries()) {
+        if (entry.startTime < current.until && current.longTasks.length < 1000) current.longTasks.push(entry.duration);
+      }
+    });
+    longObserver.observe({ entryTypes: ['longtask'] });
+    captureTimer = setTimeout(() => longObserver?.disconnect(), 60_000);
+  }
   let previous = 0;
   let checked = -Infinity;
   let browsing = false;
@@ -37,8 +81,10 @@ export function startCapture() {
       checked = now;
       const page = document.querySelector('[data-page]:not([inert])');
       browsing = !!page && page.getAttribute('data-page') !== 'settings';
-      if (page && browsing && !document.hidden)
+      if (page && browsing && !document.hidden) {
         current.peakRows = Math.max(current.peakRows, page.querySelectorAll('[data-ui=media-row]').length);
+        current.peakElements = Math.max(current.peakElements, page.getElementsByTagName('*').length);
+      }
     }
     if (browsing && !document.hidden && !document.documentElement.classList.contains('playing')) {
       if (previous && current.frames.length < 10_000) current.frames.push(now - previous);
@@ -57,6 +103,12 @@ export function captureStats() {
     frameIntervals: summary(capture.frames),
     framesOver33ms: capture.frames.filter((ms) => ms > 33.4).length,
     peakRows: capture.peakRows,
+    peakElements: capture.peakElements,
+    focusToFrame: summary(capture.interactions.focus),
+    titleToFrame: summary(capture.interactions.title),
+    episodesToFrame: summary(capture.interactions.episodes),
+    cachedFirstRenders: { ...capture.cacheHits },
+    longTasks: summary(capture.longTasks),
     catalog: summary(capture.requests.catalog),
     title: summary(capture.requests.title),
     seasons: summary(capture.requests.seasons),
