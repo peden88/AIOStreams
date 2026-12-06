@@ -161,6 +161,7 @@ export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused:
     artwork: level === 'pressure' ? 0 : Math.min(p.artwork, constrained ? 4 : level === 'unknown' ? 10 : 20),
     renderMargin: Math.min(p.renderMargin, level === 'pressure' ? 50 : constrained || level === 'unknown' ? 100 : 200),
     cacheMb,
+    forceVirtualize: level === 'pressure',
     urlLimit: Math.min(1200, Math.round(cacheMb / 24 * 400)),
     pending: Math.min(192, Math.round(cacheMb / 24 * 64)),
     concurrency: paused || level === 'pressure' ? 0 : Math.min(p.concurrency, constrained ? 2 : level === 'unknown' ? 4 : 6),

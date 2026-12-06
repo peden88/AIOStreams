@@ -40,12 +40,12 @@ export function useRowWindow(first: boolean) {
   const limits = useLimits();
   const lookahead = limits.rows;
   const [virtualize] = useSetting(settings.performance.virtualize);
+  const shown = usePageShown();
   const dir = React.useSyncExternalStore(
-    tv ? subscribe : () => () => {},
+    tv && shown ? subscribe : () => () => {},
     () => direction
   );
   const root = React.useContext(ScrollRoot);
-  const shown = usePageShown();
   const ref = React.useRef<HTMLDivElement>(null);
   const [visible, setVisible] = React.useState(first);
   const [foreground, setForeground] = React.useState(first);
@@ -55,7 +55,7 @@ export function useRowWindow(first: boolean) {
   const [focused, setFocused] = React.useState(false);
   const focusIndex = React.useRef(0);
   const focusAddress = React.useRef<string | null>(null);
-  const virtual = tv && virtualize;
+  const virtual = tv && (virtualize || limits.forceVirtualize);
   // Keep a generous symmetric mount window for D-pad targets and a longer
   // directional data window. A focus/menu owner is never unmounted.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS observer margin

@@ -19,6 +19,8 @@ test('memory pressure and playback reduce speculation without changing selected 
   assert.equal(memoryLevel({ ...sample, low: true }), 'pressure');
   assert.equal(resourceLimits(ultra, 'pressure', false).concurrency, 0);
   assert.equal(resourceLimits(ultra, 'pressure', false).cacheMb, 24);
+  assert.equal(resourceLimits(ultra, 'pressure', false).forceVirtualize, true);
+  assert.equal(resourceLimits(ultra, 'normal', false).forceVirtualize, false);
   assert.equal(resourceLimits(ultra, 'elevated', false).concurrency, 2);
   assert.equal(resourceLimits(ultra, 'normal', true).concurrency, 0);
   assert.equal(resourceLimits(ultra, 'unknown', false).cacheMb, 48);

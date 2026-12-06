@@ -516,14 +516,15 @@ export function useFetchItem() {
 export function useItem(itemId: string, opts: { page?: boolean } = {}) {
   const { client, user } = useSession();
   const queryClient = useQueryClient();
+  const itemOptions = useItemOptions();
+  const options = React.useMemo(() => itemOptions(itemId), [itemOptions, itemId]);
   const listed = React.useMemo(
     () =>
-      opts.page
+      opts.page && !queryClient.getQueryData(options.queryKey)
         ? listedItem(queryClient.getQueryCache(), client.base, user.Id, itemId)
         : undefined,
-    [opts.page, queryClient, client.base, user.Id, itemId]
+    [opts.page, queryClient, client.base, user.Id, itemId, options.queryKey]
   );
-  const options = useItemOptions()(itemId);
   if (opts.page && itemId && !queryClient.getQueryState(options.queryKey))
     void queryClient.prefetchQuery(options);
   return useQuery({ ...options, placeholderData: listed, enabled: !!itemId });
