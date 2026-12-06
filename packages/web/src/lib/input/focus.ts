@@ -1,6 +1,7 @@
 import { drift, glideBy, glideTo, headedTo } from './glide';
 import { pageRtl } from '@/lib/direction';
 import { navigationBackEntry } from './navigation-back';
+import { nextLinearControl } from './linear-settings';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -801,6 +802,13 @@ export function scrollStep(dir: 'up' | 'down'): void {
 export function focusOn(el: HTMLElement): void {
   // Script focus after a click hides the ring, which a remote or gamepad needs.
   el.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+  // A long TV settings form follows its control order, and the whole setting
+  // (including the label and help) should come into view, not just its button.
+  if (el.closest('[data-nav-linear]')) {
+    const row = el.closest('[data-ui=settings-card-item]') ?? el;
+    row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    return;
+  }
   reveal(el);
 }
 
@@ -848,6 +856,25 @@ export function move(dir: Direction): boolean {
     const start = first(root);
     if (start) focusOn(start);
     return !!start;
+  }
+  // Opt-in linear forms use their DOM order rather than geometry. In particular,
+  // moving past a wide picker or a small switch must not skip a distant row.
+  // Portalled dropdowns and other pages continue through the normal focus path.
+  const linear = from.closest<HTMLElement>('[data-nav-linear]');
+  if (linear && root.contains(linear) && (dir === 'up' || dir === 'down')) {
+    const controls = [
+      ...linear.querySelectorAll<HTMLElement>('button[role=combobox], button[role=switch]'),
+    ];
+    if (controls.includes(from)) {
+      const next = nextLinearControl(controls, from, dir, (el) =>
+        !el.closest('[hidden], [inert]') &&
+        !el.matches('[aria-disabled=true], [data-disabled=true]') &&
+        canFocus(el)
+      );
+      if (next) moveTo(next, dir);
+      // At either end stay in the form. Left/right or Back still leave it.
+      return true;
+    }
   }
   const exit = from.closest<HTMLElement>('[data-nav-exit]');
   const out = navSide(exit?.dataset.navExit) === dir;

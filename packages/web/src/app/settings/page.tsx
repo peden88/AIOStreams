@@ -291,6 +291,7 @@ const SectionPanels = React.memo(function SectionPanels({
       tabIndex={-1}
       data-ui="settings-panel"
       data-name={s.id}
+      data-nav-linear={s.id === 'performance' && currentHost().tv ? '' : undefined}
       className="space-y-6 duration-300 animate-in fade-in-0 slide-in-from-bottom-2"
     >
       {s.id === shown && (
@@ -473,6 +474,7 @@ function NarrowSettings({
         <div
           data-ui="settings-panel"
           data-name={picked.id}
+          data-nav-linear={picked.id === 'performance' && currentHost().tv ? '' : undefined}
           className={cn(
             'space-y-6',
             !slidIn &&
