@@ -21,6 +21,7 @@ import {
 } from '@/lib/settings';
 import { onScreen, RowScroller, ScrollRoot, watch } from '@/hooks/use-in-view';
 import { keyboardFocus } from '@/lib/input';
+import { nearRetainedCard } from '@/lib/input/row-navigation';
 import { easeLayers, GLIDE_LAYERS } from '@/lib/input/glide';
 import { spacerRuns } from '@/lib/performance/v3';
 
@@ -517,7 +518,9 @@ export function MediaRow({
     ...(loading
       ? skeletons(waiting ? 1 : 8)
       : items.map((child, i) =>
-          (drawn(i) || (currentHost().tv && i === focusedIndex)) ? (
+          (drawn(i) || (currentHost().tv && (stableCards
+            ? nearRetainedCard(i, focusedIndex, MARGIN)
+            : i === focusedIndex))) ? (
             <Slide key={cardKey(child, i)} index={i} className={width} fade={fades(i) ? i : undefined}>
               {child}
             </Slide>

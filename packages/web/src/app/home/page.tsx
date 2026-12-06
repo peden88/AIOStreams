@@ -61,7 +61,8 @@ import { useContinueWatching } from '@/lib/jellyfin/use-continue-watching';
 import { continueKey } from '@/lib/jellyfin/continue-watching';
 import { usePageShown } from '@/lib/page-shown';
 import { focusOn } from '@/lib/input';
-import { remember } from '@/lib/input/focus';
+import { navigationRowChanged, remember } from '@/lib/input/focus';
+import { rowOrderChanged } from '@/lib/input/row-navigation';
 
 const HERO_ITEMS = 8;
 const HERO_MAX = 10;
@@ -242,11 +243,19 @@ class ContinueMediaRow extends React.Component<
   }
 
   componentDidUpdate(
-    _previous: Readonly<React.ComponentProps<typeof MediaRow> & { shown: boolean }>,
+    previous: Readonly<React.ComponentProps<typeof MediaRow> & { shown: boolean }>,
     _state: Readonly<unknown>,
     snapshot: { address: string; index: string } | null
   ) {
     const row = this.row.current;
+    // A hidden Home page may reorder while the player is open. Reset the
+    // reversal shortcut even if there is no active card to restore yet.
+    if (row && this.props.stableCards) {
+      const keys = (children: React.ReactNode) => React.Children.toArray(children)
+        .map((child, index) => React.isValidElement(child) ? child.key ?? index : index);
+      if (rowOrderChanged(keys(previous.children), keys(this.props.children)))
+        navigationRowChanged(row);
+    }
     if (!snapshot || !row || !this.props.shown || row.closest('[inert]')) return;
     const target = Array.from(row.querySelectorAll<HTMLElement>('[data-href]'))
       .find((el) => el.getAttribute('data-href') === snapshot.address);

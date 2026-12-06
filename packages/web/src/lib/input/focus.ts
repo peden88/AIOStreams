@@ -2,6 +2,7 @@ import { drift, glideBy, glideTo, headedTo } from './glide';
 import { pageRtl } from '@/lib/direction';
 import { navigationBackEntry } from './navigation-back';
 import { nextLinearControl } from './linear-settings';
+import { forgetRowMove } from './row-navigation';
 import { navigationWaitApplies } from './navigation-wait';
 import { currentHost } from '@/lib/hosts';
 import { settings } from '@/lib/settings';
@@ -865,6 +866,18 @@ export function focusOn(el: HTMLElement): void {
 
 let lastMove: { from: HTMLElement; to: HTMLElement; dir: Direction } | null =
   null;
+
+/** A reordered row still has the same DOM nodes, but their neighbours changed.
+ * Forget reverse shortcuts involving it and rebuild the candidate index.
+ * Also called for hidden pages, before return navigation restores focus. */
+export function navigationRowChanged(row: Element): void {
+  lastMove = forgetRowMove(lastMove, (el) => row.contains(el));
+  if (focusIndex?.root.contains(row)) {
+    focusIndex.observer.disconnect();
+    clearTimeout(focusIndexTimer);
+    focusIndex = undefined;
+  }
+}
 
 /**
  * Where focus came into a `data-nav-exit` box from, which a move out its exit

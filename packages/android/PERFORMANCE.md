@@ -167,3 +167,10 @@ moves without losing focus; change profiles and verify no retained cards leak;
 try all four actions, including a title with multiple versions and no available
 version; toggle premieres and verify only recently aired unwatched first
 episodes appear. Verify the existing performance controls and in-app update.
+
+V4 focus follow-up: when a Continue Watching refresh changes card order, the
+D-pad's remembered reverse move and candidate index are invalidated, including
+while Home is hidden behind playback. The retained title's new neighbours are
+mounted before the virtual row's scroll window catches up. Retest left/right
+immediately after an episode moves to the front, and then reverse direction;
+focus must follow the new row order rather than the old adjacent cards.
