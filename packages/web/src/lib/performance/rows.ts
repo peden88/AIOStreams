@@ -56,6 +56,7 @@ export function useRowWindow(first: boolean) {
   const virtual = tv && virtualize;
   // Keep a generous symmetric mount window for D-pad targets and a longer
   // directional data window. A focus/menu owner is never unmounted.
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS observer margin
   const margin = virtual ? '100% 0px' : '400px';
   React.useEffect(() => {
     const el = ref.current;

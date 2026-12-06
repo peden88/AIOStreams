@@ -61,9 +61,11 @@ export function matchingProfile(policy: PerformancePolicy): Profile | 'custom' {
 /** Pixels of lookahead from the current viewport; keep one row behind. */
 export function rowMargins(rows: number, direction: 1 | -1): string {
   const ahead = 400 + rows * 260;
+  /* eslint-disable lingui/no-unlocalized-strings -- CSS observer margins, not display text */
   return direction > 0
     ? `400px 0px ${ahead}px 0px`
     : `${ahead}px 0px 400px 0px`;
+  /* eslint-enable lingui/no-unlocalized-strings */
 }
 
 /** Nearest neighbours first, no specials unless the selected season is a special. */
