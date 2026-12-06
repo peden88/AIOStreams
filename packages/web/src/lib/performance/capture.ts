@@ -37,7 +37,7 @@ export function startCapture() {
       checked = now;
       const page = document.querySelector('[data-page]:not([inert])');
       browsing = !!page && page.getAttribute('data-page') !== 'settings';
-      if (browsing && !document.hidden)
+      if (page && browsing && !document.hidden)
         current.peakRows = Math.max(current.peakRows, page.querySelectorAll('[data-ui=media-row]').length);
     }
     if (browsing && !document.hidden && !document.documentElement.classList.contains('playing')) {
