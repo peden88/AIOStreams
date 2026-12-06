@@ -6590,3 +6590,127 @@ msgstr ""
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Adjacent seasons per direction"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Artwork quality"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Artwork to preload per row"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Automatically install updates"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Background request limit"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Balanced"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Browsing effects"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Catalog lookahead (approximate rows)"
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "Catalog lookahead, artwork, rendering and prefetching"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Catalogs and artwork"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Combined Nightly"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Custom"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Fetch upcoming rows in the direction you browse. Zero disables speculative row requests."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Focus delay (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "High"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Install when the app is idle and not playing. Android may still ask for approval."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Load details and the opening season after resting on a title, never stream versions."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Maximum simultaneous speculative tasks. Visible requests are not delayed."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Minimal"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Optimised"
+msgstr ""
+
+#: src/app/settings/performance.tsx src/app/settings/page.tsx src/app/settings/apps.tsx
+msgid "Performance"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Performance profile"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Prefetch focused titles"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Reduced"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Release rows far from the screen while retaining their data and position."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "These settings apply to this TV only. Select a preset, then adjust any setting to make it your own."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives Performance updates."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives updates from the combined nightly feed."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Titles and episodes"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Virtualise distant rows"
+msgstr ""

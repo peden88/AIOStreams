@@ -6591,3 +6591,127 @@ msgstr "Your watch history and totals."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "YouTube video"
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive"
+msgstr "Adaptive"
+
+#: src/app/settings/performance.tsx
+msgid "Adjacent seasons per direction"
+msgstr "Adjacent seasons per direction"
+
+#: src/app/settings/performance.tsx
+msgid "Artwork quality"
+msgstr "Artwork quality"
+
+#: src/app/settings/performance.tsx
+msgid "Artwork to preload per row"
+msgstr "Artwork to preload per row"
+
+#: src/app/settings/apps.tsx
+msgid "Automatically install updates"
+msgstr "Automatically install updates"
+
+#: src/app/settings/performance.tsx
+msgid "Background request limit"
+msgstr "Background request limit"
+
+#: src/app/settings/performance.tsx
+msgid "Balanced"
+msgstr "Balanced"
+
+#: src/app/settings/performance.tsx
+msgid "Browsing effects"
+msgstr "Browsing effects"
+
+#: src/app/settings/performance.tsx
+msgid "Catalog lookahead (approximate rows)"
+msgstr "Catalog lookahead (approximate rows)"
+
+#: src/app/settings/page.tsx
+msgid "Catalog lookahead, artwork, rendering and prefetching"
+msgstr "Catalog lookahead, artwork, rendering and prefetching"
+
+#: src/app/settings/performance.tsx
+msgid "Catalogs and artwork"
+msgstr "Catalogs and artwork"
+
+#: src/app/settings/apps.tsx
+msgid "Combined Nightly"
+msgstr "Combined Nightly"
+
+#: src/app/settings/performance.tsx
+msgid "Custom"
+msgstr "Custom"
+
+#: src/app/settings/performance.tsx
+msgid "Fetch upcoming rows in the direction you browse. Zero disables speculative row requests."
+msgstr "Fetch upcoming rows in the direction you browse. Zero disables speculative row requests."
+
+#: src/app/settings/performance.tsx
+msgid "Focus delay (ms)"
+msgstr "Focus delay (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "High"
+msgstr "High"
+
+#: src/app/settings/apps.tsx
+msgid "Install when the app is idle and not playing. Android may still ask for approval."
+msgstr "Install when the app is idle and not playing. Android may still ask for approval."
+
+#: src/app/settings/performance.tsx
+msgid "Load details and the opening season after resting on a title, never stream versions."
+msgstr "Load details and the opening season after resting on a title, never stream versions."
+
+#: src/app/settings/performance.tsx
+msgid "Maximum simultaneous speculative tasks. Visible requests are not delayed."
+msgstr "Maximum simultaneous speculative tasks. Visible requests are not delayed."
+
+#: src/app/settings/performance.tsx
+msgid "Minimal"
+msgstr "Minimal"
+
+#: src/app/settings/performance.tsx
+msgid "Optimised"
+msgstr "Optimised"
+
+#: src/app/settings/performance.tsx src/app/settings/page.tsx src/app/settings/apps.tsx
+msgid "Performance"
+msgstr "Performance"
+
+#: src/app/settings/performance.tsx
+msgid "Performance profile"
+msgstr "Performance profile"
+
+#: src/app/settings/performance.tsx
+msgid "Prefetch focused titles"
+msgstr "Prefetch focused titles"
+
+#: src/app/settings/performance.tsx
+msgid "Reduced"
+msgstr "Reduced"
+
+#: src/app/settings/performance.tsx
+msgid "Release rows far from the screen while retaining their data and position."
+msgstr "Release rows far from the screen while retaining their data and position."
+
+#: src/app/settings/performance.tsx
+msgid "These settings apply to this TV only. Select a preset, then adjust any setting to make it your own."
+msgstr "These settings apply to this TV only. Select a preset, then adjust any setting to make it your own."
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives Performance updates."
+msgstr "This installation only receives Performance updates."
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives updates from the combined nightly feed."
+msgstr "This installation only receives updates from the combined nightly feed."
+
+#: src/app/settings/performance.tsx
+msgid "Titles and episodes"
+msgstr "Titles and episodes"
+
+#: src/app/settings/performance.tsx
+msgid "Virtualise distant rows"
+msgstr "Virtualise distant rows"
