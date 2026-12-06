@@ -1,6 +1,7 @@
 name: Performance Android
 
 on:
+  workflow_call:
   schedule:
     - cron: '37 * * * *'
   workflow_run:
@@ -43,13 +44,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      VALIDATE_ONLY: ${{ github.event_name == 'push' || inputs.validate_only }}
+      VALIDATE_ONLY: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.validate_only }}
       FORCE_BUILD: ${{ inputs.force_build || false }}
       ROLLBACK_TAG: ${{ inputs.rollback_tag }}
       RESUME_UPDATES: ${{ inputs.resume_updates || false }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: main
           path: control
           persist-credentials: false
       - uses: actions/checkout@v7
