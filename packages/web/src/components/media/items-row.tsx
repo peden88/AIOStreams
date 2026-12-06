@@ -203,7 +203,7 @@ function TvItemsRow({
         <div
           data-ui="virtual-catalog-row"
           data-row-placeholder={id}
-          ref={navWait}
+          ref={row.shown ? navWait : undefined}
           aria-hidden="true"
           style={{ height: row.height }}
         />

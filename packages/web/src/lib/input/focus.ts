@@ -2,6 +2,7 @@ import { drift, glideBy, glideTo, headedTo } from './glide';
 import { pageRtl } from '@/lib/direction';
 import { navigationBackEntry } from './navigation-back';
 import { nextLinearControl } from './linear-settings';
+import { navigationWaitApplies } from './navigation-wait';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -506,6 +507,7 @@ export function navWait(el: Element | null): (() => void) | undefined {
 /** A box still loading lies that way before `to`. */
 function waitsFor(
   root: Element,
+  from: HTMLElement,
   rect: DOMRect,
   to: HTMLElement | null,
   dir: Direction
@@ -513,8 +515,11 @@ function waitsFor(
   if (!loading.size) return false;
   const past = to && distance(rect, rectOf(to), dir);
   for (const box of loading) {
-    if (!root.contains(box)) continue;
-    const way = distance(rect, settled(box, box.getBoundingClientRect()), dir);
+    // Retained pages remain in document.body but must not intercept input.
+    if (!navigationWaitApplies(root, from, box)) continue;
+    const bounds = box.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) continue;
+    const way = distance(rect, settled(box, bounds), dir);
     if (way?.inLine && (!past || way.gap < past.gap)) return true;
   }
   return false;
@@ -907,7 +912,7 @@ export function move(dir: Direction): boolean {
     if (inside && entered.contains(inside)) near = inside;
   }
   near ??= nearest(within, from, dir);
-  const wait = waitsFor(within, rectOf(from), near, dir);
+  const wait = waitsFor(within, from, rectOf(from), near, dir);
   bars = null;
   drifts = [];
   if (wait) return true;
