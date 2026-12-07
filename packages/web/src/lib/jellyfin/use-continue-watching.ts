@@ -9,14 +9,14 @@ import { settings, useSetting } from '@/lib/settings';
 import { usePageShown } from '@/lib/page-shown';
 import {
   CALENDAR_PAGE, calendarPageOffsets, capPremieres, deduplicateContinueItems,
-  premierePlacement, recentPremieres, retainedRows, selectPremieres,
+  premierePlacement, recentPremieres, retainedRows, selectPremieres, nextUpDropSeriesId,
   withoutPromotedPremieres,
   type ActivePremierePlacement, type PremiereOptions,
 } from './continue-watching';
 
 const EMPTY: BaseItemDto[] = [];
 const DAY_MS = 86_400_000;
-interface ContinueRow { item: BaseItemDto; row: 'resume' | 'next-up' | 'premieres'; premiere: boolean }
+interface ContinueRow { item: BaseItemDto; row: 'resume' | 'next-up' | 'premieres'; premiere: boolean; dropSeriesId?: string }
 
 export function usePremierePreferences() {
   const [legacy] = useSetting(settings.interface.continuePremieres);
@@ -122,9 +122,9 @@ export function useContinueWatching(
     const remainingNext = showPremieres ? withoutPromotedPremieres(next, selected, series) : next;
     const current = mergeRows(deduplicateContinueItems([...resumed, ...(mergeNextUp ? remainingNext : EMPTY)], series), null);
     return [
-      ...current.map((item): ContinueRow => ({ item, row: 'resume', premiere: false })),
-      ...(!mergeNextUp && showPremieres ? remainingNext.map((item): ContinueRow => ({ item, row: 'next-up', premiere: false })) : []),
-      ...selected.map((item): ContinueRow => ({ item, row: placement === 'row' ? 'premieres' : 'resume', premiere: true })),
+      ...current.map((item): ContinueRow => ({ item, row: 'resume', premiere: false, dropSeriesId: nextUpDropSeriesId(item, next, series) })),
+      ...(!mergeNextUp && showPremieres ? remainingNext.map((item): ContinueRow => ({ item, row: 'next-up', premiere: false, dropSeriesId: item.SeriesId ?? undefined })) : []),
+      ...selected.map((item): ContinueRow => ({ item, row: placement === 'row' ? 'premieres' : 'resume', premiere: true, dropSeriesId: nextUpDropSeriesId(item, next, series) })),
     ];
   }, [resumed, next, candidates, mergeNextUp, series, stock, showPremieres, placement, limit]);
 
@@ -142,6 +142,12 @@ export function useContinueWatching(
     selectedPremieres: retained.filter(row => row.premiere).map(row => row.item),
     nextItems: showPremieres && !mergeNextUp ? retained.filter(row => row.row === 'next-up').map(row => row.item) : rawNext,
     premiereIds: new Set(retained.filter(row => row.premiere).map(row => row.item.Id)),
+    dropSeriesIds: new Map<string, string>([
+      ...(!showPremieres && !mergeNextUp
+        ? rawNext.flatMap(item => item.Id && item.SeriesId ? [[item.Id, item.SeriesId] as const] : [])
+        : []),
+      ...retained.flatMap(row => row.item.Id && row.dropSeriesId ? [[row.item.Id, row.dropSeriesId] as const] : []),
+    ]),
   }), [retained, rawNext, showPremieres, mergeNextUp]);
   const premiereLoading = showPremieres && (premieres.isLoading || parents.isLoading || resume.isLoading || nextUp.isLoading);
   return {

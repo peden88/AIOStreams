@@ -101,7 +101,7 @@ export function HomePage() {
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
   const { placement, options: premiereOptions } = usePremierePreferences();
   const { items: continueItems, loading: continueLoading, premiereIds, premiereItems,
-    premieresLoading, selectedPremieres, nextItems, nextLoading, series } =
+    premieresLoading, selectedPremieres, nextItems, nextLoading, series, dropSeriesIds } =
     useContinueWatching(resume, nextUp, mergeNextUp, placement, premiereOptions);
   const warmTargets = React.useMemo(() => mergeRows(resume.data?.Items, nextUp.data?.Items), [resume.data, nextUp.data]);
   useWatchedTitleWarmup(warmTargets);
@@ -158,6 +158,7 @@ export function HomePage() {
         items={continueItems}
         loading={continueLoading}
         premiereIds={placement === 'continue' ? premiereIds : undefined}
+        dropSeriesIds={dropSeriesIds}
         action={
           <Button
             size="sm"
@@ -176,6 +177,7 @@ export function HomePage() {
           title={t`Next up`}
           items={nextItems}
           loading={nextLoading}
+          dropSeriesIds={dropSeriesIds}
         />
       )}
       {placement === 'row' && (
@@ -185,6 +187,7 @@ export function HomePage() {
           items={premiereItems}
           loading={premieresLoading}
           premiereIds={premiereIds}
+          dropSeriesIds={dropSeriesIds}
         />
       )}
       <LiveRow />
@@ -298,6 +301,7 @@ function EpisodeRow({
   title,
   items,
   loading,
+  dropSeriesIds,
   action,
   premiereIds,
 }: {
@@ -307,6 +311,7 @@ function EpisodeRow({
   title: string;
   items: BaseItemDto[] | null | undefined;
   loading: boolean;
+  dropSeriesIds: ReadonlyMap<string, string>;
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
@@ -333,7 +338,7 @@ function EpisodeRow({
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
         const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
-          <ItemMenu key={identity} item={item}>
+          <ItemMenu key={identity} item={item} dropSeriesId={item.Id ? dropSeriesIds.get(item.Id) : undefined}>
             <WideCard
               focusAddress={stable ? `continue:${identity}` : undefined}
               unavailable={unaired}

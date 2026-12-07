@@ -175,6 +175,16 @@ export function samePremiereEpisode(a: BaseItemDto, b: BaseItemDto, series: Seri
     sameContinueTitle(a, b, series);
 }
 
+/** Only an exact Next Up episode may drop its show; an alias uses the actual
+ * Next Up series ID, never a different unwatched episode or mere title match. */
+export function nextUpDropSeriesId(
+  item: BaseItemDto, next: readonly BaseItemDto[], series: SeriesLookup
+): string | undefined {
+  const exact = next.find(candidate => candidate.SeriesId && item.Id && candidate.Id === item.Id);
+  return (exact ?? next.find(candidate => candidate.SeriesId &&
+    samePremiereEpisode(item, candidate, series)))?.SeriesId ?? undefined;
+}
+
 /** Started shows stay in Continue Watching. An unstarted next-up premiere can
  * move into the dedicated row instead, including a returning season. An older
  * unwatched episode in Next Up blocks promotion. */
@@ -190,7 +200,7 @@ export function selectPremieres(
   const result: BaseItemDto[] = [];
   for (const item of candidates) {
     const parent = item.SeriesId ? series.get(item.SeriesId) : undefined;
-    if (!parent || hasProgress(item)) continue;
+    if (!parent || hasProgress(item) || (!stock && parent.UserData?.Likes === false)) continue;
     const returning = (item.ParentIndexNumber ?? 0) > 1;
     if (!returning && hasProgress(parent)) continue;
     if (!stock && !parent.UserData?.IsFavorite && !(returning && hasProgress(parent))) continue;

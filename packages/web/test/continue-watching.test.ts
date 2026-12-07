@@ -97,7 +97,7 @@ test('all four card action preferences are available, including original automat
 import {
   calendarPageOffsets, capPremieres, DEFAULT_PREMIERES, premierePlacement,
   PREMIERE_LIMITS, PREMIERE_TYPES, PREMIERE_WINDOWS, samePremiereEpisode,
-  withoutPromotedPremieres,
+  withoutPromotedPremieres, nextUpDropSeriesId,
 } from '../src/lib/jellyfin/continue-watching.ts';
 
 test('legacy profiles preserve premiere placement until explicitly overridden', () => {
@@ -163,4 +163,27 @@ test('upcoming premieres have bounded reserved positions and unused space is fil
   assert.deepEqual(capPremieres([...aired,...future.slice(0,1)],12,NOW),[...aired.slice(0,11),future[0]]);
   assert.deepEqual(capPremieres([...aired.slice(0,1),...future],12,NOW),[aired[0],...future.slice(0,11)]);
   assert.deepEqual(capPremieres(aired,12,NOW),aired.slice(0,12));
+});
+
+test('Drop Show is offered only for an actual Next Up episode, with canonical series identity for aliases', () => {
+  const raw = episode('next-up','original',{ ParentIndexNumber: 2 });
+  const alias = episode('premiere-alias','alias',{ ParentIndexNumber: 2 });
+  const prior = episode('resume','alias',{ ParentIndexNumber: 1, IndexNumber: 8 });
+  const parents = lookup(series('original',{ ProviderIds:{Imdb:'tt912'} }),
+    series('alias',{ ProviderIds:{Imdb:'tt912'} }));
+  assert.equal(nextUpDropSeriesId(raw, [raw], parents), 'original');
+  assert.equal(nextUpDropSeriesId(alias, [raw], parents), 'original');
+  assert.equal(nextUpDropSeriesId(alias, [raw, alias], parents), 'alias');
+  assert.equal(nextUpDropSeriesId(prior, [raw], parents), undefined);
+  assert.equal(nextUpDropSeriesId(alias, [], parents), undefined);
+});
+
+test('dropped AIO shows cannot reappear as premieres after leaving Next Up', () => {
+  const returning = episode('returning', 'show', { ParentIndexNumber: 2 });
+  const dropped = series('show', { UserData: { Likes: false, IsFavorite: true, PlayedPercentage: 90 } });
+  const followed = series('show', { UserData: { IsFavorite: true, PlayedPercentage: 90 } });
+  assert.deepEqual(selectPremieres([returning], [], lookup(dropped), false, [], 12, NOW), []);
+  assert.deepEqual(selectPremieres([returning], [], lookup(followed), false, [], 12, NOW), [returning]);
+  // A stock Jellyfin dislike is not the AIOStreams drop operation.
+  assert.deepEqual(selectPremieres([returning], [], lookup(dropped), true, [], 12, NOW), [returning]);
 });
