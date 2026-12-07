@@ -1,9 +1,13 @@
+import { loadEpisodePages } from './episode-pages';
+import { useHiddenTitles } from './use-hidden-titles';
+import { isHiddenTitle } from './hidden-titles';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import {
   keepPreviousData,
   infiniteQueryOptions,
   type QueryCache,
+  type InfiniteData,
   queryOptions,
   useInfiniteQuery,
   useQueries,
@@ -103,10 +107,13 @@ export function libraryTypes(view: BaseItemDto): string {
 export function useResume() {
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
+  const [hideLive] = useSetting(settings.interface.continueHideLive);
   return useQuery({
     queryKey: [...useKey(), 'resume'],
     meta: { cache: 'home' },
-    select: result => offsets.length ? { ...result, Items: result.Items?.map(e => adjustKnownEpisode(e, offsets)) } : result,
+    select: result => hideLive || offsets.length ? { ...result, Items: result.Items
+      ?.filter(i => !hideLive || i.Type !== 'TvChannel' && i.Type !== 'LiveTvProgram')
+      .map(e => adjustKnownEpisode(e, offsets)) } : result,
     queryFn: () =>
       client.get<BaseItemDtoQueryResult>('/UserItems/Resume', {
         userId: user.Id,
@@ -201,6 +208,7 @@ export function useItemPagesOptions(
 ) {
   const { client, user } = useSession();
   const pageSize = opts.pageSize ?? PAGE;
+  const { hidden } = useHiddenTitles();
   return infiniteQueryOptions({
     queryKey: [
       ...useKey(),
@@ -216,6 +224,9 @@ export function useItemPagesOptions(
       opts.descending,
     ],
     meta: { cache: 'home' },
+    select: (data: InfiniteData<BaseItemDtoQueryResult, number>) => opts.filter === 'favorite' || !hidden.length ? data : ({
+      ...data, pages: data.pages.map(page => ({ ...page, Items: page.Items?.filter(item => !isHiddenTitle(item, hidden)) }))
+    }),
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
       measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
@@ -252,7 +263,14 @@ export function useItemPagesOptions(
 }
 
 export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
-  return useInfiniteQuery(useItemPagesOptions(parentId, opts));
+  const pages = useInfiniteQuery(useItemPagesOptions(parentId, opts));
+  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = pages;
+  React.useEffect(() => {
+    if (opts.enabled === false || !data || !hasNextPage || isFetching || isFetchNextPageError ||
+      data.pages.some(p => p.Items?.length)) return;
+    void fetchNextPage({ cancelRefetch: false });
+  }, [opts.enabled, data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+  return pages;
 }
 
 export function useLibraryHeads(views: BaseItemDto[], limit: number) {
@@ -609,8 +627,8 @@ function useShowOptions() {
           staleTime: metadataFreshness(freshness, 'episodes'),
           meta: { cache: 'titles' },
           queryFn: async ({ signal }) => {
-            const result = await measureRequest('episodes', () => client.get<BaseItemDtoQueryResult>(
-              `/Shows/${seriesId}/Episodes`, { userId: user.Id, SeasonId: seasonId }, signal
+            const result = await measureRequest('episodes', () => loadEpisodePages(
+              client, seriesId, { userId: user.Id, SeasonId: seasonId }, signal
             ));
             const offset = await offsetForSeries(client, user.Id!, seriesId, offsets, signal, query);
             return offset ? { ...result, Items: result.Items?.map(e => adjustEpisode(e, offset.days)) } : result;
@@ -1007,7 +1025,7 @@ export function useAdjacentEpisodes(item: BaseItemDto, enabled = true) {
           .then((res) => res.Items ?? []);
       let items = await episodes({ AdjacentTo: item.Id! });
       // A run of skipped episodes needs the rest of the show.
-      if (items.some(skipped)) items = await episodes({});
+      if (items.some(skipped) && seriesId) items = (await loadEpisodePages(client, seriesId, { userId: user.Id })).Items ?? [];
       const offset = seriesId && await offsetForSeries(client, user.Id!, seriesId, offsets, undefined, query);
       if (offset) items = items.map(e => adjustEpisode(e, offset.days));
       const at = items.findIndex((e) => e.Id === item.Id);

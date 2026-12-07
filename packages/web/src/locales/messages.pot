@@ -7215,3 +7215,99 @@ msgstr ""
 #: src/components/media/release-offset-dialog.tsx
 msgid "Could not load this series. Try again."
 msgstr ""
+
+msgid "Adaptive compositor"
+msgstr ""
+
+msgid "Browse channels"
+msgstr ""
+
+msgid "Browse channels with left and right while the player controls are hidden. Press OK to tune."
+msgstr ""
+
+msgid "Catalog rendering mode"
+msgstr ""
+
+msgid "Channel carousel timeout"
+msgstr ""
+
+msgid "Channel switching banner"
+msgstr ""
+
+msgid "Channel switching delay"
+msgstr ""
+
+msgid "Compositor catalog rendering"
+msgstr ""
+
+msgid "Compositor preferred"
+msgstr ""
+
+msgid "Episodes 1–{count} available"
+msgstr ""
+
+msgid "Exclude Live TV from Continue Watching"
+msgstr ""
+
+msgid "Favourite indicator"
+msgstr ""
+
+msgid "Hidden titles"
+msgstr ""
+
+msgid "Hide titles from catalog browsing and Home without changing watch history or favourites. Search still finds them."
+msgstr ""
+
+msgid "Instant"
+msgstr ""
+
+msgid "Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised."
+msgstr ""
+
+msgid "Left / right to browse · OK to tune · Back to close"
+msgstr ""
+
+msgid "Live TV channel carousel"
+msgstr ""
+
+msgid "Manage the release-date adjustments saved on this device."
+msgstr ""
+
+msgid "No hidden titles"
+msgstr ""
+
+msgid "No programme information"
+msgstr ""
+
+msgid "No release offsets set"
+msgstr ""
+
+msgid "Not interested / hide title"
+msgstr ""
+
+msgid "Playback progress indicator"
+msgstr ""
+
+msgid "Poster overlays"
+msgstr ""
+
+msgid "Release offsets"
+msgstr ""
+
+msgid "Standard (compatibility)"
+msgstr ""
+
+msgid "Switching channel"
+msgstr ""
+
+msgid "Unhide title"
+msgstr ""
+
+msgid "Unwatched episode count"
+msgstr ""
+
+msgid "Watched indicator"
+msgstr ""
+
+msgid "days"
+msgstr ""

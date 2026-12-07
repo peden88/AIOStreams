@@ -5,6 +5,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { tvPerformance } from '.';
 import { rowMargins, rowWindow } from './policy';
 import { useLimits } from './resources';
+import { afterCatalogMotion } from './compositor';
 
 let direction: 1 | -1 = 1;
 let previousY = 0;
@@ -40,6 +41,7 @@ export function useRowWindow(first: boolean) {
   const limits = useLimits();
   const lookahead = limits.rows;
   const [virtualize] = useSetting(settings.performance.virtualize);
+  const [compositor] = useSetting(settings.performance.compositor);
   const shown = usePageShown();
   const dir = React.useSyncExternalStore(
     tv && shown ? subscribe : () => () => {},
@@ -74,11 +76,18 @@ export function useRowWindow(first: boolean) {
   React.useEffect(() => {
     const el = ref.current;
     if (!el || !shown || !virtual) return;
-    return watch(el, root, margin, (entry) => {
-      setVisible(entry.isIntersecting);
-      if (entry.isIntersecting) setEver(true);
+    let cancel: (() => void) | undefined;
+    const stop = watch(el, root, margin, (entry) => {
+      cancel?.();
+      if (entry.isIntersecting) {
+        setVisible(true);
+        setEver(true);
+      } else if (compositor !== 'standard' && !limits.forceVirtualize) {
+        cancel = afterCatalogMotion(() => setVisible(false));
+      } else setVisible(false);
     });
-  }, [root, shown, margin, virtual]);
+    return () => { cancel?.(); stop(); };
+  }, [root, shown, margin, virtual, compositor, limits.forceVirtualize]);
   React.useEffect(() => {
     const el = ref.current;
     if (!el || !shown || !tv || !lookahead) return;

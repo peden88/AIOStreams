@@ -7,6 +7,10 @@ const sources = [
   'app/settings/page.tsx',
   'app/settings/apps.tsx',
   'components/media/release-offset-dialog.tsx',
+  'app/settings/browsing.tsx',
+  'app/settings/player.tsx',
+  'features/player/channel-carousel.tsx',
+  'components/media/item-menu.tsx',
 ];
 const read = (path: string) =>
   readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');

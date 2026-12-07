@@ -213,10 +213,15 @@ function TvItemsRow({
     if (link) remember(link);
   }, [row.draw, cards, row.ref, row.focusAddress]);
 
-  // A successful empty row has always been omitted, even with virtualisation.
-  if (pages.data && !items.length) return <div ref={row.ref} hidden />;
+  React.useEffect(() => {
+    if (!row.foreground || !row.shown || !pages.data || items.length || !hasNextPage ||
+      pages.isFetching || pages.isFetchNextPageError) return;
+    void fetchNextPage({ cancelRefetch: false });
+  }, [row.foreground, row.shown, pages.data, items.length, hasNextPage, pages.isFetching, pages.isFetchNextPageError, fetchNextPage]);
+  // A successful empty row is omitted only once its catalog has been exhausted.
+  if (pages.data && !items.length && !hasNextPage) return <div ref={row.ref} hidden />;
 
-  const waiting = !row.draw || !pages.data;
+  const waiting = !row.draw || !pages.data || (!items.length && !!hasNextPage);
   return (
     <div
       ref={row.ref}

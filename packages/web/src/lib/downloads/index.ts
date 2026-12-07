@@ -1,3 +1,4 @@
+import { loadEpisodePages } from '@/lib/jellyfin/episode-pages';
 import { plural, t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
@@ -298,10 +299,7 @@ export function useEpisodesToDownload() {
       seriesId: string,
       opts: { seasonId?: string; unwatched?: boolean } = {}
     ): Promise<BaseItemDto[]> => {
-      const { Items = [] } = await client.get<BaseItemDtoQueryResult>(
-        `/Shows/${seriesId}/Episodes`,
-        { userId: user.Id, SeasonId: opts.seasonId }
-      );
+      const { Items = [] } = await loadEpisodePages(client, seriesId, { userId: user.Id, SeasonId: opts.seasonId });
       return Items.filter(
         (e) => pickable(e) && (!opts.unwatched || !e.UserData?.Played)
       );

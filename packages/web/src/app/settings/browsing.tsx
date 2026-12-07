@@ -1,3 +1,7 @@
+import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
+import { Button } from '@aiostreams/ui/button';
+import { openReleaseOffset } from '@/components/media/release-offset-dialog';
+import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
 import {
   premierePlacement, type ContinueAction, type PremierePlacement,
   type PremiereType, type PremiereWindow, type PremiereLimit,
@@ -42,6 +46,7 @@ function HomeCard() {
   const [mergeNextUp, setMergeNextUp] = useSetting(
     settings.interface.mergeNextUp
   );
+  const [hideLive, setHideLive] = useSetting(settings.interface.continueHideLive);
   const [continueAction, setContinueAction] = useSetting(settings.interface.continueAction);
   const [legacyPremieres] = useSetting(settings.interface.continuePremieres);
   const [storedPlacement, setPlacement] = useSetting(settings.interface.premierePlacement);
@@ -129,6 +134,8 @@ function HomeCard() {
         value={mergeNextUp}
         onValueChange={setMergeNextUp}
       />
+      <Switch side="right" label={t`Exclude Live TV from Continue Watching`}
+        value={hideLive} onValueChange={setHideLive} />
       <Select
         label={t`Continue watching card action`}
         help={t`Choose what happens when you select a card in Continue Watching.`}
@@ -223,6 +230,10 @@ export function BrowsingSection() {
   const [combineSearch, setCombineSearch] = useSetting(
     settings.interface.combineSearch
   );
+  const [posterFavourite, setPosterFavourite] = useSetting(settings.interface.posterFavourite);
+  const [posterWatched, setPosterWatched] = useSetting(settings.interface.posterWatched);
+  const [posterUnwatched, setPosterUnwatched] = useSetting(settings.interface.posterUnwatched);
+  const [posterProgress, setPosterProgress] = useSetting(settings.interface.posterProgress);
   const [posterSize, setPosterSize] = useSetting(settings.interface.posterSize);
   const [posterLines, setPosterLines] = useSetting(
     settings.interface.posterLines
@@ -246,6 +257,14 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
+      <ReleaseOffsetsCard />
+      <HiddenTitlesCard />
+      <SettingsCard name="poster-overlays" title={t`Poster overlays`} holds="local">
+        <Switch side="right" label={t`Favourite indicator`} value={posterFavourite} onValueChange={setPosterFavourite} />
+        <Switch side="right" label={t`Watched indicator`} value={posterWatched} onValueChange={setPosterWatched} />
+        <Switch side="right" label={t`Unwatched episode count`} value={posterUnwatched} onValueChange={setPosterUnwatched} />
+        <Switch side="right" label={t`Playback progress indicator`} value={posterProgress} onValueChange={setPosterProgress} />
+      </SettingsCard>
       <SettingsCard
         name="posters-and-grids"
         title={t`Posters and grids`}
@@ -354,5 +373,38 @@ export function BrowsingSection() {
         />
       </SettingsCard>
     </>
+  );
+}
+
+function ReleaseOffsetsCard() {
+  const { offsets, set } = useReleaseOffsets();
+  return (
+    <SettingsCard name="release-offsets" title={t`Release offsets`} holds="local"
+      description={t`Manage the release-date adjustments saved on this device.`}>
+      {!offsets.length && <p className="text-sm text-[--muted]">{t`No release offsets set`}</p>}
+      {offsets.map(({ series, days }) => (
+        <div key={series.Id} className="flex items-center gap-3">
+          <div className="min-w-0 flex-1"><p className="truncate">{series.Name}</p><p className="text-sm text-[--muted]">{days > 0 ? '+' : ''}{days} {t`days`}</p></div>
+          <Button size="sm" intent="white-outline" onClick={() => openReleaseOffset(series)}>{t`Edit`}</Button>
+          <Button size="sm" intent="white-outline" onClick={() => set(series, 0)}>{t`Reset`}</Button>
+        </div>
+      ))}
+    </SettingsCard>
+  );
+}
+
+function HiddenTitlesCard() {
+  const { hidden, setHidden } = useHiddenTitles();
+  return (
+    <SettingsCard name="hidden-titles" title={t`Hidden titles`} holds="local"
+      description={t`Hide titles from catalog browsing and Home without changing watch history or favourites. Search still finds them.`}>
+      {!hidden.length && <p className="text-sm text-[--muted]">{t`No hidden titles`}</p>}
+      {hidden.map(item => (
+        <div key={item.Id} className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 truncate">{item.Name}</p>
+          <Button size="sm" intent="white-outline" onClick={() => setHidden(item, false)}>{t`Unhide title`}</Button>
+        </div>
+      ))}
+    </SettingsCard>
   );
 }

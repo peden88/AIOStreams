@@ -1,3 +1,5 @@
+import { useHiddenTitles } from './use-hidden-titles';
+import { isHiddenTitle } from './hidden-titles';
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReleaseOffsets, releaseKey, loadReleaseSchedules, releaseParents } from './use-release-offsets';
@@ -11,7 +13,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { usePageShown } from '@/lib/page-shown';
 import {
   CALENDAR_PAGE, calendarPageOffsets, capPremieres, deduplicateContinueItems,
-  premierePlacement, recentPremieres, retainedRows, selectPremieres, nextUpDropSeriesId,
+  premierePlacement, recentPremieres, retainedRows, selectPremieres, nextUpDropSeriesId, premiereEpisodeCount,
   withoutPromotedPremieres,
   type ActivePremierePlacement, type PremiereOptions,
 } from './continue-watching';
@@ -69,11 +71,12 @@ export function useContinueWatching(
   const key = useKey();
   const query = useQueryClient();
   const { offsets } = useReleaseOffsets();
+  const { hidden } = useHiddenTitles();
   const { stock } = useServerInfo();
   const shown = usePageShown();
   const { days, types, limit, upcoming } = options;
   const showPremieres = placement !== 'off';
-  const scope = JSON.stringify([...key, mergeNextUp, placement, days, types, limit, upcoming, ...releaseKey(offsets)]);
+  const scope = JSON.stringify([...key, mergeNextUp, placement, days, types, limit, upcoming, ...releaseKey(offsets), hidden.map(i => i.Id)]);
   const resumed = resume.data?.Items ?? EMPTY;
   const rawNext = nextUp.data?.Items ?? EMPTY;
   const next = mergeNextUp || showPremieres ? rawNext : EMPTY;
@@ -90,11 +93,15 @@ export function useContinueWatching(
         calendarRange(client, user.Id, now - days * DAY_MS, now, true, stock, signal),
         upcoming ? calendarRange(client, user.Id, now + 1, now + days * DAY_MS, false, stock, signal) : EMPTY,
       ]);
-      const raw = [...aired, ...future].filter(item => item.Type === 'Episode' && item.IndexNumber === 1 && (item.ParentIndexNumber ?? 0) > 0);
+      const raw = [...aired, ...future].filter(item => item.Type === 'Episode' && (item.IndexNumber ?? 0) > 0 && (item.ParentIndexNumber ?? 0) > 0);
       const schedules = await loadReleaseSchedules(query, client, user.Id!, offsets);
-      const parents = await releaseParents(client, user.Id!, raw, schedules, signal);
+      const parents = await releaseParents(client, user.Id!, raw.filter(item => item.IndexNumber === 1), schedules, signal);
       const items = schedules.length ? reconcileReleaseCalendar(raw, schedules, parents, now - days * DAY_MS, now + (upcoming ? days * DAY_MS : 0)) : raw;
-      return capPremieres(recentPremieres(items, now, { days, types, limit, upcoming }), limit * 3, now);
+      return capPremieres(recentPremieres(items, now, { days, types, limit, upcoming }), limit * 3, now)
+        .map(item => {
+          const count = premiereEpisodeCount(item, items, now);
+          return count > 1 ? { ...item, aiostreams: { ...(item as BaseItemDto & { aiostreams?: object }).aiostreams, premiereEpisodeCount: count } } as BaseItemDto : item;
+        });
     },
   });
   const candidates = showPremieres ? premieres.data ?? EMPTY : EMPTY;
@@ -126,6 +133,8 @@ export function useContinueWatching(
     (parents.data?.Items ?? EMPTY).flatMap(item => item.Id && item.Type === 'Series' ? [[item.Id, item] as const] : [])
   ), [parents.data]);
   const rows = React.useMemo<ContinueRow[]>(() => {
+    const visible = (item: BaseItemDto) => !isHiddenTitle(item, hidden) &&
+      !(item.SeriesId && series.has(item.SeriesId) && isHiddenTitle(series.get(item.SeriesId)!, hidden));
     const selected = showPremieres ? selectPremieres(candidates, resumed, series, stock, next, limit) : EMPTY;
     const remainingNext = showPremieres ? withoutPromotedPremieres(next, selected, series) : next;
     const current = mergeRows(deduplicateContinueItems([...resumed, ...(mergeNextUp ? remainingNext : EMPTY)], series), null);
@@ -133,8 +142,8 @@ export function useContinueWatching(
       ...current.map((item): ContinueRow => ({ item, row: 'resume', premiere: false, dropSeriesId: nextUpDropSeriesId(item, next, series) })),
       ...(!mergeNextUp && showPremieres ? remainingNext.map((item): ContinueRow => ({ item, row: 'next-up', premiere: false, dropSeriesId: item.SeriesId ?? undefined })) : []),
       ...selected.map((item): ContinueRow => ({ item, row: placement === 'row' ? 'premieres' : 'resume', premiere: true, dropSeriesId: nextUpDropSeriesId(item, next, series) })),
-    ];
-  }, [resumed, next, candidates, mergeNextUp, series, stock, showPremieres, placement, limit]);
+    ].filter(row => visible(row.item));
+  }, [resumed, next, candidates, mergeNextUp, series, stock, showPremieres, placement, limit, hidden]);
 
   const pending = resume.isFetching || ((mergeNextUp || showPremieres) && nextUp.isFetching) ||
     (showPremieres && premieres.isFetching) || parents.isFetching;
@@ -148,7 +157,7 @@ export function useContinueWatching(
     items: retained.filter(row => row.row === 'resume').map(row => row.item),
     premiereItems: retained.filter(row => row.row === 'premieres').map(row => row.item),
     selectedPremieres: retained.filter(row => row.premiere).map(row => row.item),
-    nextItems: showPremieres && !mergeNextUp ? retained.filter(row => row.row === 'next-up').map(row => row.item) : rawNext,
+    nextItems: showPremieres && !mergeNextUp ? retained.filter(row => row.row === 'next-up').map(row => row.item) : rawNext.filter(item => !isHiddenTitle(item, hidden)),
     premiereIds: new Set(retained.filter(row => row.premiere).map(row => row.item.Id)),
     dropSeriesIds: new Map<string, string>([
       ...(!showPremieres && !mergeNextUp
@@ -156,7 +165,7 @@ export function useContinueWatching(
         : []),
       ...retained.flatMap(row => row.item.Id && row.dropSeriesId ? [[row.item.Id, row.dropSeriesId] as const] : []),
     ]),
-  }), [retained, rawNext, showPremieres, mergeNextUp]);
+  }), [retained, rawNext, showPremieres, mergeNextUp, hidden]);
   const premiereLoading = showPremieres && (premieres.isLoading || parents.isLoading || resume.isLoading || nextUp.isLoading);
   return {
     ...result, series,

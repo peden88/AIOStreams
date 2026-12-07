@@ -361,6 +361,10 @@ function ControlsCard() {
   const [holdRate, setHoldRate] = useSetting(settings.controls.holdRate);
   const [thumbnails, setThumbnails] = useSetting(settings.controls.thumbnails);
   const [clock, setClock] = useSetting(settings.controls.clock);
+  const [carousel, setCarousel] = useSetting(settings.controls.channelCarousel);
+  const [channelDelay, setChannelDelay] = useSetting(settings.controls.channelDelay);
+  const [channelTimeout, setChannelTimeout] = useSetting(settings.controls.channelTimeout);
+  const [channelBanner, setChannelBanner] = useSetting(settings.controls.channelBanner);
   return (
     <SettingsCard name="controls" title={t`Controls`} holds="device">
       <Select
@@ -413,6 +417,18 @@ function ControlsCard() {
       <DeviceOnly>
         <PlayerControlSettings mode="vod" />
       </DeviceOnly>
+      {currentHost().tv && <>
+        <Switch side="right" label={t`Live TV channel carousel`}
+          help={t`Browse channels with left and right while the player controls are hidden. Press OK to tune.`}
+          value={carousel} onValueChange={setCarousel} />
+        <Switch side="right" label={t`Channel switching banner`} value={channelBanner} onValueChange={setChannelBanner} />
+        <Select label={t`Channel switching delay`} value={String(channelDelay)}
+          options={[{ value: '0', label: t`Instant` }, { value: '500', label: '0.5 s' }, { value: '1000', label: '1 s' }]}
+          onValueChange={(v) => setChannelDelay(Number(v))} />
+        <Select label={t`Channel carousel timeout`} value={String(channelTimeout)}
+          options={[{ value: '0', label: t`Never` }, ...[5, 10, 15].map((n) => ({ value: String(n), label: seconds(n) }))]}
+          onValueChange={(v) => setChannelTimeout(Number(v))} />
+      </>}
       <DeviceOnly>
         <PlayerControlSettings mode="live" />
       </DeviceOnly>

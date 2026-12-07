@@ -17,12 +17,14 @@ import {
   type Profile,
 } from '@/lib/performance/policy';
 import { SettingsCard } from './_components/settings-card';
+import { settings, useSetting } from '@/lib/settings';
 
 const numbers = (values: readonly number[]) =>
   values.map((n) => ({ value: String(n), label: String(n) }));
 
 export function PerformanceSection() {
   const { values: v, setters: s } = usePerformance();
+  const [compositor, setCompositor] = useSetting(settings.performance.compositor);
   const apply = (name: string) => {
     if (name === 'custom') return;
     const p = PRESETS[name as Profile];
@@ -180,6 +182,16 @@ export function PerformanceSection() {
         <Switch side="right" label={t`Adapt to frame pressure`}
           help={t`Temporarily reduce speculative work and artwork processing when browsing is under load.`}
           value={v.adaptive} onValueChange={s.adaptive} />
+      </SettingsCard>
+      <SettingsCard name="performance-v44" title={t`Compositor catalog rendering`} holds="local">
+        <Select label={t`Catalog rendering mode`} value={compositor}
+          help={t`Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised.`}
+          options={[
+            { value: 'standard', label: t`Standard (compatibility)` },
+            { value: 'adaptive', label: t`Adaptive compositor` },
+            { value: 'compositor', label: t`Compositor preferred` },
+          ]}
+          onValueChange={(v) => setCompositor(v as typeof compositor)} />
       </SettingsCard>
       <PerformanceDiagnostics />
     </>

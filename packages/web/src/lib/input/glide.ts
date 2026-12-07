@@ -1,3 +1,5 @@
+import { noteCatalogMotion } from '@/lib/performance/compositor';
+
 /**
  * How tightly a keyed scroll follows where it's headed, per second: one press
  * settles in about a quarter of a second. Presses that come while it moves
@@ -62,6 +64,7 @@ export function easeLayers(
   axis: 'X' | 'Y',
   moved: number
 ): void {
+  if (!moved) return;
   const layers: HTMLElement[] = [];
   for (
     let el: Element | null = outer;
@@ -69,6 +72,7 @@ export function easeLayers(
     el = el.firstElementChild
   )
     layers.push(el);
+  if (!layers.length || typeof layers[0].animate !== 'function') return;
   let state = eased.get(outer);
   if (!state)
     eased.set(outer, (state = { jumps: [], next: 0, at: 0, pace: 0 }));
@@ -81,6 +85,7 @@ export function easeLayers(
       ? (state.pace + gap) / 2
       : GLIDE_MS / 2
     : 0;
+  noteCatalogMotion(state.pace ? 2 * state.pace : GLIDE_MS);
   const at = state.next % layers.length;
   const busy = state.jumps[at];
   // A jump still under way hands what it has left to the one taking its layer.
@@ -212,6 +217,7 @@ export function glideTo(box: Element, left: number, top: number): void {
   const layer = to[0] === box.scrollLeft ? layerOf(box) : null;
   if (layer && !pinned(box, layer, to[1] - box.scrollTop))
     return easeJump(box, layer, to[1]);
+  noteCatalogMotion(GLIDE_MS);
   const now = performance.now();
   let glide = glides.get(box);
   if (glide) {

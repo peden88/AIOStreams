@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BiCheck, BiPlay } from 'react-icons/bi';
+import { BiCheck, BiPlay, BiSolidHeart } from 'react-icons/bi';
+import { catalogMoving, paceArtwork } from '@/lib/performance/compositor';
+import { getLimits } from '@/lib/performance/resources';
 import { cn } from '@aiostreams/ui/core/styling';
 import { onScreen, useNear } from '@/hooks/use-in-view';
 import {
@@ -102,6 +104,8 @@ export function Artwork({
   standIn?: React.ReactNode;
 }) {
   const [box, measure] = useBox();
+  const [renderMode] = useSetting(settings.performance.compositor);
+  const cancelFade = React.useRef<(() => void) | undefined>(undefined);
   const resolved =
     typeof src === 'function' ? (box ? src(box.width) : undefined) : src;
   const sources = Array.isArray(resolved)
@@ -127,6 +131,7 @@ export function Artwork({
   const [plain, setPlain] = React.useState<string | null>(null);
   const current = sources[attempt];
   const currentKey = current && artworkKey(current);
+  React.useEffect(() => () => cancelFade.current?.(), [currentKey]);
   const loaded = currentKey ? loadedKey === currentKey : !!early;
   const onLoad = (el: Element | null) => {
     if (!currentKey) return;
@@ -182,7 +187,17 @@ export function Artwork({
           loading="lazy"
           decoding="async"
           draggable={false}
-          onLoad={(e) => onLoad(e.currentTarget)}
+          onLoad={(e) => {
+            const el = e.currentTarget;
+            const card = el.closest('[data-ui=poster-card], [data-ui=wide-card]');
+            cancelFade.current?.();
+            if (currentHost().tv && card && !getLimits().forceVirtualize &&
+              (renderMode === 'compositor' || renderMode === 'adaptive' && catalogMoving())) {
+              cancelFade.current = paceArtwork(() => {
+                if (el.isConnected) onLoad(el);
+              }, () => card.contains(document.activeElement), renderMode === 'compositor' ? 2 : 4);
+            } else onLoad(el);
+          }}
           onError={() =>
             setFailed((f) => ({
               key,
@@ -222,6 +237,7 @@ function ShrunkImage({
   onPlain: () => void;
 }) {
   const [view, visible, sight] = useNear<HTMLElement>('300px');
+  const [mode] = useSetting(settings.performance.compositor);
   const canvas = React.useRef<HTMLCanvasElement | null>(null);
   const ref = React.useCallback(
     (el: HTMLElement | null) => {
@@ -241,25 +257,50 @@ function ShrunkImage({
     const el = view.current;
     if (!src || !visible || !size || !el) return;
     let live = true;
+    let cancelPaint: (() => void) | undefined;
+    let pendingBitmap: ImageBitmap | undefined;
+    let releasePending: (() => void) | undefined;
+    const publish = (work: () => void) => {
+      if (!live) return;
+      const card = el.closest('[data-ui=poster-card], [data-ui=wide-card]');
+      const paced = currentHost().tv && !getLimits().forceVirtualize && card && (mode === 'compositor' || mode === 'adaptive' && catalogMoving());
+      if (paced) cancelPaint = paceArtwork(work, () => card.contains(document.activeElement), mode === 'compositor' ? 2 : 4);
+      else work();
+    };
     const job = shrinkArtwork(src, size.width, size.height, el, !sight);
     void job.promise.then((result) => {
-      if ('bitmap' in result) return setBitmap(result.bitmap);
+      if (!live) {
+        if ('bitmap' in result) result.bitmap.close();
+        return;
+      }
+      if ('bitmap' in result) {
+        pendingBitmap = result.bitmap;
+        return publish(() => {
+          pendingBitmap = undefined;
+          setBitmap(result.bitmap);
+        });
+      }
       if (!('src' in result)) return done.current.onPlain();
-      // Decoded first, so it shows whole, and in one render with its loading.
+      // Hold the URL through decoding and any delayed paint.
+      releasePending = holdArtwork(result.src);
       decoded(result.src).then(
         () => {
-          if (!live) return;
-          setShown(result.src);
-          done.current.onLoad(view.current);
+          publish(() => {
+            setShown(result.src);
+            done.current.onLoad(view.current);
+          });
         },
         () => live && done.current.onPlain()
       );
     });
     return () => {
       live = false;
+      cancelPaint?.();
+      pendingBitmap?.close();
+      releasePending?.();
       job.cancel();
     };
-  }, [visible, sight, size, src, view]);
+  }, [visible, sight, size, src, view, mode]);
 
   // A canvas holds its pixels for good, so it gives way to the image's small
   // copy once the worker has made one.
@@ -409,6 +450,10 @@ export function PosterCard(props: PosterCardProps) {
   const still = useReducedMotion();
   const animated = props.animated && !still ? props.animated : undefined;
   const [lines] = useSetting(settings.interface.posterLines);
+  const [showFavourite] = useSetting(settings.interface.posterFavourite);
+  const [showWatched] = useSetting(settings.interface.posterWatched);
+  const [showUnwatched] = useSetting(settings.interface.posterUnwatched);
+  const [showProgress] = useSetting(settings.interface.posterProgress);
   const showTitle = lines.includes('title');
   const showSubtitle = !!subtitle && lines.includes('year');
   return (
@@ -449,8 +494,13 @@ export function PosterCard(props: PosterCardProps) {
           data-ui="poster-card-shade"
           className="absolute inset-0 bg-black/20 opacity-0 transition-opacity [transition-duration:250ms] group-hover/poster:opacity-100 group-focus-visible/poster:opacity-100"
         />
-        {watched && <WatchedMark />}
-        {!watched && !!unwatched && (
+        {favourite && showFavourite && (
+          <span data-ui="favourite-badge" className="absolute start-2 top-2 z-[2] rounded-full bg-black/70 p-1.5 text-rose-400 shadow">
+            <BiSolidHeart aria-hidden />
+          </span>
+        )}
+        {watched && showWatched && <WatchedMark />}
+        {!watched && showUnwatched && !!unwatched && (
           <span
             data-ui="unwatched-count"
             className="absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow"
@@ -458,7 +508,7 @@ export function PosterCard(props: PosterCardProps) {
             {unwatched}
           </span>
         )}
-        {progress != null && progress > 0 && <ProgressBar percent={progress} />}
+        {showProgress && progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
       {(showTitle || showSubtitle) && (
         <div data-ui="poster-card-text" className="min-w-0 px-0.5">

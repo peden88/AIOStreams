@@ -7216,3 +7216,99 @@ msgstr "Adjusted release"
 #: src/components/media/release-offset-dialog.tsx
 msgid "Could not load this series. Try again."
 msgstr "Could not load this series. Try again."
+
+msgid "Adaptive compositor"
+msgstr "Adaptive compositor"
+
+msgid "Browse channels"
+msgstr "Browse channels"
+
+msgid "Browse channels with left and right while the player controls are hidden. Press OK to tune."
+msgstr "Browse channels with left and right while the player controls are hidden. Press OK to tune."
+
+msgid "Catalog rendering mode"
+msgstr "Catalog rendering mode"
+
+msgid "Channel carousel timeout"
+msgstr "Channel carousel timeout"
+
+msgid "Channel switching banner"
+msgstr "Channel switching banner"
+
+msgid "Channel switching delay"
+msgstr "Channel switching delay"
+
+msgid "Compositor catalog rendering"
+msgstr "Compositor catalog rendering"
+
+msgid "Compositor preferred"
+msgstr "Compositor preferred"
+
+msgid "Episodes 1–{count} available"
+msgstr "Episodes 1–{count} available"
+
+msgid "Exclude Live TV from Continue Watching"
+msgstr "Exclude Live TV from Continue Watching"
+
+msgid "Favourite indicator"
+msgstr "Favourite indicator"
+
+msgid "Hidden titles"
+msgstr "Hidden titles"
+
+msgid "Hide titles from catalog browsing and Home without changing watch history or favourites. Search still finds them."
+msgstr "Hide titles from catalog browsing and Home without changing watch history or favourites. Search still finds them."
+
+msgid "Instant"
+msgstr "Instant"
+
+msgid "Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised."
+msgstr "Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised."
+
+msgid "Left / right to browse · OK to tune · Back to close"
+msgstr "Left / right to browse · OK to tune · Back to close"
+
+msgid "Live TV channel carousel"
+msgstr "Live TV channel carousel"
+
+msgid "Manage the release-date adjustments saved on this device."
+msgstr "Manage the release-date adjustments saved on this device."
+
+msgid "No hidden titles"
+msgstr "No hidden titles"
+
+msgid "No programme information"
+msgstr "No programme information"
+
+msgid "No release offsets set"
+msgstr "No release offsets set"
+
+msgid "Not interested / hide title"
+msgstr "Not interested / hide title"
+
+msgid "Playback progress indicator"
+msgstr "Playback progress indicator"
+
+msgid "Poster overlays"
+msgstr "Poster overlays"
+
+msgid "Release offsets"
+msgstr "Release offsets"
+
+msgid "Standard (compatibility)"
+msgstr "Standard (compatibility)"
+
+msgid "Switching channel"
+msgstr "Switching channel"
+
+msgid "Unhide title"
+msgstr "Unhide title"
+
+msgid "Unwatched episode count"
+msgstr "Unwatched episode count"
+
+msgid "Watched indicator"
+msgstr "Watched indicator"
+
+msgid "days"
+msgstr "days"

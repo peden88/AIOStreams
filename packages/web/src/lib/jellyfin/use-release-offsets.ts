@@ -1,4 +1,5 @@
 import React from 'react';
+import { loadEpisodePages } from './episode-pages';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { storage } from '@/lib/storage';
@@ -48,19 +49,8 @@ export function loadReleaseSeries(client: JellyfinClient, userId: string, id: st
 /** AIO's default episode page stops at 1,000. Long-running series still
  * need the final watched anchor and their current episode, not just season one. */
 export async function loadReleaseEpisodes(client: JellyfinClient, userId: string, id: string, signal?: AbortSignal) {
-  const episodes: BaseItemDto[] = [];
-  const seen = new Set<string>();
-  for (;;) {
-    const result = await client.get<BaseItemDtoQueryResult>(`/Shows/${id}/Episodes`, {
-      userId, Fields: 'ProviderIds', StartIndex: episodes.length, Limit: 1000,
-    }, signal);
-    const page = (result.Items ?? []).filter(e => e.Id && !seen.has(e.Id));
-    if (!page.length) break;
-    for (const e of page) seen.add(e.Id!);
-    episodes.push(...page);
-    if (result.TotalRecordCount != null ? episodes.length >= result.TotalRecordCount : page.length < 1000) break;
-  }
-  return episodes;
+  const result = await loadEpisodePages(client, id, { userId, Fields: 'ProviderIds' }, signal);
+  return result.Items ?? [];
 }
 
 /** Shared, short-lived raw watch-state queries: all shelves reuse them. */

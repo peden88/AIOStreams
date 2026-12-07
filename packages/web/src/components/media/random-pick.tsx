@@ -1,3 +1,4 @@
+import { loadEpisodePages } from '@/lib/jellyfin/episode-pages';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -99,10 +100,7 @@ function useRoll(source: RandomSource) {
     return async (previous?: string): Promise<Draw> => {
       if (!pool && !total) {
         if (source.kind === 'episode') {
-          const { Items = [] } = await client.get<BaseItemDtoQueryResult>(
-            `/Shows/${source.series.Id}/Episodes`,
-            { userId: user.Id }
-          );
+          const { Items = [] } = await loadEpisodePages(client, source.series.Id!, { userId: user.Id });
           const days = findOffset(offsets, source.series)?.days ?? 0;
           pool = Items.map(e => adjustEpisode(e, days)).filter((e) => pickable(e) && e.ParentIndexNumber !== 0);
         } else {

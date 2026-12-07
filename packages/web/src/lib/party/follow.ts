@@ -1,3 +1,4 @@
+import { loadEpisodePages } from '@/lib/jellyfin/episode-pages';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
@@ -90,10 +91,7 @@ async function findItem(
         i.ProductionYear === item.year)
   );
   if (!found || !episode) return found ?? null;
-  const { Items: episodes = [] } = await client.get<BaseItemDtoQueryResult>(
-    `/Shows/${found.Id}/Episodes`,
-    { userId }
-  );
+  const { Items: episodes = [] } = await loadEpisodePages(client, found.Id!, { userId });
   return (
     episodes.find(
       (e) =>

@@ -41,6 +41,10 @@ import { useFeature } from '@/lib/jellyfin/server-info';
 import { openRemote } from '@/features/remote/remote-sheet';
 import { openRandom } from './random-pick';
 import { openReleaseOffset } from './release-offset-dialog';
+import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
+import { hiddenIdentity, isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
+import { useSession } from '@/lib/jellyfin/session';
+import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
 import { toast } from 'sonner';
 import { itemTitle, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
@@ -292,6 +296,9 @@ export function ItemMenu({
 }
 
 function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: MenuTarget) {
+  const { hidden, setHidden } = useHiddenTitles();
+  const { client, user } = useSession();
+  const isHidden = isHiddenTitle(item, hidden);
   const dropTarget = dropSeriesId ?? (offerDrop ? item.SeriesId : undefined);
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
@@ -349,6 +356,16 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
       {(item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId) && (
         <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
           <BiCalendar /> <Trans>Release offset</Trans>
+        </ContextMenuItem>
+      )}
+      {hiddenIdentity(item) && (
+        <ContextMenuItem data-name="hide-title" onSelect={() => {
+          if (item.Type === 'Episode' && item.SeriesId) {
+            void loadReleaseSeries(client, user.Id!, item.SeriesId)
+              .then(series => setHidden(series ?? item, !isHidden), () => setHidden(item, !isHidden));
+          } else setHidden(item, !isHidden);
+        }}>
+          <BiDislike /> {isHidden ? t`Unhide title` : t`Not interested / hide title`}
         </ContextMenuItem>
       )}
       <DownloadEntry item={item} playable={playable && !channel} />

@@ -1,3 +1,5 @@
+import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
+import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -44,6 +46,7 @@ import {
   RECENT,
   useChannelPages,
   useLiveTvShown,
+  setLineup,
   useNow,
   useSchedules,
 } from '@/features/live-tv/live-tv';
@@ -58,7 +61,7 @@ import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
-import { continueKey, futurePremiere, samePremiereEpisode, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
+import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
 import { usePageShown } from '@/lib/page-shown';
 import { focusOn } from '@/lib/input';
 import { navigationRowChanged, remember } from '@/lib/input/focus';
@@ -94,6 +97,7 @@ function interleave(lists: BaseItemDto[][], max: number): BaseItemDto[] {
 }
 
 export function HomePage() {
+  const { hidden } = useHiddenTitles();
   const resume = useResume();
   const nextUp = useNextUp();
   const views = useViews();
@@ -136,7 +140,7 @@ export function HomePage() {
           : (headOf.get(s.slice(5))?.data?.Items ?? [])
     ),
     HERO_MAX
-  );
+  ).filter(item => !isHiddenTitle(item, hidden));
   const heroLoading =
     views.isLoading ||
     (sources.includes('resume') && continueLoading) ||
@@ -335,6 +339,7 @@ function EpisodeRow({
         const left = remainingMs(item);
         const identity = stable ? continueKey(item) : item.Id;
         const premiere = premiereIds?.has(item.Id);
+        const count = premiere ? premiereCount(item) : 0;
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
         const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
@@ -353,7 +358,7 @@ function EpisodeRow({
               }}
               badge={premiere ? (
                 <Badge size="sm" intent="gray-solid">
-                  {unaired ? <Trans>Upcoming premiere</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
+                  {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
                 </Badge>
               ) : undefined}
               image={(width) =>
@@ -463,6 +468,7 @@ function LiveRow() {
         <ChannelCard
           key={channel.Id}
           channel={channel}
+          onPlay={() => setLineup(channels)}
           programmes={schedules.get(channel.Id!)}
           now={now}
         />

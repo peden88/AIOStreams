@@ -70,6 +70,12 @@ interface PlayerKeys {
   speedUp(): (() => void) | false;
   /** A channel's: digits pick one by its number, and `step` moves along the list. */
   zap?: { step?: (sign: number) => void; type(digit: string): void };
+  carousel?: {
+    active: boolean;
+    browse(sign: number): boolean;
+    close(): boolean;
+    confirm(): boolean;
+  };
 }
 
 /** The player's shortcuts, each of which also shows the controls. */
@@ -198,6 +204,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
       if (quiet) return 'quiet';
     };
     const skip = (sign: number, repeat: boolean): Outcome => {
+      if ((!k().visible() || k().carousel?.active) && k().carousel?.browse(sign)) return 'quiet';
       const hidden = !k().visible() || k().glancing();
       const ms = sign * settings.controls.seekStep.read() * 1000;
       if (k().seekBy(ms, repeat) || !hidden) return;
@@ -208,6 +215,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
       Record<ActionId, (input: string, repeat: boolean) => Outcome>
     > = {
       'player.controls': () => {
+        if (k().carousel?.confirm()) return 'quiet';
         if (keyboardFocus()) return false;
         if (k().endScrub(true)) return;
         if (
@@ -307,7 +315,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
       onAction(id as ActionId, (input, repeat) => {
         if (!k().ready) return id === 'player.stop' ? k().onBack() : undefined;
         // A control with keyboard focus moves on to the next with the arrows.
-        if (keyboardFocus() && movesFocus(input)) return false;
+        if (keyboardFocus() && movesFocus(input) && !k().carousel?.active) return false;
         const outcome = run(input, repeat);
         if (outcome === false) return false;
         if (outcome !== 'quiet') k().wake();
@@ -322,6 +330,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
     );
     stops.push(
       onAction('back', () => {
+        if (k().carousel?.close()) return;
         if (k().endScrub(false)) return;
         if (k().onLiveBack) return k().onLiveBack?.();
         const el = keyboardFocus();

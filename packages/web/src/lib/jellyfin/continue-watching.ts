@@ -83,13 +83,24 @@ function providerIds(item: BaseItemDto | undefined): Map<string, string> {
 export function sameProviders(a: BaseItemDto | undefined, b: BaseItemDto | undefined) {
   const first = providerIds(a);
   const second = providerIds(b);
+  const anime = new Set(['mal', 'anilist', 'kitsu', 'anidb']);
+  const animeA = [...first.keys()].some(key => anime.has(key));
+  const animeB = [...second.keys()].some(key => anime.has(key));
   let match = false;
+  let animeMatch = false;
+  let matches = 0;
   for (const [key, id] of first) {
     const other = second.get(key);
     if (other === undefined) continue;
     if (other !== id) return false;
     match = true;
+    matches++;
+    if (anime.has(key)) animeMatch = true;
   }
+  // Anime season-specific IDs can share a franchise IMDb ID. Distinct anime
+  // namespaces need an additional corroborating ID; a title alone never matches.
+  if (a?.Type === 'Series' && b?.Type === 'Series' && animeA && animeB && !animeMatch && matches < 2)
+    return false;
   return match;
 }
 
@@ -230,4 +241,23 @@ export function retainedRows<T>(
 ): T[] {
   return pending && previous?.scope === scope && previous.rows.length
     ? previous.rows : rows;
+}
+
+/** Count the contiguous unstarted, aired episodes under the same series and season. */
+export function premiereEpisodeCount(first: BaseItemDto, calendar: readonly BaseItemDto[], now: number) {
+  if (first.IndexNumber !== 1 || futurePremiere(first, now)) return 0;
+  const slots = new Set<number>();
+  const watched = new Set<number>();
+  for (const item of calendar) {
+    if (item.SeriesId !== first.SeriesId || item.ParentIndexNumber !== first.ParentIndexNumber ||
+      !item.IndexNumber || item.LocationType === 'Virtual' || !(Date.parse(item.PremiereDate ?? '') <= now)) continue;
+    if (hasProgress(item)) watched.add(item.IndexNumber);
+    else slots.add(item.IndexNumber);
+  }
+  let count = 0;
+  while (slots.has(count + 1) && !watched.has(count + 1)) count++;
+  return count;
+}
+export function premiereCount(item: BaseItemDto) {
+  return (item as BaseItemDto & { aiostreams?: { premiereEpisodeCount?: number } }).aiostreams?.premiereEpisodeCount ?? 0;
 }

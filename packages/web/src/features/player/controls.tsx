@@ -49,6 +49,7 @@ import { ChaptersSheet } from './chapters';
 import { EpisodesSheet } from './episodes';
 import { NumberEntry, useNumberEntry } from '@/features/live-tv/channel-number';
 import { ChannelsSheet, LiveBar, useBehindLive, useLiveChannel } from './live';
+import { ChannelCarousel, useChannelCarousel } from './channel-carousel';
 import { PlaylistSheet } from '@/features/playlists/playlists';
 import {
   Notice,
@@ -190,6 +191,7 @@ export function PlayerControls({
   const scrubbing = React.useRef(scrub);
   // Until the first frame only Back works; a player in its own window is watched there.
   const ready = state.started || !!player.external;
+  const carousel = useChannelCarousel(item.Id!, channel, tv && ready && !locked && !player.external && !channels);
   useExtraControlRows(root, bottomBar, ready && !defaultBarOrder);
   const busy =
     menus > 0 ||
@@ -405,7 +407,13 @@ export function PlayerControls({
     onNext,
     skipSegment: skipping?.skip,
     speedUp: speed.start,
-    zap: channel && { step: channel.step, type: numbers.type },
+    zap: channel && {
+      step: channel.step && ((sign) => {
+        if (!carousel.step(sign)) channel.step?.(sign);
+      }),
+      type: (digit) => { carousel.close(); numbers.type(digit); },
+    },
+    carousel,
   });
 
   const fade =
@@ -885,6 +893,10 @@ export function PlayerControls({
         />
       )}
 
+      {channel && carousel.selection && (
+        <ChannelCarousel lineup={channel.lineup} selection={carousel.selection}
+          playingId={item.Id!} onSelect={(picked) => { carousel.close(); channel.play(picked); }} />
+      )}
       {channel && (
         <ChannelsSheet
           item={item}

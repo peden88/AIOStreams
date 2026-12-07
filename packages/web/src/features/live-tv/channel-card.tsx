@@ -13,10 +13,12 @@ export function ChannelCard({
   channel,
   programmes,
   now,
+  onPlay,
 }: {
   channel: BaseItemDto;
   programmes: BaseItemDto[] | undefined;
   now: number;
+  onPlay?: () => void;
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
@@ -27,7 +29,7 @@ export function ChannelCard({
   return (
     <ItemMenu item={channel}>
       <WideCard
-        onClick={() => picker.play(channel)}
+        onClick={() => { onPlay?.(); picker.play(channel); }}
         image={(width) =>
           programme
             ? [posterUrl(client, programme, { maxWidth: width })].filter(

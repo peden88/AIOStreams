@@ -478,6 +478,11 @@ export const settings = {
       }
     ),
     mergeNextUp: syncedFlag('mergeNextUp', true),
+    posterFavourite: local(device<boolean>('aiostreams-poster-favourite', true)),
+    posterWatched: local(device<boolean>('aiostreams-poster-watched', true)),
+    posterUnwatched: local(device<boolean>('aiostreams-poster-unwatched', true)),
+    posterProgress: local(device<boolean>('aiostreams-poster-progress', true)),
+    continueHideLive: local(device<boolean>('aiostreams-continue-hide-live', true)),
     continueAction: syncedChoice<ContinueAction>('continueAction', CONTINUE_ACTIONS, 'auto'),
     // Keep the V4 flag registered so older preferences still migrate and sync.
     continuePremieres: syncedFlag('continuePremieres'),
@@ -685,6 +690,10 @@ export const settings = {
     speedSync: syncedFlag('partySpeedSync', true),
   },
   controls: {
+    channelCarousel: local(device<boolean>('aiostreams-live-carousel', true)),
+    channelDelay: local(device<number>('aiostreams-live-channel-delay', 1000, [0, 500, 1000])),
+    channelTimeout: local(device<number>('aiostreams-live-carousel-timeout', 10, [0, 5, 10, 15])),
+    channelBanner: local(device<boolean>('aiostreams-live-channel-banner', true)),
     seekStep: device<number>(
       'aiostreams-web-controls-seek-step',
       10,
@@ -934,6 +943,9 @@ export const settings = {
     ),
   },
   performance: {
+    compositor: local(device<'standard' | 'adaptive' | 'compositor'>(
+      'aiostreams-performance-compositor', 'standard', ['standard', 'adaptive', 'compositor']
+    )),
     rows: local(
       device<number>(
         'aiostreams-performance-rows',
