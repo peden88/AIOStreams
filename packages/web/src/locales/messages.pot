@@ -7175,3 +7175,43 @@ msgstr ""
 #: src/app/home/page.tsx
 msgid "Season premiere"
 msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Release offset"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Shift this series’ episode release dates on this device. Negative days bring releases forward; positive days delay them. Your watch history is unchanged."
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "One day earlier"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Original schedule"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Days earlier"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Days later"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "One day later"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Metadata release"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Adjusted release"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Could not load this series. Try again."
+msgstr ""

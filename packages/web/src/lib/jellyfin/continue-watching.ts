@@ -80,7 +80,7 @@ function providerIds(item: BaseItemDto | undefined): Map<string, string> {
 
 /** Never match on title text, and reject conflicting explicit provider IDs.
  * For example, two anthology entries may share an IMDb ID but not a MAL ID. */
-function sameProviders(a: BaseItemDto | undefined, b: BaseItemDto | undefined) {
+export function sameProviders(a: BaseItemDto | undefined, b: BaseItemDto | undefined) {
   const first = providerIds(a);
   const second = providerIds(b);
   let match = false;

@@ -56,6 +56,7 @@ import { RemoteSheet } from '@/features/remote/remote-sheet';
 import { WatchNextSync } from './watch-next';
 import { ReminderHost } from '@/features/live-tv/live-reminders';
 import { RandomPick } from '@/components/media/random-pick';
+import { ReleaseOffsetDialog } from '@/components/media/release-offset-dialog';
 import { ItemMenuHost } from '@/components/media/item-menu';
 import { PlayerPage } from '@/app/player/page';
 import { LinkPage } from '@/app/link/page';
@@ -415,6 +416,7 @@ export function WebLayout() {
                   <RemoteTarget />
                   <ReminderHost />
                   <RandomPick />
+                  <ReleaseOffsetDialog />
                   <PlaylistsHost />
                   {currentHost().watchNext && <WatchNextSync />}
                   <ItemMenuHost>

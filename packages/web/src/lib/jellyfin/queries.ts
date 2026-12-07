@@ -12,6 +12,8 @@ import {
 } from '@tanstack/react-query';
 import type { JellyfinClient } from './client';
 import { useSession } from './session';
+import { useReleaseOffsets, releaseKey, loadReleaseSchedules, releaseParents, offsetForSeries } from './use-release-offsets';
+import { adjustEpisode, adjustKnownEpisode, reconcileReleaseFeed, reconcileReleaseCalendar, releaseNext } from './release-offsets';
 import { useFeature, useServerInfo } from './server-info';
 import { settings, useSetting } from '@/lib/settings';
 import { background, tvPerformance } from '@/lib/performance';
@@ -100,9 +102,11 @@ export function libraryTypes(view: BaseItemDto): string {
 
 export function useResume() {
   const { client, user } = useSession();
+  const { offsets } = useReleaseOffsets();
   return useQuery({
     queryKey: [...useKey(), 'resume'],
     meta: { cache: 'home' },
+    select: result => offsets.length ? { ...result, Items: result.Items?.map(e => adjustKnownEpisode(e, offsets)) } : result,
     queryFn: () =>
       client.get<BaseItemDtoQueryResult>('/UserItems/Resume', {
         userId: user.Id,
@@ -115,16 +119,23 @@ export function useResume() {
 
 export function useNextUp() {
   const { client, user } = useSession();
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return useQuery({
-    queryKey: [...useKey(), 'next-up'],
+    queryKey: [...useKey(), 'next-up', ...releaseKey(offsets)],
     meta: { cache: 'home' },
-    queryFn: () =>
-      client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
-        userId: user.Id,
-        Limit: 24,
-        EnableResumable: false,
-        Fields: 'ProviderIds',
-      }),
+    refetchInterval: offsets.length ? 60_000 : false,
+    refetchIntervalInBackground: false,
+    queryFn: async ({ signal }) => {
+      const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
+        userId: user.Id, Limit: 24, EnableResumable: false, Fields: 'ProviderIds',
+      }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
+      if (!schedules.length) return result;
+      const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
+      const items = reconcileReleaseFeed(result.Items ?? [], schedules, parents, 'next', Date.now())
+        .sort((a, b) => upNextAt(b) - upNextAt(a));
+      return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
+    },
   });
 }
 
@@ -309,34 +320,46 @@ export function usePersonItems(personId: string, types: string) {
 /** The next episode of each show the user is caught up on. */
 export function useUpcoming() {
   const { client, user } = useSession();
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return useQuery({
-    queryKey: [...useKey(), 'upcoming'],
+    queryKey: [...useKey(), 'upcoming', ...releaseKey(offsets)],
     meta: { cache: 'home' },
-    queryFn: () =>
-      client.get<BaseItemDtoQueryResult>('/Shows/Upcoming', {
-        userId: user.Id,
-        Limit: 24,
-      }),
-    staleTime: 30 * 60_000,
+    queryFn: async ({ signal }) => {
+      const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/Upcoming', {
+        userId: user.Id, Limit: 24,
+      }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
+      if (!schedules.length) return result;
+      const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
+      const items = reconcileReleaseFeed(result.Items ?? [], schedules, parents, 'upcoming', Date.now())
+        .sort((a, b) => Date.parse(a.PremiereDate ?? '') - Date.parse(b.PremiereDate ?? ''));
+      return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
+    },
+    staleTime: offsets.length ? 60_000 : 30 * 60_000,
+    refetchInterval: offsets.length ? 60_000 : false,
+    refetchIntervalInBackground: false,
   });
 }
 
 /** The library's episodes airing between two dates, aired ones included. */
 export function useCalendar(from: Date, to: Date) {
   const { client, user } = useSession();
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return useQuery({
-    queryKey: [...useKey(), 'calendar', from.getTime(), to.getTime()],
+    queryKey: [...useKey(), 'calendar', from.getTime(), to.getTime(), ...releaseKey(offsets)],
     meta: { cache: 'home' },
-    queryFn: () =>
-      client.get<BaseItemDtoQueryResult>('/Items', {
-        userId: user.Id,
-        IncludeItemTypes: 'Episode,Movie',
-        Recursive: true,
-        MinPremiereDate: from.toISOString(),
-        MaxPremiereDate: to.toISOString(),
-        SortBy: 'PremiereDate',
-        Limit: 500,
-      }),
+    queryFn: async ({ signal }) => {
+      const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Items', {
+        userId: user.Id, IncludeItemTypes: 'Episode,Movie', Recursive: true,
+        MinPremiereDate: from.toISOString(), MaxPremiereDate: to.toISOString(),
+        SortBy: 'PremiereDate', Limit: 500,
+      }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
+      if (!schedules.length) return result;
+      const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
+      const items = reconcileReleaseCalendar(result.Items ?? [], schedules, parents, from.getTime(), to.getTime());
+      return { ...result, Items: items, TotalRecordCount: items.length };
+    },
     staleTime: 30 * 60_000,
   });
 }
@@ -527,7 +550,14 @@ function useItemOptions() {
 export function useFetchItem() {
   const queryClient = useQueryClient();
   const options = useItemOptions();
-  return (itemId: string) => queryClient.fetchQuery(options(itemId));
+  const { offsets } = useReleaseOffsets();
+  const { client, user } = useSession();
+  return async (itemId: string) => {
+    const item = await queryClient.fetchQuery(options(itemId));
+    const offset = item.Type === 'Episode' && item.SeriesId
+      ? await offsetForSeries(client, user.Id!, item.SeriesId, offsets, undefined, queryClient) : undefined;
+    return offset ? adjustEpisode(item, offset.days) : adjustKnownEpisode(item, offsets);
+  };
 }
 
 export function useItem(itemId: string, opts: { page?: boolean } = {}) {
@@ -544,7 +574,10 @@ export function useItem(itemId: string, opts: { page?: boolean } = {}) {
   );
   if (opts.page && itemId && !queryClient.getQueryState(options.queryKey))
     void queryClient.prefetchQuery(options);
-  return useQuery({ ...options, placeholderData: listed, enabled: !!itemId });
+  const { offsets } = useReleaseOffsets();
+  return useQuery({ ...options, placeholderData: listed, enabled: !!itemId,
+    select: item => adjustKnownEpisode(item, offsets),
+  });
 }
 
 function useShowOptions() {
@@ -552,6 +585,8 @@ function useShowOptions() {
   const key = useKey();
   const [minutes] = useSetting(settings.performance.metadataMinutes);
   const freshness = tvPerformance() ? minutes : 0;
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return React.useMemo(
     () => ({
       seasons: (seriesId: string) =>
@@ -570,36 +605,37 @@ function useShowOptions() {
         }),
       episodes: (seriesId: string, seasonId: string | undefined) =>
         queryOptions({
-          queryKey: [...key, 'episodes', seriesId, seasonId],
+          queryKey: [...key, 'episodes', seriesId, seasonId, ...releaseKey(offsets)],
           staleTime: metadataFreshness(freshness, 'episodes'),
           meta: { cache: 'titles' },
-          queryFn: ({ signal }) =>
-            measureRequest('episodes', () => client.get<BaseItemDtoQueryResult>(
-              `/Shows/${seriesId}/Episodes`,
-              {
-                userId: user.Id,
-                SeasonId: seasonId,
-              },
-              signal
-            )),
+          queryFn: async ({ signal }) => {
+            const result = await measureRequest('episodes', () => client.get<BaseItemDtoQueryResult>(
+              `/Shows/${seriesId}/Episodes`, { userId: user.Id, SeasonId: seasonId }, signal
+            ));
+            const offset = await offsetForSeries(client, user.Id!, seriesId, offsets, signal, query);
+            return offset ? { ...result, Items: result.Items?.map(e => adjustEpisode(e, offset.days)) } : result;
+          },
         }),
       nextUp: (seriesId: string) =>
         queryOptions({
-          queryKey: [...key, 'next-up', seriesId],
+          queryKey: [...key, 'next-up', seriesId, ...releaseKey(offsets)],
           meta: { cache: 'titles' },
-          queryFn: ({ signal }) =>
-            client.get<BaseItemDtoQueryResult>(
-              '/Shows/NextUp',
-              {
-                userId: user.Id,
-                SeriesId: seriesId,
-                Limit: 1,
-              },
-              signal
-            ),
+          queryFn: async ({ signal }) => {
+            const offset = await offsetForSeries(client, user.Id!, seriesId, offsets, signal, query);
+            if (offset) {
+              const [schedule] = await loadReleaseSchedules(query, client, user.Id!, [offset]);
+              if (schedule) {
+                const item = releaseNext(schedule, Date.now(), false);
+                return { Items: item ? [item] : [], TotalRecordCount: item ? 1 : 0 } as BaseItemDtoQueryResult;
+              }
+            }
+            return client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
+              userId: user.Id, SeriesId: seriesId, Limit: 1,
+            }, signal);
+          },
         }),
     }),
-    [client, user.Id, key, freshness]
+    [client, user.Id, key, freshness, offsets, query]
   );
 }
 
@@ -946,6 +982,8 @@ export function useAdjacentEpisodes(item: BaseItemDto, enabled = true) {
   const skip = useSkippedMarks();
   const { fillers, recaps } = skip;
   const [unaired] = useSetting(settings.next.markUnaired);
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return useQuery({
     queryKey: [
       ...useKey(),
@@ -954,6 +992,7 @@ export function useAdjacentEpisodes(item: BaseItemDto, enabled = true) {
       fillers,
       recaps,
       unaired,
+      ...releaseKey(offsets),
     ],
     meta: { cache: 'titles' },
     queryFn: async () => {
@@ -969,6 +1008,8 @@ export function useAdjacentEpisodes(item: BaseItemDto, enabled = true) {
       let items = await episodes({ AdjacentTo: item.Id! });
       // A run of skipped episodes needs the rest of the show.
       if (items.some(skipped)) items = await episodes({});
+      const offset = seriesId && await offsetForSeries(client, user.Id!, seriesId, offsets, undefined, query);
+      if (offset) items = items.map(e => adjustEpisode(e, offset.days));
       const at = items.findIndex((e) => e.Id === item.Id);
       const along = (step: 1 | -1) => {
         for (
@@ -984,7 +1025,9 @@ export function useAdjacentEpisodes(item: BaseItemDto, enabled = true) {
       return { previous: along(-1), next: along(1) };
     },
     enabled: enabled && !!seriesId,
-    staleTime: 10 * 60_000,
+    staleTime: offsets.length ? 0 : 10 * 60_000,
+    refetchInterval: offsets.length ? 60_000 : false,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -993,6 +1036,8 @@ const EPISODES_AFTER = 100;
 export function useEpisodesAfter() {
   const { client, user } = useSession();
   const skip = useSkippedMarks();
+  const { offsets } = useReleaseOffsets();
+  const query = useQueryClient();
   return async (item: BaseItemDto): Promise<BaseItemDto[]> => {
     if (item.Type !== 'Episode' || !item.SeriesId) return [];
     // A long show's whole list stops short of its later episodes.
@@ -1007,7 +1052,9 @@ export function useEpisodesAfter() {
     const at = Items.findIndex((e) => e.Id === item.Id);
     if (at < 0) return [];
     const after: BaseItemDto[] = [];
-    for (const episode of Items.slice(at + 1)) {
+    const offset = await offsetForSeries(client, user.Id!, item.SeriesId, offsets, undefined, query);
+    for (const raw of Items.slice(at + 1)) {
+      const episode = offset ? adjustEpisode(raw, offset.days) : raw;
       if (!pickable(episode)) break;
       if (!isSkipped(episode, skip)) after.push(episode);
     }

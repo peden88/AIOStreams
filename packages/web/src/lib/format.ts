@@ -155,7 +155,7 @@ export function unavailableKind(
 
 /** A playable episode yet to air, unless the setting treats it as aired. */
 export const airsLater = (item: BaseItemDto) =>
-  settings.next.markUnaired.read() &&
+  (settings.next.markUnaired.read() || !!(item as BaseItemDto & { aiostreams?: { releaseOffsetDays?: number } }).aiostreams?.releaseOffsetDays) &&
   item.Type === 'Episode' &&
   item.LocationType !== 'Virtual' &&
   !!item.PremiereDate &&

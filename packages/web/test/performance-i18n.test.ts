@@ -6,6 +6,7 @@ const sources = [
   'app/settings/performance.tsx',
   'app/settings/page.tsx',
   'app/settings/apps.tsx',
+  'components/media/release-offset-dialog.tsx',
 ];
 const read = (path: string) =>
   readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');

@@ -4,6 +4,7 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import {
   BiCast,
+  BiCalendar,
   BiCheck,
   BiCheckDouble,
   BiDislike,
@@ -39,6 +40,7 @@ import { useRemoteDevices } from '@/lib/jellyfin/history';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import { openRemote } from '@/features/remote/remote-sheet';
 import { openRandom } from './random-pick';
+import { openReleaseOffset } from './release-offset-dialog';
 import { toast } from 'sonner';
 import { itemTitle, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
@@ -342,6 +344,11 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
           onSelect={() => openRandom({ kind: 'episode', series: item })}
         >
           <BiShuffle /> <Trans>Random episode</Trans>
+        </ContextMenuItem>
+      )}
+      {(item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId) && (
+        <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
+          <BiCalendar /> <Trans>Release offset</Trans>
         </ContextMenuItem>
       )}
       <DownloadEntry item={item} playable={playable && !channel} />

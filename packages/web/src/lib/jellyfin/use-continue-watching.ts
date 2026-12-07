@@ -1,5 +1,7 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useReleaseOffsets, releaseKey, loadReleaseSchedules, releaseParents } from './use-release-offsets';
+import { reconcileReleaseCalendar } from './release-offsets';
 import { useSession } from './session';
 import { useServerInfo } from './server-info';
 import { mergeRows, useKey, useNextUp, useResume } from './queries';
@@ -65,20 +67,22 @@ export function useContinueWatching(
 ) {
   const { client, user } = useSession();
   const key = useKey();
+  const query = useQueryClient();
+  const { offsets } = useReleaseOffsets();
   const { stock } = useServerInfo();
   const shown = usePageShown();
   const { days, types, limit, upcoming } = options;
   const showPremieres = placement !== 'off';
-  const scope = JSON.stringify([...key, mergeNextUp, placement, days, types, limit, upcoming]);
+  const scope = JSON.stringify([...key, mergeNextUp, placement, days, types, limit, upcoming, ...releaseKey(offsets)]);
   const resumed = resume.data?.Items ?? EMPTY;
   const rawNext = nextUp.data?.Items ?? EMPTY;
   const next = mergeNextUp || showPremieres ? rawNext : EMPTY;
   const premieres = useQuery({
-    queryKey: [...key, 'continue-premieres', days, types, limit, upcoming, stock],
+    queryKey: [...key, 'continue-premieres', days, types, limit, upcoming, stock, ...releaseKey(offsets)],
     enabled: showPremieres,
     staleTime: 5 * 60_000,
     // Air dates can pass while Home is left open. No interval on a hidden page.
-    refetchInterval: shown ? 15 * 60_000 : false,
+    refetchInterval: shown ? (offsets.length ? 60_000 : 15 * 60_000) : false,
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
       const now = Date.now();
@@ -86,7 +90,11 @@ export function useContinueWatching(
         calendarRange(client, user.Id, now - days * DAY_MS, now, true, stock, signal),
         upcoming ? calendarRange(client, user.Id, now + 1, now + days * DAY_MS, false, stock, signal) : EMPTY,
       ]);
-      return capPremieres(recentPremieres([...aired, ...future], now, { days, types, limit, upcoming }), limit * 3, now);
+      const raw = [...aired, ...future].filter(item => item.Type === 'Episode' && item.IndexNumber === 1 && (item.ParentIndexNumber ?? 0) > 0);
+      const schedules = await loadReleaseSchedules(query, client, user.Id!, offsets);
+      const parents = await releaseParents(client, user.Id!, raw, schedules, signal);
+      const items = schedules.length ? reconcileReleaseCalendar(raw, schedules, parents, now - days * DAY_MS, now + (upcoming ? days * DAY_MS : 0)) : raw;
+      return capPremieres(recentPremieres(items, now, { days, types, limit, upcoming }), limit * 3, now);
     },
   });
   const candidates = showPremieres ? premieres.data ?? EMPTY : EMPTY;
