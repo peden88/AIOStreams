@@ -4,59 +4,97 @@ import { useSession } from './session';
 import { useServerInfo } from './server-info';
 import { mergeRows, useKey, useNextUp, useResume } from './queries';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
+import type { JellyfinClient } from './client';
+import { settings, useSetting } from '@/lib/settings';
+import { usePageShown } from '@/lib/page-shown';
 import {
-  deduplicateContinueItems,
-  PREMIERE_DAYS,
-  recentPremieres,
-  retainedRows,
-  selectPremieres,
+  CALENDAR_PAGE, calendarPageOffsets, capPremieres, deduplicateContinueItems,
+  premierePlacement, recentPremieres, retainedRows, selectPremieres,
+  withoutPromotedPremieres,
+  type ActivePremierePlacement, type PremiereOptions,
 } from './continue-watching';
 
 const EMPTY: BaseItemDto[] = [];
-interface ContinueRow { item: BaseItemDto; premiere: boolean }
+const DAY_MS = 86_400_000;
+interface ContinueRow { item: BaseItemDto; row: 'resume' | 'next-up' | 'premieres'; premiere: boolean }
+
+export function usePremierePreferences() {
+  const [legacy] = useSetting(settings.interface.continuePremieres);
+  const [placement] = useSetting(settings.interface.premierePlacement);
+  const [days] = useSetting(settings.interface.premiereWindow);
+  const [types] = useSetting(settings.interface.premiereTypes);
+  const [limit] = useSetting(settings.interface.premiereLimit);
+  const [upcoming] = useSetting(settings.interface.premiereUpcoming);
+  return { placement: premierePlacement(placement, legacy), options: { days, types, limit, upcoming } };
+}
+
+/** Read a bounded number of pages of the existing calendar API. The AIO
+ * endpoint sorts ascending; when reading aired dates pick its newest pages. */
+async function calendarRange(
+  client: JellyfinClient, userId: string | undefined | null, from: number, to: number,
+  newest: boolean, stock: boolean, signal: AbortSignal,
+): Promise<BaseItemDto[]> {
+  const page = (start: number) => client.get<BaseItemDtoQueryResult>('/Items', {
+    userId, IncludeItemTypes: 'Episode', Fields: 'ProviderIds', Recursive: true,
+    MinPremiereDate: new Date(from).toISOString(), MaxPremiereDate: new Date(to).toISOString(),
+    SortBy: 'PremiereDate', SortOrder: newest ? 'Descending' : 'Ascending',
+    Limit: CALENDAR_PAGE, StartIndex: start,
+  }, signal);
+  const first = await page(0);
+  const items = [...(first.Items ?? EMPTY)];
+  if (items.length < CALENDAR_PAGE) return items;
+  const total = first.TotalRecordCount;
+  const offsets = calendarPageOffsets(total && total >= items.length ? total : 4 * CALENDAR_PAGE, newest && !stock && !!total);
+  for (const start of offsets) {
+    if (signal.aborted) break;
+    const result = await page(start);
+    const found = result.Items ?? EMPTY;
+    items.push(...found);
+    // Last page of the reverse scan can be short; continue towards the past.
+    if (found.length < CALENDAR_PAGE && !(newest && !stock && total)) break;
+  }
+  return items;
+}
 
 export function useContinueWatching(
   resume: ReturnType<typeof useResume>,
   nextUp: ReturnType<typeof useNextUp>,
   mergeNextUp: boolean,
-  showPremieres: boolean
+  placement: ActivePremierePlacement,
+  options: PremiereOptions,
 ) {
   const { client, user } = useSession();
   const key = useKey();
   const { stock } = useServerInfo();
-  const scope = JSON.stringify([...key, mergeNextUp, showPremieres]);
+  const shown = usePageShown();
+  const { days, types, limit, upcoming } = options;
+  const showPremieres = placement !== 'off';
+  const scope = JSON.stringify([...key, mergeNextUp, placement, days, types, limit, upcoming]);
   const resumed = resume.data?.Items ?? EMPTY;
-  const next = mergeNextUp || showPremieres ? nextUp.data?.Items ?? EMPTY : EMPTY;
-  // The existing calendar endpoint already limits AIO results to followed
-  // shows. No server upgrade or per-title episode requests are needed.
+  const rawNext = nextUp.data?.Items ?? EMPTY;
+  const next = mergeNextUp || showPremieres ? rawNext : EMPTY;
   const premieres = useQuery({
-    queryKey: [...key, 'continue-premieres'],
+    queryKey: [...key, 'continue-premieres', days, types, limit, upcoming, stock],
     enabled: showPremieres,
     staleTime: 5 * 60_000,
+    // Air dates can pass while Home is left open. No interval on a hidden page.
+    refetchInterval: shown ? 15 * 60_000 : false,
+    refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
       const now = Date.now();
-      const result = await client.get<BaseItemDtoQueryResult>('/Items', {
-        userId: user.Id,
-        IncludeItemTypes: 'Episode',
-        Fields: 'ProviderIds',
-        Recursive: true,
-        MinPremiereDate: new Date(now - PREMIERE_DAYS * 86_400_000).toISOString(),
-        MaxPremiereDate: new Date(now).toISOString(),
-        SortBy: 'PremiereDate',
-        SortOrder: 'Descending',
-        Limit: 500,
-      }, signal);
-      return recentPremieres(result.Items ?? EMPTY, now).slice(0, 36);
+      const [aired, future] = await Promise.all([
+        calendarRange(client, user.Id, now - days * DAY_MS, now, true, stock, signal),
+        upcoming ? calendarRange(client, user.Id, now + 1, now + days * DAY_MS, false, stock, signal) : EMPTY,
+      ]);
+      return capPremieres(recentPremieres([...aired, ...future], now, { days, types, limit, upcoming }), limit * 3, now);
     },
   });
   const candidates = showPremieres ? premieres.data ?? EMPTY : EMPTY;
-  // One bounded metadata lookup, not one request per card. Episode provider
-  // IDs are not series IDs: compare parent identities across namespaces.
+  // Up to 144 premiere candidates plus 48 resume/next-up titles. Each batch
+  // respects even a server with the minimum 100-item browse limit.
   const ids = React.useMemo(() => [...new Set(
-    [...resumed, ...next, ...candidates].flatMap((item) =>
-      item.Type === 'Episode' && item.SeriesId ? [item.SeriesId] : []
-    )
-  )].sort().slice(0, 200), [resumed, next, candidates]);
+    [...resumed, ...next, ...candidates].flatMap(item => item.Type === 'Episode' && item.SeriesId ? [item.SeriesId] : [])
+  )].slice(0, 200).sort(), [resumed, next, candidates]);
   const parents = useQuery<BaseItemDtoQueryResult>({
     queryKey: [...key, 'continue-series', ids],
     enabled: ids.length > 1 || (ids.length > 0 && candidates.length > 0),
@@ -64,43 +102,52 @@ export function useContinueWatching(
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === client.base && previousQuery?.queryKey[2] === user.Id
         ? previous : undefined,
-    queryFn: ({ signal }) => client.get<BaseItemDtoQueryResult>('/Items', {
-      userId: user.Id,
-      Ids: ids.join(','),
-      Fields: 'ProviderIds,ChildCount',
-      Limit: ids.length,
-    }, signal),
+    queryFn: async ({ signal }) => {
+      const items: BaseItemDto[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const result = await client.get<BaseItemDtoQueryResult>('/Items', {
+          userId: user.Id, Ids: batch.join(','), Fields: 'ProviderIds,ChildCount', Limit: batch.length,
+        }, signal);
+        items.push(...(result.Items ?? EMPTY));
+      }
+      return { Items: items };
+    },
   });
   const series = React.useMemo(() => new Map(
-    (parents.data?.Items ?? EMPTY).flatMap((item) => item.Id && item.Type === 'Series'
-      ? [[item.Id, item] as const] : [])
+    (parents.data?.Items ?? EMPTY).flatMap(item => item.Id && item.Type === 'Series' ? [[item.Id, item] as const] : [])
   ), [parents.data]);
-  const rows = React.useMemo(() => {
-    const all = deduplicateContinueItems([...resumed, ...next], series);
-    const current = mergeRows(deduplicateContinueItems(
-      [...resumed, ...(mergeNextUp ? next : EMPTY)], series
-    ), null);
+  const rows = React.useMemo<ContinueRow[]>(() => {
+    const selected = showPremieres ? selectPremieres(candidates, resumed, series, stock, next, limit) : EMPTY;
+    const remainingNext = showPremieres ? withoutPromotedPremieres(next, selected, series) : next;
+    const current = mergeRows(deduplicateContinueItems([...resumed, ...(mergeNextUp ? remainingNext : EMPTY)], series), null);
     return [
-      ...current.map((item) => ({ item, premiere: false })),
-      ...selectPremieres(candidates, all, series, stock).map((item) => ({ item, premiere: true })),
+      ...current.map((item): ContinueRow => ({ item, row: 'resume', premiere: false })),
+      ...(!mergeNextUp && showPremieres ? remainingNext.map((item): ContinueRow => ({ item, row: 'next-up', premiere: false })) : []),
+      ...selected.map((item): ContinueRow => ({ item, row: placement === 'row' ? 'premieres' : 'resume', premiere: true })),
     ];
-  }, [resumed, next, candidates, mergeNextUp, series, stock]);
+  }, [resumed, next, candidates, mergeNextUp, series, stock, showPremieres, placement, limit]);
 
   const pending = resume.isFetching || ((mergeNextUp || showPremieres) && nextUp.isFetching) ||
     (showPremieres && premieres.isFetching) || parents.isFetching;
   const [previous, setPrevious] = React.useState<{ scope: string; rows: ContinueRow[] }>();
-  // Save only settled snapshots; never carry one across users or options.
+  // One snapshot for all three rows, so promotion never briefly duplicates a
+  // title or drops a row while the calendar and watch-state queries refresh.
   if (!pending && (previous?.scope !== scope || previous.rows !== rows))
     setPrevious({ scope, rows });
   const retained = retainedRows(previous, scope, rows, pending);
-  const items = React.useMemo(() => retained.map((row) => row.item), [retained]);
-  const premiereIds = React.useMemo(() => new Set(
-    retained.filter((row) => row.premiere).map((row) => row.item.Id)
-  ), [retained]);
+  const result = React.useMemo(() => ({
+    items: retained.filter(row => row.row === 'resume').map(row => row.item),
+    premiereItems: retained.filter(row => row.row === 'premieres').map(row => row.item),
+    selectedPremieres: retained.filter(row => row.premiere).map(row => row.item),
+    nextItems: showPremieres && !mergeNextUp ? retained.filter(row => row.row === 'next-up').map(row => row.item) : rawNext,
+    premiereIds: new Set(retained.filter(row => row.premiere).map(row => row.item.Id)),
+  }), [retained, rawNext, showPremieres, mergeNextUp]);
+  const premiereLoading = showPremieres && (premieres.isLoading || parents.isLoading || resume.isLoading || nextUp.isLoading);
   return {
-    items,
-    loading: !items.length && (resume.isLoading || (mergeNextUp && nextUp.isLoading) ||
-      (showPremieres && (premieres.isLoading || parents.isLoading))),
-    premiereIds,
+    ...result, series,
+    loading: !result.items.length && (resume.isLoading || (mergeNextUp && nextUp.isLoading) || (placement === 'continue' && premiereLoading)),
+    premieresLoading: !result.premiereItems.length && premiereLoading,
+    nextLoading: !result.nextItems.length && nextUp.isLoading,
   };
 }

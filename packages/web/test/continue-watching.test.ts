@@ -92,3 +92,75 @@ test('settled cards stay visible until all refresh queries finish, without leaki
 test('all four card action preferences are available, including original automatic behaviour', () => {
   assert.deepEqual(CONTINUE_ACTIONS, ['auto', 'resume', 'versions', 'details']);
 });
+
+// V4.2: the picker is deliberately backward-compatible with the V4 flag.
+import {
+  calendarPageOffsets, capPremieres, DEFAULT_PREMIERES, premierePlacement,
+  PREMIERE_LIMITS, PREMIERE_TYPES, PREMIERE_WINDOWS, samePremiereEpisode,
+  withoutPromotedPremieres,
+} from '../src/lib/jellyfin/continue-watching.ts';
+
+test('legacy profiles preserve premiere placement until explicitly overridden', () => {
+  assert.equal(premierePlacement('legacy', true), 'continue');
+  assert.equal(premierePlacement('legacy', false), 'off');
+  assert.equal(premierePlacement('row', false), 'row');
+  assert.equal(premierePlacement('off', true), 'off');
+  assert.deepEqual(PREMIERE_WINDOWS, [7, 14, 30, 60]);
+  assert.deepEqual(PREMIERE_TYPES, ['new', 'returning', 'both']);
+  assert.deepEqual(PREMIERE_LIMITS, [12, 24, 48]);
+});
+
+test('configurable windows cover recent series, returning seasons and future virtual episodes', () => {
+  const first = episode('first','first-show', { PremiereDate: date(-14) });
+  const recent = episode('recent','recent-show', { PremiereDate: date(-1) });
+  const returning = episode('returning','returning-show', { ParentIndexNumber: 3, PremiereDate: date(-3) });
+  const future = episode('future','future-show', { PremiereDate: date(1), LocationType: 'Virtual' });
+  const later = episode('later','later-show', { PremiereDate: date(14) });
+  const samples = [first, recent, returning, future, later,
+    episode('old','old-show',{ PremiereDate: date(-15) }),
+    episode('too-far','far-show',{ PremiereDate: date(15) }),
+    episode('missing','missing-show',{ LocationType: 'Virtual' }),
+    episode('special','special-show',{ ParentIndexNumber: 0 }),
+    episode('later-episode','extra-show',{ IndexNumber: 2 }),
+    episode('watched-future','watched-show',{ PremiereDate: date(2), UserData: { Played: true } })];
+  assert.deepEqual(recentPremieres(samples, NOW), [recent]);
+  assert.deepEqual(recentPremieres(samples, NOW, {...DEFAULT_PREMIERES, days:14, types:'returning'}), [returning]);
+  assert.deepEqual(recentPremieres(samples, NOW, {...DEFAULT_PREMIERES, days:14, types:'both', upcoming:true}), [recent, returning, first, future, later]);
+});
+
+test('long calendar ranges use at most four pages and prefer newest AIO aired pages', () => {
+  assert.deepEqual(calendarPageOffsets(0, false), []);
+  assert.deepEqual(calendarPageOffsets(500, true), []);
+  assert.deepEqual(calendarPageOffsets(500, false), []);
+  assert.deepEqual(calendarPageOffsets(501, false), [500]);
+  assert.deepEqual(calendarPageOffsets(1201, true), [1000, 500]);
+  assert.deepEqual(calendarPageOffsets(2600, true), [2500, 2000, 1500]);
+  assert.deepEqual(calendarPageOffsets(2600, false), [500, 1000, 1500]);
+});
+
+test('returning-season premieres may be promoted from Next Up but never interrupt a started or behind show', () => {
+  const returning = episode('returning','show',{ ParentIndexNumber: 2 });
+  const same = episode('returning-alt','alias',{ ParentIndexNumber: 2 });
+  const prior = episode('prior','show',{ ParentIndexNumber: 1, IndexNumber: 8 });
+  const parent = series('show',{ ProviderIds:{Imdb:'tt987'}, UserData:{IsFavorite:false,PlayedPercentage:90} });
+  const alias = series('alias',{ ProviderIds:{Imdb:'tt987'}, UserData:{IsFavorite:true,PlayedPercentage:90} });
+  const parents = lookup(parent,alias);
+  assert.equal(samePremiereEpisode(returning,same,parents),true);
+  assert.equal(samePremiereEpisode(returning,prior,parents),false);
+  assert.deepEqual(selectPremieres([returning],[],parents,false,[same],12,NOW),[returning]);
+  assert.deepEqual(withoutPromotedPremieres([same,prior],[returning],parents),[prior]);
+  assert.deepEqual(selectPremieres([returning],[],parents,false,[prior],12,NOW),[]);
+  assert.deepEqual(selectPremieres([returning],[{...prior,UserData:{PlaybackPositionTicks:10}}],parents,false,[same],12,NOW),[]);
+  assert.deepEqual(selectPremieres([returning],[],parents,false,[{...same,UserData:{PlaybackPositionTicks:10}}],12,NOW),[]);
+  assert.deepEqual(selectPremieres([{...returning,UserData:{Played:true}}],[],parents,false,[],12,NOW),[]);
+  assert.deepEqual(withoutPromotedPremieres([same],[],parents),[same]);
+});
+
+test('upcoming premieres have bounded reserved positions and unused space is filled', () => {
+  const aired = Array.from({length:20},(_,i)=>episode('aired-'+i,'a-'+i,{PremiereDate:date(-1-i/100)}));
+  const future = Array.from({length:20},(_,i)=>episode('future-'+i,'f-'+i,{PremiereDate:date(1+i/100)}));
+  assert.deepEqual(capPremieres([...aired,...future],12,NOW),[...aired.slice(0,8),...future.slice(0,4)]);
+  assert.deepEqual(capPremieres([...aired,...future.slice(0,1)],12,NOW),[...aired.slice(0,11),future[0]]);
+  assert.deepEqual(capPremieres([...aired.slice(0,1),...future],12,NOW),[aired[0],...future.slice(0,11)]);
+  assert.deepEqual(capPremieres(aired,12,NOW),aired.slice(0,12));
+});

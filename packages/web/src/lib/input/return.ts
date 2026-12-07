@@ -1,6 +1,7 @@
 import type { AnyRouter, ParsedLocation } from '@tanstack/react-router';
 import { usingKeys } from './dispatch';
 import { focusOn, inOverlay, startOf } from './focus';
+import { findHomeWatchCard } from './row-navigation';
 
 interface Spot {
   row: string | null;
@@ -47,7 +48,7 @@ function find(spot: Spot): HTMLElement | null {
         (spot.href
           ? addressOf(el) === spot.href
           : labelOf(el) === spot.label) && shown(el)
-    ) ?? null
+    ) ?? ((spot.row === 'resume' || spot.row === 'premieres') ? findHomeWatchCard(spot.href) : null)
   );
 }
 

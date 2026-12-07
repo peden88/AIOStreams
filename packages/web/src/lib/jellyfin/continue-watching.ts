@@ -2,6 +2,56 @@ import type { BaseItemDto } from './types';
 
 export const PREMIERE_DAYS = 7;
 export const MAX_PREMIERES = 12;
+export const PREMIERE_PLACEMENTS = ['legacy', 'off', 'continue', 'row'] as const;
+export type PremierePlacement = (typeof PREMIERE_PLACEMENTS)[number];
+export type ActivePremierePlacement = Exclude<PremierePlacement, 'legacy'>;
+export const PREMIERE_WINDOWS = [7, 14, 30, 60] as const;
+export type PremiereWindow = (typeof PREMIERE_WINDOWS)[number];
+export const PREMIERE_TYPES = ['new', 'returning', 'both'] as const;
+export type PremiereType = (typeof PREMIERE_TYPES)[number];
+export const PREMIERE_LIMITS = [12, 24, 48] as const;
+export type PremiereLimit = (typeof PREMIERE_LIMITS)[number];
+export interface PremiereOptions {
+  days: PremiereWindow;
+  types: PremiereType;
+  limit: PremiereLimit;
+  upcoming: boolean;
+}
+export const DEFAULT_PREMIERES: PremiereOptions = {
+  days: PREMIERE_DAYS, types: 'new', limit: MAX_PREMIERES, upcoming: false,
+};
+
+/** Preserve V4's profile setting until the user explicitly chooses a placement. */
+export function premierePlacement(value: PremierePlacement, legacyEnabled: boolean): ActivePremierePlacement {
+  return value === 'legacy' ? (legacyEnabled ? 'continue' : 'off') : value;
+}
+
+const DAY_MS = 86_400_000;
+export const CALENDAR_PAGE = 500;
+const MAX_CALENDAR_PAGES = 4;
+
+/** AIO calendar pages are ascending even when the request asks for descending.
+ * If necessary, prefer the newest pages of the aired range. */
+export function calendarPageOffsets(total: number, newestLast: boolean): number[] {
+  const last = Math.max(0, Math.ceil(total / CALENDAR_PAGE) - 1);
+  const count = Math.min(MAX_CALENDAR_PAGES - 1, last);
+  return Array.from({ length: count }, (_, i) =>
+    (newestLast ? last - i : i + 1) * CALENDAR_PAGE);
+}
+
+export function futurePremiere(item: BaseItemDto, now: number): boolean {
+  return Date.parse(item.PremiereDate ?? '') > now;
+}
+
+/** Keep recent premieres first and reserve some space for soonest upcoming
+ * ones when enabled. Unused positions are filled by the other group. */
+export function capPremieres(items: readonly BaseItemDto[], limit: number, now: number): BaseItemDto[] {
+  const aired = items.filter(item => !futurePremiere(item, now));
+  const future = items.filter(item => futurePremiere(item, now));
+  const reserved = Math.min(future.length, Math.ceil(limit / 3));
+  const selected = aired.slice(0, limit - reserved);
+  return [...selected, ...future.slice(0, limit - selected.length)];
+}
 export const CONTINUE_ACTIONS = ['auto', 'resume', 'versions', 'details'] as const;
 export type ContinueAction = (typeof CONTINUE_ACTIONS)[number];
 
@@ -84,16 +134,26 @@ export function deduplicateContinueItems(
   return result;
 }
 
-/** Only aired, unwatched first episodes with a known date, never specials. */
-export function recentPremieres(items: readonly BaseItemDto[], now: number): BaseItemDto[] {
-  const from = now - PREMIERE_DAYS * 24 * 60 * 60 * 1000;
+/** Only unstarted episode ones with a known date, never specials. Future
+ * virtual episodes are valid calendar cards, but aired missing ones are not. */
+export function recentPremieres(
+  items: readonly BaseItemDto[], now: number, options: PremiereOptions = DEFAULT_PREMIERES
+): BaseItemDto[] {
+  const from = now - options.days * DAY_MS;
+  const to = now + (options.upcoming ? options.days * DAY_MS : 0);
   return items.filter((item) => {
     const at = Date.parse(item.PremiereDate ?? '');
+    const season = item.ParentIndexNumber ?? 0;
+    const allowed = options.types === 'both' ? season >= 1 : options.types === 'new' ? season === 1 : season > 1;
     return item.Type === 'Episode' && !!item.Id && !!item.SeriesId &&
-      item.ParentIndexNumber === 1 && item.IndexNumber === 1 &&
-      item.LocationType !== 'Virtual' && at >= from && at <= now &&
-      !hasProgress(item);
-  }).sort((a, b) => Date.parse(b.PremiereDate!) - Date.parse(a.PremiereDate!));
+      allowed && item.IndexNumber === 1 && at >= from && at <= to &&
+      (item.LocationType !== 'Virtual' || at > now) && !hasProgress(item);
+  }).sort((a, b) => {
+    const first = Date.parse(a.PremiereDate!);
+    const second = Date.parse(b.PremiereDate!);
+    if ((first > now) !== (second > now)) return first > now ? 1 : -1;
+    return first > now ? first - second : second - first;
+  });
 }
 
 function hasProgress(item: BaseItemDto): boolean {
@@ -102,24 +162,52 @@ function hasProgress(item: BaseItemDto): boolean {
     (u?.PlaybackPositionTicks ?? 0) > 0 || (u?.PlayedPercentage ?? 0) > 0 || u?.LastPlayedDate);
 }
 
-/** Do not add a premiere before the parent is known to be unwatched. AIO's
- * calendar follows watchlisted and recently watched shows; stock Jellyfin
- * supplies the user's library. Existing resume/next-up cards beat premieres. */
+/** Compare an actual episode, not merely its series (Upcoming can contain
+ * a different episode of the same show). */
+export function samePremiereEpisode(a: BaseItemDto, b: BaseItemDto, series: SeriesLookup): boolean {
+  if (a.Type !== 'Episode' || b.Type !== 'Episode') return false;
+  if (a.Id && a.Id === b.Id) return true;
+  const aShared = sharedEpisode(a), bShared = sharedEpisode(b);
+  if (aShared && (aShared === b.Id || aShared === bShared)) return true;
+  if (bShared && bShared === a.Id) return true;
+  return a.ParentIndexNumber != null && a.IndexNumber != null &&
+    a.ParentIndexNumber === b.ParentIndexNumber && a.IndexNumber === b.IndexNumber &&
+    sameContinueTitle(a, b, series);
+}
+
+/** Started shows stay in Continue Watching. An unstarted next-up premiere can
+ * move into the dedicated row instead, including a returning season. An older
+ * unwatched episode in Next Up blocks promotion. */
 export function selectPremieres(
   candidates: readonly BaseItemDto[],
-  existing: readonly BaseItemDto[],
+  resumed: readonly BaseItemDto[],
   series: SeriesLookup,
-  stock: boolean
+  stock: boolean,
+  next: readonly BaseItemDto[] = [],
+  limit = MAX_PREMIERES,
+  now = Date.now(),
 ): BaseItemDto[] {
   const result: BaseItemDto[] = [];
   for (const item of candidates) {
     const parent = item.SeriesId ? series.get(item.SeriesId) : undefined;
-    if (!parent || hasProgress(parent) || (!stock && !parent.UserData?.IsFavorite)) continue;
-    if ([...existing, ...result].some((other) => sameContinueTitle(other, item, series))) continue;
+    if (!parent || hasProgress(item)) continue;
+    const returning = (item.ParentIndexNumber ?? 0) > 1;
+    if (!returning && hasProgress(parent)) continue;
+    if (!stock && !parent.UserData?.IsFavorite && !(returning && hasProgress(parent))) continue;
+    if ([...resumed, ...result].some(other => sameContinueTitle(other, item, series))) continue;
+    if (next.some(other => sameContinueTitle(other, item, series) &&
+      (!samePremiereEpisode(item, other, series) || hasProgress(other)))) continue;
     result.push(item);
-    if (result.length >= MAX_PREMIERES) break;
   }
-  return result;
+  return capPremieres(result, limit, now);
+}
+
+/** Only remove a Next Up entry if that very episode was actually selected for
+ * the premiere row, not simply because it was a candidate. */
+export function withoutPromotedPremieres(
+  next: readonly BaseItemDto[], premieres: readonly BaseItemDto[], series: SeriesLookup
+): BaseItemDto[] {
+  return next.filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series)));
 }
 
 /** A snapshot is scoped to its account and the options that define its rows.

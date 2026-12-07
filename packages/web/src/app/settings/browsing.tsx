@@ -1,4 +1,7 @@
-import type { ContinueAction } from '@/lib/jellyfin/continue-watching';
+import {
+  premierePlacement, type ContinueAction, type PremierePlacement,
+  type PremiereType, type PremiereWindow, type PremiereLimit,
+} from '@/lib/jellyfin/continue-watching';
 import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
@@ -40,7 +43,14 @@ function HomeCard() {
     settings.interface.mergeNextUp
   );
   const [continueAction, setContinueAction] = useSetting(settings.interface.continueAction);
-  const [continuePremieres, setContinuePremieres] = useSetting(settings.interface.continuePremieres);
+  const [legacyPremieres] = useSetting(settings.interface.continuePremieres);
+  const [storedPlacement, setPlacement] = useSetting(settings.interface.premierePlacement);
+  const [premiereWindow, setPremiereWindow] = useSetting(settings.interface.premiereWindow);
+  const [premiereTypes, setPremiereTypes] = useSetting(settings.interface.premiereTypes);
+  const [premiereLimit, setPremiereLimit] = useSetting(settings.interface.premiereLimit);
+  const [premiereUpcoming, setPremiereUpcoming] = useSetting(settings.interface.premiereUpcoming);
+  const [premiereAction, setPremiereAction] = useSetting(settings.interface.premiereAction);
+  const placement = premierePlacement(storedPlacement, legacyPremieres);
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
   const hasLiveTv = !!useLiveTvView().data;
 
@@ -131,13 +141,67 @@ function HomeCard() {
         value={continueAction}
         onValueChange={(value) => setContinueAction(value as ContinueAction)}
       />
-      <Switch
-        side="right"
-        label={t`Show premieres in Continue Watching`}
-        help={t`Include unwatched first episodes of followed series that aired in the past 7 days.`}
-        value={continuePremieres}
-        onValueChange={setContinuePremieres}
+      <Select
+        label={t`Premiere placement`}
+        help={t`Show unstarted premieres of followed series in Continue Watching or in their own row.`}
+        options={[
+          option('off', t`Disabled`),
+          option('continue', t`Continue watching`),
+          option('row', t`Dedicated row`),
+        ]}
+        value={placement}
+        onValueChange={(value) => setPlacement(value as PremierePlacement)}
       />
+      {placement !== 'off' && (
+        <>
+          <Select
+            label={t`Premiere visibility window`}
+            help={t`How long after airing to show premieres, and how far ahead when upcoming premieres are enabled.`}
+            options={[
+              option('7', t`7 days`), option('14', t`14 days`),
+              option('30', t`30 days`), option('60', t`60 days`),
+            ]}
+            value={String(premiereWindow)}
+            onValueChange={(value) => setPremiereWindow(Number(value) as PremiereWindow)}
+          />
+          <Select
+            label={t`Premiere types`}
+            options={[
+              option('new', t`New series`), option('returning', t`Returning seasons`),
+              option('both', t`New series and returning seasons`),
+            ]}
+            value={premiereTypes}
+            onValueChange={(value) => setPremiereTypes(value as PremiereType)}
+          />
+          <Select
+            label={t`Premiere card action`}
+            help={t`Upcoming premieres always open their title page.`}
+            options={[
+              option('auto', t`Same as Continue Watching`),
+              option('resume', t`Play`),
+              option('versions', t`Open versions`),
+              option('details', t`Open title page`),
+            ]}
+            value={premiereAction}
+            onValueChange={(value) => setPremiereAction(value as ContinueAction)}
+          />
+          <Select
+            label={t`Maximum premiere titles`}
+            options={[
+              option('12', '12'), option('24', '24'), option('48', '48'),
+            ]}
+            value={String(premiereLimit)}
+            onValueChange={(value) => setPremiereLimit(Number(value) as PremiereLimit)}
+          />
+          <Switch
+            side="right"
+            label={t`Show upcoming premieres`}
+            help={t`Include scheduled first episodes that have not aired yet.`}
+            value={premiereUpcoming}
+            onValueChange={setPremiereUpcoming}
+          />
+        </>
+      )}
       {hasLiveTv && (
         <Select
           label={t`Live TV`}

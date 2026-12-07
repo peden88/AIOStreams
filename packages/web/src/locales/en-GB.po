@@ -6935,3 +6935,95 @@ msgstr "Include unwatched first episodes of followed series that aired in the pa
 #: src/app/home/page.tsx
 msgid "Premiere"
 msgstr "Premiere"
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere placement"
+msgstr "Premiere placement"
+
+#: src/app/settings/browsing.tsx
+msgid "Show unstarted premieres of followed series in Continue Watching or in their own row."
+msgstr "Show unstarted premieres of followed series in Continue Watching or in their own row."
+
+#: src/app/settings/browsing.tsx
+msgid "Disabled"
+msgstr "Disabled"
+
+#: src/app/settings/browsing.tsx
+msgid "Dedicated row"
+msgstr "Dedicated row"
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere visibility window"
+msgstr "Premiere visibility window"
+
+#: src/app/settings/browsing.tsx
+msgid "How long after airing to show premieres, and how far ahead when upcoming premieres are enabled."
+msgstr "How long after airing to show premieres, and how far ahead when upcoming premieres are enabled."
+
+#: src/app/settings/browsing.tsx
+msgid "7 days"
+msgstr "7 days"
+
+#: src/app/settings/browsing.tsx
+msgid "14 days"
+msgstr "14 days"
+
+#: src/app/settings/browsing.tsx
+msgid "30 days"
+msgstr "30 days"
+
+#: src/app/settings/browsing.tsx
+msgid "60 days"
+msgstr "60 days"
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere types"
+msgstr "Premiere types"
+
+#: src/app/settings/browsing.tsx
+msgid "New series"
+msgstr "New series"
+
+#: src/app/settings/browsing.tsx
+msgid "Returning seasons"
+msgstr "Returning seasons"
+
+#: src/app/settings/browsing.tsx
+msgid "New series and returning seasons"
+msgstr "New series and returning seasons"
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere card action"
+msgstr "Premiere card action"
+
+#: src/app/settings/browsing.tsx
+msgid "Upcoming premieres always open their title page."
+msgstr "Upcoming premieres always open their title page."
+
+#: src/app/settings/browsing.tsx
+msgid "Same as Continue Watching"
+msgstr "Same as Continue Watching"
+
+#: src/app/settings/browsing.tsx
+msgid "Maximum premiere titles"
+msgstr "Maximum premiere titles"
+
+#: src/app/settings/browsing.tsx
+msgid "Show upcoming premieres"
+msgstr "Show upcoming premieres"
+
+#: src/app/settings/browsing.tsx
+msgid "Include scheduled first episodes that have not aired yet."
+msgstr "Include scheduled first episodes that have not aired yet."
+
+#: src/app/home/page.tsx
+msgid "Premieres"
+msgstr "Premieres"
+
+#: src/app/home/page.tsx
+msgid "Upcoming premiere"
+msgstr "Upcoming premiere"
+
+#: src/app/home/page.tsx
+msgid "Season premiere"
+msgstr "Season premiere"

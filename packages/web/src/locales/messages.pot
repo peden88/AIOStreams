@@ -6934,3 +6934,95 @@ msgstr ""
 #: src/app/home/page.tsx
 msgid "Premiere"
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere placement"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show unstarted premieres of followed series in Continue Watching or in their own row."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Disabled"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Dedicated row"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere visibility window"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "How long after airing to show premieres, and how far ahead when upcoming premieres are enabled."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "7 days"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "14 days"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "30 days"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "60 days"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere types"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "New series"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Returning seasons"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "New series and returning seasons"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere card action"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Upcoming premieres always open their title page."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Same as Continue Watching"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Maximum premiere titles"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show upcoming premieres"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Include scheduled first episodes that have not aired yet."
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Premieres"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Upcoming premiere"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Season premiere"
+msgstr ""

@@ -46,3 +46,29 @@ test('a retained card moving across a windowed row keeps neighbouring cards moun
   assert.equal(nearRetainedCard(0, -1, 12), false);
   assert.equal(nearRetainedCard(59, 58, 12), true);
 });
+
+test('shared home title address follows a premiere into Continue Watching, ignoring hidden pages', async () => {
+  const { findHomeWatchCard } = await import('../src/lib/input/row-navigation.ts');
+  const card = (address: string, hidden: boolean) => ({
+    getAttribute: (key: string) => key === 'data-href' ? address : null,
+    closest: (selector: string) => selector === '[inert]' && hidden ? {} : null,
+  });
+  const hidden = card('continue:series:demo', true);
+  const other = card('continue:series:other', false);
+  const visible = card('continue:series:demo', false);
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  try {
+    Object.defineProperty(globalThis, 'document', { configurable:true, value: {
+      querySelectorAll: (selector: string) => {
+        assert.equal(selector, '[data-row="resume"] [data-href], [data-row="premieres"] [data-href]');
+        return [hidden,other,visible];
+      },
+    }});
+    assert.equal(findHomeWatchCard('continue:series:demo'),visible);
+    assert.equal(findHomeWatchCard('continue:series:absent'),null);
+    assert.equal(findHomeWatchCard('unrelated'),null);
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'document', before);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+});

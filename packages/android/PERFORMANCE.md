@@ -174,3 +174,31 @@ while Home is hidden behind playback. The retained title's new neighbours are
 mounted before the virtual row's scroll window catches up. Retest left/right
 immediately after an episode moves to the front, and then reverse direction;
 focus must follow the new row order rather than the old adjacent cards.
+
+## Performance V4.2 — Dedicated Premieres row
+
+Settings → Browsing → Home → Premiere placement now offers Disabled,
+Continue Watching, or Dedicated row. Existing profiles keep the old enable
+flag's meaning until they explicitly choose a placement. The visibility window
+(7/14/30/60 days), new series/returning seasons/both, card action, maximum titles
+(12/24/48) and optional upcoming episodes are profile-specific. The default card
+action inherits Continue Watching; upcoming/virtual cards open title details.
+
+The client uses the existing dated episode calendar API, without a new server
+endpoint or metadata provider. AIO's server limits the calendar to followed
+series (up to 60 recently watched and 100 additional favourites on the current
+server implementation). The app reads up to four 500-episode pages per date
+range, and at most two batches of 100 series IDs. New premieres require an
+unwatched, favourited series on AIO; returning premieres can also come from
+recently watched shows. An older unstarted episode in Next Up or any resume
+point for that show blocks promotion. An exact, unstarted Next Up premiere can
+be promoted instead of duplicated; the same episode is also hidden from the
+ordinary Upcoming row. Recent aired premieres come first, then imminent future
+ones, which reserve up to approximately one third of available slots. The Home
+calendar revalidates on foreground/watch-state changes and periodically while
+Home is shown. The V4.1 stable focus logic applies to both rows, including a
+premiere moving into Continue Watching during playback.
+
+Device checks: choose Dedicated row, vary each setting, test a new title and a
+returning season, an upcoming virtual episode, and play/resume a premiere to
+confirm it moves to Continue Watching and navigation uses its new neighbours.

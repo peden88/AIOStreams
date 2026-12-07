@@ -30,3 +30,46 @@ test('static settings labels exist in the English catalog and translation templa
   }
   assert.deepEqual(missing, []);
 });
+
+
+test('dedicated premiere settings and badges have complete English messages', () => {
+  const english = read('locales/en-GB.po');
+  const template = read('locales/messages.pot');
+  const labels = [
+  "Premiere placement",
+  "Show unstarted premieres of followed series in Continue Watching or in their own row.",
+  "Disabled",
+  "Continue watching",
+  "Dedicated row",
+  "Premiere visibility window",
+  "How long after airing to show premieres, and how far ahead when upcoming premieres are enabled.",
+  "7 days",
+  "14 days",
+  "30 days",
+  "60 days",
+  "Premiere types",
+  "New series",
+  "Returning seasons",
+  "New series and returning seasons",
+  "Premiere card action",
+  "Upcoming premieres always open their title page.",
+  "Same as Continue Watching",
+  "Play",
+  "Open versions",
+  "Open title page",
+  "Maximum premiere titles",
+  "Show upcoming premieres",
+  "Include scheduled first episodes that have not aired yet.",
+  "Premieres",
+  "Upcoming premiere",
+  "Season premiere",
+  "Premiere"
+];
+  for (const label of labels) {
+    const id = 'msgid ' + JSON.stringify(label) + '\n';
+    assert.ok(template.includes(id), 'Template: ' + label);
+    const start = english.indexOf(id);
+    assert.ok(start >= 0 && english.slice(start + id.length).startsWith('msgstr "') &&
+      !english.slice(start + id.length).startsWith('msgstr ""\n'), 'English: ' + label);
+  }
+});
