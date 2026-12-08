@@ -10,6 +10,7 @@ const sources = [
   'app/settings/browsing.tsx',
   'app/settings/player.tsx',
   'features/player/channel-carousel.tsx',
+  'features/player/episode-carousel.tsx',
   'components/media/item-menu.tsx',
   'app/home/pinned-shows-row.tsx',
 ];

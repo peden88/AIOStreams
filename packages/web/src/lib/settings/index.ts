@@ -690,6 +690,7 @@ export const settings = {
     speedSync: syncedFlag('partySpeedSync', true),
   },
   controls: {
+    episodePickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-episode-picker', 'carousel', ['classic', 'carousel'])),
     channelCarousel: local(device<boolean>('aiostreams-live-carousel', true)),
     channelDelay: local(device<number>('aiostreams-live-channel-delay', 1000, [0, 500, 1000])),
     channelTimeout: local(device<number>('aiostreams-live-carousel-timeout', 10, [0, 5, 10, 15])),

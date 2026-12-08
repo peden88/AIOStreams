@@ -9,6 +9,7 @@ import { Textarea } from '@aiostreams/ui/textarea';
 import { Button } from '@aiostreams/ui/button';
 import { formatBytes } from '@aiostreams/ui/core/format';
 import { currentHost } from '@/lib/hosts';
+import { supportsEpisodeCarousel, type EpisodePickerStyle } from '@/lib/performance/episode-carousel';
 import {
   shellHost,
   chooseExternalPlayer,
@@ -362,6 +363,7 @@ function ControlsCard() {
   const [thumbnails, setThumbnails] = useSetting(settings.controls.thumbnails);
   const [clock, setClock] = useSetting(settings.controls.clock);
   const [carousel, setCarousel] = useSetting(settings.controls.channelCarousel);
+  const [episodePickerStyle, setEpisodePickerStyle] = useSetting(settings.controls.episodePickerStyle);
   const [channelDelay, setChannelDelay] = useSetting(settings.controls.channelDelay);
   const [channelTimeout, setChannelTimeout] = useSetting(settings.controls.channelTimeout);
   const [channelBanner, setChannelBanner] = useSetting(settings.controls.channelBanner);
@@ -414,6 +416,20 @@ function ControlsCard() {
         value={thumbnails}
         onValueChange={setThumbnails}
       />
+      {supportsEpisodeCarousel(currentHost().name) && (
+        <DeviceOnly>
+          <Select
+            label={t`Episode picker style`}
+            help={t`Choose how episodes are presented during video playback.`}
+            options={[
+              { value: 'carousel', label: t`Horizontal episode carousel` },
+              { value: 'classic', label: t`Classic episode picker` },
+            ]}
+            value={episodePickerStyle}
+            onValueChange={value => setEpisodePickerStyle(value as EpisodePickerStyle)}
+          />
+        </DeviceOnly>
+      )}
       <DeviceOnly>
         <PlayerControlSettings mode="vod" />
       </DeviceOnly>

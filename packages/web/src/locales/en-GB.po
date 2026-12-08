@@ -7340,3 +7340,23 @@ msgstr "TBA"
 #: src/components/media/item-menu.tsx
 msgid "Unpin show"
 msgstr "Unpin show"
+
+#: src/app/settings/player.tsx
+msgid "Choose how episodes are presented during video playback."
+msgstr "Choose how episodes are presented during video playback."
+
+#: src/app/settings/player.tsx
+msgid "Classic episode picker"
+msgstr "Classic episode picker"
+
+#: src/app/settings/player.tsx
+msgid "Episode picker style"
+msgstr "Episode picker style"
+
+#: src/app/settings/player.tsx
+msgid "Horizontal episode carousel"
+msgstr "Horizontal episode carousel"
+
+#: src/features/player/episode-carousel.tsx
+msgid "No episodes available."
+msgstr "No episodes available."

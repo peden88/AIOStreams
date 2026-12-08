@@ -122,6 +122,7 @@ export function EpisodeThumb({
   playable,
   watched,
   highlighted,
+  progressPercent,
   className,
   numberClass,
 }: {
@@ -129,6 +130,7 @@ export function EpisodeThumb({
   playable: boolean;
   watched?: boolean;
   highlighted?: boolean;
+  progressPercent?: number;
   className?: string;
   numberClass: string;
 }) {
@@ -139,7 +141,7 @@ export function EpisodeThumb({
     ...(status ? [status] : []),
     ...episodeMarks(episode).map(markLabel),
   ];
-  const progress = progressOf(episode);
+  const progress = progressPercent ?? progressOf(episode);
   return (
     <div
       data-ui="episode-image"

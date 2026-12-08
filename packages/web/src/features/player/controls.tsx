@@ -47,6 +47,8 @@ import {
 } from '@/components/shell/window-controls';
 import { ChaptersSheet } from './chapters';
 import { EpisodesSheet } from './episodes';
+import { EpisodeCarouselSheet } from './episode-carousel';
+import { usesEpisodeCarousel } from '@/lib/performance/episode-carousel';
 import { NumberEntry, useNumberEntry } from '@/features/live-tv/channel-number';
 import { ChannelsSheet, LiveBar, useBehindLive, useLiveChannel } from './live';
 import { ChannelCarousel, useChannelCarousel } from './channel-carousel';
@@ -177,6 +179,9 @@ export function PlayerControls({
   } | null>(null);
   const [byEar, setByEar] = React.useState(false);
   const [episodes, setEpisodes] = React.useState(false);
+  const [episodePickerStyle] = useSetting(settings.controls.episodePickerStyle);
+  const useCarouselPicker = usesEpisodeCarousel(currentHost().name, episodePickerStyle, !live && !player.external);
+  const EpisodePicker = useCarouselPicker ? EpisodeCarouselSheet : EpisodesSheet;
   const [chapters, setChapters] = React.useState(false);
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
@@ -416,9 +421,10 @@ export function PlayerControls({
     carousel,
   });
 
-  const fade =
+  const hideForEpisodeCarousel = episodes && useCarouselPicker;
+  const fade = hideForEpisodeCarousel ? 'pointer-events-none opacity-0' :
     'pointer-events-none opacity-0 group-data-[visible]/controls:pointer-events-auto group-data-[visible]/controls:opacity-100';
-  const barFade =
+  const barFade = hideForEpisodeCarousel ? 'pointer-events-none opacity-0' :
     'pointer-events-none opacity-0 group-data-[visible]/controls:opacity-100 group-data-[visible]/controls:[&>*]:pointer-events-auto';
   const isEpisode = item.Type === 'Episode';
   const listsEpisodes = isEpisode && !!item.SeriesId && !!onEpisode;
@@ -884,10 +890,12 @@ export function PlayerControls({
       </div>
 
       {listsEpisodes && (
-        <EpisodesSheet
+        <EpisodePicker
           item={item}
           open={episodes}
           loadingId={loadingEpisode}
+          playhead={player.playhead}
+          durationMs={state.durationMs}
           onPlay={onEpisode}
           onClose={() => setEpisodes(false)}
         />

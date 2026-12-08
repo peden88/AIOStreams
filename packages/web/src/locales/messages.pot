@@ -7339,3 +7339,23 @@ msgstr ""
 #: src/components/media/item-menu.tsx
 msgid "Unpin show"
 msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Choose how episodes are presented during video playback."
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Classic episode picker"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Episode picker style"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Horizontal episode carousel"
+msgstr ""
+
+#: src/features/player/episode-carousel.tsx
+msgid "No episodes available."
+msgstr ""
