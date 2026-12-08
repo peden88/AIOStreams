@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { flushSync } from 'react-dom';
 import {
+  BiArrowToTop,
   BiCast,
   BiCalendar,
   BiCheck,
@@ -46,12 +47,12 @@ import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { hiddenIdentity, isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { useSession } from '@/lib/jellyfin/session';
 import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
-import { supportsPinnedShows, pinnedIdentity, isPinnedShow } from '@/lib/jellyfin/pinned-shows';
+import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { currentHost } from '@/lib/hosts';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { itemTitle, ticksToMs } from '@/lib/format';
+import { episodeCode, itemTitle, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
 import {
   downloadsHost,
@@ -145,6 +146,12 @@ function DownloadEntry({
   );
 }
 
+interface PinnedActions {
+  pin: BaseItemDto;
+  next(): BaseItemDto | undefined;
+  play(episode: BaseItemDto, versions?: boolean): void;
+}
+
 interface MenuTarget {
   item: BaseItemDto;
   /** Shown on the page the item opens, so it offers no way there. */
@@ -154,6 +161,7 @@ interface MenuTarget {
   offerDrop?: boolean;
   /** The actual Next Up series, when a displayed episode is an alias. */
   dropSeriesId?: string;
+  pinnedActions?: PinnedActions;
 }
 
 interface Point {
@@ -322,7 +330,41 @@ function PinShowEntry({ item }: { item: BaseItemDto }) {
   );
 }
 
-function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: MenuTarget) {
+/** Pinned row entries act on the displayed next episode, never the entire show.
+ * Revalidate the episode ID before an action if metadata updated while open. */
+function PinnedRowEntries({ actions }: { actions: PinnedActions }) {
+  const { pins, update } = usePinnedShows();
+  const markWatched = useSetPlayed();
+  const episode = actions.next();
+  const at = pins.findIndex(pin => pin.Id === actions.pin.Id);
+  const act = (run: (current: BaseItemDto) => void) => {
+    const current = actions.next();
+    if (!current?.Id || current.Id !== episode?.Id) {
+      toast.info(t`The next episode has changed. Open the menu again.`);
+      return;
+    }
+    run(current);
+  };
+  const code = episodeCode(episode?.ParentIndexNumber, episode?.IndexNumber);
+  return <>
+    {!!episode?.Id && <>
+      <ContextMenuItem data-name="pinned-play" onSelect={() => act(current => actions.play(current))}>
+        <BiPlay /> {ticksToMs(episode.UserData?.PlaybackPositionTicks) > 0 ? t`Resume episode` : t`Play next episode`}
+      </ContextMenuItem>
+      <ContextMenuItem data-name="pinned-version" onSelect={() => act(current => actions.play(current, true))}>
+        <BiListUl /> <Trans>Choose stream</Trans>
+      </ContextMenuItem>
+      <ContextMenuItem data-name="pinned-mark-watched" onSelect={() => act(current => markWatched.mutate({ itemId: current.Id!, played: true }))}>
+        <BiCheck /> {code ? t`Mark ${code} watched` : t`Mark next episode watched`}
+      </ContextMenuItem>
+    </>}
+    {at > 0 && <ContextMenuItem data-name="pinned-move-first" onSelect={() => update(current => movePinnedShowFirst(current, actions.pin))}>
+      <BiArrowToTop /> <Trans>Move to front of pin order</Trans>
+    </ContextMenuItem>}
+  </>;
+}
+
+function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pinnedActions }: MenuTarget) {
   const { hidden, setHidden } = useHiddenTitles();
   const { client, user } = useSession();
   const isHidden = isHiddenTitle(item, hidden);
@@ -358,6 +400,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
       <ContextMenuLabel className="line-clamp-1">
         {onPage ? item.Name : itemTitle(item)}
       </ContextMenuLabel>
+      {pinnedActions && supportsPinnedShows(currentHost().name) && <PinnedRowEntries actions={pinnedActions} />}
       {playable && <PlayEntries item={item} />}
       {playable && !channel && (
         <ContextMenuItem
@@ -408,7 +451,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
             </>
           ) : (
             <>
-              <BiInfoCircle /> <Trans>Open</Trans>
+              <BiInfoCircle /> {pinnedActions ? t`Open show details` : t`Open`}
             </>
           )}
         </ContextMenuItem>
@@ -422,7 +465,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
               setPlayed.mutate({ itemId: item.Id!, played: !played })
             }
           >
-            <BiCheck /> {played ? t`Mark unwatched` : t`Mark watched`}
+            <BiCheck /> {pinnedActions ? (played ? t`Mark entire show unwatched` : t`Mark entire show watched`) : (played ? t`Mark unwatched` : t`Mark watched`)}
           </ContextMenuItem>
           {item.Type === 'Episode' && item.SeriesId && (
             <ContextMenuItem

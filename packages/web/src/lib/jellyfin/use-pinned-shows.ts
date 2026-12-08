@@ -41,7 +41,7 @@ export function usePinnedSchedules(shown: boolean) {
   const { client, user } = useSession();
   const query = useQueryClient();
   const result = useQuery({
-    queryKey: ['jf', client.base, user.Id, 'pinned-schedules', pins.map(pin => pin.Id)],
+    queryKey: ['jf', client.base, user.Id, 'pinned-schedules', pins.map(pin => pin.Id).sort()],
     enabled: shown && pins.length > 0,
     staleTime: 60_000,
     // Pinning one more title should not blank the existing badges. Only reuse

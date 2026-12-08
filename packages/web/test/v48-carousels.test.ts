@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
 import { filterCarouselEpisodes, playingSeasonId, episodeStartIndex, episodeCarouselPreview } from '../src/lib/performance/episode-carousel.ts';
 import { chapterPreviewWindow, CHAPTER_PREVIEW_LIMIT } from '../src/lib/performance/chapter-carousel.ts';
-import { carouselProgrammeInfo } from '../src/features/player/channel-carousel-policy.ts';
+import { carouselProgrammeInfo, lastDistinctChannel } from '../src/features/player/channel-carousel-policy.ts';
 
 test('unwatched filter retains current, partial and future episodes in their original order', () => {
   const episodes: BaseItemDto[] = [
@@ -76,4 +76,29 @@ test('Live TV handles missing/invalid EPG and expires cached programme fallbacks
   assert.equal(info.next, next);
   assert.equal(info.remainingMinutes, undefined);
   assert.deepEqual(carouselProgrammeInfo([], undefined, now), { current: undefined, next: undefined, remainingMinutes: undefined });
+});
+
+test('available filter retains the playing and resumable released episodes but not future or virtual ones', () => {
+  const now = Date.parse(at(15));
+  const episodes: BaseItemDto[] = [
+    { Id: 'watched', UserData: { Played: true } },
+    { Id: 'playing', UserData: { Played: true } },
+    { Id: 'partial', UserData: { PlaybackPositionTicks: 10 } },
+    { Id: 'released', PremiereDate: at(15) },
+    { Id: 'future', PremiereDate: at(16) },
+    { Id: 'virtual', PremiereDate: at(10), LocationType: 'Virtual' },
+    { Name: 'Missing ID' },
+  ];
+  assert.deepEqual(filterCarouselEpisodes(episodes, 'available', 'playing', now).map(e => e.Id),
+    ['playing', 'partial', 'released']);
+  assert.deepEqual(filterCarouselEpisodes(episodes, 'available', 'other', Date.parse(at(16))).map(e => e.Id),
+    ['partial', 'released', 'future']);
+});
+
+test('last channel uses the most recently actually played different channel, even outside the current group', () => {
+  assert.equal(lastDistinctChannel(['b', 'a', 'c'], 'b'), 'a');
+  assert.equal(lastDistinctChannel(['a', 'c'], 'b'), 'a');
+  assert.equal(lastDistinctChannel(['a', 'b', 'c'], 'a'), 'b');
+  assert.equal(lastDistinctChannel(['a'], 'a'), undefined);
+  assert.equal(lastDistinctChannel([], 'a'), undefined);
 });

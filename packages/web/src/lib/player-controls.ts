@@ -30,6 +30,7 @@ export const LIVE_CONTROLS = [
   'playlist',
   'channels',
   ...OPTIONS,
+  'last-channel',
 ] as const;
 export type PlayerMode = 'vod' | 'live';
 export type TopControl = (typeof TOP_CONTROLS)[number];
@@ -115,10 +116,15 @@ export function parsePlayerControls(
     ...bottom.filter((id) => id !== 'play'),
     ...(mode === 'live' ? ['from-start' as const] : []),
   ];
+  const hidden = readIds(saved?.hidden, optional);
+  // New optional control is off until explicitly enabled. Older layouts never
+  // acquire a new visible button, and existing control positions are preserved.
+  if (mode === 'live' && !readIds(saved?.bottom, bottom).includes('last-channel') &&
+    !hidden.includes('last-channel')) hidden.push('last-channel');
   return {
     top: readOrder(saved?.top, TOP_CONTROLS),
     bottom: readBottom(saved?.bottom, mode),
-    hidden: readIds(saved?.hidden, optional),
+    hidden,
   };
 }
 
@@ -131,7 +137,8 @@ export function formatPlayerControls(
   mode: PlayerMode
 ): string {
   const clean = parsePlayerControls(JSON.stringify(value), mode);
-  return !clean.hidden.length &&
+  const defaultHidden = mode === 'live' ? ['last-channel'] : [];
+  return sameOrder(clean.hidden, defaultHidden) &&
     sameOrder(clean.top, TOP_CONTROLS) &&
     sameOrder(clean.bottom, defaultBottomOrder(mode))
     ? ''
@@ -149,6 +156,7 @@ export function controlShown(
  * still decides whether an individual title/engine can offer each control. */
 export interface PlayerControlDevice {
   tv: boolean;
+  packaged?: boolean;
   touch: boolean;
   pointer: boolean;
   miniPlayer: boolean;
@@ -164,6 +172,8 @@ export function controlAvailableOnDevice(
   device: PlayerControlDevice
 ): boolean {
   switch (id) {
+    case 'last-channel':
+      return !!device.packaged;
     case 'lock':
       return !device.tv && device.touch;
     case 'back':

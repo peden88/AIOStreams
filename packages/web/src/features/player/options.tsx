@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import {
   LuActivity,
+  LuArrowLeftRight,
   LuAudioLines,
   LuCaptions,
   LuCaptionsOff,
@@ -580,6 +581,7 @@ export function OptionButtons({
   onEpisodes,
   onChapters,
   onChannels,
+  onLastChannel,
   onPlaylist,
   onAddFile,
   onSyncByEar,
@@ -597,6 +599,7 @@ export function OptionButtons({
   onEpisodes?: () => void;
   onChapters?: () => void;
   onChannels?: () => void;
+  onLastChannel?: () => void;
   onPlaylist?: () => void;
   onAddFile(): void;
   onSyncByEar(): void;
@@ -863,6 +866,14 @@ export function OptionButtons({
           onClick={player.toggleFullscreen}
         >
           {state.fullscreen ? <LuMinimize /> : <LuMaximize />}
+        </ControlButton>
+      ),
+    },
+    {
+      id: 'last-channel',
+      element: onLastChannel && (
+        <ControlButton name="last-channel" label={t`Last channel`} onClick={onLastChannel}>
+          <LuArrowLeftRight />
         </ControlButton>
       ),
     },

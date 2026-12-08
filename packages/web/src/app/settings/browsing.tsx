@@ -250,7 +250,7 @@ function HomePersonalisationCard() {
       />
       <Select
         label={t`Pinned Shows order`}
-        help={t`Sort pinned shows without changing your pins or watch history.`}
+        help={t`Sort pinned shows without changing your pins or watch history. Move to front changes pin order within the chosen sort.`}
         options={[
           option('pin', t`Pin order`),
           option('ready', t`Ready to watch first`),

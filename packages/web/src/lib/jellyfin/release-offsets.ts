@@ -104,7 +104,7 @@ export function releasePosition(schedule: ReleaseSchedule) {
     ...adjusted,
     aiostreams: { ...(adjusted as BaseItemDto & { aiostreams?: object }).aiostreams, ...(at ? { showWatchedAt: new Date(at).toISOString() } : {}) },
   };
-  return { started, resume: !!resume, item };
+  return { started, resume: !!resume, item, remaining: next ? episodes.slice(episodes.indexOf(next)) : [] };
 }
 
 export function releaseNext(schedule: ReleaseSchedule, now: number, global: boolean): BaseItemDto | undefined {

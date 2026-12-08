@@ -13,6 +13,8 @@ import { useNow } from '@/features/live-tv/live-tv';
 import { usePageShown } from '@/lib/page-shown';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import { itemSubtitle, itemTitle, progressOf, ticksToMs } from '@/lib/format';
+import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { useLatest } from '@/hooks/use-latest';
 import { itemPath, navigate, versionsPath } from '@/lib/paths';
 import { focusOn, inputCount, usingKeys } from '@/lib/input';
 import { overlayOpen, remember } from '@/lib/input/focus';
@@ -103,6 +105,21 @@ export function PinnedShowsRow() {
     reset();
     return () => cancelAnimationFrame(frame);
   }, [shown, playback, byId, offsets, pins, ordered]);
+  const latest = useLatest({ byId, offsets, pins });
+  const nextEpisode = (pin: BaseItemDto) => {
+    const current = latest.current;
+    if (!current.pins.some(saved => saved.Id === pin.Id)) return undefined;
+    const status = pinnedStatus(current.byId.get(pin.Id), current.offsets, Date.now());
+    return status.kind === 'ready' ? status.episode : undefined;
+  };
+  const playPin = (pin: BaseItemDto, episode: BaseItemDto, versions = false) => {
+    launch.current = usingKeys() && pin.Id && episode.Id
+      ? { pinId: pin.Id, episodeId: episode.Id, left: false, launched: false }
+      : null;
+    const startMs = ticksToMs(episode.UserData?.PlaybackPositionTicks);
+    if (!versions && straight(episode, startMs)) picker.play(episode, { startMs });
+    else navigate(versionsPath(episode));
+  };
   const ready = cards.filter(card => card.status.kind === 'ready').length;
   if (!pins.length) return null;
   return (
@@ -112,8 +129,12 @@ export function PinnedShowsRow() {
         {(ready > 0 || (!loading && schedules?.length === pins.length)) && <span className={ready > 0 ? "ms-2 text-sm font-medium text-green-400" : "ms-2 text-sm font-medium text-[--muted]"} data-ui="pinned-ready-count">{t`${ready} ready`}</span>}
       </>
     }>
-      {ordered.map(({ pin, schedule, series, status }) => (
-        <ItemMenu key={pin.Id} item={series}>
+      {ordered.map(({ pin, series, status }) => (
+        <ItemMenu key={pin.Id} item={series} pinnedActions={{
+          pin,
+          next: () => nextEpisode(pin),
+          play: (episode, versions) => playPin(pin, episode, versions),
+        }}>
           <WideCard
             focusAddress={`pinned:${pin.Id}`}
             unavailable={status.kind !== 'ready'}
@@ -124,16 +145,10 @@ export function PinnedShowsRow() {
             badge={<ReleaseStatusBadge pinned status={status} loading={loading} />}
             progress={status.episode && progressOf(status.episode)}
             onClick={() => {
-              const fresh = pinnedStatus(schedule, offsets, Date.now());
               launch.current = null;
-              if (fresh.kind !== 'ready') return navigate(itemPath(series));
-              const { episode } = fresh;
-              launch.current = usingKeys() && pin.Id && episode.Id
-                ? { pinId: pin.Id, episodeId: episode.Id, left: false, launched: false }
-                : null;
-              const startMs = ticksToMs(episode.UserData?.PlaybackPositionTicks);
-              if (straight(episode, startMs)) picker.play(episode, { startMs });
-              else navigate(versionsPath(episode));
+              const episode = nextEpisode(pin);
+              if (!episode) return navigate(itemPath(series));
+              playPin(pin, episode);
             }}
           />
         </ItemMenu>

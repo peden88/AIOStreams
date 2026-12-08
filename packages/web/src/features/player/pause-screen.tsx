@@ -8,7 +8,8 @@ import { usePlayhead } from '@/lib/playback/playhead';
 import type { PlayerController } from '@/lib/playback/controller';
 import { pausePlaybackStatus } from '@/lib/performance/visual-polish';
 import { CachedImage } from '@/components/cached-image';
-import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { pauseMediaTags } from '@/lib/performance/pause-media';
+import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 
 function episodeLine(item: BaseItemDto): string {
   const season = item.ParentIndexNumber;
@@ -26,11 +27,13 @@ export function PauseScreen({
   item,
   shown,
   player,
+  source,
 }: {
   item: BaseItemDto;
   shown: boolean;
   /** Packaged built-in VOD playback only. */
   player?: PlayerController;
+  source?: SourceInfo;
 }) {
   const { client } = useSession();
   const logo = logoUrl(client, item, { maxWidth: 640 });
@@ -38,6 +41,9 @@ export function PauseScreen({
   const title = itemTitle(item);
   const episode = item.Type === 'Episode';
   const line = episode ? episodeLine(item) : '';
+  const tags = shown && player && source
+    ? pauseMediaTags(source.MediaStreams ?? [], player.audioTracks, player.state.audio, !!player.state.stream)
+    : [];
   return (
     <div
       data-ui="pause-screen"
@@ -87,6 +93,13 @@ export function PauseScreen({
                 {item.Name}
               </p>
             )}
+          </div>
+        )}
+        {!!tags.length && (
+          <div data-ui="pause-media-details" aria-label={t`Source media information`}
+            className="flex flex-wrap items-center gap-1 text-[0.7rem] font-semibold text-white/85 sm:text-xs">
+            <span className="text-white/60 me-1">{t`Source`}</span>
+            {tags.map((tag, index) => <span key={index} className="rounded bg-white/15 px-1.5 py-0.5">{tag}</span>)}
           </div>
         )}
         {player && player.state.durationMs > 0 && (

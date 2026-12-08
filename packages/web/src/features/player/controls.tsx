@@ -33,7 +33,7 @@ import {
 } from '@/lib/player-controls';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
-import type { BaseItemDto } from '@/lib/jellyfin/types';
+import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import {
   ControlButton,
   ControlsShown,
@@ -107,6 +107,7 @@ interface Transport {
 
 export function PlayerControls({
   item,
+  source,
   player,
   skipping,
   onBack,
@@ -127,6 +128,7 @@ export function PlayerControls({
   showAtOpen = false,
 }: {
   item: BaseItemDto;
+  source?: SourceInfo;
   player: PlayerController;
   skipping?: SegmentSkip;
   onBack(): void;
@@ -686,6 +688,7 @@ export function PlayerControls({
       bottomBar={bottomBar}
       player={player}
       item={item}
+      source={source}
       paused={state.paused}
       pauseDetails={app && pauseDetails && !live && !player.external}
       waiting={state.waiting && !state.error}
@@ -885,6 +888,7 @@ export function PlayerControls({
               ? () => setChannels(true)
               : undefined
           }
+          onLastChannel={app && !player.external && live ? channel?.last : undefined}
           onPlaylist={playlist ? () => setListing(true) : undefined}
           onAddFile={() => fileInput.current?.click()}
           onSyncByEar={() => setByEar(true)}
@@ -969,6 +973,7 @@ function ControlsLayer({
   bottomBar,
   player,
   item,
+  source,
   paused,
   pauseDetails,
   waiting,
@@ -986,6 +991,7 @@ function ControlsLayer({
   bottomBar: React.RefObject<HTMLDivElement | null>;
   player: PlayerController;
   item: BaseItemDto;
+  source?: SourceInfo;
   paused: boolean;
   pauseDetails: boolean;
   waiting: boolean;
@@ -1032,7 +1038,7 @@ function ControlsLayer({
         }}
       >
         {under}
-        {paused && <PauseScreen item={item} shown={pauseScreen} player={pauseDetails ? player : undefined} />}
+        {paused && <PauseScreen item={item} shown={pauseScreen} player={pauseDetails ? player : undefined} source={pauseDetails ? source : undefined} />}
         {children}
       </div>
     </ControlsShown.Provider>

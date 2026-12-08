@@ -62,6 +62,8 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
   }, [latest, close]);
   // The dialog content mounts afresh at the current chapter each time.
   const preview = chapters[selected];
+  const position = selected + 1;
+  const total = chapters.length;
   const end = chapters[selected + 1]?.startMs ?? player.state.durationMs;
   return (
     <Drawer data-ui="dialog" data-name="chapters" data-chapter-carousel
@@ -73,7 +75,9 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
     >
       <div data-ui="player-chapters-header" className="flex min-h-0 flex-none items-center justify-between gap-2 px-4 pe-10 pt-1.5">
         <p className="min-w-0 truncate text-sm font-semibold">{fullTitle(item)}</p>
-        <span className="shrink-0 text-xs text-white/70"><Trans>Chapters</Trans></span>
+        <span data-ui="chapter-carousel-position" className="shrink-0 text-xs tabular-nums text-white/70">
+          {preview ? t`Chapter ${position} of ${total}` : t`Chapters`}
+        </span>
       </div>
       <div ref={list} data-ui="vod-chapter-carousel" className={PLAYER_CAROUSEL_ROW}>
         {open && chapters.length > 0 && (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
-import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, pinnedReturnTarget, supportsPinnedShows, episodeReleaseStatus, sortPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
+import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, pinnedReturnTarget, movePinnedShowFirst, supportsPinnedShows, episodeReleaseStatus, sortPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
 import type { ReleaseSchedule } from '../src/lib/jellyfin/release-offsets.ts';
 
 const series: BaseItemDto = { Id: 'goblin', Type: 'Series', Name: 'Goblin', ProviderIds: { Mal: '123' } };
@@ -79,7 +79,7 @@ test('positive offsets, same-day countdown and virtual episodes never promise a 
 test('unstarted, resumed, new season, fully watched, unknown and missing episode schedules', () => {
   assert.equal(pinnedStatus(schedule([ep(1, 7)]), [], at(8)).kind, 'ready');
   assert.equal(pinnedStatus(schedule([ep(1, 9, { UserData: { PlaybackPositionTicks: 100 } })]), [], at(8)).kind, 'ready');
-  assert.equal(pinnedStatus(schedule([ep(1, 7, played), ep(2, 8, played)]), [], at(8)).kind, 'unknown');
+  assert.equal(pinnedStatus(schedule([ep(1, 7, played), ep(2, 8, played)]), [], at(8)).kind, 'caught-up');
   const season2 = ep(1, 14, { Id: 's2e1', ParentIndexNumber: 2 });
   assert.equal(pinnedStatus(schedule([ep(1, 7, played), season2]), [], at(8)).episode?.Id, 's2e1');
   assert.equal(pinnedStatus(undefined, [], at(8)).kind, 'unknown');
@@ -144,4 +144,34 @@ test('pinned return waits for exact watched confirmation, not a stale or unrelat
   assert.equal(pinnedReturnTarget(schedule([ep(1, 7), ep(2, 10)]), 'e1', [], now), undefined);
   assert.equal(pinnedReturnTarget(schedule([ep(1, 7, { UserData: { PlaybackPositionTicks: 1 } })]), 'e1', [], now), undefined);
   assert.equal(pinnedReturnTarget(schedule([ep(2, 7, played)]), 'e1', [], now), undefined);
+});
+
+test('pin priority moves just the chosen show and can match verified aliases', () => {
+  const pins = [other, series];
+  assert.deepEqual(movePinnedShowFirst(pins, alias), [series, other]);
+  assert.equal(movePinnedShowFirst(pins, other), pins);
+  assert.equal(movePinnedShowFirst(pins, { Id: 'unknown', Type: 'Series' }), pins);
+  assert.deepEqual(pins, [other, series]);
+});
+
+test('pinned badges count contiguous ready episodes without duplicate or future slots', () => {
+  const first = ep(1, 5, played);
+  const second = ep(2, 6, { UserData: { PlaybackPositionTicks: 10 } });
+  const third = ep(3, 7);
+  const future = ep(4, 10);
+  const later = ep(5, 6);
+  const raw = schedule([first, second, third, { ...third, Id: 'alias3' }, future, later]);
+  const status = pinnedStatus(raw, [], at(8));
+  assert.equal(status.kind, 'ready');
+  if (status.kind === 'ready') {
+    assert.equal(status.readyCount, 2);
+    assert.equal(status.resume, true);
+    assert.equal(status.episode.Id, second.Id);
+  }
+  const shifted = pinnedStatus(raw, [{ series, days: -2 }], at(8));
+  assert.equal(shifted.kind === 'ready' && shifted.readyCount, 4);
+  const virtual = pinnedStatus(schedule([first, second, { ...third, LocationType: 'Virtual' }, later]), [], at(8));
+  assert.equal(virtual.kind === 'ready' && virtual.readyCount, 1);
+  assert.equal(pinnedStatus(schedule([first]), [], at(8)).kind, 'caught-up');
+  assert.equal(pinnedStatus(schedule([]), [], at(8)).kind, 'unknown');
 });

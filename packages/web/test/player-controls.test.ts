@@ -25,7 +25,7 @@ test('default preferences reproduce the existing player order for each mode', ()
     const value = parsePlayerControls('', mode);
     assert.deepEqual(value.top, [...TOP_CONTROLS]);
     assert.deepEqual(value.bottom, defaultBottomOrder(mode));
-    assert.deepEqual(value.hidden, []);
+    assert.deepEqual(value.hidden, mode === 'live' ? ['last-channel'] : []);
     assert.equal(formatPlayerControls(value, mode), '');
   }
   assert.deepEqual(bottomControls('vod').slice(0, 9), [
@@ -510,4 +510,28 @@ test('every supported button can independently cross the divider in either direc
       end: [],
     });
   }
+});
+
+test('last channel is app-only, hidden in old and new default layouts, and independently configurable', () => {
+  const old = parsePlayerControls('{"bottom":["play","divider","channels"],"hidden":["party"]}', 'live');
+  assert.equal(controlShown(old, 'last-channel'), false);
+  assert.equal(controlShown(old, 'party'), false);
+  assert.ok(old.bottom.includes('last-channel'));
+  const enabled = showControl(old, 'last-channel', true);
+  assert.equal(controlShown(parsePlayerControls(formatPlayerControls(enabled, 'live'), 'live'), 'last-channel'), true);
+  const defaults = parsePlayerControls('', 'live');
+  const optIn = showControl(defaults, 'last-channel', true);
+  assert.notEqual(formatPlayerControls(optIn, 'live'), '');
+  assert.equal(controlShown(parsePlayerControls(formatPlayerControls(optIn, 'live'), 'live'), 'last-channel'), true);
+  assert.ok(!bottomControls('vod').includes('last-channel'));
+  assert.equal(controlAvailableOnDevice('last-channel', tv), false);
+  assert.equal(controlAvailableOnDevice('last-channel', { ...tv, packaged: true }), true);
+});
+
+test('old default live bar layout keeps native ordering when the hidden last-channel control is appended', () => {
+  const previous = defaultBottomOrder('live').filter(id => id !== 'last-channel');
+  const upgraded = parsePlayerControls(JSON.stringify({ bottom: previous, hidden: ['audio'] }), 'live');
+  assert.deepEqual(upgraded.bottom, defaultBottomOrder('live'));
+  assert.equal(controlShown(upgraded, 'last-channel'), false);
+  assert.equal(controlShown(upgraded, 'audio'), false);
 });

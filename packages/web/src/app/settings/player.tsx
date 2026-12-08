@@ -531,7 +531,7 @@ function PlayerAppearanceCard() {
       />
       <Switch
         side="right" label={t`Pause screen playback details`}
-        help={t`Show remaining runtime, estimated finish time and playback progress while paused.`}
+        help={t`Show remaining runtime, estimated finish time, playback progress and known source media information while paused.`}
         value={pauseDetails} onValueChange={setPauseDetails}
       />
     </SettingsCard>

@@ -7499,3 +7499,66 @@ msgstr "VOD controls auto-hide"
 
 msgid "{left} remaining"
 msgstr "{left} remaining"
+
+msgid "Available"
+msgstr "Available"
+
+msgid "No released unwatched episodes in this season."
+msgstr "No released unwatched episodes in this season."
+
+msgid "Source media information"
+msgstr "Source media information"
+
+msgid "The next episode has changed. Open the menu again."
+msgstr "The next episode has changed. Open the menu again."
+
+msgid "Resume episode"
+msgstr "Resume episode"
+
+msgid "Play next episode"
+msgstr "Play next episode"
+
+msgid "Choose stream"
+msgstr "Choose stream"
+
+msgid "Mark next episode watched"
+msgstr "Mark next episode watched"
+
+msgid "Move to front of pin order"
+msgstr "Move to front of pin order"
+
+msgid "Open show details"
+msgstr "Open show details"
+
+msgid "Mark entire show unwatched"
+msgstr "Mark entire show unwatched"
+
+msgid "Mark entire show watched"
+msgstr "Mark entire show watched"
+
+msgid "Caught up"
+msgstr "Caught up"
+
+msgid "Last channel"
+msgstr "Last channel"
+
+msgid "{count, plural, one {# episode available} other {# episodes available}}"
+msgstr "{count, plural, one {# episode available} other {# episodes available}}"
+
+msgid "{count} ready"
+msgstr "{count} ready"
+
+msgid "{position} of {total}"
+msgstr "{position} of {total}"
+
+msgid "Chapter {position} of {total}"
+msgstr "Chapter {position} of {total}"
+
+msgid "Mark {code} watched"
+msgstr "Mark {code} watched"
+
+msgid "Sort pinned shows without changing your pins or watch history. Move to front changes pin order within the chosen sort."
+msgstr "Sort pinned shows without changing your pins or watch history. Move to front changes pin order within the chosen sort."
+
+msgid "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."
+msgstr "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."

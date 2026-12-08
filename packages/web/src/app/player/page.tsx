@@ -1114,6 +1114,7 @@ function Player({
               {!next.asking && (
                 <PlayerControls
                   item={item}
+                  source={source}
                   player={shownControls}
                   skipping={skipping}
                   onBack={back}

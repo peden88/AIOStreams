@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import type { IconType } from 'react-icons';
 import {
   LuActivity,
+  LuArrowLeftRight,
   LuArrowDown,
   LuArrowLeft,
   LuArrowUp,
@@ -34,6 +35,7 @@ import {
 import { Button, IconButton } from '@aiostreams/ui/button';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { currentHost } from '@/lib/hosts';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { canUseDocumentPip } from '@/lib/playback/document-pip';
@@ -72,6 +74,7 @@ const icons: Record<PlayerControl, IconType> = {
   episodes: LuGalleryVerticalEnd,
   chapters: LuListOrdered,
   channels: LuTv,
+  'last-channel': LuArrowLeftRight,
   versions: LuLayers,
   audio: LuAudioLines,
   subtitles: LuCaptions,
@@ -109,6 +112,8 @@ function controlName(id: PlayerControl, mode: PlayerMode): string {
       return t`Chapters`;
     case 'channels':
       return t`Channels`;
+    case 'last-channel':
+      return t`Last channel`;
     case 'versions':
       return t`Versions`;
     case 'audio':
@@ -149,6 +154,7 @@ export function PlayerControlSettings({ mode }: { mode: PlayerMode }) {
   const wide = useMediaQuery('(min-width: 1024px)');
   const device: PlayerControlDevice = {
     tv,
+    packaged: supportsVisualPolish(host.name),
     touch: coarse || anyCoarse,
     pointer: !coarse || anyFine,
     miniPlayer: canMinimise(),

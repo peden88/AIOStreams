@@ -30,3 +30,9 @@ export function carouselProgrammeInfo(
     valid(p) && start(p) > now && (!earliest || start(p) < start(earliest)) ? p : earliest, undefined);
   return { current, next, remainingMinutes: current ? Math.ceil((end(current) - now) / 60_000) : undefined };
 }
+
+/** Recent history records channels only after playback starts; ignore the
+ * currently playing one even before the latest history write commits. */
+export function lastDistinctChannel(recent: readonly string[], current: string): string | undefined {
+  return recent.find(id => !!id && id !== current);
+}

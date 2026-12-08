@@ -1,5 +1,5 @@
 import type { BaseItemDto } from './types';
-import { findOffset, releasePosition, sameReleaseSeries, shiftedDate, RELEASE_DAY_MS, type ReleaseOffset, type ReleaseSchedule } from './release-offsets.ts';
+import { adjustEpisode, findOffset, releasePosition, sameReleaseSeries, shiftedDate, RELEASE_DAY_MS, type ReleaseOffset, type ReleaseSchedule } from './release-offsets.ts';
 
 /** Only our packaged apps, not a server-hosted web page or a Jellyfin client. */
 export const supportsPinnedShows = (host: string) => host === 'android-app' || host === 'desktop';
@@ -50,6 +50,13 @@ export function updatePinnedShows(pins: BaseItemDto[], item: BaseItemDto, pinned
   return pinned ? [...pins, series] : pins.filter(pin => !sameReleaseSeries(pin, series));
 }
 
+/** Move a pin without changing the others or touching server favourites. */
+export function movePinnedShowFirst(pins: BaseItemDto[], item: BaseItemDto): BaseItemDto[] {
+  const identity = pinnedIdentity(item);
+  const index = identity ? pins.findIndex(pin => sameReleaseSeries(pin, identity)) : -1;
+  return index > 0 ? [pins[index], ...pins.slice(0, index), ...pins.slice(index + 1)] : pins;
+}
+
 /** Enrich fallback episode-parent snapshots when metadata arrives. Keep the
  * original ID and order, even when two aliases subsequently prove identical. */
 export function enrichPinnedShows(pins: BaseItemDto[], schedules: readonly ReleaseSchedule[]): BaseItemDto[] {
@@ -71,8 +78,8 @@ export function enrichPinnedShows(pins: BaseItemDto[], schedules: readonly Relea
 
 export type PinnedStatus =
   | { kind: 'countdown'; days: number; at: number; episode?: BaseItemDto }
-  | { kind: 'ready'; episode: BaseItemDto }
-  | { kind: 'waiting' | 'unknown'; episode?: BaseItemDto };
+  | { kind: 'ready'; episode: BaseItemDto; readyCount?: number; resume?: boolean }
+  | { kind: 'waiting' | 'unknown' | 'caught-up'; episode?: BaseItemDto };
 
 /** Calendar days, not rounded 24-hour periods: correct across DST and midnight. */
 function localDay(at: number) {
@@ -97,16 +104,25 @@ export function episodeReleaseStatus(item: BaseItemDto, now: number, resume = fa
 export function pinnedStatus(schedule: ReleaseSchedule | undefined, offsets: readonly ReleaseOffset[], now: number): PinnedStatus {
   if (!schedule) return { kind: 'unknown' };
   const days = (findOffset(offsets, schedule.series) ?? findOffset(offsets, schedule.offset.series))?.days ?? 0;
-  const { item, resume, started } = releasePosition({ ...schedule, offset: { ...schedule.offset, days } });
+  const { item, resume, started, remaining } = releasePosition({ ...schedule, offset: { ...schedule.offset, days } });
   // Some upcoming series have an announced premiere but no episode list yet.
   // Never infer a playable episode from the show's premiere alone.
   if (!item) {
     const at = Date.parse(shiftedDate(schedule.series.PremiereDate, days) ?? '');
     return !started && !schedule.episodes.length && at > now
       ? countdown(at, now)
-      : { kind: 'unknown' };
+      : { kind: started ? 'caught-up' : 'unknown' };
   }
-  return episodeReleaseStatus(item, now, resume);
+  const status = episodeReleaseStatus(item, now, resume);
+  if (status.kind !== 'ready') return status;
+  // Count contiguous available episodes from the same deduplicated watch anchor.
+  // Stop at the next future/virtual episode rather than implying it can be skipped.
+  let readyCount = 1;
+  for (const next of remaining.slice(1)) {
+    if (episodeReleaseStatus(adjustEpisode(next, days), now).kind !== 'ready') break;
+    readyCount++;
+  }
+  return { ...status, readyCount, resume };
 }
 
 /** Reset only after the actual played episode is confirmed watched and the

@@ -55,7 +55,7 @@ export function EpisodeCarouselSheet({
   const picker = useVersionPicker();
   const items = React.useMemo(() =>
     filterCarouselEpisodes(episodes.data?.Items ?? [], filter, item.Id),
-    [episodes.data, filter, item.Id]);
+    [episodes.data, filter, item.Id, open]);
   const startIndex = episodeStartIndex(items, item.Id);
   const waiting = episodes.isLoading || (!seasonId && seasons.isLoading);
 
@@ -159,19 +159,19 @@ export function EpisodeCarouselSheet({
           </div>
         )}
         <div data-ui="player-episode-filters" className="flex shrink-0 items-center gap-1">
-          {(['all', 'unwatched'] as const).map(value => (
+          {(['all', 'unwatched', 'available'] as const).map(value => (
             <button key={value} type="button" data-episode-filter={value} aria-pressed={filter === value}
               onClick={() => changeFilter(value)}
               className={cn('h-6 whitespace-nowrap rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-white',
                 filter === value ? 'bg-white text-black' : 'bg-white/15 text-white')}>
-              {value === 'all' ? <Trans>All</Trans> : <Trans>Unwatched</Trans>}
+              {value === 'all' ? <Trans>All</Trans> : value === 'unwatched' ? <Trans>Unwatched</Trans> : <Trans>Available</Trans>}
             </button>
           ))}
           <button type="button" data-ui="player-episode-jump" aria-label={t`Jump to current episode`} title={t`Jump to current episode`}
             onClick={jumpToCurrent}
             className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-white">
             <LuLocateFixed className="size-3.5" aria-hidden />
-            <span className="hidden sm:inline"><Trans>Current episode</Trans></span>
+            <span className="hidden lg:inline"><Trans>Current episode</Trans></span>
           </button>
         </div>
       </div>
@@ -223,7 +223,7 @@ export function EpisodeCarouselSheet({
               ? <Trans>Could not load the episodes.</Trans>
               : filter === 'unwatched' && episodes.data?.Items?.length
                 ? <Trans>No unwatched episodes in this season.</Trans>
-                : <Trans>No episodes available.</Trans>}
+                : filter === 'available' ? <Trans>No released unwatched episodes in this season.</Trans> : <Trans>No episodes available.</Trans>}
           </p>
         )}
       </div>
@@ -246,12 +246,15 @@ function EpisodeSynopsis({
   const id = useLive(highlighted);
   const preview = episodeCarouselPreview(episodes, playing, id);
   if (!preview) return null;
+  const position = episodes.indexOf(preview.episode) + 1;
+  const total = episodes.length;
   return (
     <div
       data-ui="player-episode-synopsis"
       className="min-h-0 flex-1 overflow-hidden px-4 pt-1.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:pt-1"
     >
       <p className="line-clamp-2 whitespace-pre-line text-xs leading-snug text-white/90 [@media(min-height:640px)]:line-clamp-3 [@media(max-height:400px)]:line-clamp-1 [@media(max-height:400px)]:text-[0.65rem]">
+        <span data-ui="episode-carousel-position" className="me-2 whitespace-nowrap tabular-nums text-white/65">{t`${position} of ${total}`}</span>
         <span className="font-semibold text-white">{seasonEpisodeTitle(preview.episode)}</span>
         {' — '}
         {preview.synopsis ?? <Trans>No synopsis available.</Trans>}

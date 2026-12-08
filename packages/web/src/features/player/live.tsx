@@ -9,12 +9,17 @@ import {
   airingAt,
   caughtUp,
   rememberChannel,
+  recentChannels,
   startOf,
   useChannelByNumber,
   useLineup,
   useNow,
   useSchedules,
 } from '@/features/live-tv/live-tv';
+import { currentHost } from '@/lib/hosts';
+import { useSession } from '@/lib/jellyfin/session';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { lastDistinctChannel } from './channel-carousel-policy';
 import { party } from '@/lib/party/party';
 import { lastVersions } from '@/lib/playback/sources';
 import { zapTo } from '@/lib/playback/session';
@@ -40,16 +45,21 @@ export interface Zap {
   lineup: BaseItemDto[];
   play(channel: BaseItemDto): void;
   previous?: () => void;
+  last?: () => void;
 }
 
 /** The channels around the playing one, from the live page's list. */
 export function useZap(itemId: string, enabled: boolean): Zap | undefined {
   const lineup = useLineup();
+  const { user } = useSession();
   const byNumber = useChannelByNumber();
   if (!enabled) return undefined;
   // A party plays one title for everyone.
   const solo = party.state()?.status !== 'live';
   const at = lineup.findIndex((c) => c.Id === itemId);
+  const last = solo && supportsVisualPolish(currentHost().name)
+    ? lastDistinctChannel(recentChannels(user.Id!), itemId)
+    : undefined;
   const play = (channel: BaseItemDto) => {
     if (solo && channel.Id !== itemId) zap(itemId, channel.Id!);
   };
@@ -68,6 +78,7 @@ export function useZap(itemId: string, enabled: boolean): Zap | undefined {
     },
     lineup,
     play,
+    last: last ? () => zap(itemId, last) : undefined,
     previous:
       solo && previousChannel && previousChannel !== itemId
         ? () => zap(itemId, previousChannel!)

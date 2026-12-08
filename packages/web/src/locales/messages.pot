@@ -7498,3 +7498,66 @@ msgstr ""
 
 msgid "{left} remaining"
 msgstr ""
+
+msgid "Available"
+msgstr ""
+
+msgid "No released unwatched episodes in this season."
+msgstr ""
+
+msgid "Source media information"
+msgstr ""
+
+msgid "The next episode has changed. Open the menu again."
+msgstr ""
+
+msgid "Resume episode"
+msgstr ""
+
+msgid "Play next episode"
+msgstr ""
+
+msgid "Choose stream"
+msgstr ""
+
+msgid "Mark next episode watched"
+msgstr ""
+
+msgid "Move to front of pin order"
+msgstr ""
+
+msgid "Open show details"
+msgstr ""
+
+msgid "Mark entire show unwatched"
+msgstr ""
+
+msgid "Mark entire show watched"
+msgstr ""
+
+msgid "Caught up"
+msgstr ""
+
+msgid "Last channel"
+msgstr ""
+
+msgid "{count, plural, one {# episode available} other {# episodes available}}"
+msgstr ""
+
+msgid "{count} ready"
+msgstr ""
+
+msgid "{position} of {total}"
+msgstr ""
+
+msgid "Chapter {position} of {total}"
+msgstr ""
+
+msgid "Mark {code} watched"
+msgstr ""
+
+msgid "Sort pinned shows without changing your pins or watch history. Move to front changes pin order within the chosen sort."
+msgstr ""
+
+msgid "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."
+msgstr ""

@@ -130,11 +130,14 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
             (c.CurrentProgram && airingAt([c.CurrentProgram], now));
           const logo = posterUrl(client, c, { maxWidth: 160 });
           const active = c.Id === selection.id;
+          const playing = c.Id === playingId;
           return (
             <button key={c.Id} type="button" tabIndex={-1} aria-pressed={active}
               onClick={() => onSelect(c)}
+              data-current={enhanced && playing || undefined}
               className={cn('min-w-0 max-w-72 flex-1 rounded-xl border-2 bg-black/80 text-start',
-                height && 'flex flex-col justify-center', enhanced ? compact ? 'p-1.5' : 'p-2' : 'p-3', active ? 'border-white' : 'border-white/20')}>
+                height && 'flex flex-col justify-center', enhanced ? compact ? 'p-1.5' : 'p-2' : 'p-3', active ? 'border-white' : enhanced && playing ? 'border-green-500' : 'border-white/20',
+                enhanced && playing && active && 'ring-2 ring-green-500 ring-inset')}>
               <div className={cn("flex items-center gap-2", enhanced && (compact ? "min-h-9" : height >= 40 ? "min-h-12" : "min-h-10"))}>
                 {logo && <CachedImage src={logo} alt="" className={cn("shrink-0 object-contain", compact ? "size-7" : height >= 40 ? "size-12" : "size-10")} />}
                 <div className="min-w-0">
@@ -142,7 +145,9 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
                     <div className="min-w-0 truncate text-sm font-semibold">{c.ChannelNumber} {c.Name}</div>
                     {enhanced && c.UserData?.IsFavorite && <LuStar className="size-3 shrink-0 fill-amber-400 text-amber-400" aria-label={t`Favourite`} />}
                   </div>
-                  {c.Id === playingId && <div className="text-xs text-green-400"><Trans>Now playing</Trans></div>}
+                  {enhanced ? <div data-ui="channel-carousel-playing" className="h-4 truncate text-xs leading-4 text-green-400" aria-hidden={!playing}>
+                    {playing ? <Trans>Now playing</Trans> : '\u00a0'}
+                  </div> : playing && <div className="text-xs text-green-400"><Trans>Now playing</Trans></div>}
                 </div>
               </div>
               <div className={cn("truncate text-sm", compact ? "mt-1" : "mt-2")}>{programme?.Name ?? <Trans>No programme information</Trans>}</div>
@@ -156,7 +161,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
                 </div>
               )}
               <div className={cn("h-1 overflow-hidden rounded-full bg-white/20", height && "w-full", compact ? "mt-1" : "mt-2")}>
-                <div className="h-full bg-white" style={{ width: `${programme ? airedShare(programme, now) * 100 : 0}%` }} />
+                <div className={cn("h-full", enhanced && playing ? "bg-green-500" : "bg-white")} style={{ width: `${programme ? airedShare(programme, now) * 100 : 0}%` }} />
               </div>
             </button>
           );

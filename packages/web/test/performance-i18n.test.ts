@@ -84,3 +84,15 @@ test('dedicated premiere settings and badges have complete English messages', ()
       !english.slice(start + id.length).startsWith('msgstr ""\n'), 'English: ' + label);
   }
 });
+
+test('V4.11 contextual actions, position counters and opt-in last channel have English strings', () => {
+  const english = read('locales/en-GB.po');
+  const template = read('locales/messages.pot');
+  for (const label of ['Last channel', 'Mark {code} watched', '{count} ready',
+    '{position} of {total}', 'Chapter {position} of {total}',
+    '{count, plural, one {# episode available} other {# episodes available}}']) {
+    const id = 'msgid ' + JSON.stringify(label) + '\n';
+    assert.ok(template.includes(id), 'Template: ' + label);
+    assert.ok(english.includes(id + 'msgstr ' + JSON.stringify(label)), 'English: ' + label);
+  }
+});
