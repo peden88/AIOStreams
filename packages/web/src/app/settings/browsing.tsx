@@ -1,4 +1,5 @@
 import { HomeRows } from './_components/home-rows';
+import type { HomeDensity } from '@/lib/performance/visual-polish';
 import { supportsHomeRows } from '@/lib/home-rows';
 import type { PinnedSort } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -231,10 +232,22 @@ function HomeCard() {
 
 function HomePersonalisationCard() {
   const [sort, setSort] = useSetting(settings.interface.pinnedSort);
+  const [density, setDensity] = useSetting(settings.interface.homeDensity);
   if (!supportsHomeRows(currentHost().name)) return null;
   return (
     <SettingsCard name="home-personalisation" title={t`Home personalisation`} holds="local">
       <HomeRows />
+      <Select
+        label={t`Home row density`}
+        help={t`Adjust card sizes and spacing on Home without changing other pages or player carousels.`}
+        options={[
+          option('compact', t`Compact`),
+          option('standard', t`Standard`),
+          option('large', t`Large`),
+        ]}
+        value={density}
+        onValueChange={value => setDensity(value as HomeDensity)}
+      />
       <Select
         label={t`Pinned Shows order`}
         help={t`Sort pinned shows without changing your pins or watch history.`}

@@ -16,7 +16,7 @@ import { useEpisodes, useSeasons } from '@/lib/jellyfin/queries';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futureEpisodeDate, filterCarouselEpisodes, playingSeasonId, type EpisodeFilter } from '@/lib/performance/episode-carousel';
 
-import { PLAYER_CAROUSEL_CONTENT, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
+import { useVodCarouselContent, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
 
 export function EpisodeCarouselSheet({
   item,
@@ -35,6 +35,7 @@ export function EpisodeCarouselSheet({
   onPlay(episode: BaseItemDto): void;
   onClose(): void;
 }) {
+  const carouselContent = useVodCarouselContent();
   const seriesId = item.SeriesId!;
   const seasons = useSeasons(seriesId, open);
   const [picked, setPicked] = React.useState<string>();
@@ -135,7 +136,7 @@ export function EpisodeCarouselSheet({
       side="bottom"
       size="md"
       overlayClass="!bg-transparent"
-      contentClass={PLAYER_CAROUSEL_CONTENT}
+      contentClass={carouselContent}
       closeClass="end-2 top-1 [&_svg]:size-4"
     >
       <div ref={header} data-ui="player-episodes-header"

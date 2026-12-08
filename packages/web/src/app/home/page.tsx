@@ -40,7 +40,8 @@ import { settings, useSetting, type FeaturedSource } from '@/lib/settings';
 import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import { FollowHero, Hero } from '@/components/media/hero';
 import { CardPreviewHost } from '@/components/media/card-preview';
-import { MediaRow } from '@/components/media/media-row';
+import { MediaRow, HomeRowDensity } from '@/components/media/media-row';
+import { homeDensityForHost } from '@/lib/performance/visual-polish';
 import { ItemsRow, ROW_PAGE } from '@/components/media/items-row';
 import { ChannelCard } from '@/features/live-tv/channel-card';
 import {
@@ -108,6 +109,9 @@ export function HomePage() {
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
   const [storedHomeRows] = useSetting(settings.interface.homeRows);
   const homePrefs = homeRowsForHost(currentHost().name, storedHomeRows);
+  const [storedDensity] = useSetting(settings.interface.homeDensity);
+  const density = homeDensityForHost(currentHost().name, storedDensity);
+  const rowSpacing = density === 'compact' ? 'space-y-6' : density === 'large' ? 'space-y-12' : 'space-y-10';
   const { placement: selectedPlacement, options: premiereOptions } = usePremierePreferences();
   const placement = visiblePremierePlacement(selectedPlacement, homePrefs);
   const { items: continueItems, loading: continueLoading, premiereIds, premiereItems,
@@ -206,7 +210,7 @@ export function HomePage() {
     upcoming: <UpcomingRow premieres={selectedPremieres} series={series} />,
   };
   const rows = (
-    <>
+    <HomeRowDensity.Provider value={density}>
       {homePrefs.order.filter(id => !homePrefs.hidden.includes(id)).map(id => (
         <React.Fragment key={id}>{builtInRows[id]}</React.Fragment>
       ))}
@@ -219,7 +223,7 @@ export function HomePage() {
           <LibraryRow key={view.Id} view={view} first={i === 0} />
         ))
       )}
-    </>
+    </HomeRowDensity.Provider>
   );
 
   // Without catalogs the pinned hero would stand empty over the message.
@@ -232,7 +236,8 @@ export function HomePage() {
       >
         <div
           data-ui="home-rows"
-          className="space-y-10 px-4 pb-16 pt-8 lg:ps-0 lg:pe-10"
+          data-density={density === 'standard' ? undefined : density}
+          className={cn(rowSpacing, 'px-4 pb-16 pt-8 lg:ps-0 lg:pe-10')}
         >
           {rows}
         </div>
@@ -243,10 +248,12 @@ export function HomePage() {
       <Hero items={heroItems} loading={heroLoading} />
       <div
         data-ui="home-rows"
+        data-density={density === 'standard' ? undefined : density}
         className={cn(
+          rowSpacing,
           heroItems.length || heroLoading
-            ? 'relative z-[1] space-y-10 px-4 pt-2 lg:ps-0 lg:pe-10'
-            : ['relative z-[1] space-y-10 px-4 lg:ps-0 lg:pe-10', PAGE_TOP],
+            ? 'relative z-[1] px-4 pt-2 lg:ps-0 lg:pe-10'
+            : ['relative z-[1] px-4 lg:ps-0 lg:pe-10', PAGE_TOP],
           noCatalogs && 'flex flex-1 flex-col'
         )}
       >

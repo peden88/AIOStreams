@@ -12,6 +12,7 @@ const sources = [
   'features/player/channel-carousel.tsx',
   'features/player/episode-carousel.tsx',
   'features/player/chapter-carousel.tsx',
+  'features/player/pause-screen.tsx',
   'components/media/item-menu.tsx',
   'app/home/pinned-shows-row.tsx',
   'app/settings/_components/home-rows.tsx',

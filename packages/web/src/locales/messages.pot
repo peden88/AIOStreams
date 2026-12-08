@@ -7435,3 +7435,66 @@ msgstr ""
 #: src/features/player/channel-carousel.tsx
 msgid "{minutes} min remaining"
 msgstr ""
+
+msgid "Adjust card sizes and spacing on Home without changing other pages or player carousels."
+msgstr ""
+
+msgid "Compact"
+msgstr ""
+
+msgid "Default gradient"
+msgstr ""
+
+msgid "Ends at {finish} if resumed now"
+msgstr ""
+
+msgid "Height of the episode and chapter carousels. Small screens may need more room."
+msgstr ""
+
+msgid "Home row density"
+msgstr ""
+
+msgid "How long the controls stay visible after normal interaction."
+msgstr ""
+
+msgid "Live TV carousel background opacity"
+msgstr ""
+
+msgid "Live TV carousel height"
+msgstr ""
+
+msgid "Live TV controls auto-hide"
+msgstr ""
+
+msgid "Minimum height of the Live TV browsing panel. Small screens may need more room."
+msgstr ""
+
+msgid "Pause screen playback details"
+msgstr ""
+
+msgid "Playback progress"
+msgstr ""
+
+msgid "Player appearance"
+msgstr ""
+
+msgid "Sets the maximum opacity of the background. 100% is solid black."
+msgstr ""
+
+msgid "Show remaining runtime, estimated finish time and playback progress while paused."
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "VOD carousel background opacity"
+msgstr ""
+
+msgid "VOD carousel height"
+msgstr ""
+
+msgid "VOD controls auto-hide"
+msgstr ""
+
+msgid "{left} remaining"
+msgstr ""

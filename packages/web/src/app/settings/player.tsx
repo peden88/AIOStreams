@@ -9,6 +9,11 @@ import { Textarea } from '@aiostreams/ui/textarea';
 import { Button } from '@aiostreams/ui/button';
 import { formatBytes } from '@aiostreams/ui/core/format';
 import { currentHost } from '@/lib/hosts';
+import {
+  CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS,
+  supportsVisualPolish, type CarouselHeight, type LiveCarouselHeight,
+  type CarouselOpacity, type ControlTimeout,
+} from '@/lib/performance/visual-polish';
 import { supportsEpisodeCarousel, type EpisodePickerStyle } from '@/lib/performance/episode-carousel';
 import {
   shellHost,
@@ -77,6 +82,7 @@ export function PlayerSection() {
       {!host.play && <StreamingCard />}
       {android && <LeavingCard />}
       <ControlsCard />
+      <PlayerAppearanceCard />
       <VideoCard />
       {host.name === 'desktop' && (
         <SettingsCard name="mpv" title="mpv">
@@ -463,6 +469,71 @@ function ControlsCard() {
       <DeviceOnly>
         <PlayerControlSettings mode="live" />
       </DeviceOnly>
+    </SettingsCard>
+  );
+}
+
+function PlayerAppearanceCard() {
+  const [vodHeight, setVodHeight] = useSetting(settings.controls.vodCarouselHeight);
+  const [vodOpacity, setVodOpacity] = useSetting(settings.controls.vodCarouselOpacity);
+  const [liveHeight, setLiveHeight] = useSetting(settings.controls.liveCarouselHeight);
+  const [liveOpacity, setLiveOpacity] = useSetting(settings.controls.liveCarouselOpacity);
+  const [vodTimeout, setVodTimeout] = useSetting(settings.controls.vodControlTimeout);
+  const [liveTimeout, setLiveTimeout] = useSetting(settings.controls.liveControlTimeout);
+  const [pauseDetails, setPauseDetails] = useSetting(settings.controls.pausePlaybackDetails);
+  const host = currentHost();
+  if (!supportsVisualPolish(host.name)) return null;
+  const opacityOptions = CAROUSEL_OPACITIES.map(s => ({
+    value: String(s), label: s === 0 ? t`Default gradient` : t`${s}%`,
+  }));
+  const timeOptions = CONTROL_TIMEOUTS.map(s => ({ value: String(s), label: seconds(s) }));
+  const opacityHelp = t`Sets the maximum opacity of the background. 100% is solid black.`;
+  const timeoutHelp = t`How long the controls stay visible after normal interaction.`;
+  return (
+    <SettingsCard name="player-appearance" title={t`Player appearance`} holds="local">
+      <Select
+        label={t`VOD carousel height`}
+        help={t`Height of the episode and chapter carousels. Small screens may need more room.`}
+        options={CAROUSEL_HEIGHTS.map(s => ({ value: String(s), label: t`${s}%` }))}
+        value={String(vodHeight)}
+        onValueChange={v => setVodHeight(Number(v) as CarouselHeight)}
+      />
+      <Select
+        label={t`VOD carousel background opacity`} help={opacityHelp}
+        options={opacityOptions} value={String(vodOpacity)}
+        onValueChange={v => setVodOpacity(Number(v) as CarouselOpacity)}
+      />
+      {host.tv && (
+        <Select
+          label={t`Live TV carousel height`}
+          help={t`Minimum height of the Live TV browsing panel. Small screens may need more room.`}
+          options={LIVE_CAROUSEL_HEIGHTS.map(s => ({ value: String(s), label: s === 0 ? t`Automatic` : t`${s}%` }))}
+          value={String(liveHeight)}
+          onValueChange={v => setLiveHeight(Number(v) as LiveCarouselHeight)}
+        />
+      )}
+      {host.tv && (
+        <Select
+          label={t`Live TV carousel background opacity`} help={opacityHelp}
+          options={opacityOptions} value={String(liveOpacity)}
+          onValueChange={v => setLiveOpacity(Number(v) as CarouselOpacity)}
+        />
+      )}
+      <Select
+        label={t`VOD controls auto-hide`} help={timeoutHelp}
+        options={timeOptions} value={String(vodTimeout)}
+        onValueChange={v => setVodTimeout(Number(v) as ControlTimeout)}
+      />
+      <Select
+        label={t`Live TV controls auto-hide`} help={timeoutHelp}
+        options={timeOptions} value={String(liveTimeout)}
+        onValueChange={v => setLiveTimeout(Number(v) as ControlTimeout)}
+      />
+      <Switch
+        side="right" label={t`Pause screen playback details`}
+        help={t`Show remaining runtime, estimated finish time and playback progress while paused.`}
+        value={pauseDetails} onValueChange={setPauseDetails}
+      />
     </SettingsCard>
   );
 }

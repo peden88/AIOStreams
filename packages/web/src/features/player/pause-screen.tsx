@@ -3,7 +3,10 @@ import React from 'react';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useSession } from '@/lib/jellyfin/session';
 import { logoUrl } from '@/lib/artwork/urls';
-import { itemTitle } from '@/lib/format';
+import { clock, clockTime, itemTitle } from '@/lib/format';
+import { usePlayhead } from '@/lib/playback/playhead';
+import type { PlayerController } from '@/lib/playback/controller';
+import { pausePlaybackStatus } from '@/lib/performance/visual-polish';
 import { CachedImage } from '@/components/cached-image';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
@@ -22,9 +25,12 @@ function episodeLine(item: BaseItemDto): string {
 export function PauseScreen({
   item,
   shown,
+  player,
 }: {
   item: BaseItemDto;
   shown: boolean;
+  /** Packaged built-in VOD playback only. */
+  player?: PlayerController;
 }) {
   const { client } = useSession();
   const logo = logoUrl(client, item, { maxWidth: 640 });
@@ -43,7 +49,10 @@ export function PauseScreen({
       )}
     >
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent rtl:bg-gradient-to-l" />
-      <div className="relative max-w-[min(42rem,70vw)] space-y-3 ps-[max(1.5rem,8vw)]">
+      <div className={cn(
+        'relative max-w-[min(42rem,70vw)] space-y-3 ps-[max(1.5rem,8vw)]',
+        player && '[@media(max-height:500px)]:space-y-2'
+      )}>
         {logo && failedLogo !== logo ? (
           <CachedImage
             data-ui="pause-logo"
@@ -80,14 +89,51 @@ export function PauseScreen({
             )}
           </div>
         )}
+        {player && player.state.durationMs > 0 && (
+          <PausePlaybackDetails player={player} shown={shown} />
+        )}
         {item.Overview && (
           <p
             data-ui="pause-overview"
-            className="line-clamp-4 text-sm text-gray-200 sm:text-base"
+            className={cn(
+              'line-clamp-4 text-sm text-gray-200 sm:text-base',
+              player && '[@media(max-height:500px)]:line-clamp-2'
+            )}
           >
             {item.Overview}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+
+/** Only the visible pause overlay subscribes to the playhead and wall clock.
+ * The finish estimate moves forward while a viewer remains paused. */
+function PausePlaybackDetails({ player, shown }: { player: PlayerController; shown: boolean }) {
+  const position = usePlayhead(player.playhead, h => Math.floor(h.positionMs / 1000) * 1000, shown);
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    if (!shown) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [shown]);
+  const status = pausePlaybackStatus(position, player.state.durationMs, player.state.rate, now);
+  if (!status) return null;
+  const left = clock(status.remainingMs);
+  const finish = clockTime(status.endsAt);
+  return (
+    <div data-ui="pause-playback-details" className="max-w-[24rem] space-y-1.5 pt-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs tabular-nums text-white/85 sm:text-sm">
+        <span data-ui="pause-time-left" className="font-semibold">{t`${left} remaining`}</span>
+        <span data-ui="pause-ends-at" className="text-white/70">{t`Ends at ${finish} if resumed now`}</span>
+      </div>
+      <div data-ui="pause-progress" role="progressbar" aria-label={t`Playback progress`}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(status.progress)}
+        className="h-1 overflow-hidden rounded-full bg-white/25">
+        <div className="h-full rounded-full bg-green-500" style={{ width: `${status.progress}%` }} />
       </div>
     </div>
   );

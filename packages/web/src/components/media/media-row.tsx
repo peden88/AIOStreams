@@ -24,6 +24,7 @@ import { keyboardFocus } from '@/lib/input';
 import { nearRetainedCard } from '@/lib/input/row-navigation';
 import { easeLayers, GLIDE_LAYERS } from '@/lib/input/glide';
 import { spacerRuns } from '@/lib/performance/v3';
+import type { HomeDensity } from '@/lib/performance/visual-polish';
 
 /**
  * Each shape's card width, narrowed where a box sets `--row-card-h` so its
@@ -35,6 +36,25 @@ const ITEM_WIDTH = {
   square:
     'basis-[10rem] sm:basis-[11.5rem] lg:basis-[12.5rem] max-w-[calc(var(--row-card-h,100vh)-var(--poster-text)+1rem)]',
   wide: 'basis-[16rem] sm:basis-[18rem] lg:basis-[20rem] 2xl:basis-[22rem] max-w-[calc((var(--row-card-h,100vh)-3.25rem)*16/9+1rem)]',
+};
+
+/** Home only supplies this context. Explicit-width player rows, grids and
+ * every other page keep their existing sizing and spacing. */
+export const HomeRowDensity = React.createContext<HomeDensity>('standard');
+type RowGap = 'sm' | 'md' | 'lg';
+const DENSITY_GAP: Record<HomeDensity, RowGap> = { compact: 'sm', standard: 'md', large: 'lg' };
+const DENSITY_WIDTH: Record<HomeDensity, Record<RowShape, string>> = {
+  compact: {
+    poster: 'basis-[7rem] sm:basis-[8rem] lg:basis-[9rem] 2xl:basis-[10rem]',
+    square: 'basis-[8rem] sm:basis-[9rem] lg:basis-[10rem] 2xl:basis-[11rem]',
+    wide: 'basis-[12rem] sm:basis-[14rem] lg:basis-[15rem] 2xl:basis-[17rem]',
+  },
+  standard: { poster: '', square: '', wide: '' },
+  large: {
+    poster: 'basis-[11rem] sm:basis-[12.5rem] lg:basis-[14rem] 2xl:basis-[15.5rem]',
+    square: 'basis-[12rem] sm:basis-[14rem] lg:basis-[15rem] 2xl:basis-[16.5rem]',
+    wide: 'basis-[19rem] sm:basis-[22rem] lg:basis-[24rem] 2xl:basis-[26rem]',
+  },
 };
 
 const SKELETON_SHAPE = {
@@ -178,12 +198,13 @@ function useEntryKey(id: string | undefined) {
 
 const slideClasses = new Map<string, string>();
 
-function slideClass(width: string): string {
-  let merged = slideClasses.get(width);
+function slideClass(width: string, gap: RowGap): string {
+  const key = gap + ":" + width;
+  let merged = slideClasses.get(key);
   if (!merged)
     slideClasses.set(
-      width,
-      (merged = cn(CarouselAnatomy.item({ gap: 'md' }), width))
+      key,
+      (merged = cn(CarouselAnatomy.item({ gap }), width))
     );
   return merged;
 }
@@ -194,11 +215,13 @@ function slideClass(width: string): string {
  */
 const Slide = React.memo(function Slide({
   className,
+  gap = 'md',
   fade,
   index,
   children,
 }: {
   className: string;
+  gap?: RowGap;
   index?: number;
   /** Where the card is among those fading in. */
   fade?: number;
@@ -211,7 +234,7 @@ const Slide = React.memo(function Slide({
       aria-hidden={children ? undefined : true}
       data-ui="media-row-item"
       data-row-index={index}
-      className={slideClass(className)}
+      className={slideClass(className, gap)}
     >
       {children && (
         <div {...(fade === undefined ? {} : fadeIn(fade))}>{children}</div>
@@ -263,6 +286,7 @@ const anchored = () => !!keyboardFocus();
  */
 function NativeRow({
   restoreKey,
+  gap,
   start,
   onEnd,
   onView,
@@ -270,6 +294,7 @@ function NativeRow({
   children,
 }: {
   restoreKey: string | undefined;
+  gap: RowGap;
   start: number;
   onEnd?: () => void;
   /** Told the first and last card in view as the row scrolls. */
@@ -316,7 +341,7 @@ function NativeRow({
     const first = row.querySelector<HTMLElement>(':scope > [data-ui=media-row-item]');
     if (first) observer.observe(first);
     return () => observer.disconnect();
-  }, [compact, count, revision]);
+  }, [compact, count, revision, gap]);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -402,7 +427,7 @@ function NativeRow({
       cancelAnimationFrame(frame);
       el.removeEventListener('scroll', listener);
     };
-  }, [restoreKey, onEnd, onView, count, revision]);
+  }, [restoreKey, onEnd, onView, count, revision, gap]);
   useMarkOutOfView(content, count, ref, undefined, !!currentHost().tv, revision);
   return (
     <div
@@ -433,7 +458,7 @@ function NativeRow({
           ref={content}
           data-nav-row
           className={cn(
-            CarouselAnatomy.innerContent({ gap: 'md' }),
+            CarouselAnatomy.innerContent({ gap }),
             // A scroller leaves the last card's margin out of its end.
             "relative mt-3 ps-1.5 after:shrink-0 after:basis-4 after:content-['']"
           )}
@@ -488,7 +513,10 @@ export function MediaRow({
   const restoreKey = useEntryKey(id);
   const [start] = React.useState(startIndex ?? 0);
   const [lines] = useSetting(settings.interface.posterLines);
-  const width = itemClass ?? ITEM_WIDTH[shape];
+  const homeDensity = React.useContext(HomeRowDensity);
+  const density = itemClass ? 'standard' : homeDensity;
+  const gap = DENSITY_GAP[density];
+  const width = itemClass ?? cn(ITEM_WIDTH[shape], DENSITY_WIDTH[density][shape]);
   const items = React.useMemo(
     () => React.Children.toArray(children),
     [children]
@@ -511,7 +539,7 @@ export function MediaRow({
   const native = !!currentHost().tv || touch;
   const skeletons = (count: number) =>
     Array.from({ length: count }, (_, i) => (
-      <Slide key={`skeleton-${i}`} className={width}>
+      <Slide key={`skeleton-${i}`} className={width} gap={gap}>
         <Skeleton
           className={cn(
             'h-auto w-full rounded-xl',
@@ -528,11 +556,11 @@ export function MediaRow({
           (drawn(i) || (currentHost().tv && (stableCards
             ? nearRetainedCard(i, focusedIndex, MARGIN)
             : i === focusedIndex))) ? (
-            <Slide key={cardKey(child, i)} index={i} className={width} fade={fades(i) ? i : undefined}>
+            <Slide key={cardKey(child, i)} index={i} className={width} gap={gap} fade={fades(i) ? i : undefined}>
               {child}
             </Slide>
           ) : (
-            <Slide key={cardKey(child, i)} index={i} className={width} />
+            <Slide key={cardKey(child, i)} index={i} className={width} gap={gap} />
           )
         )),
     ...(!loading && loadingMore ? skeletons(4) : []),
@@ -574,6 +602,7 @@ export function MediaRow({
       data-ui="media-row"
       data-row={id}
       data-shape={shape}
+      data-density={density === 'standard' ? undefined : density}
       data-nav-group
       data-nav-box
       data-nav-resume
@@ -584,6 +613,7 @@ export function MediaRow({
           {head}
           <NativeRow
             restoreKey={restoreKey}
+            gap={gap}
             start={start}
             onEnd={onEndReached}
             onView={reportView}
@@ -596,6 +626,7 @@ export function MediaRow({
         <Carousel
           opts={{ align: 'start', dragFree: true, startIndex: start }}
           restoreKey={restoreKey}
+          gap={gap}
           anchor={anchored}
         >
           {onEndReached && <EndWatcher onEnd={onEndReached} />}

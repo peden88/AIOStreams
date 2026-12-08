@@ -7436,3 +7436,66 @@ msgstr "No unwatched episodes in this season."
 #: src/features/player/channel-carousel.tsx
 msgid "{minutes} min remaining"
 msgstr "{minutes} min remaining"
+
+msgid "Adjust card sizes and spacing on Home without changing other pages or player carousels."
+msgstr "Adjust card sizes and spacing on Home without changing other pages or player carousels."
+
+msgid "Compact"
+msgstr "Compact"
+
+msgid "Default gradient"
+msgstr "Default gradient"
+
+msgid "Ends at {finish} if resumed now"
+msgstr "Ends at {finish} if resumed now"
+
+msgid "Height of the episode and chapter carousels. Small screens may need more room."
+msgstr "Height of the episode and chapter carousels. Small screens may need more room."
+
+msgid "Home row density"
+msgstr "Home row density"
+
+msgid "How long the controls stay visible after normal interaction."
+msgstr "How long the controls stay visible after normal interaction."
+
+msgid "Live TV carousel background opacity"
+msgstr "Live TV carousel background opacity"
+
+msgid "Live TV carousel height"
+msgstr "Live TV carousel height"
+
+msgid "Live TV controls auto-hide"
+msgstr "Live TV controls auto-hide"
+
+msgid "Minimum height of the Live TV browsing panel. Small screens may need more room."
+msgstr "Minimum height of the Live TV browsing panel. Small screens may need more room."
+
+msgid "Pause screen playback details"
+msgstr "Pause screen playback details"
+
+msgid "Playback progress"
+msgstr "Playback progress"
+
+msgid "Player appearance"
+msgstr "Player appearance"
+
+msgid "Sets the maximum opacity of the background. 100% is solid black."
+msgstr "Sets the maximum opacity of the background. 100% is solid black."
+
+msgid "Show remaining runtime, estimated finish time and playback progress while paused."
+msgstr "Show remaining runtime, estimated finish time and playback progress while paused."
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "VOD carousel background opacity"
+msgstr "VOD carousel background opacity"
+
+msgid "VOD carousel height"
+msgstr "VOD carousel height"
+
+msgid "VOD controls auto-hide"
+msgstr "VOD controls auto-hide"
+
+msgid "{left} remaining"
+msgstr "{left} remaining"

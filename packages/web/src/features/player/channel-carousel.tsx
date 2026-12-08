@@ -15,6 +15,7 @@ import { channelStep, carouselIndices, carouselProgrammeInfo } from './channel-c
 import type { LiveChannel } from './live';
 import { currentHost } from '@/lib/hosts';
 import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
+import { LIVE_HEIGHT, LIVE_GRADIENT } from './carousel-layout';
 
 type Selection = { id: string; mode: 'browse' | 'zap' };
 
@@ -103,20 +104,26 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
   const schedules = useSchedules(batches);
   // Keep the quick zap banner and other hosts as they were. The richer
   // browse view reuses this very same EPG response, including Overview.
+  const [storedHeight] = useSetting(settings.controls.liveCarouselHeight);
+  const [storedOpacity] = useSetting(settings.controls.liveCarouselOpacity);
   const enhanced = selection.mode === 'browse' && supportsEpisodeCarousel(currentHost().name);
+  const height = enhanced ? storedHeight : 0;
+  const opacity = enhanced ? storedOpacity : 0;
+  const compact = !!height && height <= 30;
   const information = window.map(c => carouselProgrammeInfo(schedules.get(c.Id!) ?? [], c.CurrentProgram, now));
   const selectedInfo = information[window.findIndex(c => c.Id === selection.id)];
   const preview = selectedInfo?.current ?? selectedInfo?.next;
   const minutes = selectedInfo?.remainingMinutes;
   return (
     <div data-ui="live-channel-carousel" role="region"
-      className={cn('absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent px-6 text-white',
-        enhanced ? 'pb-3 pt-8' : 'pb-6 pt-12')}>
-      <div className={cn("flex items-center justify-between text-sm font-semibold", enhanced ? "mb-2" : "mb-3")}>
+      className={cn('absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t px-6 text-white',
+        LIVE_GRADIENT[opacity], LIVE_HEIGHT[height],
+        height && 'flex flex-col justify-end', enhanced ? compact ? 'pb-2 pt-2' : 'pb-3 pt-8' : 'pb-6 pt-12')}>
+      <div className={cn("flex items-center justify-between text-sm font-semibold", enhanced ? compact ? "mb-1" : "mb-2" : "mb-3")}>
         {selection.mode === 'browse' ? <Trans>Browse channels</Trans> : <Trans>Switching channel</Trans>}
         {selection.mode === 'browse' && <span className="text-white/70"><Trans>Left / right to browse · OK to tune · Back to close</Trans></span>}
       </div>
-      <div className="flex justify-center gap-3">
+      <div className={cn("flex justify-center gap-3", height && "flex-1 items-stretch", compact && "gap-2")}>
         {window.map((c, i) => {
           const info = information[i];
           const programme = enhanced ? info.current : airingAt(schedules.get(c.Id!) ?? [], now) ??
@@ -127,9 +134,9 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
             <button key={c.Id} type="button" tabIndex={-1} aria-pressed={active}
               onClick={() => onSelect(c)}
               className={cn('min-w-0 max-w-72 flex-1 rounded-xl border-2 bg-black/80 text-start',
-                enhanced ? 'p-2' : 'p-3', active ? 'border-white' : 'border-white/20')}>
+                height && 'flex flex-col justify-center', enhanced ? compact ? 'p-1.5' : 'p-2' : 'p-3', active ? 'border-white' : 'border-white/20')}>
               <div className="flex items-center gap-2">
-                {logo && <CachedImage src={logo} alt="" className="size-10 shrink-0 object-contain" />}
+                {logo && <CachedImage src={logo} alt="" className={cn("shrink-0 object-contain", compact ? "size-7" : height >= 40 ? "size-12" : "size-10")} />}
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-1">
                     <div className="min-w-0 truncate text-sm font-semibold">{c.ChannelNumber} {c.Name}</div>
@@ -138,7 +145,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
                   {c.Id === playingId && <div className="text-xs text-green-400"><Trans>Now playing</Trans></div>}
                 </div>
               </div>
-              <div className="mt-2 truncate text-sm">{programme?.Name ?? <Trans>No programme information</Trans>}</div>
+              <div className={cn("truncate text-sm", compact ? "mt-1" : "mt-2")}>{programme?.Name ?? <Trans>No programme information</Trans>}</div>
               <div className="mt-1 text-xs text-white/60">
                 {programme?.StartDate && programme.EndDate ? `${airTime(programme.StartDate)} – ${airTime(programme.EndDate)}` : ' '}
               </div>
@@ -148,7 +155,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
                   {info.next?.StartDate ? <>{airTime(info.next.StartDate)}{' · '}{info.next.Name}</> : <Trans>No programme information</Trans>}
                 </div>
               )}
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/20">
+              <div className={cn("h-1 overflow-hidden rounded-full bg-white/20", height && "w-full", compact ? "mt-1" : "mt-2")}>
                 <div className="h-full bg-white" style={{ width: `${programme ? airedShare(programme, now) * 100 : 0}%` }} />
               </div>
             </button>
@@ -156,7 +163,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
         })}
       </div>
       {enhanced && (
-        <div data-ui="channel-carousel-synopsis" className="mx-auto mt-2 max-w-[90rem] border-t border-white/15 pt-2">
+        <div data-ui="channel-carousel-synopsis" className={cn("mx-auto w-full max-w-[90rem] border-t border-white/15", compact ? "mt-1 pt-1" : "mt-2 pt-2")}>
           <div className="flex items-center justify-between gap-2 text-sm font-semibold">
             <p className="min-w-0 truncate">
               {!selectedInfo?.current && selectedInfo?.next && <><Trans>Next</Trans>{' · '}</>}

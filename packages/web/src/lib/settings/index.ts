@@ -1,3 +1,7 @@
+import {
+  CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS, HOME_DENSITIES,
+  type CarouselHeight, type LiveCarouselHeight, type CarouselOpacity, type ControlTimeout, type HomeDensity,
+} from '@/lib/performance/visual-polish';
 import { PINNED_SORTS, type PinnedSort } from '@/lib/jellyfin/pinned-shows';
 import {
   CONTINUE_ACTIONS, DEFAULT_PREMIERES, PREMIERE_PLACEMENTS, PREMIERE_WINDOWS,
@@ -480,6 +484,7 @@ export const settings = {
     ),
     mergeNextUp: syncedFlag('mergeNextUp', true),
     homeRows: local(device<string>('aiostreams-home-rows', '')),
+    homeDensity: local(device<HomeDensity>('aiostreams-home-density', 'standard', HOME_DENSITIES)),
     pinnedSort: local(device<PinnedSort>('aiostreams-pinned-sort', 'pin', PINNED_SORTS)),
     posterFavourite: local(device<boolean>('aiostreams-poster-favourite', true)),
     posterWatched: local(device<boolean>('aiostreams-poster-watched', true)),
@@ -695,6 +700,13 @@ export const settings = {
   controls: {
     episodePickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-episode-picker', 'carousel', ['classic', 'carousel'])),
     chapterPickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-chapter-picker', 'carousel', ['classic', 'carousel'])),
+    vodCarouselHeight: local(device<CarouselHeight>('aiostreams-vod-carousel-height', 35, CAROUSEL_HEIGHTS)),
+    vodCarouselOpacity: local(device<CarouselOpacity>('aiostreams-vod-carousel-opacity', 0, CAROUSEL_OPACITIES)),
+    liveCarouselHeight: local(device<LiveCarouselHeight>('aiostreams-live-carousel-height', 0, LIVE_CAROUSEL_HEIGHTS)),
+    liveCarouselOpacity: local(device<CarouselOpacity>('aiostreams-live-carousel-opacity', 0, CAROUSEL_OPACITIES)),
+    vodControlTimeout: local(device<ControlTimeout>('aiostreams-vod-control-timeout', 5, CONTROL_TIMEOUTS)),
+    liveControlTimeout: local(device<ControlTimeout>('aiostreams-live-control-timeout', 5, CONTROL_TIMEOUTS)),
+    pausePlaybackDetails: local(device<boolean>('aiostreams-pause-playback-details', true)),
     channelCarousel: local(device<boolean>('aiostreams-live-carousel', true)),
     channelDelay: local(device<number>('aiostreams-live-channel-delay', 1000, [0, 500, 1000])),
     channelTimeout: local(device<number>('aiostreams-live-carousel-timeout', 10, [0, 5, 10, 15])),

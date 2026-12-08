@@ -50,6 +50,7 @@ import { ChapterCarouselSheet } from './chapter-carousel';
 import { EpisodesSheet } from './episodes';
 import { EpisodeCarouselSheet } from './episode-carousel';
 import { usesEpisodeCarousel } from '@/lib/performance/episode-carousel';
+import { controlTimeoutMs, supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { NumberEntry, useNumberEntry } from '@/features/live-tv/channel-number';
 import { ChannelsSheet, LiveBar, useBehindLive, useLiveChannel } from './live';
 import { ChannelCarousel, useChannelCarousel } from './channel-carousel';
@@ -88,7 +89,6 @@ import { Volume } from './volume';
 import { usePlayhead, type Playhead } from '@/lib/playback/playhead';
 import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
 
-const IDLE_MS = 5000;
 const BRIEF_IDLE_MS = 1500;
 export const NO_SEGMENTS: Segment[] = [];
 
@@ -163,8 +163,11 @@ export function PlayerControls({
   const tv = !!currentHost().tv;
   const root = React.useRef<HTMLDivElement>(null);
   const bottomBar = React.useRef<HTMLDivElement>(null);
+  const [controlTimeout] = useSetting(live ? settings.controls.liveControlTimeout : settings.controls.vodControlTimeout);
+  const [pauseDetails] = useSetting(settings.controls.pausePlaybackDetails);
+  const app = supportsVisualPolish(currentHost().name);
   // Where no pause screen takes over, the controls stay while paused.
-  const rest = useIdle(IDLE_MS, () => state.paused && !pauseScreenFits);
+  const rest = useIdle(controlTimeoutMs(currentHost().name, controlTimeout, !player.external), () => state.paused && !pauseScreenFits);
   const { wake, hide, soon, brief } = rest;
   const [shown] = React.useState(() => createLive(false));
   // Some TVs' web views report a coarse pointer.
@@ -683,6 +686,7 @@ export function PlayerControls({
       player={player}
       item={item}
       paused={state.paused}
+      pauseDetails={app && pauseDetails && !live && !player.external}
       waiting={state.waiting && !state.error}
       onPointerType={(type) => setTouch(!tv && type === 'touch')}
       under={<div className="absolute inset-0 touch-none" {...gestures} />}
@@ -965,6 +969,7 @@ function ControlsLayer({
   player,
   item,
   paused,
+  pauseDetails,
   waiting,
   onPointerType,
   under,
@@ -981,6 +986,7 @@ function ControlsLayer({
   player: PlayerController;
   item: BaseItemDto;
   paused: boolean;
+  pauseDetails: boolean;
   waiting: boolean;
   onPointerType(type: string): void;
   under: React.ReactNode;
@@ -1025,7 +1031,7 @@ function ControlsLayer({
         }}
       >
         {under}
-        {paused && <PauseScreen item={item} shown={pauseScreen} />}
+        {paused && <PauseScreen item={item} shown={pauseScreen} player={pauseDetails ? player : undefined} />}
         {children}
       </div>
     </ControlsShown.Provider>
