@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
-import { LuLoaderCircle, LuPlay } from 'react-icons/lu';
+import { LuLoaderCircle, LuPlay, LuLocateFixed } from 'react-icons/lu';
 import { Drawer } from '@aiostreams/ui/drawer';
 import { cn } from '@aiostreams/ui/core/styling';
 import { EpisodeThumb, episodeLine, episodeState, seasonEpisodeTitle } from '@/components/media/episodes';
@@ -14,12 +14,9 @@ import { usePlayhead, type Playhead } from '@/lib/playback/playhead';
 import { createLive, useLive, type Live } from '@/lib/live-value';
 import { useEpisodes, useSeasons } from '@/lib/jellyfin/queries';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futureEpisodeDate } from '@/lib/performance/episode-carousel';
+import { episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futureEpisodeDate, filterCarouselEpisodes, playingSeasonId, type EpisodeFilter } from '@/lib/performance/episode-carousel';
 
-// Uniform slide widths let the existing row renderer window long seasons and
-// scroll on the compositor. Reserve space for the synopsis within the lower
-// 35% overlay rather than clipping the footer on short displays.
-const EPISODE_WIDTH = 'basis-[clamp(4.2rem,19.6vw,15.4rem)] max-w-[max(4.2rem,calc((var(--episode-height,35vh)_-_var(--episode-chrome,7.5rem))*16/9+0.7rem))] ps-[0.7rem]';
+import { PLAYER_CAROUSEL_CONTENT, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
 
 export function EpisodeCarouselSheet({
   item,
@@ -41,24 +38,64 @@ export function EpisodeCarouselSheet({
   const seriesId = item.SeriesId!;
   const seasons = useSeasons(seriesId, open);
   const [picked, setPicked] = React.useState<string>();
+  const [filter, setFilter] = React.useState<EpisodeFilter>('all');
+  const [jumpVersion, setJumpVersion] = React.useState(0);
+  const pendingJump = React.useRef<HTMLButtonElement | null>(null);
   // Focus changes redraw only the synopsis, never the entire windowed row.
   const [highlighted] = React.useState(() => createLive<string | undefined>(undefined));
-  const seasonId = picked ?? item.SeasonId ?? seasons.data?.Items?.[0]?.Id;
+  const shownSeasons = seasons.data?.Items ?? [];
+  const seasonId = picked ?? playingSeasonId(item, shownSeasons);
   const episodes = useEpisodes(seriesId, open ? seasonId : undefined);
   const list = React.useRef<HTMLDivElement>(null);
-  const seasonSelector = React.useRef<HTMLDivElement>(null);
+  const header = React.useRef<HTMLDivElement>(null);
+  const lastHeader = React.useRef<HTMLElement | null>(null);
   const lastCard = React.useRef<HTMLElement | null>(null);
   const restoreFocus = useRestoreFocus(open);
   const picker = useVersionPicker();
-  const items = episodes.data?.Items ?? [];
-  const shownSeasons = seasons.data?.Items ?? [];
+  const items = React.useMemo(() =>
+    filterCarouselEpisodes(episodes.data?.Items ?? [], filter, item.Id),
+    [episodes.data, filter, item.Id]);
   const startIndex = episodeStartIndex(items, item.Id);
   const waiting = episodes.isLoading || (!seasonId && seasons.isLoading);
 
   const close = () => {
     highlighted.set(undefined);
+    pendingJump.current = null;
+    lastCard.current = null;
     setPicked(undefined);
     onClose();
+  };
+
+  const jumpToCurrent = (event: React.MouseEvent<HTMLButtonElement>) => {
+    pendingJump.current = event.currentTarget;
+    lastCard.current = null;
+    highlighted.set(undefined);
+    setPicked(undefined);
+    setJumpVersion(v => v + 1);
+  };
+
+  // Wait for the playing season and its window to mount. Never steal focus
+  // if the viewer navigated to a different control while loading.
+  React.useEffect(() => {
+    if (!open || waiting || !pendingJump.current) return;
+    const timer = setTimeout(() => {
+      const button = pendingJump.current;
+      pendingJump.current = null;
+      const box = list.current;
+      if (!button || !box || document.activeElement !== button) return;
+      const card = box.querySelector<HTMLElement>('[data-current]') ??
+        box.querySelector<HTMLElement>('[data-nav-start]');
+      if (card) focusOn(card);
+    });
+    return () => clearTimeout(timer);
+  }, [open, waiting, seasonId, jumpVersion, items]);
+
+  const changeFilter = (next: EpisodeFilter) => {
+    if (next === filter) return;
+    lastCard.current = null;
+    pendingJump.current = null;
+    highlighted.set(undefined);
+    setFilter(next);
   };
 
   // The dialog holds focus while loading; start at the playing card as soon
@@ -66,13 +103,15 @@ export function EpisodeCarouselSheet({
   useDialogStart(list, open && !waiting);
   useAction('nav.up', () => {
     if (!list.current?.contains(document.activeElement)) return false;
-    const selected = seasonSelector.current?.querySelector<HTMLElement>('[aria-selected=true]');
+    const controls = header.current;
+    const selected = controls?.contains(lastHeader.current) ? lastHeader.current :
+      controls?.querySelector<HTMLElement>('[data-selected], [data-episode-filter][aria-pressed=true]');
     if (!selected) return false;
     focusOn(selected);
     return true;
   }, open);
   useAction('nav.down', () => {
-    if (!seasonSelector.current?.contains(document.activeElement)) return false;
+    if (!header.current?.contains(document.activeElement)) return false;
     const box = list.current;
     const target = box?.contains(lastCard.current)
       ? lastCard.current
@@ -96,24 +135,44 @@ export function EpisodeCarouselSheet({
       side="bottom"
       size="md"
       overlayClass="!bg-transparent"
-      contentClass="!m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent [--episode-height:35vh] supports-[height:100dvh]:[--episode-height:35dvh] h-[var(--episode-height)] flex flex-col gap-0 overflow-hidden bg-gradient-to-t from-black via-black to-black/70 p-0 text-white"
+      contentClass={PLAYER_CAROUSEL_CONTENT}
       closeClass="end-2 top-1 [&_svg]:size-4"
     >
-      <div data-ui="player-episodes-header" className="flex min-h-0 flex-none items-center justify-between gap-2 px-4 pe-10 pt-1.5">
-        <p className="min-w-0 truncate text-sm font-semibold">{item.SeriesName ?? t`Episodes`}</p>
+      <div ref={header} data-ui="player-episodes-header"
+        onFocusCapture={event => { if (event.target instanceof HTMLElement) lastHeader.current = event.target; }}
+        className="flex min-h-0 flex-none items-center justify-between gap-2 px-4 pe-10 pt-1.5">
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{item.SeriesName ?? t`Episodes`}</p>
         {shownSeasons.length > 1 && (
-          <div ref={seasonSelector} data-ui="player-episodes-seasons" className="min-w-0 max-w-[55%] [&_[data-ui=season-pill]]:h-6 [&_[data-ui=season-pill]]:px-2 [&_[data-ui=season-pill]]:text-xs [&_.UI-Carousel__chevronIcon]:size-4 [&_.UI-Carousel__root>button]:size-6">
+          <div data-ui="player-episodes-seasons" className="min-w-0 flex-1 max-w-[45%] [&_[data-ui=season-pill]]:h-6 [&_[data-ui=season-pill]]:px-2 [&_[data-ui=season-pill]]:text-xs [&_.UI-Carousel__chevronIcon]:size-4 [&_.UI-Carousel__root>button]:size-6">
             <SeasonPills
               seasons={shownSeasons}
               selected={seasonId}
               onSelect={id => {
                 if (id === seasonId) return;
+                pendingJump.current = null;
+                lastCard.current = null;
                 highlighted.set(undefined);
                 setPicked(id);
               }}
             />
           </div>
         )}
+        <div data-ui="player-episode-filters" className="flex shrink-0 items-center gap-1">
+          {(['all', 'unwatched'] as const).map(value => (
+            <button key={value} type="button" data-episode-filter={value} aria-pressed={filter === value}
+              onClick={() => changeFilter(value)}
+              className={cn('h-6 whitespace-nowrap rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-white',
+                filter === value ? 'bg-white text-black' : 'bg-white/15 text-white')}>
+              {value === 'all' ? <Trans>All</Trans> : <Trans>Unwatched</Trans>}
+            </button>
+          ))}
+          <button type="button" data-ui="player-episode-jump" aria-label={t`Jump to current episode`} title={t`Jump to current episode`}
+            onClick={jumpToCurrent}
+            className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <LuLocateFixed className="size-3.5" aria-hidden />
+            <span className="hidden sm:inline"><Trans>Current episode</Trans></span>
+          </button>
+        </div>
       </div>
       <div
         ref={list}
@@ -122,17 +181,17 @@ export function EpisodeCarouselSheet({
           const card = event.target.closest<HTMLElement>('[data-ui=player-episode]');
           if (card) lastCard.current = card;
         }}
-        className="min-h-0 flex-none overflow-hidden ps-4 pe-4 lg:pe-10 [&_.UI-Carousel__innerContent]:mt-2 [&_.UI-Carousel__innerContent]:-ms-[0.7rem] [&_[data-ui=media-row-nav]_button]:size-6 [&_[data-ui=media-row-nav]_svg]:size-4 [@media(pointer:fine)]:[--episode-chrome:9.5rem] [[data-tv]_&]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[&_[data-ui=media-row-nav]]:hidden"
+        className={PLAYER_CAROUSEL_ROW}
       >
         {waiting ? (
           <div ref={navWait}>
-            <MediaRow shape="wide" itemClass={EPISODE_WIDTH} loading />
+            <MediaRow shape="wide" itemClass={PLAYER_CAROUSEL_WIDTH} loading />
           </div>
         ) : items.length ? (
           <MediaRow
-            key={seasonId}
+            key={`${seasonId}:${filter}:${jumpVersion}`}
             shape="wide"
-            itemClass={EPISODE_WIDTH}
+            itemClass={PLAYER_CAROUSEL_WIDTH}
             startIndex={startIndex}
             stableCards
           >
@@ -161,7 +220,9 @@ export function EpisodeCarouselSheet({
           <p className="py-2 text-center text-xs text-white/70">
             {episodes.isError || seasons.isError
               ? <Trans>Could not load the episodes.</Trans>
-              : <Trans>No episodes available.</Trans>}
+              : filter === 'unwatched' && episodes.data?.Items?.length
+                ? <Trans>No unwatched episodes in this season.</Trans>
+                : <Trans>No episodes available.</Trans>}
           </p>
         )}
       </div>

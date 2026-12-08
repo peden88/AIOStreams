@@ -57,3 +57,25 @@ export function episodeCarouselPreview(
     undefined;
   return { episode, synopsis };
 }
+
+
+export type EpisodeFilter = 'all' | 'unwatched';
+
+/** Retain the playing title and any resume points, even if a server reports
+ * a rewatch as previously watched. Upcoming episodes stay visible. */
+export function filterCarouselEpisodes(
+  episodes: BaseItemDto[],
+  filter: EpisodeFilter,
+  playingId: string | undefined
+): BaseItemDto[] {
+  return filter === 'all' ? episodes : episodes.filter(episode =>
+    episode.Id === playingId || !episode.UserData?.Played ||
+    (episode.UserData?.PlaybackPositionTicks ?? 0) > 0);
+}
+
+/** Some metadata providers omit SeasonId but include its season number. */
+export function playingSeasonId(item: BaseItemDto, seasons: readonly BaseItemDto[]): string | undefined {
+  return item.SeasonId ?? seasons.find(season =>
+    item.ParentIndexNumber != null && season.IndexNumber === item.ParentIndexNumber)?.Id ??
+    seasons[0]?.Id ?? undefined;
+}

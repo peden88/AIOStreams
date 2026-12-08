@@ -364,6 +364,7 @@ function ControlsCard() {
   const [clock, setClock] = useSetting(settings.controls.clock);
   const [carousel, setCarousel] = useSetting(settings.controls.channelCarousel);
   const [episodePickerStyle, setEpisodePickerStyle] = useSetting(settings.controls.episodePickerStyle);
+  const [chapterPickerStyle, setChapterPickerStyle] = useSetting(settings.controls.chapterPickerStyle);
   const [channelDelay, setChannelDelay] = useSetting(settings.controls.channelDelay);
   const [channelTimeout, setChannelTimeout] = useSetting(settings.controls.channelTimeout);
   const [channelBanner, setChannelBanner] = useSetting(settings.controls.channelBanner);
@@ -427,6 +428,20 @@ function ControlsCard() {
             ]}
             value={episodePickerStyle}
             onValueChange={value => setEpisodePickerStyle(value as EpisodePickerStyle)}
+          />
+        </DeviceOnly>
+      )}
+      {supportsEpisodeCarousel(currentHost().name) && (
+        <DeviceOnly>
+          <Select
+            label={t`Chapter picker style`}
+            help={t`Choose how chapters are presented during video playback.`}
+            options={[
+              { value: 'carousel', label: t`Horizontal chapter carousel` },
+              { value: 'classic', label: t`Classic chapter picker` },
+            ]}
+            value={chapterPickerStyle}
+            onValueChange={value => setChapterPickerStyle(value as EpisodePickerStyle)}
           />
         </DeviceOnly>
       )}

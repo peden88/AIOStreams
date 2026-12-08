@@ -7404,3 +7404,35 @@ msgstr "Soonest upcoming release first"
 #: src/app/home/pinned-shows-row.tsx
 msgid "{ready} ready"
 msgstr "{ready} ready"
+
+#: src/app/settings/player.tsx
+msgid "Chapter picker style"
+msgstr "Chapter picker style"
+
+#: src/app/settings/player.tsx
+msgid "Choose how chapters are presented during video playback."
+msgstr "Choose how chapters are presented during video playback."
+
+#: src/app/settings/player.tsx
+msgid "Horizontal chapter carousel"
+msgstr "Horizontal chapter carousel"
+
+#: src/app/settings/player.tsx
+msgid "Classic chapter picker"
+msgstr "Classic chapter picker"
+
+#: src/features/player/episode-carousel.tsx
+msgid "Jump to current episode"
+msgstr "Jump to current episode"
+
+#: src/features/player/episode-carousel.tsx
+msgid "Current episode"
+msgstr "Current episode"
+
+#: src/features/player/episode-carousel.tsx
+msgid "No unwatched episodes in this season."
+msgstr "No unwatched episodes in this season."
+
+#: src/features/player/channel-carousel.tsx
+msgid "{minutes} min remaining"
+msgstr "{minutes} min remaining"

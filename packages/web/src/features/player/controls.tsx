@@ -46,6 +46,7 @@ import {
   pageDrawsWindowButtons,
 } from '@/components/shell/window-controls';
 import { ChaptersSheet } from './chapters';
+import { ChapterCarouselSheet } from './chapter-carousel';
 import { EpisodesSheet } from './episodes';
 import { EpisodeCarouselSheet } from './episode-carousel';
 import { usesEpisodeCarousel } from '@/lib/performance/episode-carousel';
@@ -183,6 +184,8 @@ export function PlayerControls({
   const useCarouselPicker = usesEpisodeCarousel(currentHost().name, episodePickerStyle, !live && !player.external);
   const EpisodePicker = useCarouselPicker ? EpisodeCarouselSheet : EpisodesSheet;
   const [chapters, setChapters] = React.useState(false);
+  const [chapterPickerStyle] = useSetting(settings.controls.chapterPickerStyle);
+  const ChapterPicker = usesEpisodeCarousel(currentHost().name, chapterPickerStyle, !live && !player.external) ? ChapterCarouselSheet : ChaptersSheet;
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
@@ -916,7 +919,7 @@ export function PlayerControls({
       )}
 
       {listsChapters && (
-        <ChaptersSheet
+        <ChapterPicker
           item={item}
           player={player}
           open={chapters}

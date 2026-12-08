@@ -7403,3 +7403,35 @@ msgstr ""
 #: src/app/home/pinned-shows-row.tsx
 msgid "{ready} ready"
 msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Chapter picker style"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Choose how chapters are presented during video playback."
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Horizontal chapter carousel"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Classic chapter picker"
+msgstr ""
+
+#: src/features/player/episode-carousel.tsx
+msgid "Jump to current episode"
+msgstr ""
+
+#: src/features/player/episode-carousel.tsx
+msgid "Current episode"
+msgstr ""
+
+#: src/features/player/episode-carousel.tsx
+msgid "No unwatched episodes in this season."
+msgstr ""
+
+#: src/features/player/channel-carousel.tsx
+msgid "{minutes} min remaining"
+msgstr ""

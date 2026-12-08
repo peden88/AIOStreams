@@ -14,6 +14,7 @@ import {
 import type { PlayerController } from '@/lib/playback/controller';
 import { usePlayhead } from '@/lib/playback/playhead';
 import { nearestFirst } from '@/lib/playback/thumbnails';
+import { CHAPTER_PREVIEW_LIMIT } from '@/lib/performance/chapter-carousel';
 import { useLatest } from '@/hooks/use-latest';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
@@ -125,11 +126,17 @@ export function ChaptersSheet({
 }
 
 /** All while the list is open, else the nearest `AHEAD`; none while the player buffers. */
-function useChapterPictures(player: PlayerController, open: boolean) {
+export function useChapterPictures(
+  player: PlayerController,
+  open: boolean,
+  carousel?: { positions: number[]; focusMs: number }
+) {
   const feed = player.thumbnails;
   const { started, waiting } = player.state;
   const starts = (player.chapters ?? []).map((c) => c.startMs).join(',');
   const latest = useLatest(player);
+  const windowPositions = carousel?.positions.join(',');
+  const focusMs = carousel?.focusMs;
   const [settled, setSettled] = React.useState<{
     feed: typeof feed;
     atMs: number;
@@ -146,10 +153,17 @@ function useChapterPictures(player: PlayerController, open: boolean) {
   React.useEffect(() => {
     if (!feed || !starts) return;
     const all = starts.split(',').map(Number);
-    if (open) feed.keep(all, latest.current.playhead.positionMs);
+    if (windowPositions !== undefined) {
+      // Preview generation is opportunistic; never compete with buffering.
+      if (waiting) feed.keep([]);
+      else if (open) feed.keep(windowPositions ? windowPositions.split(',').map(Number) : [], focusMs);
+      else if (aheadAt === null) feed.keep([]);
+      else feed.keep(nearestFirst(all, aheadAt).slice(0, CHAPTER_PREVIEW_LIMIT), aheadAt);
+    } else if (open) feed.keep(all, latest.current.playhead.positionMs);
     else if (aheadAt === null || waiting) feed.keep([]);
     else feed.keep(nearestFirst(all, aheadAt).slice(0, AHEAD), aheadAt);
-  }, [feed, starts, open, aheadAt, waiting, latest]);
+  }, [feed, starts, open, aheadAt, waiting, latest, windowPositions, focusMs]);
+  React.useEffect(() => () => feed?.keep([]), [feed]);
 }
 
 const ITEM =

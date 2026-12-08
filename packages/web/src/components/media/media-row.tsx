@@ -459,6 +459,7 @@ export function MediaRow({
   startIndex,
   action,
   rowRef,
+  onVisibleRange,
   stableCards = false,
   children,
 }: {
@@ -478,6 +479,8 @@ export function MediaRow({
   startIndex?: number;
   action?: React.ReactNode;
   rowRef?: React.Ref<HTMLElement>;
+  /** Optional consumer of the same visible range used for row windowing. */
+  onVisibleRange?(first: number, last: number): void;
   /** Keep keyed cards mounted by title even when a refreshed row reorders. */
   stableCards?: boolean;
   children?: React.ReactNode;
@@ -491,6 +494,10 @@ export function MediaRow({
     [children]
   );
   const { drawn, fades, onView } = useWindow(items.length, start);
+  const reportView = React.useCallback((first: number, last: number) => {
+    onView(first, last);
+    onVisibleRange?.(first, last);
+  }, [onView, onVisibleRange]);
   const focused = React.useRef(start);
   const focusedKey = React.useRef<React.Key | null>(null);
   const cardKey = (child: React.ReactNode, index: number) =>
@@ -579,7 +586,7 @@ export function MediaRow({
             restoreKey={restoreKey}
             start={start}
             onEnd={onEndReached}
-            onView={onView}
+            onView={reportView}
             count={cards.length}
           >
             {cards}
@@ -592,7 +599,7 @@ export function MediaRow({
           anchor={anchored}
         >
           {onEndReached && <EndWatcher onEnd={onEndReached} />}
-          {onView && <ViewWatcher onView={onView} />}
+          <ViewWatcher onView={reportView} />
           {head}
           {/* Embla counts the last card's margin as the row's end gap. */}
           <CarouselContent
