@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES,
   CONTROL_TIMEOUTS, HOME_DENSITIES, supportsVisualPolish, controlTimeoutMs,
-  homeDensityForHost, singleHomeRow, pausePlaybackStatus,
+  homeDensityForHost, pausePlaybackStatus,
 } from '../src/lib/performance/visual-polish.ts';
 
 test('visual preferences are restricted to packaged app hosts', () => {
@@ -58,16 +58,4 @@ test('pause projection clamps positions and omits unknown durations', () => {
   }
   assert.equal(pausePlaybackStatus(NaN, 100, 1, 0), undefined);
   assert.equal(pausePlaybackStatus(30, 100, 1, Infinity), undefined);
-});
-
-test('single-row Home only applies to packaged TV follow heroes in Compact and Large', () => {
-  for (const host of ['android-app', 'desktop']) {
-    assert.equal(singleHomeRow(host, 'compact', true, true), true);
-    assert.equal(singleHomeRow(host, 'large', true, true), true);
-    assert.equal(singleHomeRow(host, 'standard', true, true), false);
-    assert.equal(singleHomeRow(host, 'compact', false, true), false);
-    assert.equal(singleHomeRow(host, 'large', true, false), false);
-  }
-  assert.equal(singleHomeRow('browser', 'large', true, true), false);
-  assert.equal(singleHomeRow('jellyfin-app', 'compact', true, true), false);
 });

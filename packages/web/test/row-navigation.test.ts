@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forgetRowMove, nearRetainedCard, rowOrderChanged, homeRowSnapDelta } from '../src/lib/input/row-navigation.ts';
+import { forgetRowMove, nearRetainedCard, rowOrderChanged } from '../src/lib/input/row-navigation.ts';
 
 const title = (id: string) => ({ id });
 
@@ -71,12 +71,4 @@ test('shared home title address follows a premiere into Continue Watching, ignor
     if (before) Object.defineProperty(globalThis, 'document', before);
     else Reflect.deleteProperty(globalThis, 'document');
   }
-});
-
-test('single-row Home snaps a whole shelf to the viewport, including an ongoing glide', () => {
-  assert.equal(homeRowSnapDelta(396, 396, 0), 0);
-  assert.equal(homeRowSnapDelta(720, 396, 0), 324);
-  assert.equal(homeRowSnapDelta(72, 396, 0), -324);
-  assert.equal(homeRowSnapDelta(556, 396, -160), 0);
-  assert.equal(homeRowSnapDelta(880, 396, -160), 324);
 });

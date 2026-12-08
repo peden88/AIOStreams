@@ -980,14 +980,12 @@ export function FollowHero({
   items,
   loading,
   corner = false,
-  singleRow = false,
   children,
 }: {
   /** Candidates until a card is picked; the first with a backdrop is shown. */
   items: BaseItemDto[];
   loading: boolean;
   corner?: boolean;
-  singleRow?: boolean;
   children: React.ReactNode;
 }) {
   const { client, user } = useSession();
@@ -1086,17 +1084,12 @@ export function FollowHero({
         <div
           ref={setScroller}
           data-ui="hero-rows"
-          data-nav-snap={singleRow ? "home-row" : true}
+          data-nav-snap
           data-scroll-restoration-id="home-rows"
           // What a card may take of the rows' height, past the room above a
           // revealed row and its header. It clips sideways too, so it pads
           // room for a card's focus ring.
-          className={cn(
-            '-ms-1.5 min-h-0 flex-1 overflow-y-auto ps-1.5',
-            singleRow
-              ? '[--row-card-h:calc(100dvh-var(--hero-h)-4.75rem)]'
-              : '[--row-card-h:calc(100dvh-var(--hero-h)-4.25rem)] [mask-image:linear-gradient(to_bottom,transparent,black_2rem)]'
-          )}
+          className="-ms-1.5 min-h-0 flex-1 overflow-y-auto ps-1.5 [--row-card-h:calc(100dvh-var(--hero-h)-4.25rem)] [mask-image:linear-gradient(to_bottom,transparent,black_2rem)]"
         >
           <ScrollRoot.Provider value={scroller}>
             <GlideLayers>{children}</GlideLayers>

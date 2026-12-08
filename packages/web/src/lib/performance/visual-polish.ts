@@ -22,11 +22,6 @@ export function homeDensityForHost(host: string, density: HomeDensity): HomeDens
   return supportsVisualPolish(host) && HOME_DENSITIES.includes(density) ? density : 'standard';
 }
 
-/** The TV's following hero can reveal one whole home shelf at a time. */
-export function singleHomeRow(host: string, density: HomeDensity, tv: boolean, follow: boolean) {
-  return supportsVisualPolish(host) && tv && follow && density !== 'standard';
-}
-
 /** The pause-screen prediction assumes immediate resumption at the set rate.
  * Unknown durations never show a fabricated time or progress percentage. */
 export function pausePlaybackStatus(positionMs: number, durationMs: number, rate: number, now: number) {
