@@ -552,8 +552,9 @@ export interface WideCardProps {
   unavailable?: boolean;
   /** Greyed out, to set it apart from playable neighbours. */
   dimmed?: boolean;
-  /** Shown over the image's top left corner. */
+  /** Shown over the image, at the starting corner unless specified. */
   badge?: React.ReactNode;
+  badgeSide?: 'start' | 'end';
   /** Drawn when there is no image, in place of the title. */
   standIn?: React.ReactNode;
   className?: string;
@@ -606,7 +607,7 @@ export function WideCard(props: WideCardProps) {
         {badge && (
           <div
             data-ui="wide-card-badge"
-            className="absolute start-2 top-2 z-[2]"
+            className={cn('absolute top-2 z-[2]', props.badgeSide === 'end' ? 'end-2' : 'start-2')}
           >
             {badge}
           </div>

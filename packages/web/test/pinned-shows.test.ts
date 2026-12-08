@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
+import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, supportsPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
+import type { ReleaseSchedule } from '../src/lib/jellyfin/release-offsets.ts';
+
+const series: BaseItemDto = { Id: 'goblin', Type: 'Series', Name: 'Goblin', ProviderIds: { Mal: '123' } };
+const alias: BaseItemDto = { ...series, Id: 'alias', ProviderIds: { MyAnimeList: '123' } };
+const other: BaseItemDto = { ...series, Id: 'other', ProviderIds: { Mal: '456' } };
+const date = (day: number, hour = 0) => new Date(2026, 11, day, hour).toISOString();
+const at = (day: number, hour = 0) => Date.parse(date(day, hour));
+const ep = (n: number, day: number, extra: Partial<BaseItemDto> = {}): BaseItemDto => ({
+  Id: `e${n}`, Type: 'Episode', SeriesId: series.Id, SeriesName: series.Name,
+  ParentIndexNumber: 1, IndexNumber: n, PremiereDate: date(day), LocationType: 'FileSystem', ...extra,
+});
+const played = { UserData: { Played: true } };
+const schedule = (episodes: BaseItemDto[], show = series): ReleaseSchedule => ({ series: show, offset: { series: show, days: 0 }, episodes });
+
+test('pins are restricted to packaged AIOStreams hosts and partitioned by server and profile', () => {
+  for (const host of ['android-app', 'desktop']) assert.ok(supportsPinnedShows(host));
+  for (const host of ['browser', 'android', 'jellyfin-app', 'jellyfin-desktop', 'tizen', 'webos']) assert.ok(!supportsPinnedShows(host));
+  assert.notEqual(pinnedProfileKey('one', 'a'), pinnedProfileKey('one', 'b'));
+  assert.notEqual(pinnedProfileKey('one', 'a'), pinnedProfileKey('two', 'a'));
+});
+
+test('pin an episode as its series, dedupe verified aliases, preserve order and unpin independently', () => {
+  assert.equal(pinnedIdentity(ep(1, 1))?.Id, series.Id);
+  assert.equal(pinnedIdentity({ Id: 'm', Type: 'Movie' }), undefined);
+  const pins = updatePinnedShows(updatePinnedShows([], series, true), other, true);
+  assert.equal(updatePinnedShows(pins, alias, true), pins);
+  assert.ok(isPinnedShow(ep(2, 2), pins));
+  assert.deepEqual(pins.map(p => p.Id), ['goblin', 'other']);
+  assert.deepEqual(updatePinnedShows(pins, alias, false).map(p => p.Id), ['other']);
+  assert.deepEqual(pins.map(p => p.Id), ['goblin', 'other']);
+  assert.deepEqual(readPinnedShows([null, 5, { Type: 'Series' }, series, alias, other]).map(p => p.Id), ['goblin', 'other']);
+  assert.deepEqual(readPinnedShows(null), []);
+});
+
+test('late provider metadata enriches fallback pins and removes only verified duplicates', () => {
+  const fallback = pinnedIdentity(ep(1, 1))!;
+  const pins = [fallback, pinnedIdentity(alias)!, pinnedIdentity(other)!];
+  const enriched = enrichPinnedShows(pins, [schedule([], series), schedule([], alias)]);
+  assert.deepEqual(enriched.map(p => p.Id), ['goblin', 'other']);
+  assert.ok(isPinnedShow(alias, enriched));
+  assert.equal(enrichPinnedShows(enriched, [schedule([], series)]), enriched);
+});
+
+test('a countdown switches to ready at adjusted release, then advances after watch state changes', () => {
+  const e10 = ep(10, 14, played), e11 = ep(11, 21), e12 = ep(12, 28);
+  const raw = schedule([e10, e11, e12]);
+  const offsets = [{ series: alias, days: -7 }];
+  const future = pinnedStatus(raw, offsets, at(11));
+  assert.equal(future.kind, 'countdown');
+  assert.equal(future.kind === 'countdown' && future.days, 3);
+  assert.equal(future.episode?.Id, e11.Id);
+  assert.equal(pinnedStatus(raw, offsets, at(14) - 1).kind, 'countdown');
+  assert.equal(pinnedStatus(raw, offsets, at(14)).kind, 'ready');
+  assert.equal(pinnedStatus(raw, offsets, at(17)).kind, 'ready');
+  const next = pinnedStatus(schedule([e10, { ...e11, ...played }, e12]), offsets, at(14));
+  assert.equal(next.kind, 'countdown');
+  assert.equal(next.kind === 'countdown' && next.days, 7);
+  assert.equal(next.episode?.Id, e12.Id);
+  assert.equal(e11.PremiereDate, date(21));
+});
+
+test('positive offsets, same-day countdown and virtual episodes never promise a stream early', () => {
+  const delayed = schedule([ep(1, 8, { PremiereDate: date(8, 18) })]);
+  assert.equal(pinnedStatus(delayed, [{ series, days: 1 }], at(8, 20)).kind, 'countdown');
+  const today = pinnedStatus(delayed, [], at(8, 10));
+  assert.equal(today.kind, 'countdown');
+  assert.equal(today.kind === 'countdown' && today.days, 0);
+  assert.equal(pinnedStatus(delayed, [], at(8, 18)).kind, 'ready');
+  const virtual = schedule([ep(1, 8, { LocationType: 'Virtual' })]);
+  assert.equal(pinnedStatus(virtual, [], at(7)).kind, 'countdown');
+  assert.equal(pinnedStatus(virtual, [], at(8)).kind, 'waiting');
+  assert.equal(pinnedStatus(schedule([ep(1, 8)]), [], at(8)).kind, 'ready');
+});
+
+test('unstarted, resumed, new season, fully watched, unknown and missing episode schedules', () => {
+  assert.equal(pinnedStatus(schedule([ep(1, 7)]), [], at(8)).kind, 'ready');
+  assert.equal(pinnedStatus(schedule([ep(1, 9, { UserData: { PlaybackPositionTicks: 100 } })]), [], at(8)).kind, 'ready');
+  assert.equal(pinnedStatus(schedule([ep(1, 7, played), ep(2, 8, played)]), [], at(8)).kind, 'unknown');
+  const season2 = ep(1, 14, { Id: 's2e1', ParentIndexNumber: 2 });
+  assert.equal(pinnedStatus(schedule([ep(1, 7, played), season2]), [], at(8)).episode?.Id, 's2e1');
+  assert.equal(pinnedStatus(undefined, [], at(8)).kind, 'unknown');
+  assert.equal(pinnedStatus(schedule([ep(1, 8, { PremiereDate: undefined, LocationType: 'Virtual' })]), [], at(8)).kind, 'unknown');
+  const announced = schedule([], { ...series, PremiereDate: date(10) });
+  assert.equal(pinnedStatus(announced, [], at(8)).kind, 'countdown');
+  assert.equal(pinnedStatus(announced, [], at(10)).kind, 'unknown');
+});

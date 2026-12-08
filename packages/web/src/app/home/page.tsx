@@ -1,3 +1,5 @@
+import { PinnedShowsRow } from './pinned-shows-row';
+import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { t } from '@lingui/core/macro';
@@ -184,6 +186,7 @@ export function HomePage() {
           dropSeriesIds={dropSeriesIds}
         />
       )}
+      {supportsPinnedShows(currentHost().name) && <PinnedShowsRow />}
       {placement === 'row' && (
         <EpisodeRow
           id="premieres"

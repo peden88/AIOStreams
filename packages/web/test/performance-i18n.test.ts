@@ -11,6 +11,7 @@ const sources = [
   'app/settings/player.tsx',
   'features/player/channel-carousel.tsx',
   'components/media/item-menu.tsx',
+  'app/home/pinned-shows-row.tsx',
 ];
 const read = (path: string) =>
   readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');

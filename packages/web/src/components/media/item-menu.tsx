@@ -14,6 +14,7 @@ import {
   BiListPlus,
   BiListUl,
   BiPlay,
+  BiPin,
   BiReset,
   BiShuffle,
   BiSkipNext,
@@ -45,6 +46,10 @@ import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { hiddenIdentity, isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { useSession } from '@/lib/jellyfin/session';
 import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
+import { supportsPinnedShows, pinnedIdentity, isPinnedShow } from '@/lib/jellyfin/pinned-shows';
+import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
+import { currentHost } from '@/lib/hosts';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { itemTitle, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
@@ -295,6 +300,28 @@ export function ItemMenu({
   );
 }
 
+/** The menu is shared by all cards; only a packaged app mounts this entry. */
+function PinShowEntry({ item }: { item: BaseItemDto }) {
+  const { pins, setPinned } = usePinnedShows();
+  const { client, user } = useSession();
+  const series = pinnedIdentity(item)!;
+  const parent = useQuery({
+    queryKey: ['jf', client.base, user.Id, 'release-parent', series.Id],
+    enabled: item.Type === 'Episode',
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => await loadReleaseSeries(client, user.Id!, series.Id!, signal) ?? null,
+  });
+  const target = item.Type === 'Episode' ? parent.data ?? item : item;
+  const pinned = isPinnedShow(target, pins);
+  return (
+    <ContextMenuItem data-name="pin-show" disabled={item.Type === 'Episode' && !pinned && parent.isLoading}
+      onSelect={() => setPinned(target, !pinned)}>
+      <BiPin /> {pinned ? t`Unpin show` : t`Pin show`}
+    </ContextMenuItem>
+  );
+}
+
 function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: MenuTarget) {
   const { hidden, setHidden } = useHiddenTitles();
   const { client, user } = useSession();
@@ -358,6 +385,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId }: M
           <BiCalendar /> <Trans>Release offset</Trans>
         </ContextMenuItem>
       )}
+      {supportsPinnedShows(currentHost().name) && pinnedIdentity(item) && <PinShowEntry item={item} />}
       {hiddenIdentity(item) && (
         <ContextMenuItem data-name="hide-title" onSelect={() => {
           if (item.Type === 'Episode' && item.SeriesId) {

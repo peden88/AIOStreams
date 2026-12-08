@@ -7311,3 +7311,31 @@ msgstr ""
 
 msgid "days"
 msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{days}D"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Awaiting release"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Episode available"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Pin show"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Pinned Shows"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "TBA"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Unpin show"
+msgstr ""

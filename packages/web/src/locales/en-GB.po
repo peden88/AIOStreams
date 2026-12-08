@@ -7312,3 +7312,31 @@ msgstr "Watched indicator"
 
 msgid "days"
 msgstr "days"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{days}D"
+msgstr "{days}D"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Awaiting release"
+msgstr "Awaiting release"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Episode available"
+msgstr "Episode available"
+
+#: src/components/media/item-menu.tsx
+msgid "Pin show"
+msgstr "Pin show"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Pinned Shows"
+msgstr "Pinned Shows"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "TBA"
+msgstr "TBA"
+
+#: src/components/media/item-menu.tsx
+msgid "Unpin show"
+msgstr "Unpin show"

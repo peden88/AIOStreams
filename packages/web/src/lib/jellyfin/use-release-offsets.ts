@@ -55,7 +55,7 @@ export async function loadReleaseEpisodes(client: JellyfinClient, userId: string
 
 /** Shared, short-lived raw watch-state queries: all shelves reuse them. */
 export async function loadReleaseSchedules(
-  query: QueryClient, client: JellyfinClient, userId: string, offsets: readonly ReleaseOffset[],
+  query: QueryClient, client: JellyfinClient, userId: string, offsets: readonly ReleaseOffset[], dedupe = true,
 ): Promise<ReleaseSchedule[]> {
   const schedules: ReleaseSchedule[] = [];
   const queue = [...offsets];
@@ -84,6 +84,7 @@ export async function loadReleaseSchedules(
   await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
   // Concurrent requests finish out of order. Last explicitly set offset wins
   // if newly loaded provider IDs have since revealed two stored aliases.
+  if (!dedupe) return schedules;
   return schedules.sort((a, b) => offsets.indexOf(b.offset) - offsets.indexOf(a.offset))
     .filter((s, i, all) => !all.slice(0, i).some(previous => sameReleaseSeries(previous.series, s.series)));
 

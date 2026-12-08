@@ -1,0 +1,101 @@
+import type { BaseItemDto } from './types';
+import { findOffset, releasePosition, sameReleaseSeries, shiftedDate, RELEASE_DAY_MS, type ReleaseOffset, type ReleaseSchedule } from './release-offsets.ts';
+
+/** Only our packaged apps, not a server-hosted web page or a Jellyfin client. */
+export const supportsPinnedShows = (host: string) => host === 'android-app' || host === 'desktop';
+
+export const pinnedProfileKey = (base: string, user: string) =>
+  'aiostreams-pinned-shows:' + JSON.stringify([base, user]);
+
+/** Keep a small series snapshot, never episode or server watch state. */
+export function pinnedIdentity(item: BaseItemDto): BaseItemDto | undefined {
+  if (item.Type === 'Episode' && item.SeriesId)
+    return { Id: item.SeriesId, Type: 'Series', Name: item.SeriesName,
+      ImageTags: { Primary: item.SeriesPrimaryImageTag ?? null } };
+  if (item.Type !== 'Series' || !item.Id) return undefined;
+  return { Id: item.Id, Type: 'Series', Name: item.Name, ProviderIds: item.ProviderIds,
+    ImageTags: item.ImageTags, BackdropImageTags: item.BackdropImageTags, ProductionYear: item.ProductionYear };
+}
+
+export function isPinnedShow(item: BaseItemDto, pins: readonly BaseItemDto[]): boolean {
+  const series = pinnedIdentity(item);
+  return !!series && pins.some(pin => sameReleaseSeries(pin, series));
+}
+
+export function readPinnedShows(raw: unknown): BaseItemDto[] {
+  if (!Array.isArray(raw)) return [];
+  const pins: BaseItemDto[] = [];
+  for (const entry of raw) {
+    if (entry?.Type !== 'Series' || typeof entry.Id !== 'string' || !entry.Id) continue;
+    const dictionary = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === 'string' || v === null))
+      : undefined;
+    const series = pinnedIdentity({ Id: entry.Id, Type: 'Series',
+      Name: typeof entry.Name === 'string' ? entry.Name : undefined,
+      ProviderIds: dictionary(entry.ProviderIds), ImageTags: dictionary(entry.ImageTags),
+      BackdropImageTags: Array.isArray(entry.BackdropImageTags) ? entry.BackdropImageTags.filter((v: unknown) => typeof v === 'string') : undefined,
+      ProductionYear: typeof entry.ProductionYear === 'number' ? entry.ProductionYear : undefined,
+    });
+    if (series && !isPinnedShow(series, pins)) pins.push(series);
+  }
+  return pins;
+}
+
+/** A second pin is a no-op, and unpinning never edits another shelf. */
+export function updatePinnedShows(pins: BaseItemDto[], item: BaseItemDto, pinned: boolean): BaseItemDto[] {
+  const series = pinnedIdentity(item);
+  if (!series) return pins;
+  const matches = isPinnedShow(series, pins);
+  if (matches === pinned) return pins;
+  return pinned ? [...pins, series] : pins.filter(pin => !sameReleaseSeries(pin, series));
+}
+
+/** Enrich fallback episode-parent snapshots when metadata arrives. Keep the
+ * original ID and order, even when two aliases subsequently prove identical. */
+export function enrichPinnedShows(pins: BaseItemDto[], schedules: readonly ReleaseSchedule[]): BaseItemDto[] {
+  const result: BaseItemDto[] = [];
+  for (const pin of pins) {
+    const fresh = schedules.find(s => s.offset.series.Id === pin.Id)?.series;
+    const snapshot = fresh && pinnedIdentity(fresh);
+    const series = snapshot ? { ...pin, ...snapshot, Id: pin.Id,
+      ProviderIds: snapshot.ProviderIds ?? pin.ProviderIds,
+      ImageTags: snapshot.ImageTags ?? pin.ImageTags,
+      BackdropImageTags: snapshot.BackdropImageTags ?? pin.BackdropImageTags,
+      Name: snapshot.Name ?? pin.Name,
+      ProductionYear: snapshot.ProductionYear ?? pin.ProductionYear,
+    } : pin;
+    if (!isPinnedShow(series, result)) result.push(series);
+  }
+  return JSON.stringify(result) === JSON.stringify(pins) ? pins : result;
+}
+
+export type PinnedStatus =
+  | { kind: 'countdown'; days: number; episode?: BaseItemDto }
+  | { kind: 'ready'; episode: BaseItemDto }
+  | { kind: 'waiting' | 'unknown'; episode?: BaseItemDto };
+
+/** Calendar days, not rounded 24-hour periods: correct across DST and midnight. */
+function localDay(at: number) {
+  const date = new Date(at);
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / RELEASE_DAY_MS;
+}
+
+export function pinnedStatus(schedule: ReleaseSchedule | undefined, offsets: readonly ReleaseOffset[], now: number): PinnedStatus {
+  if (!schedule) return { kind: 'unknown' };
+  const days = (findOffset(offsets, schedule.series) ?? findOffset(offsets, schedule.offset.series))?.days ?? 0;
+  const { item, resume, started } = releasePosition({ ...schedule, offset: { ...schedule.offset, days } });
+  // Some upcoming series have an announced premiere but no episode list yet.
+  // Never infer a playable episode from the show's premiere alone.
+  if (!item) {
+    const at = Date.parse(shiftedDate(schedule.series.PremiereDate, days) ?? '');
+    return !started && !schedule.episodes.length && at > now
+      ? { kind: 'countdown', days: Math.max(0, localDay(at) - localDay(now)) }
+      : { kind: 'unknown' };
+  }
+  const at = Date.parse(item.PremiereDate ?? '');
+  if (!resume && at > now)
+    return { kind: 'countdown', days: Math.max(0, localDay(at) - localDay(now)), episode: item };
+  if (item.LocationType === 'Virtual')
+    return { kind: Number.isFinite(at) ? 'waiting' : 'unknown', episode: item };
+  return { kind: 'ready', episode: item };
+}
