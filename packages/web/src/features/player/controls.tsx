@@ -690,6 +690,7 @@ export function PlayerControls({
       item={item}
       source={source}
       paused={state.paused}
+      customisePauseScreen={app && !live && !player.external}
       pauseDetails={app && pauseDetails && !live && !player.external}
       waiting={state.waiting && !state.error}
       onPointerType={(type) => setTouch(!tv && type === 'touch')}
@@ -976,6 +977,7 @@ function ControlsLayer({
   source,
   paused,
   pauseDetails,
+  customisePauseScreen,
   waiting,
   onPointerType,
   under,
@@ -994,6 +996,7 @@ function ControlsLayer({
   source?: SourceInfo;
   paused: boolean;
   pauseDetails: boolean;
+  customisePauseScreen: boolean;
   waiting: boolean;
   onPointerType(type: string): void;
   under: React.ReactNode;
@@ -1038,7 +1041,15 @@ function ControlsLayer({
         }}
       >
         {under}
-        {paused && <PauseScreen item={item} shown={pauseScreen} player={pauseDetails ? player : undefined} source={pauseDetails ? source : undefined} />}
+        {paused && (
+          <PauseScreen
+            item={item}
+            shown={pauseScreen}
+            customise={customisePauseScreen}
+            player={pauseDetails ? player : undefined}
+            source={pauseDetails ? source : undefined}
+          />
+        )}
         {children}
       </div>
     </ControlsShown.Provider>

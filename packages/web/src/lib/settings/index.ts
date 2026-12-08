@@ -1,5 +1,5 @@
 import {
-  CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS, HOME_DENSITIES,
+  CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS, HOME_DENSITIES, PAUSE_SCREEN_FIELDS,
   type CarouselHeight, type LiveCarouselHeight, type CarouselOpacity, type ControlTimeout, type HomeDensity,
 } from '@/lib/performance/visual-polish';
 import { PINNED_SORTS, type PinnedSort } from '@/lib/jellyfin/pinned-shows';
@@ -140,6 +140,10 @@ export function settingsSnapshot(): Record<string, unknown> {
   walk(settings, '');
   return out;
 }
+
+const pauseScreenFields = record(PAUSE_SCREEN_FIELDS, field =>
+  local(device<boolean>('aiostreams-pause-screen-' + field, true))
+);
 
 export const MAX_CUSTOM_CSS = 20_000;
 
@@ -707,6 +711,8 @@ export const settings = {
     vodControlTimeout: local(device<ControlTimeout>('aiostreams-vod-control-timeout', 5, CONTROL_TIMEOUTS)),
     liveControlTimeout: local(device<ControlTimeout>('aiostreams-live-control-timeout', 5, CONTROL_TIMEOUTS)),
     pausePlaybackDetails: local(device<boolean>('aiostreams-pause-playback-details', true)),
+    pauseScreenFields,
+    pauseScreenOptions: group(pauseScreenFields),
     channelCarousel: local(device<boolean>('aiostreams-live-carousel', true)),
     channelDelay: local(device<number>('aiostreams-live-channel-delay', 1000, [0, 500, 1000])),
     channelTimeout: local(device<number>('aiostreams-live-carousel-timeout', 10, [0, 5, 10, 15])),

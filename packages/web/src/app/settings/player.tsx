@@ -12,7 +12,7 @@ import { currentHost } from '@/lib/hosts';
 import {
   CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS,
   supportsVisualPolish, type CarouselHeight, type LiveCarouselHeight,
-  type CarouselOpacity, type ControlTimeout,
+  type CarouselOpacity, type ControlTimeout, type PauseScreenField,
 } from '@/lib/performance/visual-polish';
 import { supportsEpisodeCarousel, type EpisodePickerStyle } from '@/lib/performance/episode-carousel';
 import {
@@ -83,6 +83,7 @@ export function PlayerSection() {
       {android && <LeavingCard />}
       <ControlsCard />
       <PlayerAppearanceCard />
+      <PauseScreenCard />
       <VideoCard />
       {host.name === 'desktop' && (
         <SettingsCard name="mpv" title="mpv">
@@ -480,7 +481,6 @@ function PlayerAppearanceCard() {
   const [liveOpacity, setLiveOpacity] = useSetting(settings.controls.liveCarouselOpacity);
   const [vodTimeout, setVodTimeout] = useSetting(settings.controls.vodControlTimeout);
   const [liveTimeout, setLiveTimeout] = useSetting(settings.controls.liveControlTimeout);
-  const [pauseDetails, setPauseDetails] = useSetting(settings.controls.pausePlaybackDetails);
   const host = currentHost();
   if (!supportsVisualPolish(host.name)) return null;
   const opacityOptions = CAROUSEL_OPACITIES.map(s => ({
@@ -529,11 +529,48 @@ function PlayerAppearanceCard() {
         options={timeOptions} value={String(liveTimeout)}
         onValueChange={v => setLiveTimeout(Number(v) as ControlTimeout)}
       />
+    </SettingsCard>
+  );
+}
+
+function PauseScreenFieldSwitch({ field, label, help }: {
+  field: PauseScreenField;
+  label: string;
+  help?: string;
+}) {
+  const [value, setValue] = useSetting(settings.controls.pauseScreenFields[field]);
+  return <Switch side="right" label={label} help={help} value={value} onValueChange={setValue} />;
+}
+
+function PauseScreenCard() {
+  const [pauseDetails, setPauseDetails] = useSetting(settings.controls.pausePlaybackDetails);
+  if (!supportsVisualPolish(currentHost().name)) return null;
+  return (
+    <SettingsCard
+      name="pause-screen"
+      title={t`Pause screen`}
+      description={t`Choose what appears after the built-in VOD player is paused and its controls hide.`}
+      holds="local"
+    >
+      <PauseScreenFieldSwitch field="enabled" label={t`Show pause screen`}
+        help={t`Turn off to leave the paused picture unobstructed. Your individual choices are kept.`} />
+      <PauseScreenFieldSwitch field="background" label={t`Dimmed background`} />
+      <PauseScreenFieldSwitch field="title" label={t`Show or movie logo and title`} />
+      <PauseScreenFieldSwitch field="episodeNumber" label={t`Season and episode number`} />
+      <PauseScreenFieldSwitch field="episodeTitle" label={t`Episode title`} />
+      <PauseScreenFieldSwitch field="synopsis" label={t`Synopsis`} />
       <Switch
         side="right" label={t`Pause screen playback details`}
-        help={t`Show remaining runtime, estimated finish time, playback progress and known source media information while paused.`}
+        help={t`Enable the selected source and playback information below. Your individual choices are kept.`}
         value={pauseDetails} onValueChange={setPauseDetails}
       />
+      <PauseScreenFieldSwitch field="resolution" label={t`Source resolution`} />
+      <PauseScreenFieldSwitch field="dynamicRange" label={t`Source HDR or SDR format`} />
+      <PauseScreenFieldSwitch field="videoCodec" label={t`Source video codec`} />
+      <PauseScreenFieldSwitch field="audio" label={t`Selected audio format and channels`} />
+      <PauseScreenFieldSwitch field="remaining" label={t`Remaining playback time`} />
+      <PauseScreenFieldSwitch field="finish" label={t`Estimated finish time`} />
+      <PauseScreenFieldSwitch field="progress" label={t`Playback progress`} />
     </SettingsCard>
   );
 }

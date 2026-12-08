@@ -1,5 +1,6 @@
 import type { MediaStream } from '../jellyfin/types';
 import type { Track } from '../playback/controller';
+import type { PauseScreenOptions } from './visual-polish';
 
 /** Only use a selected audio stream if its identity is known: never guess
  * from the language alone when multiple tracks share that language. */
@@ -56,14 +57,20 @@ export function pauseMediaTags(
   streams: readonly MediaStream[],
   tracks: readonly Pick<Track, 'id'>[],
   selectedAudio: string | null,
-  transcoded: boolean
+  transcoded: boolean,
+  fields?: Pick<PauseScreenOptions, 'resolution' | 'dynamicRange' | 'videoCodec' | 'audio'>
 ): string[] {
   if (transcoded) return [];
   const videos = streams.filter(s => s.Type === 'Video');
   const video = videos.length === 1 ? videos[0] : undefined;
-  const audio = selectedAudioStream(streams, tracks, selectedAudio);
+  const audio = fields?.audio === false ? undefined : selectedAudioStream(streams, tracks, selectedAudio);
   const audioTag = [codec(audio), audioLayout(audio)].filter(Boolean).join(' ');
-  return [resolution(video), video && RANGES[video.VideoRangeType ?? ''], codec(video), audioTag]
+  return [
+    fields?.resolution !== false && resolution(video),
+    fields?.dynamicRange !== false && video && RANGES[video.VideoRangeType ?? ''],
+    fields?.videoCodec !== false && codec(video),
+    audioTag,
+  ]
     .filter((tag): tag is string => !!tag);
 }
 /* eslint-enable lingui/no-unlocalized-strings */

@@ -4,6 +4,7 @@ import {
   CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES,
   CONTROL_TIMEOUTS, HOME_DENSITIES, supportsVisualPolish, controlTimeoutMs,
   homeDensityForHost, pausePlaybackStatus,
+  PAUSE_SCREEN_FIELDS, DEFAULT_PAUSE_SCREEN_OPTIONS, pauseScreenOptionsForPlayback,
 } from '../src/lib/performance/visual-polish.ts';
 
 test('visual preferences are restricted to packaged app hosts', () => {
@@ -58,4 +59,37 @@ test('pause projection clamps positions and omits unknown durations', () => {
   }
   assert.equal(pausePlaybackStatus(NaN, 100, 1, 0), undefined);
   assert.equal(pausePlaybackStatus(30, 100, 1, Infinity), undefined);
+});
+
+test('pause-screen defaults, master switches and individual options preserve baseline behavior', () => {
+  const defaults = DEFAULT_PAUSE_SCREEN_OPTIONS;
+  assert.ok(PAUSE_SCREEN_FIELDS.every(field => defaults[field] === true));
+  assert.deepEqual(pauseScreenOptionsForPlayback(true, defaults, true), defaults);
+
+  const saved = { ...defaults, enabled: false, title: false, dynamicRange: false, remaining: false };
+  assert.deepEqual(pauseScreenOptionsForPlayback(true, saved, true), saved);
+  const legacy = pauseScreenOptionsForPlayback(true, saved, false);
+  assert.equal(legacy.enabled, false);
+  assert.equal(legacy.title, false);
+  assert.equal(legacy.synopsis, true);
+  for (const field of ['resolution', 'dynamicRange', 'videoCodec', 'audio', 'remaining', 'finish', 'progress'] as const) {
+    assert.equal(legacy[field], false);
+  }
+  assert.equal(saved.progress, true);
+  // A web or unsupported player must ignore even a saved disabled master switch.
+  const browser = pauseScreenOptionsForPlayback(false, saved, true);
+  assert.equal(browser.enabled, true);
+  assert.equal(browser.background, true);
+  assert.equal(browser.title, true);
+  assert.equal(browser.synopsis, true);
+  assert.equal(browser.resolution, false);
+  assert.equal(browser.finish, false);
+});
+
+test('each pause-screen option can be disabled independently', () => {
+  for (const field of PAUSE_SCREEN_FIELDS) {
+    const saved = { ...DEFAULT_PAUSE_SCREEN_OPTIONS, [field]: false };
+    const effective = pauseScreenOptionsForPlayback(true, saved, true);
+    for (const other of PAUSE_SCREEN_FIELDS) assert.equal(effective[other], other !== field);
+  }
 });

@@ -7561,3 +7561,51 @@ msgstr ""
 
 msgid "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."
 msgstr ""
+
+msgid "Pause screen"
+msgstr ""
+
+msgid "Choose what appears after the built-in VOD player is paused and its controls hide."
+msgstr ""
+
+msgid "Show pause screen"
+msgstr ""
+
+msgid "Turn off to leave the paused picture unobstructed. Your individual choices are kept."
+msgstr ""
+
+msgid "Dimmed background"
+msgstr ""
+
+msgid "Show or movie logo and title"
+msgstr ""
+
+msgid "Season and episode number"
+msgstr ""
+
+msgid "Episode title"
+msgstr ""
+
+msgid "Synopsis"
+msgstr ""
+
+msgid "Enable the selected source and playback information below. Your individual choices are kept."
+msgstr ""
+
+msgid "Source resolution"
+msgstr ""
+
+msgid "Source HDR or SDR format"
+msgstr ""
+
+msgid "Source video codec"
+msgstr ""
+
+msgid "Selected audio format and channels"
+msgstr ""
+
+msgid "Remaining playback time"
+msgstr ""
+
+msgid "Estimated finish time"
+msgstr ""

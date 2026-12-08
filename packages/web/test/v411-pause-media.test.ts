@@ -19,3 +19,21 @@ test('unknown, ambiguous and transcoded media never imply unsupported source det
   assert.deepEqual(pauseMediaTags([video, { ...video }, audio], [], null, false), []);
   assert.deepEqual(pauseMediaTags([{ Type: 'Video', Codec: 'h264', VideoRangeType: 'Unknown' }], [], null, false), ['H.264']);
 });
+
+test('source tag visibility is independent and omits unavailable metadata', () => {
+  const streams = [video, audio];
+  const tracks = [{ id: 'a' }];
+  const fields = { resolution: true, dynamicRange: true, videoCodec: true, audio: true };
+  for (const [field, tag] of [
+    ['resolution', '4K'], ['dynamicRange', 'HDR10'], ['videoCodec', 'HEVC'], ['audio', 'E-AC-3 5.1'],
+  ] as const) {
+    assert.deepEqual(pauseMediaTags(streams, tracks, 'a', false, { ...fields, [field]: false }),
+      ['4K', 'HDR10', 'HEVC', 'E-AC-3 5.1'].filter(value => value !== tag));
+  }
+  assert.deepEqual(pauseMediaTags(streams, tracks, 'a', false, {
+    resolution: false, dynamicRange: false, videoCodec: false, audio: false,
+  }), []);
+  assert.deepEqual(pauseMediaTags(streams, tracks, 'a', true, fields), []);
+  assert.deepEqual(pauseMediaTags([{ Type: 'Video', Codec: 'h264' }], [], null, false,
+    { ...fields, resolution: true, videoCodec: false }), []);
+});

@@ -7562,3 +7562,51 @@ msgstr "Sort pinned shows without changing your pins or watch history. Move to f
 
 msgid "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."
 msgstr "Show remaining runtime, estimated finish time, playback progress and known source media information while paused."
+
+msgid "Pause screen"
+msgstr "Pause screen"
+
+msgid "Choose what appears after the built-in VOD player is paused and its controls hide."
+msgstr "Choose what appears after the built-in VOD player is paused and its controls hide."
+
+msgid "Show pause screen"
+msgstr "Show pause screen"
+
+msgid "Turn off to leave the paused picture unobstructed. Your individual choices are kept."
+msgstr "Turn off to leave the paused picture unobstructed. Your individual choices are kept."
+
+msgid "Dimmed background"
+msgstr "Dimmed background"
+
+msgid "Show or movie logo and title"
+msgstr "Show or movie logo and title"
+
+msgid "Season and episode number"
+msgstr "Season and episode number"
+
+msgid "Episode title"
+msgstr "Episode title"
+
+msgid "Synopsis"
+msgstr "Synopsis"
+
+msgid "Enable the selected source and playback information below. Your individual choices are kept."
+msgstr "Enable the selected source and playback information below. Your individual choices are kept."
+
+msgid "Source resolution"
+msgstr "Source resolution"
+
+msgid "Source HDR or SDR format"
+msgstr "Source HDR or SDR format"
+
+msgid "Source video codec"
+msgstr "Source video codec"
+
+msgid "Selected audio format and channels"
+msgstr "Selected audio format and channels"
+
+msgid "Remaining playback time"
+msgstr "Remaining playback time"
+
+msgid "Estimated finish time"
+msgstr "Estimated finish time"
