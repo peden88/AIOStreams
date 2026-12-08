@@ -1,3 +1,6 @@
+import { HomeRows } from './_components/home-rows';
+import { supportsHomeRows } from '@/lib/home-rows';
+import type { PinnedSort } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { Button } from '@aiostreams/ui/button';
 import { openReleaseOffset } from '@/components/media/release-offset-dialog';
@@ -226,6 +229,27 @@ function HomeCard() {
   );
 }
 
+function HomePersonalisationCard() {
+  const [sort, setSort] = useSetting(settings.interface.pinnedSort);
+  if (!supportsHomeRows(currentHost().name)) return null;
+  return (
+    <SettingsCard name="home-personalisation" title={t`Home personalisation`} holds="local">
+      <HomeRows />
+      <Select
+        label={t`Pinned Shows order`}
+        help={t`Sort pinned shows without changing your pins or watch history.`}
+        options={[
+          option('pin', t`Pin order`),
+          option('ready', t`Ready to watch first`),
+          option('release', t`Soonest upcoming release first`),
+        ]}
+        value={sort}
+        onValueChange={value => setSort(value as PinnedSort)}
+      />
+    </SettingsCard>
+  );
+}
+
 export function BrowsingSection() {
   const [combineSearch, setCombineSearch] = useSetting(
     settings.interface.combineSearch
@@ -257,6 +281,7 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
+      <HomePersonalisationCard />
       <ReleaseOffsetsCard />
       <HiddenTitlesCard />
       <SettingsCard name="poster-overlays" title={t`Poster overlays`} holds="local">

@@ -65,9 +65,10 @@ import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
 import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
 import { usePageShown } from '@/lib/page-shown';
-import { focusOn } from '@/lib/input';
-import { navigationRowChanged, remember } from '@/lib/input/focus';
-import { findHomeWatchCard, rowOrderChanged } from '@/lib/input/row-navigation';
+import { StableMediaRow } from './stable-media-row';
+import { homeRowsForHost, supportsHomeRows, visiblePremierePlacement, type HomeRow } from '@/lib/home-rows';
+import { episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
+import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
 
 const HERO_ITEMS = 8;
 const HERO_MAX = 10;
@@ -105,7 +106,10 @@ export function HomePage() {
   const views = useViews();
   const [featured] = useSetting(settings.interface.featured);
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
-  const { placement, options: premiereOptions } = usePremierePreferences();
+  const [storedHomeRows] = useSetting(settings.interface.homeRows);
+  const homePrefs = homeRowsForHost(currentHost().name, storedHomeRows);
+  const { placement: selectedPlacement, options: premiereOptions } = usePremierePreferences();
+  const placement = visiblePremierePlacement(selectedPlacement, homePrefs);
   const { items: continueItems, loading: continueLoading, premiereIds, premiereItems,
     premieresLoading, selectedPremieres, nextItems, nextLoading, series, dropSeriesIds } =
     useContinueWatching(resume, nextUp, mergeNextUp, placement, premiereOptions);
@@ -156,8 +160,8 @@ export function HomePage() {
   const canFollow = pointer || !!currentHost().tv;
   const follow = heroMode !== 'rotate' && canFollow;
 
-  const rows = (
-    <>
+  const builtInRows: Record<HomeRow, React.ReactNode> = {
+    resume: (
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
@@ -177,28 +181,35 @@ export function HomePage() {
           </Button>
         }
       />
-      {!mergeNextUp && (
-        <EpisodeRow
-          id="next-up"
-          title={t`Next up`}
-          items={nextItems}
-          loading={nextLoading}
-          dropSeriesIds={dropSeriesIds}
-        />
-      )}
-      {supportsPinnedShows(currentHost().name) && <PinnedShowsRow />}
-      {placement === 'row' && (
-        <EpisodeRow
-          id="premieres"
-          title={t`Premieres`}
-          items={premiereItems}
-          loading={premieresLoading}
-          premiereIds={premiereIds}
-          dropSeriesIds={dropSeriesIds}
-        />
-      )}
-      <LiveRow />
-      <UpcomingRow premieres={selectedPremieres} series={series} />
+    ),
+    'next-up': !mergeNextUp && (
+      <EpisodeRow
+        id="next-up"
+        title={t`Next up`}
+        items={nextItems}
+        loading={nextLoading}
+        dropSeriesIds={dropSeriesIds}
+      />
+    ),
+    'pinned-shows': supportsPinnedShows(currentHost().name) && <PinnedShowsRow />,
+    premieres: placement === 'row' && (
+      <EpisodeRow
+        id="premieres"
+        title={t`Premieres`}
+        items={premiereItems}
+        loading={premieresLoading}
+        premiereIds={premiereIds}
+        dropSeriesIds={dropSeriesIds}
+      />
+    ),
+    live: <LiveRow />,
+    upcoming: <UpcomingRow premieres={selectedPremieres} series={series} />,
+  };
+  const rows = (
+    <>
+      {homePrefs.order.filter(id => !homePrefs.hidden.includes(id)).map(id => (
+        <React.Fragment key={id}>{builtInRows[id]}</React.Fragment>
+      ))}
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
           <NoCatalogs />
@@ -246,59 +257,6 @@ export function HomePage() {
   );
 }
 
-/** React may blur an element when its keyed DOM node is moved. Capture the
- * active card before the DOM commit, and restore only that row's focus if it
- * moved. Never steal focus from another row, a dialog or a hidden page. */
-class ContinueMediaRow extends React.Component<
-  React.ComponentProps<typeof MediaRow> & { shown: boolean }
-> {
-  private row = React.createRef<HTMLElement>();
-
-  getSnapshotBeforeUpdate() {
-    const active = document.activeElement;
-    if (!this.props.shown || !this.props.stableCards || !this.row.current?.contains(active)) return null;
-    const address = active?.getAttribute('data-href');
-    const index = active?.closest('[data-row-index]')?.getAttribute('data-row-index');
-    return address && index !== null && index !== undefined ? { address, index } : null;
-  }
-
-  componentDidUpdate(
-    previous: Readonly<React.ComponentProps<typeof MediaRow> & { shown: boolean }>,
-    _state: Readonly<unknown>,
-    snapshot: { address: string; index: string } | null
-  ) {
-    const row = this.row.current;
-    // A hidden Home page may reorder while the player is open. Reset the
-    // reversal shortcut even if there is no active card to restore yet.
-    if (row && this.props.stableCards) {
-      const keys = (children: React.ReactNode) => React.Children.toArray(children)
-        .map((child, index) => React.isValidElement(child) ? child.key ?? index : index);
-      if (rowOrderChanged(keys(previous.children), keys(this.props.children)))
-        navigationRowChanged(row);
-    }
-    if (!snapshot || !this.props.shown || row?.closest('[inert]')) return;
-    // A played premiere can move into Continue Watching in the same commit.
-    const local = row && Array.from(row.querySelectorAll<HTMLElement>('[data-href]'))
-      .find((el) => el.getAttribute('data-href') === snapshot.address);
-    const target = local || findHomeWatchCard(snapshot.address);
-    const active = document.activeElement;
-    if (!target || (active !== document.body && active !== target && active !== null)) return;
-    const index = target.closest('[data-row-index]')?.getAttribute('data-row-index');
-    if (local && index === snapshot.index && active === target) return;
-    if (!target.getClientRects().length) return;
-    // NativeRow's focus handler normally reveals the card. A moved, still
-    // focused element does not send another focusin, so reveal it explicitly.
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    focusOn(target);
-    remember(target);
-  }
-
-  render() {
-    const { shown: _shown, ...props } = this.props;
-    return <MediaRow {...props} rowRef={this.row} />;
-  }
-}
-
 /**
  * Resume points and next episodes play from the row, or list their versions
  * on their own page, which stays behind.
@@ -328,8 +286,9 @@ function EpisodeRow({
   const shown = usePageShown();
   const stable = id === 'resume' || id === 'premieres';
   const now = useNow(30_000, shown && !!premiereIds?.size);
+  const app = supportsHomeRows(currentHost().name);
   return (
-    <ContinueMediaRow
+    <StableMediaRow
       shown={shown}
       stableCards={stable}
       id={id}
@@ -344,6 +303,7 @@ function EpisodeRow({
         const premiere = premiereIds?.has(item.Id);
         const count = premiere ? premiereCount(item) : 0;
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
+        const release = app && premiere ? episodeReleaseStatus(item, now) : undefined;
         const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
           <ItemMenu key={identity} item={item} dropSeriesId={item.Id ? dropSeriesIds.get(item.Id) : undefined}>
@@ -364,6 +324,7 @@ function EpisodeRow({
                   {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
                 </Badge>
               ) : undefined}
+              endBadge={release ? <ReleaseStatusBadge status={release} /> : undefined}
               image={(width) =>
                 landscapeUrls(client, item, { maxWidth: width })
               }
@@ -377,7 +338,7 @@ function EpisodeRow({
           </ItemMenu>
         );
       })}
-    </ContinueMediaRow>
+    </StableMediaRow>
   );
 }
 
@@ -388,6 +349,9 @@ function EpisodeRow({
 function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: SeriesLookup }) {
   const { client } = useSession();
   const upcoming = useUpcoming();
+  const app = supportsHomeRows(currentHost().name);
+  const shown = usePageShown();
+  const now = useNow(30_000, app && shown && !!upcoming.data?.Items?.length);
   const items = upcoming.data?.Items?.filter(item =>
     !premieres.some(premiere => samePremiereEpisode(item, premiere, series)));
   return (
@@ -408,25 +372,31 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
         </Button>
       }
     >
-      {items?.map((item) => (
-        <ItemMenu key={item.Id} item={item}>
-          <WideCard
-            href={href(itemPath(item))}
-            unavailable
-            image={(width) => landscapeUrls(client, item, { maxWidth: width })}
-            title={itemTitle(item)}
-            subtitle={itemSubtitle(item)}
-            badge={
-              item.PremiereDate ? (
-                <Badge size="sm" intent="gray-solid">
-                  {dayLabel(item.PremiereDate)}
-                </Badge>
-              ) : undefined
-            }
-            meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined}
-          />
-        </ItemMenu>
-      ))}
+      {items?.map((item) => {
+        // Upcoming remains a link to the title, even when a cached result has
+        // reached release time. The badge reflects the metadata, not a stream check.
+        const release = app && item.PremiereDate ? episodeReleaseStatus(item, now) : undefined;
+        return (
+          <ItemMenu key={item.Id} item={item}>
+            <WideCard
+              href={href(itemPath(item))}
+              unavailable
+              image={(width) => landscapeUrls(client, item, { maxWidth: width })}
+              title={itemTitle(item)}
+              subtitle={itemSubtitle(item)}
+              badgeSide={release ? 'end' : undefined}
+              badge={release ? <ReleaseStatusBadge status={release} /> :
+                item.PremiereDate ? (
+                  <Badge size="sm" intent="gray-solid">
+                    {dayLabel(item.PremiereDate)}
+                  </Badge>
+                ) : undefined
+              }
+              meta={item.PremiereDate ? (release ? dayLabel(item.PremiereDate) : untilLabel(item.PremiereDate)) : undefined}
+            />
+          </ItemMenu>
+        );
+      })}
     </MediaRow>
   );
 }

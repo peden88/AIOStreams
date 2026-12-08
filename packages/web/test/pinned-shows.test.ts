@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
-import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, supportsPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
+import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, supportsPinnedShows, episodeReleaseStatus, sortPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
 import type { ReleaseSchedule } from '../src/lib/jellyfin/release-offsets.ts';
 
 const series: BaseItemDto = { Id: 'goblin', Type: 'Series', Name: 'Goblin', ProviderIds: { Mal: '123' } };
@@ -87,4 +87,42 @@ test('unstarted, resumed, new season, fully watched, unknown and missing episode
   const announced = schedule([], { ...series, PremiereDate: date(10) });
   assert.equal(pinnedStatus(announced, [], at(8)).kind, 'countdown');
   assert.equal(pinnedStatus(announced, [], at(10)).kind, 'unknown');
+});
+
+
+test('countdown badges on feed episodes preserve the already adjusted date, and do not mark virtual items ready', () => {
+  const episode = ep(1, 10, { PremiereDate: date(10, 18) });
+  const upcoming = episodeReleaseStatus(episode, at(8));
+  assert.equal(upcoming.kind, 'countdown');
+  if (upcoming.kind === 'countdown') {
+    assert.equal(upcoming.days, 2);
+    assert.equal(upcoming.at, at(10, 18));
+  }
+  const today = episodeReleaseStatus(episode, at(10, 17));
+  assert.equal(today.kind === 'countdown' && today.days, 0);
+  assert.equal(episodeReleaseStatus(episode, at(10, 18)).kind, 'ready');
+  assert.equal(episodeReleaseStatus({ ...episode, LocationType: 'Virtual' }, at(10, 18)).kind, 'waiting');
+  assert.equal(episodeReleaseStatus({ ...episode, PremiereDate: null, LocationType: 'Virtual' }, at(10, 18)).kind, 'unknown');
+});
+
+test('pinned sorting groups available and dated titles, preserves ties, and never changes pin order', () => {
+  const now = at(8);
+  const cards = [
+    { id: 'later', status: episodeReleaseStatus(ep(1, 14), now) },
+    { id: 'unknown', status: pinnedStatus(undefined, [], now) },
+    { id: 'ready-a', status: episodeReleaseStatus(ep(1, 7), now) },
+    { id: 'waiting', status: episodeReleaseStatus(ep(1, 7, { LocationType: 'Virtual' }), now) },
+    { id: 'today-late', status: episodeReleaseStatus(ep(1, 8, { PremiereDate: date(8, 20) }), now) },
+    { id: 'ready-b', status: episodeReleaseStatus(ep(1, 7), now) },
+    { id: 'today-early', status: episodeReleaseStatus(ep(1, 8, { PremiereDate: date(8, 12) }), now) },
+    { id: 'announced', status: pinnedStatus(schedule([], { ...series, PremiereDate: date(9) }), [], now) },
+    { id: 'tie', status: episodeReleaseStatus(ep(1, 14), now) },
+  ];
+  const ids = (list: typeof cards) => list.map(card => card.id);
+  const original = ids(cards);
+  assert.equal(sortPinnedShows(cards, 'pin'), cards);
+  assert.deepEqual(ids(sortPinnedShows(cards, 'ready')), ['ready-a', 'ready-b', 'today-early', 'today-late', 'announced', 'later', 'tie', 'waiting', 'unknown']);
+  assert.deepEqual(ids(sortPinnedShows(cards, 'release')), ['today-early', 'today-late', 'announced', 'later', 'tie', 'ready-a', 'ready-b', 'waiting', 'unknown']);
+  assert.deepEqual(ids(cards), original);
+  assert.equal(cards.filter(card => card.status.kind === 'ready').length, 2);
 });

@@ -562,6 +562,8 @@ export interface WideCardProps {
   /** Shown over the image, at the starting corner unless specified. */
   badge?: React.ReactNode;
   badgeSide?: 'start' | 'end';
+  /** Optional release status alongside the normal leading badge. */
+  endBadge?: React.ReactNode;
   /** Drawn when there is no image, in place of the title. */
   standIn?: React.ReactNode;
   className?: string;
@@ -611,7 +613,16 @@ export function WideCard(props: WideCardProps) {
             <BiPlay className="text-5xl text-white opacity-90 drop-shadow" />
           </div>
         )}
-        {badge && (
+        {props.endBadge ? (
+          <div className="absolute inset-x-2 top-2 z-[2] flex items-start justify-between gap-1">
+            <div data-ui="wide-card-badge" className="min-w-0 overflow-hidden [&>*]:max-w-full">
+              {badge}
+            </div>
+            <div data-ui="wide-card-end-badge" className="min-w-0 max-w-[65%] shrink-0">
+              {props.endBadge}
+            </div>
+          </div>
+        ) : badge && (
           <div
             data-ui="wide-card-badge"
             className={cn('absolute top-2 z-[2]', props.badgeSide === 'end' ? 'end-2' : 'start-2')}

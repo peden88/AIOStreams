@@ -70,7 +70,7 @@ export function enrichPinnedShows(pins: BaseItemDto[], schedules: readonly Relea
 }
 
 export type PinnedStatus =
-  | { kind: 'countdown'; days: number; episode?: BaseItemDto }
+  | { kind: 'countdown'; days: number; at: number; episode?: BaseItemDto }
   | { kind: 'ready'; episode: BaseItemDto }
   | { kind: 'waiting' | 'unknown'; episode?: BaseItemDto };
 
@@ -78,6 +78,20 @@ export type PinnedStatus =
 function localDay(at: number) {
   const date = new Date(at);
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / RELEASE_DAY_MS;
+}
+
+function countdown(at: number, now: number, episode?: BaseItemDto): PinnedStatus {
+  return { kind: 'countdown', days: Math.max(0, localDay(at) - localDay(now)), at, episode };
+}
+
+/** The feed already contains offset-adjusted dates. Never apply an offset twice
+ * or turn a virtual episode into a playable card merely because its date passed. */
+export function episodeReleaseStatus(item: BaseItemDto, now: number, resume = false): PinnedStatus {
+  const at = Date.parse(item.PremiereDate ?? '');
+  if (!resume && at > now) return countdown(at, now, item);
+  if (item.LocationType === 'Virtual')
+    return { kind: Number.isFinite(at) ? 'waiting' : 'unknown', episode: item };
+  return { kind: 'ready', episode: item };
 }
 
 export function pinnedStatus(schedule: ReleaseSchedule | undefined, offsets: readonly ReleaseOffset[], now: number): PinnedStatus {
@@ -89,13 +103,23 @@ export function pinnedStatus(schedule: ReleaseSchedule | undefined, offsets: rea
   if (!item) {
     const at = Date.parse(shiftedDate(schedule.series.PremiereDate, days) ?? '');
     return !started && !schedule.episodes.length && at > now
-      ? { kind: 'countdown', days: Math.max(0, localDay(at) - localDay(now)) }
+      ? countdown(at, now)
       : { kind: 'unknown' };
   }
-  const at = Date.parse(item.PremiereDate ?? '');
-  if (!resume && at > now)
-    return { kind: 'countdown', days: Math.max(0, localDay(at) - localDay(now)), episode: item };
-  if (item.LocationType === 'Virtual')
-    return { kind: Number.isFinite(at) ? 'waiting' : 'unknown', episode: item };
-  return { kind: 'ready', episode: item };
+  return episodeReleaseStatus(item, now, resume);
+}
+
+export const PINNED_SORTS = ['pin', 'ready', 'release'] as const;
+export type PinnedSort = (typeof PINNED_SORTS)[number];
+
+export function sortPinnedShows<T extends { status: PinnedStatus }>(cards: T[], sort: PinnedSort): T[] {
+  if (sort === 'pin') return cards;
+  const rank = (status: PinnedStatus) => {
+    if (status.kind === 'ready') return sort === 'ready' ? 0 : 1;
+    if (status.kind === 'countdown') return sort === 'release' ? 0 : 1;
+    return status.kind === 'waiting' ? 2 : 3;
+  };
+  // A stable sort preserves the pin order for ties and undated titles.
+  return [...cards].sort((a, b) => rank(a.status) - rank(b.status) ||
+    (a.status.kind === 'countdown' && b.status.kind === 'countdown' ? a.status.at - b.status.at : 0));
 }

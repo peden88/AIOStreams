@@ -13,6 +13,8 @@ const sources = [
   'features/player/episode-carousel.tsx',
   'components/media/item-menu.tsx',
   'app/home/pinned-shows-row.tsx',
+  'app/settings/_components/home-rows.tsx',
+  'components/media/release-status-badge.tsx',
 ];
 const read = (path: string) =>
   readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');

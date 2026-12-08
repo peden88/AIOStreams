@@ -7312,15 +7312,15 @@ msgstr ""
 msgid "days"
 msgstr ""
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "{days}D"
 msgstr ""
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Awaiting release"
 msgstr ""
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Episode available"
 msgstr ""
 
@@ -7332,7 +7332,7 @@ msgstr ""
 msgid "Pinned Shows"
 msgstr ""
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "TBA"
 msgstr ""
 
@@ -7362,4 +7362,44 @@ msgstr ""
 
 #: src/features/player/episode-carousel.tsx
 msgid "No synopsis available."
+msgstr ""
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Home rows"
+msgstr ""
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Choose which built-in rows appear and use the arrows to change their order. Rows still follow availability, merge and premiere placement settings. Catalogs remain below them."
+msgstr ""
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Reset Home rows"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Home personalisation"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Pinned Shows order"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Sort pinned shows without changing your pins or watch history."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Pin order"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Ready to watch first"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Soonest upcoming release first"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{ready} ready"
 msgstr ""

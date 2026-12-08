@@ -1,3 +1,4 @@
+import { PINNED_SORTS, type PinnedSort } from '@/lib/jellyfin/pinned-shows';
 import {
   CONTINUE_ACTIONS, DEFAULT_PREMIERES, PREMIERE_PLACEMENTS, PREMIERE_WINDOWS,
   PREMIERE_TYPES, PREMIERE_LIMITS, type ContinueAction, type PremierePlacement,
@@ -478,6 +479,8 @@ export const settings = {
       }
     ),
     mergeNextUp: syncedFlag('mergeNextUp', true),
+    homeRows: local(device<string>('aiostreams-home-rows', '')),
+    pinnedSort: local(device<PinnedSort>('aiostreams-pinned-sort', 'pin', PINNED_SORTS)),
     posterFavourite: local(device<boolean>('aiostreams-poster-favourite', true)),
     posterWatched: local(device<boolean>('aiostreams-poster-watched', true)),
     posterUnwatched: local(device<boolean>('aiostreams-poster-unwatched', true)),

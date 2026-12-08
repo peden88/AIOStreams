@@ -7313,15 +7313,15 @@ msgstr "Watched indicator"
 msgid "days"
 msgstr "days"
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "{days}D"
 msgstr "{days}D"
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Awaiting release"
 msgstr "Awaiting release"
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Episode available"
 msgstr "Episode available"
 
@@ -7333,7 +7333,7 @@ msgstr "Pin show"
 msgid "Pinned Shows"
 msgstr "Pinned Shows"
 
-#: src/app/home/pinned-shows-row.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "TBA"
 msgstr "TBA"
 
@@ -7364,3 +7364,43 @@ msgstr "No episodes available."
 #: src/features/player/episode-carousel.tsx
 msgid "No synopsis available."
 msgstr "No synopsis available."
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Home rows"
+msgstr "Home rows"
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Choose which built-in rows appear and use the arrows to change their order. Rows still follow availability, merge and premiere placement settings. Catalogs remain below them."
+msgstr "Choose which built-in rows appear and use the arrows to change their order. Rows still follow availability, merge and premiere placement settings. Catalogs remain below them."
+
+#: src/app/settings/_components/home-rows.tsx
+msgid "Reset Home rows"
+msgstr "Reset Home rows"
+
+#: src/app/settings/browsing.tsx
+msgid "Home personalisation"
+msgstr "Home personalisation"
+
+#: src/app/settings/browsing.tsx
+msgid "Pinned Shows order"
+msgstr "Pinned Shows order"
+
+#: src/app/settings/browsing.tsx
+msgid "Sort pinned shows without changing your pins or watch history."
+msgstr "Sort pinned shows without changing your pins or watch history."
+
+#: src/app/settings/browsing.tsx
+msgid "Pin order"
+msgstr "Pin order"
+
+#: src/app/settings/browsing.tsx
+msgid "Ready to watch first"
+msgstr "Ready to watch first"
+
+#: src/app/settings/browsing.tsx
+msgid "Soonest upcoming release first"
+msgstr "Soonest upcoming release first"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{ready} ready"
+msgstr "{ready} ready"
