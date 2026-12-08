@@ -109,6 +109,15 @@ export function pinnedStatus(schedule: ReleaseSchedule | undefined, offsets: rea
   return episodeReleaseStatus(item, now, resume);
 }
 
+/** Reset only after the actual played episode is confirmed watched and the
+ * same release policy that drives the card says there is nothing ready. */
+export function pinnedReturnTarget(schedule: ReleaseSchedule | undefined, episodeId: string,
+  offsets: readonly ReleaseOffset[], now: number): 'same' | 'first' | undefined {
+  if (!schedule?.episodes.some(episode => episode.Id === episodeId && episode.UserData?.Played === true))
+    return undefined;
+  return pinnedStatus(schedule, offsets, now).kind === 'ready' ? 'same' : 'first';
+}
+
 export const PINNED_SORTS = ['pin', 'ready', 'release'] as const;
 export type PinnedSort = (typeof PINNED_SORTS)[number];
 

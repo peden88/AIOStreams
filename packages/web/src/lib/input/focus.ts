@@ -2,7 +2,7 @@ import { drift, glideBy, glideTo, headedTo } from './glide';
 import { pageRtl } from '@/lib/direction';
 import { navigationBackEntry } from './navigation-back';
 import { nextLinearControl } from './linear-settings';
-import { forgetRowMove } from './row-navigation';
+import { forgetRowMove, homeRowSnapDelta } from './row-navigation';
 import { navigationWaitApplies } from './navigation-wait';
 import { currentHost } from '@/lib/hosts';
 import { settings } from '@/lib/settings';
@@ -786,10 +786,16 @@ function reveal(el: HTMLElement): void {
     const view = box.getBoundingClientRect();
     // Measured from where a scroll under way ends, not where its easing draws it.
     const [left, top] = headedTo(box);
-    rect = shifted(rect, ...drift(box));
+    const offset = drift(box);
+    rect = shifted(rect, ...offset);
+    const homeSlot = box.dataset.navSnap === 'home-row'
+      ? el.closest<HTMLElement>('[data-ui="home-rows"][data-single-row] > *')
+      : null;
     const dy = !scrollsY
       ? 0
-      : box.hasAttribute('data-nav-snap')
+      : homeSlot
+        ? homeRowSnapDelta(homeSlot.getBoundingClientRect().top, view.top, offset[1])
+        : box.hasAttribute('data-nav-snap')
         ? Math.round(rect.top - view.top - 24)
         : (toEdge(box, el, rect, view, top) ??
           shortfall(

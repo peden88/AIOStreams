@@ -486,6 +486,7 @@ export function MediaRow({
   rowRef,
   onVisibleRange,
   stableCards = false,
+  retainFirstCard = false,
   children,
 }: {
   id?: string;
@@ -508,6 +509,8 @@ export function MediaRow({
   onVisibleRange?(first: number, last: number): void;
   /** Keep keyed cards mounted by title even when a refreshed row reorders. */
   stableCards?: boolean;
+  /** Keep the first card available as a focus target in windowed rows. */
+  retainFirstCard?: boolean;
   children?: React.ReactNode;
 }) {
   const restoreKey = useEntryKey(id);
@@ -553,7 +556,7 @@ export function MediaRow({
     ...(loading
       ? skeletons(waiting ? 1 : 8)
       : items.map((child, i) =>
-          (drawn(i) || (currentHost().tv && (stableCards
+          (drawn(i) || (retainFirstCard && i === 0) || (currentHost().tv && (stableCards
             ? nearRetainedCard(i, focusedIndex, MARGIN)
             : i === focusedIndex))) ? (
             <Slide key={cardKey(child, i)} index={i} className={width} gap={gap} fade={fades(i) ? i : undefined}>

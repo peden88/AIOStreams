@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
-import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, supportsPinnedShows, episodeReleaseStatus, sortPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
+import { pinnedIdentity, isPinnedShow, pinnedProfileKey, readPinnedShows, updatePinnedShows, enrichPinnedShows, pinnedStatus, pinnedReturnTarget, supportsPinnedShows, episodeReleaseStatus, sortPinnedShows } from '../src/lib/jellyfin/pinned-shows.ts';
 import type { ReleaseSchedule } from '../src/lib/jellyfin/release-offsets.ts';
 
 const series: BaseItemDto = { Id: 'goblin', Type: 'Series', Name: 'Goblin', ProviderIds: { Mal: '123' } };
@@ -125,4 +125,23 @@ test('pinned sorting groups available and dated titles, preserves ties, and neve
   assert.deepEqual(ids(sortPinnedShows(cards, 'release')), ['today-early', 'today-late', 'announced', 'later', 'tie', 'ready-a', 'ready-b', 'waiting', 'unknown']);
   assert.deepEqual(ids(cards), original);
   assert.equal(cards.filter(card => card.status.kind === 'ready').length, 2);
+});
+
+test('pinned return keeps a show with a playable next episode and resets a caught-up show', () => {
+  const now = at(8);
+  const completed = ep(1, 7, played);
+  assert.equal(pinnedReturnTarget(schedule([completed, ep(2, 8)]), completed.Id!, [], now), 'same');
+  assert.equal(pinnedReturnTarget(schedule([completed, ep(2, 10)]), completed.Id!, [], now), 'first');
+  assert.equal(pinnedReturnTarget(schedule([completed, ep(2, 8, { LocationType: 'Virtual' })]), completed.Id!, [], now), 'first');
+  assert.equal(pinnedReturnTarget(schedule([completed]), completed.Id!, [], now), 'first');
+  assert.equal(pinnedReturnTarget(schedule([completed, ep(2, 10)]), completed.Id!, [{ series, days: -2 }], now), 'same');
+  assert.equal(pinnedReturnTarget(schedule([completed, ep(2, 8)]), completed.Id!, [{ series, days: 1 }], now), 'first');
+});
+
+test('pinned return waits for exact watched confirmation, not a stale or unrelated episode', () => {
+  const now = at(8);
+  assert.equal(pinnedReturnTarget(undefined, 'e1', [], now), undefined);
+  assert.equal(pinnedReturnTarget(schedule([ep(1, 7), ep(2, 10)]), 'e1', [], now), undefined);
+  assert.equal(pinnedReturnTarget(schedule([ep(1, 7, { UserData: { PlaybackPositionTicks: 1 } })]), 'e1', [], now), undefined);
+  assert.equal(pinnedReturnTarget(schedule([ep(2, 7, played)]), 'e1', [], now), undefined);
 });

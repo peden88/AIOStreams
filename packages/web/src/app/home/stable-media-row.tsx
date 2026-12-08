@@ -11,6 +11,12 @@ export class StableMediaRow extends React.Component<
   React.ComponentProps<typeof MediaRow> & { shown: boolean }
 > {
   private row = React.createRef<HTMLElement>();
+  private setRow = (node: HTMLElement | null) => {
+    this.row.current = node;
+    const ref = this.props.rowRef;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  };
 
   getSnapshotBeforeUpdate() {
     const active = document.activeElement;
@@ -53,6 +59,6 @@ export class StableMediaRow extends React.Component<
 
   render() {
     const { shown: _shown, ...props } = this.props;
-    return <MediaRow {...props} rowRef={this.row} />;
+    return <MediaRow {...props} rowRef={this.setRow} />;
   }
 }

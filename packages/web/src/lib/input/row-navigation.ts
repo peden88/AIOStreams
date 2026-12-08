@@ -26,3 +26,8 @@ export function findHomeWatchCard(address: string | null): HTMLElement | null {
     '[data-row="resume"] [data-href], [data-row="premieres"] [data-href]'
   )).find(el => el.getAttribute('data-href') === address && !el.closest('[inert]')) ?? null;
 }
+
+/** The entire Home shelf, rather than its card, is the exact snap target. */
+export function homeRowSnapDelta(slotTop: number, viewportTop: number, driftY: number) {
+  return Math.round(slotTop + driftY - viewportTop);
+}

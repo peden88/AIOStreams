@@ -19,6 +19,28 @@
   }
 }
 
+/* Compact/Large Home on packaged TVs: each shelf occupies exactly one
+ * scroller viewport. Keep every shelf navigable, but show no adjacent row
+ * at rest, and align cards and their captions towards the bottom. */
+[data-ui='hero-rows'][data-nav-snap='home-row'] {
+  --home-row-slot: calc(100dvh - var(--hero-h));
+  scroll-snap-type: y mandatory;
+}
+[data-ui='home-rows'][data-single-row] > :not([hidden]) {
+  box-sizing: border-box;
+  height: var(--home-row-slot);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-block: 0.5rem 1.5rem;
+  scroll-snap-align: start;
+}
+/* Virtual catalog placeholders remember the outer shelf's full height. */
+[data-ui='home-rows'][data-single-row] > :not([hidden]) > [data-ui='virtual-catalog-row'] {
+  flex: 1;
+  min-height: 0;
+}
+
 /* A title's backdrop and the rotating hero scroll away at half the page's speed. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {

@@ -41,7 +41,7 @@ import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import { FollowHero, Hero } from '@/components/media/hero';
 import { CardPreviewHost } from '@/components/media/card-preview';
 import { MediaRow, HomeRowDensity } from '@/components/media/media-row';
-import { homeDensityForHost } from '@/lib/performance/visual-polish';
+import { homeDensityForHost, singleHomeRow } from '@/lib/performance/visual-polish';
 import { ItemsRow, ROW_PAGE } from '@/components/media/items-row';
 import { ChannelCard } from '@/features/live-tv/channel-card';
 import {
@@ -163,6 +163,7 @@ export function HomePage() {
   );
   const canFollow = pointer || !!currentHost().tv;
   const follow = heroMode !== 'rotate' && canFollow;
+  const singleRow = singleHomeRow(currentHost().name, density, !!currentHost().tv, follow);
 
   const builtInRows: Record<HomeRow, React.ReactNode> = {
     resume: (
@@ -233,11 +234,13 @@ export function HomePage() {
         items={heroItems.length ? heroItems : continueItems}
         loading={heroLoading}
         corner={heroMode === 'corner'}
+        singleRow={singleRow}
       >
         <div
           data-ui="home-rows"
           data-density={density === 'standard' ? undefined : density}
-          className={cn(rowSpacing, 'px-4 pb-16 pt-8 lg:ps-0 lg:pe-10')}
+          data-single-row={singleRow || undefined}
+          className={cn(!singleRow && [rowSpacing, 'pb-16 pt-8'], 'px-4 lg:ps-0 lg:pe-10')}
         >
           {rows}
         </div>

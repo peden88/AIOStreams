@@ -7,14 +7,25 @@ import { WideCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
 import { useSession } from '@/lib/jellyfin/session';
 import { usePinnedSchedules } from '@/lib/jellyfin/use-pinned-shows';
-import { pinnedStatus, sortPinnedShows } from '@/lib/jellyfin/pinned-shows';
+import { pinnedReturnTarget, pinnedStatus, sortPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
 import { useNow } from '@/features/live-tv/live-tv';
 import { usePageShown } from '@/lib/page-shown';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import { itemSubtitle, itemTitle, progressOf, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, versionsPath } from '@/lib/paths';
+import { focusOn, inputCount, usingKeys } from '@/lib/input';
+import { overlayOpen, remember } from '@/lib/input/focus';
+import { usePlayback } from '@/lib/playback/session';
 import { useStraightPlay, useVersionPicker } from '@/features/versions/version-picker';
+
+type PinnedLaunch = {
+  pinId: string;
+  episodeId: string;
+  left: boolean;
+  launched: boolean;
+  returning?: { input: number; until: number };
+};
 
 /** Isolated clock and subscriptions: countdown ticks don't redraw Home or
  * its unrelated catalogues. A series keeps its key as episodes change. */
@@ -33,10 +44,69 @@ export function PinnedShowsRow() {
     return { pin, schedule, series: schedule?.series ?? pin, status: pinnedStatus(schedule, offsets, now) };
   }), [pins, byId, offsets, now]);
   const ordered = React.useMemo(() => sortPinnedShows(cards, sort), [cards, sort]);
+  const playback = usePlayback();
+  const launch = React.useRef<PinnedLaunch | null>(null);
+  const row = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    const pending = launch.current;
+    if (!pending) return;
+    if (playback && 'itemId' in playback && playback.itemId === pending.episodeId)
+      pending.launched = true;
+    if (!shown) {
+      // Leaving Home again must not leave a deferred focus jump armed.
+      if (pending.returning) launch.current = null;
+      else pending.left = true;
+      return;
+    }
+    if (!pending.left) return;
+    if (!pending.launched) { launch.current = null; return; }
+    pending.returning ??= { input: inputCount(), until: Date.now() + 15_000 };
+    const returning = pending.returning;
+    if (!usingKeys() || returning.input !== inputCount() || Date.now() > returning.until) {
+      launch.current = null;
+      return;
+    }
+    if (!pins.some(pin => pin.Id === pending.pinId)) { launch.current = null; return; }
+
+    // The pinned schedule is refreshed after playback reporting stops. Wait
+    // for confirmed watch state rather than treating an old cache as caught up.
+    const target = pinnedReturnTarget(byId.get(pending.pinId), pending.episodeId, offsets, Date.now());
+    if (!target) return;
+    if (target === 'same') { launch.current = null; return; }
+
+    let frame = 0;
+    const reset = () => {
+      if (launch.current !== pending) return;
+      if (!usingKeys() || inputCount() !== returning.input || Date.now() > returning.until) {
+        launch.current = null;
+        return;
+      }
+      const active = document.activeElement;
+      const origin = 'pinned:' + pending.pinId;
+      // Do not steal focus from a different row, menu or a user who has
+      // already continued navigating while the schedules were refreshing.
+      if (overlayOpen() || (active && active !== document.body && !active.closest('[inert]') &&
+        active.getAttribute('data-href') !== origin)) {
+        launch.current = null;
+        return;
+      }
+      const first = row.current?.querySelector<HTMLElement>('[data-row-index="0"] [data-href^="pinned:"]');
+      if (!first || first.closest('[inert]') || !first.getClientRects().length) {
+        frame = requestAnimationFrame(reset);
+        return;
+      }
+      launch.current = null;
+      if (active === first) return;
+      focusOn(first);
+      remember(first);
+    };
+    reset();
+    return () => cancelAnimationFrame(frame);
+  }, [shown, playback, byId, offsets, pins, ordered]);
   const ready = cards.filter(card => card.status.kind === 'ready').length;
   if (!pins.length) return null;
   return (
-    <StableMediaRow id="pinned-shows" shown={shown} shape="wide" stableCards title={
+    <StableMediaRow id="pinned-shows" shown={shown} shape="wide" stableCards retainFirstCard rowRef={row} title={
       <>
         {t`Pinned Shows`}
         {(ready > 0 || (!loading && schedules?.length === pins.length)) && <span className={ready > 0 ? "ms-2 text-sm font-medium text-green-400" : "ms-2 text-sm font-medium text-[--muted]"} data-ui="pinned-ready-count">{t`${ready} ready`}</span>}
@@ -55,8 +125,12 @@ export function PinnedShowsRow() {
             progress={status.episode && progressOf(status.episode)}
             onClick={() => {
               const fresh = pinnedStatus(schedule, offsets, Date.now());
+              launch.current = null;
               if (fresh.kind !== 'ready') return navigate(itemPath(series));
               const { episode } = fresh;
+              launch.current = usingKeys() && pin.Id && episode.Id
+                ? { pinId: pin.Id, episodeId: episode.Id, left: false, launched: false }
+                : null;
               const startMs = ticksToMs(episode.UserData?.PlaybackPositionTicks);
               if (straight(episode, startMs)) picker.play(episode, { startMs });
               else navigate(versionsPath(episode));
