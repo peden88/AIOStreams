@@ -39,3 +39,21 @@ export function futureEpisodeDate(
   const date = episode.PremiereDate;
   return date && Date.parse(date) > now ? date : undefined;
 }
+
+
+/** A focused episode wins, but a new season (or an invalidated focus) starts
+ * at the playing episode if present, otherwise that season's first card. */
+export function episodeCarouselPreview(
+  episodes: readonly BaseItemDto[],
+  playing: BaseItemDto,
+  highlightedId: string | undefined
+): { episode: BaseItemDto; synopsis: string | undefined } | undefined {
+  const episode = (highlightedId
+    ? episodes.find(e => e.Id === highlightedId)
+    : undefined) ?? episodes[episodeStartIndex(episodes, playing.Id)];
+  if (!episode) return undefined;
+  const synopsis = episode.Overview?.trim() ||
+    (episode.Id === playing.Id ? playing.Overview?.trim() : undefined) ||
+    undefined;
+  return { episode, synopsis };
+}

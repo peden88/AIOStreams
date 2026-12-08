@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  episodeCarouselChoice, episodeStartIndex, futureEpisodeDate,
+  episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futureEpisodeDate,
   supportsEpisodeCarousel, usesEpisodeCarousel,
 } from '../src/lib/performance/episode-carousel.ts';
+import { artworkIsAhead } from '../src/lib/artwork/priority.ts';
+import { PRESETS, resourceLimits } from '../src/lib/performance/policy.ts';
+import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
 
 test('only the installed app shells default to the VOD carousel, never browser or external playback', () => {
   for (const host of ['android-app', 'desktop']) {
@@ -41,4 +44,43 @@ test('countdown uses the adjusted query date and only labels future releases', (
   assert.equal(futureEpisodeDate({ PremiereDate: '2026-12-07' }, now), undefined);
   assert.equal(futureEpisodeDate({ PremiereDate: 'invalid' }, now), undefined);
   assert.equal(futureEpisodeDate({}, now), undefined);
+});
+
+test('nearby carousel artwork is foreground even when invisible at first, while playback still pauses background warming', () => {
+  for (const policy of Object.values(PRESETS)) {
+    const limits = resourceLimits(policy, 'normal', true);
+    assert.equal(limits.concurrency, 0);
+    assert.ok(limits.workers >= 1);
+    assert.equal(artworkIsAhead(false), true);
+    assert.equal(artworkIsAhead(true), false);
+    assert.equal(artworkIsAhead(false, true), false);
+    assert.equal(artworkIsAhead(true, true), false);
+  }
+  assert.equal(artworkIsAhead(false, false), true);
+});
+
+test('synopsis follows highlighted episode, resets to current or first episode of another season', () => {
+  const playing: BaseItemDto = { Id: '11', Overview: 'Playing episode overview' };
+  const episodes: BaseItemDto[] = [
+    { Id: '7', Overview: '  Earlier episode overview  ' },
+    { Id: '11' },
+    { Id: '12', Overview: 'Upcoming episode overview' },
+  ];
+  assert.deepEqual(episodeCarouselPreview(episodes, playing, undefined), {
+    episode: episodes[1], synopsis: 'Playing episode overview',
+  });
+  assert.deepEqual(episodeCarouselPreview(episodes, playing, '7'), {
+    episode: episodes[0], synopsis: 'Earlier episode overview',
+  });
+  assert.deepEqual(episodeCarouselPreview(episodes, playing, '12'), {
+    episode: episodes[2], synopsis: 'Upcoming episode overview',
+  });
+  const otherSeason: BaseItemDto[] = [{ Id: '101', Overview: 'Another season' }, { Id: '102' }];
+  assert.deepEqual(episodeCarouselPreview(otherSeason, playing, '7'), {
+    episode: otherSeason[0], synopsis: 'Another season',
+  });
+  assert.deepEqual(episodeCarouselPreview(otherSeason, playing, '102'), {
+    episode: otherSeason[1], synopsis: undefined,
+  });
+  assert.equal(episodeCarouselPreview([], playing, '7'), undefined);
 });

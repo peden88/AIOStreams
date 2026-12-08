@@ -7359,3 +7359,7 @@ msgstr ""
 #: src/features/player/episode-carousel.tsx
 msgid "No episodes available."
 msgstr ""
+
+#: src/features/player/episode-carousel.tsx
+msgid "No synopsis available."
+msgstr ""

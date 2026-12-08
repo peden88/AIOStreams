@@ -12,6 +12,7 @@ import {
   onDrawn,
 } from '@/lib/artwork/drawn';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
+import { artworkIsAhead } from '@/lib/artwork/priority';
 import { currentHost } from '@/lib/hosts';
 import { drawnRatio } from '@/lib/artwork/urls';
 import { settings, useSetting } from '@/lib/settings';
@@ -95,6 +96,7 @@ export function Artwork({
   className,
   own,
   standIn,
+  foreground = false,
 }: {
   src: ArtworkSource;
   alt: string;
@@ -102,6 +104,8 @@ export function Artwork({
   /** How many leading sources are the item's own, `standIn` covering the rest. */
   own?: number;
   standIn?: React.ReactNode;
+  /** Artwork for an open playback overlay, still loaded only near the row. */
+  foreground?: boolean;
 }) {
   const [box, measure] = useBox();
   const [renderMode] = useSetting(settings.performance.compositor);
@@ -174,6 +178,7 @@ export function Artwork({
           alt={alt}
           className={imageClass}
           size={box?.device}
+          foreground={foreground}
           measure={measure}
           onLoad={onLoad}
           onPlain={() => setPlain(current ?? null)}
@@ -222,6 +227,7 @@ function ShrunkImage({
   alt,
   className,
   size,
+  foreground,
   measure,
   onLoad,
   onPlain,
@@ -232,6 +238,7 @@ function ShrunkImage({
   alt: string;
   className: string;
   size: { width: number; height: number } | undefined;
+  foreground: boolean;
   measure: (el: Element | null) => void;
   onLoad: (el: Element | null) => void;
   onPlain: () => void;
@@ -267,7 +274,7 @@ function ShrunkImage({
       if (paced) cancelPaint = paceArtwork(work, () => card.contains(document.activeElement), mode === 'compositor' ? 2 : 4);
       else work();
     };
-    const job = shrinkArtwork(src, size.width, size.height, el, !sight);
+    const job = shrinkArtwork(src, size.width, size.height, el, artworkIsAhead(sight, foreground));
     void job.promise.then((result) => {
       if (!live) {
         if ('bitmap' in result) result.bitmap.close();
@@ -300,7 +307,7 @@ function ShrunkImage({
       releasePending?.();
       job.cancel();
     };
-  }, [visible, sight, size, src, view, mode]);
+  }, [visible, sight, size, src, view, mode, foreground]);
 
   // A canvas holds its pixels for good, so it gives way to the image's small
   // copy once the worker has made one.

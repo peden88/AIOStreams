@@ -123,6 +123,7 @@ export function EpisodeThumb({
   watched,
   highlighted,
   progressPercent,
+  foregroundArtwork,
   className,
   numberClass,
 }: {
@@ -131,6 +132,7 @@ export function EpisodeThumb({
   watched?: boolean;
   highlighted?: boolean;
   progressPercent?: number;
+  foregroundArtwork?: boolean;
   className?: string;
   numberClass: string;
 }) {
@@ -154,6 +156,7 @@ export function EpisodeThumb({
         src={(width) => landscapeUrls(client, episode, { maxWidth: width })}
         alt={seasonEpisodeTitle(episode)}
         own={ownImages(episode)}
+        foreground={foregroundArtwork}
         standIn={<EpisodeNumber episode={episode} className={numberClass} />}
         className={cn(
           playable && '[@media(hover:hover)]:group-hover/episode:scale-[1.03]',
