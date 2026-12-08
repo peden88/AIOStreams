@@ -18,8 +18,8 @@ import { episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futur
 
 // Uniform slide widths let the existing row renderer window long seasons and
 // scroll on the compositor. Reserve space for the synopsis within the lower
-// half rather than making the entire overlay taller on short displays.
-const EPISODE_WIDTH = 'basis-[clamp(6rem,28vw,22rem)] max-w-[max(6rem,calc((50vh_-_var(--episode-chrome,10rem))*16/9+1rem))]';
+// 35% overlay rather than clipping the footer on short displays.
+const EPISODE_WIDTH = 'basis-[clamp(4.2rem,19.6vw,15.4rem)] max-w-[max(4.2rem,calc((var(--episode-height,35vh)_-_var(--episode-chrome,7.5rem))*16/9+0.7rem))] ps-[0.7rem]';
 
 export function EpisodeCarouselSheet({
   item,
@@ -96,13 +96,13 @@ export function EpisodeCarouselSheet({
       side="bottom"
       size="md"
       overlayClass="!bg-transparent"
-      contentClass="!m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent h-[50vh] supports-[height:100dvh]:h-[50dvh] flex flex-col gap-0 overflow-hidden bg-gradient-to-t from-black via-black/90 to-black/60 p-0 text-white"
-      closeClass="end-2 top-2"
+      contentClass="!m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent [--episode-height:35vh] supports-[height:100dvh]:[--episode-height:35dvh] h-[var(--episode-height)] flex flex-col gap-0 overflow-hidden bg-gradient-to-t from-black via-black to-black/70 p-0 text-white"
+      closeClass="end-2 top-1 [&_svg]:size-4"
     >
-      <div data-ui="player-episodes-header" className="flex min-h-0 flex-none items-center justify-between gap-3 px-4 pe-12 pt-2">
-        <p className="min-w-0 truncate text-lg font-semibold">{item.SeriesName ?? t`Episodes`}</p>
+      <div data-ui="player-episodes-header" className="flex min-h-0 flex-none items-center justify-between gap-2 px-4 pe-10 pt-1.5">
+        <p className="min-w-0 truncate text-sm font-semibold">{item.SeriesName ?? t`Episodes`}</p>
         {shownSeasons.length > 1 && (
-          <div ref={seasonSelector} data-ui="player-episodes-seasons" className="min-w-0 max-w-[55%]">
+          <div ref={seasonSelector} data-ui="player-episodes-seasons" className="min-w-0 max-w-[55%] [&_[data-ui=season-pill]]:h-6 [&_[data-ui=season-pill]]:px-2 [&_[data-ui=season-pill]]:text-xs [&_.UI-Carousel__chevronIcon]:size-4 [&_.UI-Carousel__root>button]:size-6">
             <SeasonPills
               seasons={shownSeasons}
               selected={seasonId}
@@ -122,7 +122,7 @@ export function EpisodeCarouselSheet({
           const card = event.target.closest<HTMLElement>('[data-ui=player-episode]');
           if (card) lastCard.current = card;
         }}
-        className="min-h-0 flex-none overflow-hidden ps-4 pe-4 lg:pe-10 [@media(pointer:fine)]:[--episode-chrome:12rem] [[data-tv]_&]:[--episode-chrome:10rem] [@media(max-height:500px)]:[--episode-chrome:10rem] [@media(max-height:500px)]:[&_[data-ui=media-row-nav]]:hidden"
+        className="min-h-0 flex-none overflow-hidden ps-4 pe-4 lg:pe-10 [&_.UI-Carousel__innerContent]:mt-2 [&_.UI-Carousel__innerContent]:-ms-[0.7rem] [&_[data-ui=media-row-nav]_button]:size-6 [&_[data-ui=media-row-nav]_svg]:size-4 [@media(pointer:fine)]:[--episode-chrome:9.5rem] [[data-tv]_&]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[&_[data-ui=media-row-nav]]:hidden"
       >
         {waiting ? (
           <div ref={navWait}>
@@ -158,7 +158,7 @@ export function EpisodeCarouselSheet({
             ))}
           </MediaRow>
         ) : (
-          <p className="py-4 text-center text-sm text-white/70">
+          <p className="py-2 text-center text-xs text-white/70">
             {episodes.isError || seasons.isError
               ? <Trans>Could not load the episodes.</Trans>
               : <Trans>No episodes available.</Trans>}
@@ -187,9 +187,9 @@ function EpisodeSynopsis({
   return (
     <div
       data-ui="player-episode-synopsis"
-      className="min-h-0 flex-1 overflow-hidden px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:pt-1 [@media(max-height:500px)]:pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+      className="min-h-0 flex-1 overflow-hidden px-4 pt-1.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:pt-1"
     >
-      <p className="line-clamp-2 whitespace-pre-line text-sm leading-snug text-white/90 [@media(min-height:640px)]:line-clamp-3 [@media(min-height:640px)]:text-base [@media(max-height:400px)]:text-xs">
+      <p className="line-clamp-2 whitespace-pre-line text-xs leading-snug text-white/90 [@media(min-height:640px)]:line-clamp-3 [@media(max-height:400px)]:line-clamp-1 [@media(max-height:400px)]:text-[0.65rem]">
         <span className="font-semibold text-white">{seasonEpisodeTitle(preview.episode)}</span>
         {' — '}
         {preview.synopsis ?? <Trans>No synopsis available.</Trans>}
@@ -239,8 +239,8 @@ function EpisodeCard({
       onPointerEnter={event => { if (event.pointerType === 'mouse') onHighlight(); }}
       onClick={onPick}
       className={cn(
-        'group/episode block w-full min-w-0 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-white [[data-tv]_&]:focus-visible:ring-[3px] transition-colors hover:bg-white/10',
-        ' [&_[data-ui=progress-bar-fill]]:bg-green-500 [&_[data-ui=watched-badge]]:bg-green-600',
+        'group/episode block w-full min-w-0 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-white [[data-tv]_&]:focus-visible:ring-[3px] transition-colors hover:bg-white/10',
+        '[&_[data-ui=progress-bar]]:h-[3px] [&_[data-ui=progress-bar-fill]]:bg-green-500 [&_[data-ui=watched-badge]]:size-4 [&_[data-ui=watched-badge]]:end-1 [&_[data-ui=watched-badge]]:top-1 [&_[data-ui=watched-badge]]:bg-green-600 [&_[data-ui=watched-badge]_svg]:text-sm [&_[data-ui=episode-status]]:start-1 [&_[data-ui=episode-status]]:top-1 [&_[data-ui=episode-status]_.UI-Badge__root]:h-3.5 [&_[data-ui=episode-status]_.UI-Badge__root]:px-1 [&_[data-ui=episode-status]_.UI-Badge__root]:text-[0.625rem] [&_[data-ui=episode-play]_svg]:text-2xl',
         current && 'ring-2 ring-green-500'
       )}
     >
@@ -251,30 +251,30 @@ function EpisodeCard({
           watched={!!episode.UserData?.Played}
           progressPercent={progress}
           foregroundArtwork
-          className="w-full rounded-lg"
-          numberClass="text-2xl sm:text-4xl"
+          className="w-full rounded-md"
+          numberClass="text-lg sm:text-2xl"
         />
         {current && (
-          <span className="absolute bottom-2 start-1.5 flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold">
-            <LuPlay className="text-green-400" />
-            <Trans>Now playing</Trans>
+          <span className="absolute bottom-1 start-1 flex max-w-[calc(100%-0.5rem)] items-center gap-0.5 rounded bg-black/80 px-1 py-0.5 text-[0.625rem] leading-none font-semibold">
+            <LuPlay className="size-3 shrink-0 text-green-400" />
+            <span className="truncate"><Trans>Now playing</Trans></span>
           </span>
         )}
         {!current && future && (
-          <span className="absolute bottom-2 start-1.5 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold">
+          <span className="absolute bottom-1 start-1 max-w-[calc(100%-0.5rem)] truncate rounded bg-black/80 px-1 py-0.5 text-[0.625rem] leading-none font-semibold">
             {untilLabel(future)}
           </span>
         )}
         {loading && (
-          <div className="absolute inset-0 grid place-items-center rounded-lg bg-black/60">
-            <LuLoaderCircle className="animate-spin text-2xl" />
+          <div className="absolute inset-0 grid place-items-center rounded-md bg-black/60">
+            <LuLoaderCircle className="animate-spin text-lg" />
           </div>
         )}
       </div>
-      <p data-ui="episode-title" className="mt-1 truncate text-sm font-semibold px-0.5">
+      <p data-ui="episode-title" className="mt-0.5 truncate text-xs leading-tight font-semibold px-0.5">
         {seasonEpisodeTitle(episode)}
       </p>
-      <p className="truncate text-xs text-white/70 px-0.5">
+      <p className="truncate text-[0.625rem] leading-tight text-white/70 px-0.5">
         {episodeLine(episode) || '\u00a0'}
       </p>
     </button>
