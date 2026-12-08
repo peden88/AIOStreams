@@ -5,14 +5,14 @@ import { supportsVisualPolish, type CarouselHeight, type CarouselOpacity, type L
 
 /** Shared compact VOD overlay. Keep the existing CSS variable names so a
  * user's episode-carousel custom CSS still works. On very short screens a
- * minimum height for custom choices keeps the controls and synopsis usable. */
+ * minimum height keeps the controls and synopsis usable. */
 const VOD_HEIGHT: Record<CarouselHeight, string> = {
-  25: '[--episode-height:max(25vh,8.5rem)] supports-[height:100dvh]:[--episode-height:max(25dvh,8.5rem)] [--episode-scale:0.714]',
-  30: '[--episode-height:max(30vh,8.5rem)] supports-[height:100dvh]:[--episode-height:max(30dvh,8.5rem)] [--episode-scale:0.857]',
-  35: '[--episode-height:35vh] supports-[height:100dvh]:[--episode-height:35dvh] [--episode-scale:1]',
-  40: '[--episode-height:40vh] supports-[height:100dvh]:[--episode-height:40dvh] [--episode-scale:1.143]',
-  45: '[--episode-height:45vh] supports-[height:100dvh]:[--episode-height:45dvh] [--episode-scale:1.286]',
-  50: '[--episode-height:50vh] supports-[height:100dvh]:[--episode-height:50dvh] [--episode-scale:1.429]',
+  25: '[--episode-height:max(25vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(25dvh,var(--episode-min-height,10.5rem))] [--episode-scale:0.714]',
+  30: '[--episode-height:max(30vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(30dvh,var(--episode-min-height,10.5rem))] [--episode-scale:0.857]',
+  35: '[--episode-height:max(35vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(35dvh,var(--episode-min-height,10.5rem))] [--episode-scale:1]',
+  40: '[--episode-height:max(40vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(40dvh,var(--episode-min-height,10.5rem))] [--episode-scale:1.143]',
+  45: '[--episode-height:max(45vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(45dvh,var(--episode-min-height,10.5rem))] [--episode-scale:1.286]',
+  50: '[--episode-height:max(50vh,var(--episode-min-height,10.5rem))] supports-[height:100dvh]:[--episode-height:max(50dvh,var(--episode-min-height,10.5rem))] [--episode-scale:1.429]',
 };
 
 const VOD_GRADIENT: Record<CarouselOpacity, string> = {
@@ -24,7 +24,7 @@ const VOD_GRADIENT: Record<CarouselOpacity, string> = {
   100: 'from-black via-black to-black',
 };
 
-const VOD_BASE = '!m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent h-[var(--episode-height)] flex flex-col gap-0 overflow-hidden bg-gradient-to-t p-0 text-white';
+const VOD_BASE = '[@media(pointer:fine)_and_(min-height:501px)]:[--episode-min-height:12.5rem] [[data-tv]_&]:[--episode-min-height:10.5rem] !m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent h-[var(--episode-height)] flex flex-col gap-0 overflow-hidden bg-gradient-to-t p-0 text-white';
 
 export function useVodCarouselContent() {
   const [height] = useSetting(settings.controls.vodCarouselHeight);
@@ -33,9 +33,13 @@ export function useVodCarouselContent() {
   return cn(VOD_BASE, VOD_HEIGHT[app ? height : 35], VOD_GRADIENT[app ? opacity : 0]);
 }
 
-export const PLAYER_CAROUSEL_ROW = 'min-h-0 flex-none overflow-hidden ps-4 pe-4 lg:pe-10 [&_.UI-Carousel__innerContent]:mt-2 [&_.UI-Carousel__innerContent]:-ms-[0.7rem] [&_[data-ui=media-row-nav]_button]:size-6 [&_[data-ui=media-row-nav]_svg]:size-4 [@media(pointer:fine)]:[--episode-chrome:9.5rem] [[data-tv]_&]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[--episode-chrome:7.5rem] [@media(max-height:500px)]:[&_[data-ui=media-row-nav]]:hidden';
+// The shared MediaRow normally cancels its focus-ring padding with a negative
+// bottom margin. Inside a finite-height player drawer we need that clearance
+// to remain in flow, plus a small gap before the synopsis. Account for it in
+// the thumbnail width budget rather than squeezing/clipping the summary.
+export const PLAYER_CAROUSEL_ROW = 'min-h-0 flex-none overflow-hidden ps-4 pe-4 pb-1 lg:pe-10 [&_[data-ui=media-row-nav]_button]:size-6 [&_[data-ui=media-row-nav]_svg]:size-4 [@media(pointer:fine)]:[--episode-chrome:10.25rem] [[data-tv]_&]:[--episode-chrome:8.25rem] [@media(max-height:500px)]:[--episode-chrome:8.25rem] [@media(max-height:500px)]:[&_[data-ui=media-row-nav]]:hidden';
 
-export const PLAYER_CAROUSEL_WIDTH = 'basis-[clamp(4.2rem,calc(19.6vw*var(--episode-scale,1)),calc(15.4rem*var(--episode-scale,1)))] max-w-[max(4.2rem,calc((var(--episode-height,35vh)_-_var(--episode-chrome,7.5rem))*16/9+0.7rem))] ps-[0.7rem]';
+export const PLAYER_CAROUSEL_WIDTH = 'basis-[clamp(4.2rem,calc(19.6vw*var(--episode-scale,1)),calc(15.4rem*var(--episode-scale,1)))] max-w-[max(4.2rem,calc((var(--episode-height,35vh)_-_var(--episode-chrome,8.25rem))*16/9+0.7rem))] ps-[0.7rem]';
 
 /** Live cards have fixed-size text and guide information, so let exceptionally
  * short displays grow to fit the content instead of clipping the synopsis. */

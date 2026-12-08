@@ -188,7 +188,8 @@ export function PlayerControls({
   const EpisodePicker = useCarouselPicker ? EpisodeCarouselSheet : EpisodesSheet;
   const [chapters, setChapters] = React.useState(false);
   const [chapterPickerStyle] = useSetting(settings.controls.chapterPickerStyle);
-  const ChapterPicker = usesEpisodeCarousel(currentHost().name, chapterPickerStyle, !live && !player.external) ? ChapterCarouselSheet : ChaptersSheet;
+  const useChapterCarousel = usesEpisodeCarousel(currentHost().name, chapterPickerStyle, !live && !player.external);
+  const ChapterPicker = useChapterCarousel ? ChapterCarouselSheet : ChaptersSheet;
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
@@ -427,10 +428,10 @@ export function PlayerControls({
     carousel,
   });
 
-  const hideForEpisodeCarousel = episodes && useCarouselPicker;
-  const fade = hideForEpisodeCarousel ? 'pointer-events-none opacity-0' :
+  const hideForVodCarousel = (episodes && useCarouselPicker) || (chapters && useChapterCarousel);
+  const fade = hideForVodCarousel ? 'pointer-events-none opacity-0' :
     'pointer-events-none opacity-0 group-data-[visible]/controls:pointer-events-auto group-data-[visible]/controls:opacity-100';
-  const barFade = hideForEpisodeCarousel ? 'pointer-events-none opacity-0' :
+  const barFade = hideForVodCarousel ? 'pointer-events-none opacity-0' :
     'pointer-events-none opacity-0 group-data-[visible]/controls:opacity-100 group-data-[visible]/controls:[&>*]:pointer-events-auto';
   const isEpisode = item.Type === 'Episode';
   const listsEpisodes = isEpisode && !!item.SeriesId && !!onEpisode;

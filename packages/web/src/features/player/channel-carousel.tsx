@@ -135,7 +135,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
               onClick={() => onSelect(c)}
               className={cn('min-w-0 max-w-72 flex-1 rounded-xl border-2 bg-black/80 text-start',
                 height && 'flex flex-col justify-center', enhanced ? compact ? 'p-1.5' : 'p-2' : 'p-3', active ? 'border-white' : 'border-white/20')}>
-              <div className="flex items-center gap-2">
+              <div className={cn("flex items-center gap-2", enhanced && (compact ? "min-h-9" : height >= 40 ? "min-h-12" : "min-h-10"))}>
                 {logo && <CachedImage src={logo} alt="" className={cn("shrink-0 object-contain", compact ? "size-7" : height >= 40 ? "size-12" : "size-10")} />}
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-1">
@@ -163,7 +163,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
         })}
       </div>
       {enhanced && (
-        <div data-ui="channel-carousel-synopsis" className={cn("mx-auto w-full max-w-[90rem] border-t border-white/15", compact ? "mt-1 pt-1" : "mt-2 pt-2")}>
+        <div data-ui="channel-carousel-synopsis" className={cn("mx-auto w-full max-w-[90rem] flex-none border-t border-white/15", compact ? "mt-1 pt-1" : "mt-2 pt-2")}>
           <div className="flex items-center justify-between gap-2 text-sm font-semibold">
             <p className="min-w-0 truncate">
               {!selectedInfo?.current && selectedInfo?.next && <><Trans>Next</Trans>{' · '}</>}
@@ -175,7 +175,9 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
               </span>
             )}
           </div>
-          <p className="mt-0.5 line-clamp-2 min-h-[2.4em] text-xs leading-snug text-white/85">
+          {/* Two full 1.375em lines, even for short or missing EPG descriptions.
+              A min-height below this would resize the entire anchored carousel. */}
+          <p className="mt-0.5 line-clamp-2 h-[2.75em] overflow-hidden text-xs leading-snug text-white/85">
             {preview?.Overview?.trim() || <Trans>No synopsis available.</Trans>}
           </p>
         </div>
