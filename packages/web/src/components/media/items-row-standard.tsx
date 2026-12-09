@@ -70,6 +70,7 @@ export function StandardItemsRow({
             title={item.Name ?? ''}
             subtitle={itemSubtitle(item)}
             itemType={item.Type}
+            pinItem={item}
             watched={item.UserData?.Played}
             favourite={item.UserData?.IsFavorite}
             unwatched={item.UserData?.UnplayedItemCount ?? undefined}

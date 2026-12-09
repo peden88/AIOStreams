@@ -1,6 +1,10 @@
+import { t } from '@lingui/core/macro';
+import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { supportsPinnedShows, isPinnedShow } from '@/lib/jellyfin/pinned-shows';
+import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BiCheck, BiPlay, BiSolidHeart } from 'react-icons/bi';
+import { BiCheck, BiPlay, BiSolidHeart, BiPin } from 'react-icons/bi';
 import { catalogMoving, paceArtwork } from '@/lib/performance/compositor';
 import { getLimits } from '@/lib/performance/resources';
 import { cn } from '@aiostreams/ui/core/styling';
@@ -420,6 +424,8 @@ export interface PosterCardProps {
   title: string;
   subtitle?: string;
   itemType?: string;
+  /** Identity for the local pinned-show badge, separate from favourite state. */
+  pinItem?: BaseItemDto;
   watched?: boolean;
   favourite?: boolean;
   /** Episodes left to watch, for a show. */
@@ -446,6 +452,16 @@ function AnimatedPoster({ src }: { src: string }) {
       )}
     />
   );
+}
+
+function PinnedMark({ item }: { item: BaseItemDto }) {
+  const { pins } = usePinnedShows();
+  const [enabled] = useSetting(settings.interface.posterPinned);
+  if (!enabled || !isPinnedShow(item, pins)) return null;
+  return <span data-ui="pinned-badge" title={t`Pinned show`} aria-label={t`Pinned show`}
+    className="pointer-events-none absolute start-2 bottom-2 z-[2] rounded-full bg-black/75 p-1.5 text-green-400 shadow">
+    <BiPin aria-hidden />
+  </span>;
 }
 
 export function PosterCard(props: PosterCardProps) {
@@ -506,6 +522,7 @@ export function PosterCard(props: PosterCardProps) {
             <BiSolidHeart aria-hidden />
           </span>
         )}
+        {props.pinItem && (props.pinItem.Type === 'Series' || props.pinItem.Type === 'Episode') && supportsPinnedShows(currentHost().name) && <PinnedMark item={props.pinItem} />}
         {watched && showWatched && <WatchedMark />}
         {!watched && showUnwatched && !!unwatched && (
           <span

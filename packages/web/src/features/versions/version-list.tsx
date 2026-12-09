@@ -1,3 +1,4 @@
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -42,6 +43,8 @@ import {
   isNotice,
   placedNotices,
   playableSources,
+  findVersion,
+  lastVersions,
 } from '@/lib/playback/sources';
 import { usePlay } from '@/features/player/use-play';
 import { currentHost } from '@/lib/hosts';
@@ -97,6 +100,7 @@ export function Versions({
   const { item } = request;
   const purpose = request.download ? 'download' : undefined;
   const [preloaded] = useSetting(settings.playback.preloadVersions);
+  const [showLastVersion] = useSetting(settings.controls.showLastVersion);
   const info = usePlaybackInfo(
     item.Id!,
     request.playing
@@ -123,6 +127,8 @@ export function Versions({
       playableSources(info.data).filter((s) => !download || downloadable(s)),
     [info.data, download]
   );
+  const last = showLastVersion && supportsVisualPolish(currentHost().name) && !download && item.Id
+    ? findVersion(sources, lastVersions.get(item.Id)) : undefined;
   const texts = React.useMemo(
     () => new Map(sources.map((s) => [s, versionText(s)])),
     [sources]
@@ -531,6 +537,7 @@ export function Versions({
               key={source.Id}
               data-ui="version"
               data-playing={source.Id === request.playing || undefined}
+              data-last-played={source === last || undefined}
               data-cached={source.aiostreams?.cached || undefined}
               className="group/version relative flex items-start rounded-xl border border-white/5 bg-white/[0.03] transition-colors [contain-intrinsic-size:auto_7rem] [content-visibility:auto] hover:border-white/10 hover:bg-white/[0.06]"
             >
@@ -570,6 +577,11 @@ export function Versions({
                       className="mb-1 inline-block rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-black"
                     >
                       <Trans>Playing</Trans>
+                    </span>
+                  )}
+                  {source === last && source.Id !== request.playing && (
+                    <span data-ui="version-last-played" className="mb-1 inline-block rounded-full bg-green-500/20 px-2 py-0.5 text-xs font-semibold text-green-300">
+                      <Trans>Last played</Trans>
                     </span>
                   )}
                   <span

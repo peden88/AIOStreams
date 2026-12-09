@@ -1,5 +1,5 @@
 import { HomeRows } from './_components/home-rows';
-import type { HomeDensity } from '@/lib/performance/visual-polish';
+import { supportsVisualPolish, type HomeDensity } from '@/lib/performance/visual-polish';
 import { supportsHomeRows } from '@/lib/home-rows';
 import type { PinnedSort } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -268,6 +268,9 @@ export function BrowsingSection() {
     settings.interface.combineSearch
   );
   const [posterFavourite, setPosterFavourite] = useSetting(settings.interface.posterFavourite);
+  const [posterPinned, setPosterPinned] = useSetting(settings.interface.posterPinned);
+  const [focusNextEpisode, setFocusNextEpisode] = useSetting(settings.interface.focusNextEpisode);
+  const [hideWatchedLibrary, setHideWatchedLibrary] = useSetting(settings.interface.hideWatchedLibrary);
   const [posterWatched, setPosterWatched] = useSetting(settings.interface.posterWatched);
   const [posterUnwatched, setPosterUnwatched] = useSetting(settings.interface.posterUnwatched);
   const [posterProgress, setPosterProgress] = useSetting(settings.interface.posterProgress);
@@ -299,10 +302,17 @@ export function BrowsingSection() {
       <HiddenTitlesCard />
       <SettingsCard name="poster-overlays" title={t`Poster overlays`} holds="local">
         <Switch side="right" label={t`Favourite indicator`} value={posterFavourite} onValueChange={setPosterFavourite} />
+        {supportsVisualPolish(currentHost().name) && <Switch side="right" label={t`Pinned show indicator`} value={posterPinned} onValueChange={setPosterPinned} />}
         <Switch side="right" label={t`Watched indicator`} value={posterWatched} onValueChange={setPosterWatched} />
         <Switch side="right" label={t`Unwatched episode count`} value={posterUnwatched} onValueChange={setPosterUnwatched} />
         <Switch side="right" label={t`Playback progress indicator`} value={posterProgress} onValueChange={setPosterProgress} />
       </SettingsCard>
+      {supportsVisualPolish(currentHost().name) && (
+        <SettingsCard name="library-refinements" title={t`Library refinements`} holds="local">
+          <Switch side="right" label={t`Focus the selected episode on TV`} help={t`When opening show details from a specific episode, focus that episode if it is playable.`} value={focusNextEpisode} onValueChange={setFocusNextEpisode} />
+          <Switch side="right" label={t`Hide watched titles in favourites and collections`} help={t`Only titles explicitly marked watched are hidden. Home rows are unchanged.`} value={hideWatchedLibrary} onValueChange={setHideWatchedLibrary} />
+        </SettingsCard>
+      )}
       <SettingsCard
         name="posters-and-grids"
         title={t`Posters and grids`}

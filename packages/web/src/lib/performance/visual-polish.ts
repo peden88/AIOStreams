@@ -25,7 +25,7 @@ export function homeDensityForHost(host: string, density: HomeDensity): HomeDens
 /** Each pause-screen element is a device-local opt-out; default output is unchanged. */
 export const PAUSE_SCREEN_FIELDS = [
   'enabled', 'background', 'title', 'episodeNumber', 'episodeTitle', 'synopsis',
-  'resolution', 'dynamicRange', 'videoCodec', 'audio', 'remaining', 'finish', 'progress',
+  'resolution', 'dynamicRange', 'videoCodec', 'audio', 'playMethod', 'remaining', 'finish', 'progress',
 ] as const;
 export type PauseScreenField = (typeof PAUSE_SCREEN_FIELDS)[number];
 export type PauseScreenOptions = Record<PauseScreenField, boolean>;
@@ -42,7 +42,7 @@ export function pauseScreenOptionsForPlayback(
   if (customised && playbackDetails) return options;
   return {
     ...options,
-    resolution: false, dynamicRange: false, videoCodec: false, audio: false,
+    resolution: false, dynamicRange: false, videoCodec: false, audio: false, playMethod: false,
     remaining: false, finish: false, progress: false,
   };
 }

@@ -7609,3 +7609,60 @@ msgstr ""
 
 msgid "Estimated finish time"
 msgstr ""
+
+msgid "Pinned show indicator"
+msgstr ""
+
+msgid "Library refinements"
+msgstr ""
+
+msgid "Focus the selected episode on TV"
+msgstr ""
+
+msgid "When opening show details from a specific episode, focus that episode if it is playable."
+msgstr ""
+
+msgid "Hide watched titles in favourites and collections"
+msgstr ""
+
+msgid "Only titles explicitly marked watched are hidden. Home rows are unchanged."
+msgstr ""
+
+msgid "Skip prompt visibility"
+msgstr ""
+
+msgid "Choose when manual skip prompts appear during a detected segment."
+msgstr ""
+
+msgid "Existing timeout"
+msgstr ""
+
+msgid "Throughout the segment"
+msgstr ""
+
+msgid "Only with player controls"
+msgstr ""
+
+msgid "Last played version indicator"
+msgstr ""
+
+msgid "Playback method"
+msgstr ""
+
+msgid "Pinned show"
+msgstr ""
+
+msgid "No unwatched titles."
+msgstr ""
+
+msgid "Transcode"
+msgstr ""
+
+msgid "Direct Play"
+msgstr ""
+
+msgid "Last played"
+msgstr ""
+
+msgid "No unwatched favourites."
+msgstr ""

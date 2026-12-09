@@ -153,6 +153,7 @@ export function ItemPage({
                 series={data}
                 initialSeasonId={seasonId}
                 focusEpisodeId={episodeId}
+                autoFocusEpisode={!pickId}
                 onSeason={setSeason}
               />
             )}

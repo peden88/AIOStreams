@@ -1,3 +1,6 @@
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { usePageShown } from '@/lib/page-shown';
+import { overlayOpen } from '@/lib/input/focus';
 import React from 'react';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -29,7 +32,7 @@ import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { navWait, tab, tabList } from '@/lib/input';
+import { navWait, tab, tabList, focusOn, inputCount, usingKeys } from '@/lib/input';
 import { recordRendered, beginRender } from '@/lib/performance/capture';
 import { CachedImage } from '@/components/cached-image';
 import { Section } from './section';
@@ -38,14 +41,20 @@ export function Seasons({
   series,
   initialSeasonId,
   focusEpisodeId,
+  autoFocusEpisode = true,
   onSeason,
 }: {
   series: BaseItemDto;
   initialSeasonId?: string;
   focusEpisodeId?: string;
+  autoFocusEpisode?: boolean;
   onSeason: (season: BaseItemDto | undefined) => void;
 }) {
   const [layoutPref] = useSetting(settings.interface.episodeLayout);
+  const [focusSelected] = useSetting(settings.interface.focusNextEpisode);
+  const shown = usePageShown();
+  const arrivalInput = React.useRef(inputCount());
+  const handled = React.useRef<string | undefined>(undefined);
   const wide = useMediaQuery('(min-width: 1024px)');
   const layout = layoutPref === 'auto' ? (wide ? 'row' : 'list') : layoutPref;
   const seasons = useSeasons(series.Id!, true);
@@ -105,10 +114,34 @@ export function Seasons({
 
   const focused = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    if (episodes.data && focusEpisodeId) {
+    if (!shown || !episodes.data || !focusEpisodeId || focusIndex < 0) return;
+    const host = currentHost();
+    const appFocus = supportsVisualPolish(host.name) && !!host.tv && focusSelected && autoFocusEpisode;
+    if (!appFocus) {
       focused.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
     }
-  }, [episodes.data, focusEpisodeId]);
+    // Only the explicit arrival episode is eligible. A refresh, user input,
+    // a modal or a retained page must not move focus later.
+    if (handled.current === focusEpisodeId) return;
+    handled.current = focusEpisodeId;
+    if (!usingKeys() || arrivalInput.current !== inputCount()) return;
+    let frame = 0;
+    const until = performance.now() + 1500;
+    const attempt = () => {
+      if (!usingKeys() || arrivalInput.current !== inputCount()) return;
+      const button = focused.current?.querySelector<HTMLElement>(
+        '[data-highlighted="true"] button[data-ui=episode-title]'
+      );
+      if (overlayOpen() || !button || button.closest('[inert]') || !button.getClientRects().length) {
+        if (performance.now() < until) frame = requestAnimationFrame(attempt);
+        return;
+      }
+      focusOn(button);
+    };
+    frame = requestAnimationFrame(attempt);
+    return () => cancelAnimationFrame(frame);
+  }, [episodes.data, focusEpisodeId, focusIndex, shown, focusSelected, autoFocusEpisode]);
 
   return (
     <Section name="episodes" title={ownPosters ? undefined : t`Episodes`}>

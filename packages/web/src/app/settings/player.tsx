@@ -1,3 +1,4 @@
+import type { SkipPromptMode } from '@/lib/performance/v412';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -475,6 +476,8 @@ function ControlsCard() {
 }
 
 function PlayerAppearanceCard() {
+  const [skipPromptMode, setSkipPromptMode] = useSetting(settings.controls.skipPromptMode);
+  const [showLastVersion, setShowLastVersion] = useSetting(settings.controls.showLastVersion);
   const [vodHeight, setVodHeight] = useSetting(settings.controls.vodCarouselHeight);
   const [vodOpacity, setVodOpacity] = useSetting(settings.controls.vodCarouselOpacity);
   const [liveHeight, setLiveHeight] = useSetting(settings.controls.liveCarouselHeight);
@@ -491,6 +494,13 @@ function PlayerAppearanceCard() {
   const timeoutHelp = t`How long the controls stay visible after normal interaction.`;
   return (
     <SettingsCard name="player-appearance" title={t`Player appearance`} holds="local">
+      <Select label={t`Skip prompt visibility`} help={t`Choose when manual skip prompts appear during a detected segment.`}
+        options={[
+          { value: 'timeout', label: t`Existing timeout` },
+          { value: 'segment', label: t`Throughout the segment` },
+          { value: 'controls', label: t`Only with player controls` },
+        ]} value={skipPromptMode} onValueChange={v => setSkipPromptMode(v as SkipPromptMode)} />
+      <Switch side="right" label={t`Last played version indicator`} value={showLastVersion} onValueChange={setShowLastVersion} />
       <Select
         label={t`VOD carousel height`}
         help={t`Height of the episode and chapter carousels. Small screens may need more room.`}
@@ -568,6 +578,7 @@ function PauseScreenCard() {
       <PauseScreenFieldSwitch field="dynamicRange" label={t`Source HDR or SDR format`} />
       <PauseScreenFieldSwitch field="videoCodec" label={t`Source video codec`} />
       <PauseScreenFieldSwitch field="audio" label={t`Selected audio format and channels`} />
+      <PauseScreenFieldSwitch field="playMethod" label={t`Playback method`} />
       <PauseScreenFieldSwitch field="remaining" label={t`Remaining playback time`} />
       <PauseScreenFieldSwitch field="finish" label={t`Estimated finish time`} />
       <PauseScreenFieldSwitch field="progress" label={t`Playback progress`} />

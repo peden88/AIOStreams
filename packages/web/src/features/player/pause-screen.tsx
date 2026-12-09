@@ -1,3 +1,4 @@
+import { playbackMethod } from '@/lib/performance/v412';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { cn } from '@aiostreams/ui/core/styling';
@@ -51,6 +52,8 @@ export function PauseScreen({
   const tags = shown && player && source && (fields.resolution || fields.dynamicRange || fields.videoCodec || fields.audio)
     ? pauseMediaTags(source.MediaStreams ?? [], player.audioTracks, player.state.audio, !!player.state.stream, fields)
     : [];
+  const method = shown && player && source && fields.playMethod
+    ? playbackMethod(player.state.started, !!player.state.stream) : undefined;
   return (
     <div
       data-ui="pause-screen"
@@ -110,6 +113,9 @@ export function PauseScreen({
             {tags.map((tag, index) => <span key={index} className="rounded bg-white/15 px-1.5 py-0.5">{tag}</span>)}
           </div>
         )}
+        {method && <p data-ui="pause-play-method" className="text-xs font-semibold text-white/85 sm:text-sm">
+          {method === 'transcode' ? t`Transcode` : t`Direct Play`}
+        </p>}
         {player && player.state.durationMs > 0 && (fields.remaining || fields.finish || fields.progress) && (
           <PausePlaybackDetails player={player} shown={shown} fields={fields} />
         )}

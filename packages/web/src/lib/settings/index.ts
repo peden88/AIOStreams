@@ -1,3 +1,4 @@
+import { SKIP_PROMPT_MODES, type SkipPromptMode } from '@/lib/performance/v412';
 import {
   CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS, HOME_DENSITIES, PAUSE_SCREEN_FIELDS,
   type CarouselHeight, type LiveCarouselHeight, type CarouselOpacity, type ControlTimeout, type HomeDensity,
@@ -491,6 +492,9 @@ export const settings = {
     homeDensity: local(device<HomeDensity>('aiostreams-home-density', 'standard', HOME_DENSITIES)),
     pinnedSort: local(device<PinnedSort>('aiostreams-pinned-sort', 'pin', PINNED_SORTS)),
     posterFavourite: local(device<boolean>('aiostreams-poster-favourite', true)),
+    posterPinned: local(device<boolean>('aiostreams-poster-pinned', true)),
+    focusNextEpisode: local(device<boolean>('aiostreams-focus-next-episode', true)),
+    hideWatchedLibrary: local(device<boolean>('aiostreams-hide-watched-library', false)),
     posterWatched: local(device<boolean>('aiostreams-poster-watched', true)),
     posterUnwatched: local(device<boolean>('aiostreams-poster-unwatched', true)),
     posterProgress: local(device<boolean>('aiostreams-poster-progress', true)),
@@ -711,6 +715,8 @@ export const settings = {
     vodControlTimeout: local(device<ControlTimeout>('aiostreams-vod-control-timeout', 5, CONTROL_TIMEOUTS)),
     liveControlTimeout: local(device<ControlTimeout>('aiostreams-live-control-timeout', 5, CONTROL_TIMEOUTS)),
     pausePlaybackDetails: local(device<boolean>('aiostreams-pause-playback-details', true)),
+    skipPromptMode: local(device<SkipPromptMode>('aiostreams-skip-prompt-mode', 'timeout', SKIP_PROMPT_MODES)),
+    showLastVersion: local(device<boolean>('aiostreams-show-last-version', true)),
     pauseScreenFields,
     pauseScreenOptions: group(pauseScreenFields),
     channelCarousel: local(device<boolean>('aiostreams-live-carousel', true)),

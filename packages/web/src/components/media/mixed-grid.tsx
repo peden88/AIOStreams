@@ -61,6 +61,7 @@ export function MixedGrid({
                 title={child.Name ?? ''}
                 subtitle={itemSubtitle(child)}
                 itemType={child.Type}
+                pinItem={child}
                 watched={child.UserData?.Played}
                 favourite={child.UserData?.IsFavorite}
                 unwatched={child.UserData?.UnplayedItemCount ?? undefined}

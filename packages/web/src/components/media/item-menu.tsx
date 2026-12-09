@@ -443,7 +443,10 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
       {!onPage && !channel && (
         <ContextMenuItem
           data-name="open"
-          onSelect={() => navigate(itemPath(item))}
+          onSelect={() => {
+            const next = pinnedActions?.next();
+            navigate(itemPath(next?.SeriesId ? next : item));
+          }}
         >
           {item.Type === 'Episode' ? (
             <>

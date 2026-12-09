@@ -1,3 +1,7 @@
+import { currentHost } from '@/lib/hosts';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { hideWatchedTitles } from '@/lib/performance/v412';
+import { settings, useSetting } from '@/lib/settings';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -66,6 +70,8 @@ export function FavouritesPage({ kind }: { kind?: string }) {
   const channels = types === CHANNELS;
   const [, setKind] = useSearchParam('kind');
   const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
+  const [hideWatched] = useSetting(settings.interface.hideWatchedLibrary);
+  const filtered = supportsVisualPolish(currentHost().name) && hideWatched;
   const pages = useItemPages('', {
     filter: 'favorite',
     types,
@@ -75,13 +81,14 @@ export function FavouritesPage({ kind }: { kind?: string }) {
     descending: sort.descending,
   });
   const items = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
+  const visible = hideWatchedTitles(items, filtered);
   const sentinel = useInView<HTMLDivElement>(
     () => {
       if (pages.hasNextPage && !pages.isFetchingNextPage)
         void pages.fetchNextPage();
     },
     '800px',
-    [items.length, types]
+    [pages.data?.pages.length, items.length, types, filtered]
   );
 
   return (
@@ -97,7 +104,7 @@ export function FavouritesPage({ kind }: { kind?: string }) {
                   value={sort}
                   onChange={setSort}
                 />
-                {!!items.length && (
+                {!!items.length && !filtered && (
                   <Button
                     data-ui="random-pick"
                     size="sm"
@@ -129,14 +136,14 @@ export function FavouritesPage({ kind }: { kind?: string }) {
           <>
             <div data-nav-start>
               <MixedGrid
-                items={items}
+                items={visible}
                 client={client}
                 loading={pages.isLoading}
               />
             </div>
-            {!pages.isLoading && !items.length && (
+            {!pages.isLoading && !pages.hasNextPage && !visible.length && (
               <p className="text-[--muted]">
-                <Trans>Nothing marked as a favourite yet.</Trans>
+                {filtered ? t`No unwatched favourites.` : t`Nothing marked as a favourite yet.`}
               </p>
             )}
           </>

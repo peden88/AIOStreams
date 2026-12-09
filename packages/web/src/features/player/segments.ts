@@ -1,3 +1,6 @@
+import { currentHost } from '@/lib/hosts';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { skipPromptFresh } from '@/lib/performance/v412';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { ticksToMs } from '@/lib/format';
@@ -77,6 +80,8 @@ export function useSegmentSkip({
   const [notice, showNotice] = useNotice();
   const segments = React.useMemo(() => segmentsOf(items), [items]);
   const [actions] = useSetting(settings.playback.segmentActions);
+  const [savedMode] = useSetting(settings.controls.skipPromptMode);
+  const mode = supportsVisualPolish(currentHost().name) && !player.external ? savedMode : 'timeout';
   const { started } = player.state;
   const latest = useLatest(player);
   const insideIds = usePlayhead(player.playhead, ({ positionMs }) =>
@@ -140,7 +145,7 @@ export function useSegmentSkip({
   return {
     segments,
     segment,
-    fresh,
+    fresh: skipPromptFresh(mode, fresh, !!segment),
     skip: segment
       ? () => latest.current.seek(segment.endMs, SKIP_SNAP_MS)
       : undefined,
