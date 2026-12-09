@@ -96,3 +96,13 @@ test('V4.11 contextual actions, position counters and opt-in last channel have E
     assert.ok(english.includes(id + 'msgstr ' + JSON.stringify(label)), 'English: ' + label);
   }
 });
+
+test('trailer volume options reuse the translated percentage message', () => {
+  const browsing = read('app/settings/browsing.tsx');
+  const picker = browsing.match(/options=\{TRAILER_VOLUME_STEPS\.map\((\w+) => \(\{ value: String\(\1\), label: t\x60\$\{\1\}%\x60 \}\)\)\}/);
+  assert.ok(picker, 'Trailer volume picker uses a matching value and percentage label');
+  const message = '{' + picker[1] + '}%';
+  const id = 'msgid ' + JSON.stringify(message) + '\n';
+  assert.ok(read('locales/messages.pot').includes(id), 'Template: ' + message);
+  assert.ok(read('locales/en-GB.po').includes(id + 'msgstr ' + JSON.stringify(message)), 'English: ' + message);
+});

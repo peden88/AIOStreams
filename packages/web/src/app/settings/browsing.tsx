@@ -392,7 +392,7 @@ export function BrowsingSection() {
         />
         {supportsVisualPolish(currentHost().name) && (
           <Select label={t`Automatic trailer volume`} help={t`Percentage of normal playback volume for automatic previews. Full-screen trailers use normal volume.`}
-            options={TRAILER_VOLUME_STEPS.map(n => ({ value: String(n), label: t`${n}%` }))}
+            options={TRAILER_VOLUME_STEPS.map(s => ({ value: String(s), label: t`${s}%` }))}
             value={String(trailerVolume)} onValueChange={v => setTrailerVolume(Number(v))} />
         )}
       </SettingsCard>

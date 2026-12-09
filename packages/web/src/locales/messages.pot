@@ -256,6 +256,7 @@ msgstr ""
 msgid "{rest, plural, one {# more} other {# more}}"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
 #: src/app/settings/player.tsx
 msgid "{s}%"
 msgstr ""

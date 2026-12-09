@@ -257,6 +257,7 @@ msgstr "{removed, plural, one {Removed # from the history} other {Removed # from
 msgid "{rest, plural, one {# more} other {# more}}"
 msgstr "{rest, plural, one {# more} other {# more}}"
 
+#: src/app/settings/browsing.tsx
 #: src/app/settings/player.tsx
 msgid "{s}%"
 msgstr "{s}%"
