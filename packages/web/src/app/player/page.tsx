@@ -458,6 +458,7 @@ function useSwitchVersion(
     picker.open(item, {
       startMs: player.playhead.positionMs,
       playing: source.Id ?? undefined,
+      carouselEligible: !player.external && !source.IsInfiniteStream && item.Type !== 'TvChannel' && item.Type !== 'Program',
       playlist,
     });
 }

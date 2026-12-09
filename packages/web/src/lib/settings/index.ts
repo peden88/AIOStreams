@@ -710,6 +710,7 @@ export const settings = {
   controls: {
     episodePickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-episode-picker', 'carousel', ['classic', 'carousel'])),
     chapterPickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-chapter-picker', 'carousel', ['classic', 'carousel'])),
+    versionPickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-version-picker', 'carousel', ['classic', 'carousel'])),
     vodCarouselHeight: local(device<CarouselHeight>('aiostreams-vod-carousel-height', 35, CAROUSEL_HEIGHTS)),
     vodCarouselOpacity: local(device<CarouselOpacity>('aiostreams-vod-carousel-opacity', 0, CAROUSEL_OPACITIES)),
     liveCarouselHeight: local(device<LiveCarouselHeight>('aiostreams-live-carousel-height', 0, LIVE_CAROUSEL_HEIGHTS)),

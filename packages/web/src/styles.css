@@ -686,3 +686,8 @@ html[data-browse-effects="minimal"] :is([data-ui="poster-card-image"], [data-ui=
 html[data-browse-effects="minimal"] :is([data-ui="poster-card-shade"], [data-ui="wide-card-play"]) {
   transition-duration: 0ms !important;
 }
+
+/* Only the in-player versions drawer: don't draw the normal controls behind it. */
+html.playing:has([data-version-carousel][data-state=open]) :is([data-ui=player-controls], [data-ui=next-episode-card]) {
+  visibility: hidden;
+}

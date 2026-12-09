@@ -106,3 +106,14 @@ test('trailer volume options reuse the translated percentage message', () => {
   assert.ok(read('locales/messages.pot').includes(id), 'Template: ' + message);
   assert.ok(read('locales/en-GB.po').includes(id + 'msgstr ' + JSON.stringify(message)), 'English: ' + message);
 });
+
+test('version carousel settings, fallback and position counter are translated', () => {
+  const english = read('locales/en-GB.po');
+  const template = read('locales/messages.pot');
+  for (const label of ["Version picker style","Choose how versions are presented during video playback.","Horizontal version carousel","Classic version picker","Height of the episode, chapter and version carousels. Small screens may need more room.","Previous","Next","{position} of {total}"]) {
+    const id = 'msgid ' + JSON.stringify(label) + '\n';
+    assert.ok(template.includes(id), 'Template: ' + label);
+    const at = english.indexOf(id);
+    assert.ok(at >= 0 && english.slice(at + id.length).startsWith('msgstr "') && !english.slice(at + id.length).startsWith('msgstr ""\n'), 'English: ' + label);
+  }
+});

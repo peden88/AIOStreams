@@ -7699,3 +7699,18 @@ msgstr "Search channel groups"
 
 msgid "Slow frames (over 33 ms)"
 msgstr "Slow frames (over 33 ms)"
+
+msgid "Version picker style"
+msgstr "Version picker style"
+
+msgid "Choose how versions are presented during video playback."
+msgstr "Choose how versions are presented during video playback."
+
+msgid "Horizontal version carousel"
+msgstr "Horizontal version carousel"
+
+msgid "Classic version picker"
+msgstr "Classic version picker"
+
+msgid "Height of the episode, chapter and version carousels. Small screens may need more room."
+msgstr "Height of the episode, chapter and version carousels. Small screens may need more room."

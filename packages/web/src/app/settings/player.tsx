@@ -373,6 +373,7 @@ function ControlsCard() {
   const [carousel, setCarousel] = useSetting(settings.controls.channelCarousel);
   const [episodePickerStyle, setEpisodePickerStyle] = useSetting(settings.controls.episodePickerStyle);
   const [chapterPickerStyle, setChapterPickerStyle] = useSetting(settings.controls.chapterPickerStyle);
+  const [versionPickerStyle, setVersionPickerStyle] = useSetting(settings.controls.versionPickerStyle);
   const [channelDelay, setChannelDelay] = useSetting(settings.controls.channelDelay);
   const [channelTimeout, setChannelTimeout] = useSetting(settings.controls.channelTimeout);
   const [channelBanner, setChannelBanner] = useSetting(settings.controls.channelBanner);
@@ -457,6 +458,15 @@ function ControlsCard() {
           />
         </DeviceOnly>
       )}
+      {supportsEpisodeCarousel(currentHost().name) && (
+        <DeviceOnly>
+          <Select label={t`Version picker style`} help={t`Choose how versions are presented during video playback.`}
+            options={[
+              { value: 'carousel', label: t`Horizontal version carousel` },
+              { value: 'classic', label: t`Classic version picker` },
+            ]} value={versionPickerStyle} onValueChange={value => setVersionPickerStyle(value as EpisodePickerStyle)} />
+        </DeviceOnly>
+      )}
       <DeviceOnly>
         <PlayerControlSettings mode="vod" />
       </DeviceOnly>
@@ -513,7 +523,7 @@ function PlayerAppearanceCard() {
       <Switch side="right" label={t`Last played version indicator`} value={showLastVersion} onValueChange={setShowLastVersion} />
       <Select
         label={t`VOD carousel height`}
-        help={t`Height of the episode and chapter carousels. Small screens may need more room.`}
+        help={t`Height of the episode, chapter and version carousels. Small screens may need more room.`}
         options={CAROUSEL_HEIGHTS.map(s => ({ value: String(s), label: t`${s}%` }))}
         value={String(vodHeight)}
         onValueChange={v => setVodHeight(Number(v) as CarouselHeight)}

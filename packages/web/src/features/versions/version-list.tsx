@@ -1,3 +1,4 @@
+import { versionCarouselStart, versionCarouselIndex, versionCarouselStep } from '@/lib/performance/version-carousel';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -5,6 +6,8 @@ import React from 'react';
 import { toast } from 'sonner';
 import {
   BiBarChartAlt2,
+  BiChevronLeft,
+  BiChevronRight,
   BiCopy,
   BiDotsVerticalRounded,
   BiDownload,
@@ -48,7 +51,7 @@ import {
 } from '@/lib/playback/sources';
 import { usePlay } from '@/features/player/use-play';
 import { currentHost } from '@/lib/hosts';
-import { focusOn, keyboardFocus, tab, tabList } from '@/lib/input';
+import { focusOn, keyboardFocus, tab, tabList, useAction, useDialogStart } from '@/lib/input';
 import { clock } from '@/lib/format';
 import { cn } from '@aiostreams/ui/core/styling';
 import { backdropUrl, landscapeUrl } from '@/lib/artwork/urls';
@@ -66,6 +69,7 @@ export interface Request {
   startMs: number;
   /** From the player: the version playing, which a pick replaces. */
   playing?: string;
+  carouselEligible?: boolean;
   replace?: boolean;
   /** A pick downloads `items`, which start with `item`, or replaces `replace`'s version. */
   download?: { items: BaseItemDto[]; replace?: Download };
@@ -89,12 +93,16 @@ export function Versions({
   onDone,
   onExternal,
   compact,
+  carousel = false,
+  onToggleCarousel,
 }: {
   request: Request;
   onDone: () => void;
   onExternal: () => void;
   /** In a narrow sheet, however wide the screen. */
   compact: boolean;
+  carousel?: boolean;
+  onToggleCarousel?: () => void;
 }) {
   const { client } = useSession();
   const { item } = request;
@@ -162,9 +170,16 @@ export function Versions({
   const pageKey = `${quickName ?? ''}|${filter}`;
   const [paged, setPaged] = React.useState({ key: pageKey, limit: PAGE });
   const limit = paged.key === pageKey ? paged.limit : PAGE;
-  const partial = limit < shown.length;
+  const partial = !carousel && limit < shown.length;
   const page = shown.slice(0, limit);
-  const rows = filtered
+  const [cursor, setCursor] = React.useState<{ key: string; id: SourceInfo['Id']; index: number; start: number }>();
+  const remembered = cursor?.key === pageKey ? cursor : undefined;
+  const index = versionCarouselIndex(shown, remembered?.id, request.playing, remembered?.index);
+  const windowStart = versionCarouselStart(shown.length, index, remembered?.start);
+  const position = index + 1;
+  const total = shown.length;
+  const carouselCards = carousel && total > 0;
+  const rows = carouselCards ? shown.slice(windowStart, windowStart + 2) : filtered
     ? page
     : [
         ...(notices.get(null) ?? []),
@@ -177,6 +192,43 @@ export function Versions({
   // The art ends where the list starts, however tall the header above it grows.
   const listRef = React.useRef<HTMLDivElement>(null);
   const [artHeight, setArtHeight] = React.useState<number>();
+  const pending = React.useRef<{ key: string; index: number; id: SourceInfo['Id'] } | null>(null);
+  const selectIndex = (next: number) => {
+    const source = shown[next];
+    if (!source) return;
+    const start = versionCarouselStart(total, next, windowStart);
+    setCursor(previous => previous?.key === pageKey && previous.index === next && previous.id === source.Id && previous.start === start
+      ? previous : { key: pageKey, id: source.Id, index: next, start });
+  };
+  const moveToIndex = (next: number) => {
+    const source = shown[next];
+    if (!source) return;
+    const target = listRef.current?.querySelector<HTMLElement>(`[data-carousel-index="${next}"]`);
+    if (target) { focusOn(target); return; }
+    pending.current = { key: pageKey, index: next, id: source.Id };
+    selectIndex(next);
+  };
+  React.useLayoutEffect(() => {
+    const target = pending.current;
+    if (!target) return;
+    pending.current = null;
+    if (!carousel || target.key !== pageKey || shown[target.index]?.Id !== target.id) return;
+    const button = listRef.current?.querySelector<HTMLElement>(`[data-carousel-index="${target.index}"]`);
+    if (button) focusOn(button);
+  });
+  useDialogStart(listRef, carouselCards);
+  const step = (sign: number) => {
+    const list = listRef.current;
+    const active = document.activeElement;
+    if (!list || !(active instanceof HTMLElement) || !list.contains(active) || !active.hasAttribute('data-carousel-index')) return false;
+    const at = Number(active.dataset.carouselIndex);
+    const direction = getComputedStyle(list).direction === 'rtl' ? -sign : sign;
+    const next = versionCarouselStep(total, at, direction);
+    if (next !== at) moveToIndex(next);
+    return true;
+  };
+  useAction('nav.left', () => step(-1), carouselCards);
+  useAction('nav.right', () => step(1), carouselCards);
   React.useLayoutEffect(() => {
     const list = listRef.current;
     if (!list?.parentElement) return;
@@ -194,7 +246,7 @@ export function Versions({
   const firstShown = shown[0]?.Id;
   const placed = React.useRef(false);
   React.useEffect(() => {
-    if (!firstShown || placed.current) return;
+    if (carousel || !firstShown || placed.current) return;
     // After the dialog puts focus on its first button.
     const timer = setTimeout(() => {
       placed.current = true;
@@ -205,7 +257,7 @@ export function Versions({
       if (list.closest('[role=dialog]')?.contains(at)) focusOn(first);
     });
     return () => clearTimeout(timer);
-  }, [firstShown]);
+  }, [firstShown, carousel]);
   React.useEffect(() => {
     const list = listRef.current;
     const end = more.current;
@@ -377,7 +429,7 @@ export function Versions({
       {compact ? (
         <div
           data-ui="versions-header"
-          className="space-y-2 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))]"
+          className={cn("flex-none space-y-2 px-3 pb-2", carousel ? "pt-1.5" : "pt-[calc(0.5rem+env(safe-area-inset-top))]")}
         >
           <div className="flex items-center gap-2 pe-9">
             {filtering ? (
@@ -399,6 +451,14 @@ export function Versions({
                 {count}
               </p>
             )}
+            {carousel && total > 0 && (
+              <>
+                <span data-ui="version-carousel-position" className="shrink-0 text-xs tabular-nums text-white/75">{t`${position} of ${total}`}</span>
+                <IconButton data-ui="version-carousel-previous" size="sm" intent="gray-subtle" aria-label={t`Previous`} icon={<BiChevronLeft className="rtl:-scale-x-100" />} disabled={index <= 0} onClick={() => moveToIndex(versionCarouselStep(total, index, -1))} />
+                <IconButton data-ui="version-carousel-next" size="sm" intent="gray-subtle" aria-label={t`Next`} icon={<BiChevronRight className="rtl:-scale-x-100" />} disabled={index >= total - 1} onClick={() => moveToIndex(versionCarouselStep(total, index, 1))} />
+              </>
+            )}
+            {onToggleCarousel && <Button data-ui="version-carousel-toggle" size="sm" intent="gray-subtle" className="shrink-0 rounded-full" onClick={onToggleCarousel}>{carousel ? t`Classic version picker` : t`Horizontal version carousel`}</Button>}
             {searchAgain}
           </div>
           {quickRow}
@@ -452,19 +512,24 @@ export function Versions({
       <div
         ref={listRef}
         data-ui="versions-list"
+        data-version-carousel-list={carousel || undefined}
         data-nav-group
+        data-nav-resume={carousel || undefined}
         className={cn(
-          'relative z-[1] min-h-0 flex-1 space-y-2 overflow-y-auto border-t border-white/5 px-3 pb-5 pt-3 max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom))]',
+          'relative z-[1] min-h-0 flex-1 border-t border-white/5 px-3',
+          carousel && (carouselCards || info.isLoading)
+            ? 'grid grid-cols-2 grid-rows-1 gap-2 overflow-hidden pb-2 pt-1.5'
+            : 'space-y-2 overflow-y-auto pb-5 pt-3 max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom))]',
           !compact && 'sm:px-5',
           info.isLoading && 'overflow-hidden'
         )}
       >
         {/* A phone's picker fills the screen, so it takes more to fill it. */}
         {info.isLoading &&
-          Array.from({ length: 10 }, (_, i) => (
+          Array.from({ length: carousel ? 2 : 10 }, (_, i) => (
             <Skeleton
               key={i}
-              className={cn('h-24 w-full rounded-xl', i >= 4 && 'md:hidden')}
+              className={cn('w-full rounded-xl', carousel ? 'h-full' : 'h-24', i >= 4 && 'md:hidden')}
             />
           ))}
         {info.isError && !info.data && (
@@ -498,9 +563,10 @@ export function Versions({
           </p>
         )}
 
-        {rows.map((source) => {
+        {rows.map((source, rowIndex) => {
           if (isNotice(source))
             return <Notice key={source.Id} notice={source} />;
+          const carouselIndex = carouselCards ? windowStart + rowIndex : undefined;
           const link = directUrl(client, item.Id!, source);
           const actions = [
             ...(!download && mayDownload && downloadable(source)
@@ -539,15 +605,20 @@ export function Versions({
               data-playing={source.Id === request.playing || undefined}
               data-last-played={source === last || undefined}
               data-cached={source.aiostreams?.cached || undefined}
-              className="group/version relative flex items-start rounded-xl border border-white/5 bg-white/[0.03] transition-colors [contain-intrinsic-size:auto_7rem] [content-visibility:auto] hover:border-white/10 hover:bg-white/[0.06]"
+              className={cn("group/version relative flex min-w-0 items-start rounded-xl border border-white/5 bg-white/[0.03] transition-colors hover:border-white/10 hover:bg-white/[0.06]",
+                carouselCards ? "h-full min-h-0 overflow-hidden bg-black/50" : "[contain-intrinsic-size:auto_7rem] [content-visibility:auto]",
+                carouselCards && source.Id === request.playing && "border-green-500/80 ring-1 ring-inset ring-green-500/80")}
             >
               <button
                 type="button"
                 data-ui="version-play"
+                data-carousel-index={carouselIndex}
+                data-nav-start={carouselCards && carouselIndex === index || undefined}
+                onFocus={carouselIndex === undefined ? undefined : () => selectIndex(carouselIndex)}
                 // Inside the card's border, where an outline would ring it twice.
                 data-focus="own"
                 onClick={() => start(source)}
-                className="flex min-w-0 flex-1 items-start gap-3 rounded-xl p-3 text-start focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[--ring]"
+                className={cn("flex min-w-0 flex-1 items-start gap-3 rounded-xl p-3 text-start focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[--ring]", carouselCards && "h-full min-h-0 overflow-y-auto [scrollbar-width:thin] focus-visible:ring-white [[data-tv]_&]:focus-visible:ring-[3px]")}
               >
                 <span
                   data-ui="version-play-icon"
@@ -574,7 +645,7 @@ export function Versions({
                   {source.Id === request.playing && (
                     <span
                       data-ui="version-playing"
-                      className="mb-1 inline-block rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-black"
+                      className={cn("mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", carouselCards ? "bg-green-600 text-white" : "bg-white text-black")}
                     >
                       <Trans>Playing</Trans>
                     </span>

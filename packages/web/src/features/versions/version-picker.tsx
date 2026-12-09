@@ -1,3 +1,6 @@
+import { useVodCarouselContent } from '@/features/player/carousel-layout';
+import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
+import { focusDialog } from '@/lib/input';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
@@ -42,7 +45,7 @@ interface PickerValue {
   /** Lists the item's versions; nothing is resolved until this is called. */
   open(
     item: BaseItemDto,
-    opts?: { startMs?: number; playing?: string; playlist?: string }
+    opts?: { startMs?: number; playing?: string; playlist?: string; carouselEligible?: boolean }
   ): void;
   /**
    * What Play does (see `useStraightPlay`); a hold does the other. A `version`
@@ -282,6 +285,7 @@ export function VersionPickerProvider({
             item,
             startMs: opts?.startMs ?? 0,
             playing: opts?.playing,
+            carouselEligible: opts?.carouselEligible,
             playlist: opts?.playlist,
           })
         ),
@@ -343,6 +347,13 @@ export function VersionPickerProvider({
   const touch = useMediaQuery('(pointer: coarse)') && !currentHost().tv;
   // Kept while it closes, so it leaves the way it came.
   const [sheet, setSheet] = React.useState(false);
+  const [versionStyle] = useSetting(settings.controls.versionPickerStyle);
+  const carouselContent = useVodCarouselContent();
+  const [carouselSheet, setCarouselSheet] = React.useState(false);
+  const [override, setOverride] = React.useState<{ request: Request; carousel: boolean }>();
+  const eligible = !!request?.playing && !!request.carouselEligible && supportsEpisodeCarousel(currentHost().name);
+  const wantCarousel = eligible && (override?.request === request ? override.carousel : versionStyle === 'carousel');
+  if (request && carouselSheet !== wantCarousel) setCarouselSheet(wantCarousel);
   const wantSheet = !!request?.playing || short;
   if (request && sheet !== wantSheet) setSheet(wantSheet);
   const restoreFocus = useRestoreFocus(open);
@@ -351,6 +362,8 @@ export function VersionPickerProvider({
       key={request.item.Id}
       request={request}
       compact={sheet}
+      carousel={carouselSheet}
+      onToggleCarousel={eligible ? () => setOverride({ request, carousel: !carouselSheet }) : undefined}
       onDone={() => setRequest(null)}
       onExternal={() => {
         setExternal(request.item);
@@ -365,16 +378,18 @@ export function VersionPickerProvider({
         <Drawer
           data-ui="dialog"
           data-name="versions"
+          data-version-carousel={carouselSheet || undefined}
           open={open}
           onOpenChange={(open) => !open && setRequest(null)}
-          onOpenAutoFocus={touch ? focusSelf : undefined}
+          onOpenAutoFocus={carouselSheet ? focusDialog : touch ? focusSelf : undefined}
           onCloseAutoFocus={restoreFocus}
           title={item ? itemTitle(item) : t`Versions`}
           headerClass="sr-only"
-          side="right"
+          side={carouselSheet ? "bottom" : "right"}
           size="md"
-          contentClass="flex flex-col gap-0 overflow-hidden p-0"
-          closeClass="end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"
+          overlayClass={carouselSheet ? "!bg-transparent" : undefined}
+          contentClass={carouselSheet ? carouselContent : "flex flex-col gap-0 overflow-hidden p-0"}
+          closeClass={carouselSheet ? "end-2 top-1 [&_svg]:size-4" : "end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"}
         >
           {versions}
         </Drawer>
