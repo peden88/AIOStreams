@@ -7668,3 +7668,33 @@ msgstr "Last played"
 
 msgid "No unwatched favourites."
 msgstr "No unwatched favourites."
+
+msgid "Automatic trailer volume"
+msgstr "Automatic trailer volume"
+
+msgid "Percentage of normal playback volume for automatic previews. Full-screen trailers use normal volume."
+msgstr "Percentage of normal playback volume for automatic previews. Full-screen trailers use normal volume."
+
+msgid "Extended channel switching information"
+msgstr "Extended channel switching information"
+
+msgid "Include the next programme, remaining time and favourite status."
+msgstr "Include the next programme, remaining time and favourite status."
+
+msgid "Recover frozen live playback"
+msgstr "Recover frozen live playback"
+
+msgid "Experimental: reconnect if an advancing live playhead stops while the player reports playing."
+msgstr "Experimental: reconnect if an advancing live playhead stops while the player reports playing."
+
+msgid "Remember last channel group"
+msgstr "Remember last channel group"
+
+msgid "Restore last channel on opening Live TV"
+msgstr "Restore last channel on opening Live TV"
+
+msgid "Search channel groups"
+msgstr "Search channel groups"
+
+msgid "Slow frames (over 33 ms)"
+msgstr "Slow frames (over 33 ms)"

@@ -1,3 +1,4 @@
+import { previewVolume } from '@/lib/performance/v413';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
@@ -199,6 +200,9 @@ export function usePlayer(
       ? null
       : {
           ...storedVolume(Infinity),
+          ...(latest.current.previewVolumePercent !== undefined && {
+            volume: previewVolume(storedVolume(Infinity).volume, latest.current.previewVolumePercent),
+          }),
           ...(latest.current.muted !== undefined && {
             muted: latest.current.muted,
           }),
@@ -218,7 +222,7 @@ export function usePlayer(
   };
   const setVolume = (volume: number, muted = volume === 0) => {
     engine.setVolume(volume, muted);
-    if (!engine.ownVolume) storage.set(VOLUME_KEY, { volume, muted });
+    if (!engine.ownVolume && latest.current.previewVolumePercent === undefined) storage.set(VOLUME_KEY, { volume, muted });
     patch({ volume, muted });
   };
   const restart = () => {
@@ -470,14 +474,23 @@ export function usePlayer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, startMs]);
 
-  const { muted } = opts;
-  const loadedMuted = React.useRef(muted);
+  const { muted, previewVolumePercent } = opts;
+  const loadedSound = React.useRef({ muted, previewVolumePercent });
   React.useEffect(() => {
-    if (muted === undefined || muted === loadedMuted.current) return;
-    loadedMuted.current = muted;
-    engine.setVolume(live.current.volume, muted);
-    patch({ muted });
-  }, [engine, muted, patch]);
+    const previous = loadedSound.current;
+    if (previous.muted === muted && previous.previewVolumePercent === previewVolumePercent) return;
+    loadedSound.current = { muted, previewVolumePercent };
+    if (engine.ownVolume) return;
+    const saved = storedVolume(Infinity);
+    const previewChanged = previous.previewVolumePercent !== previewVolumePercent;
+    if (muted === undefined && !previewChanged) return;
+    const volume = previewChanged
+      ? (previewVolumePercent === undefined ? saved.volume : previewVolume(saved.volume, previewVolumePercent))
+      : live.current.volume;
+    const silent = muted ?? saved.muted;
+    engine.setVolume(volume, silent);
+    patch({ volume, muted: silent });
+  }, [engine, muted, previewVolumePercent, patch]);
 
   const { stream } = opts;
   React.useEffect(() => {

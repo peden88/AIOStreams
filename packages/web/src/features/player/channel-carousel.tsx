@@ -104,6 +104,8 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
   const schedules = useSchedules(batches);
   // Keep the quick zap banner and other hosts as they were. The richer
   // browse view reuses this very same EPG response, including Overview.
+  const [bannerDetails] = useSetting(settings.controls.channelBannerDetails);
+  const zapDetails = selection.mode === 'zap' && supportsEpisodeCarousel(currentHost().name) && bannerDetails;
   const [storedHeight] = useSetting(settings.controls.liveCarouselHeight);
   const [storedOpacity] = useSetting(settings.controls.liveCarouselOpacity);
   const enhanced = selection.mode === 'browse' && supportsEpisodeCarousel(currentHost().name);
@@ -126,7 +128,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
       <div className={cn("flex justify-center gap-3", height && "flex-1 items-stretch", compact && "gap-2")}>
         {window.map((c, i) => {
           const info = information[i];
-          const programme = enhanced ? info.current : airingAt(schedules.get(c.Id!) ?? [], now) ??
+          const programme = enhanced || zapDetails ? info.current : airingAt(schedules.get(c.Id!) ?? [], now) ??
             (c.CurrentProgram && airingAt([c.CurrentProgram], now));
           const logo = posterUrl(client, c, { maxWidth: 160 });
           const active = c.Id === selection.id;
@@ -143,7 +145,7 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-1">
                     <div className="min-w-0 truncate text-sm font-semibold">{c.ChannelNumber} {c.Name}</div>
-                    {enhanced && c.UserData?.IsFavorite && <LuStar className="size-3 shrink-0 fill-amber-400 text-amber-400" aria-label={t`Favourite`} />}
+                    {(enhanced || zapDetails) && c.UserData?.IsFavorite && <LuStar className="size-3 shrink-0 fill-amber-400 text-amber-400" aria-label={t`Favourite`} />}
                   </div>
                   {enhanced ? <div data-ui="channel-carousel-playing" className="h-4 truncate text-xs leading-4 text-green-400" aria-hidden={!playing}>
                     {playing ? <Trans>Now playing</Trans> : '\u00a0'}
@@ -154,12 +156,13 @@ export function ChannelCarousel({ lineup, selection, playingId, onSelect }: {
               <div className="mt-1 text-xs text-white/60">
                 {programme?.StartDate && programme.EndDate ? `${airTime(programme.StartDate)} – ${airTime(programme.EndDate)}` : ' '}
               </div>
-              {enhanced && (
+              {(enhanced || zapDetails) && (
                 <div data-ui="channel-carousel-next" className="mt-1 truncate text-xs text-white/85" title={info.next?.Name ?? undefined}>
                   <span className="text-white/60"><Trans>Next</Trans>{': '}</span>
                   {info.next?.StartDate ? <>{airTime(info.next.StartDate)}{' · '}{info.next.Name}</> : <Trans>No programme information</Trans>}
                 </div>
               )}
+              {zapDetails && info.remainingMinutes !== undefined && <div data-ui="channel-zap-remaining" className="mt-1 text-xs tabular-nums text-white/70">{t`${info.remainingMinutes} min remaining`}</div>}
               <div className={cn("h-1 overflow-hidden rounded-full bg-white/20", height && "w-full", compact ? "mt-1" : "mt-2")}>
                 <div className={cn("h-full", enhanced && playing ? "bg-green-500" : "bg-white")} style={{ width: `${programme ? airedShare(programme, now) * 100 : 0}%` }} />
               </div>

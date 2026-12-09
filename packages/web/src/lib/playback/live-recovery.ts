@@ -1,3 +1,7 @@
+import { currentHost } from '@/lib/hosts';
+import { settings, useSetting } from '@/lib/settings';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { liveClockSample, liveClockFrozen, type LiveClockSample } from '@/lib/performance/v413';
 import React from 'react';
 import { appLog } from '@/lib/hosts/shell/bridge';
 import { useLatest } from '@/hooks/use-latest';
@@ -45,6 +49,10 @@ export function useLiveRecovery(
   actions: Actions
 ): LiveRecovery | null {
   const latest = useLatest(actions);
+  const [watchFrozen] = useSetting(settings.controls.liveFrozenRecovery);
+  const watchdog = watchFrozen && supportsVisualPolish(currentHost().name);
+  const lastFrozenRetry = React.useRef(-Infinity);
+  React.useEffect(() => { lastFrozenRetry.current = -Infinity; }, [file]);
   const [outage] = React.useState(() => new Outage(latest));
   React.useEffect(() => () => outage.reset(), [outage, file]);
 
@@ -63,6 +71,23 @@ export function useLiveRecovery(
     return () => clearTimeout(stuck);
   }, [outage, live, started, waiting, paused, error]);
 
+  // Never compete with existing buffering/startup recovery. A clock must
+  // have advanced within this uninterrupted, foreground playing session.
+  React.useEffect(() => {
+    if (!live || !watchdog || !started || waiting || paused || error) return;
+    let sample: LiveClockSample | undefined;
+    const timer = setInterval(() => {
+      if (document.hidden || outage.recovering) { sample = undefined; return; }
+      const now = performance.now();
+      sample = liveClockSample(sample, latest.current.positionMs(), now);
+      if (!liveClockFrozen(sample) || now - lastFrozenRetry.current < 60_000) return;
+      lastFrozenRetry.current = now;
+      sample = undefined;
+      outage.dropped('frozen-playhead');
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [live, watchdog, started, waiting, paused, error, file, outage, latest]);
+
   return live ? outage : null;
 }
 
@@ -80,6 +105,10 @@ class Outage implements LiveRecovery {
   private progress: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly actions: { readonly current: Actions }) {}
+
+  get recovering(): boolean {
+    return this.reopening || (this.tries > 0 && this.healthy === undefined);
+  }
 
   dropped(why: string): void {
     const now = Date.now();

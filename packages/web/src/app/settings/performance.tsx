@@ -230,6 +230,7 @@ function PerformanceDiagnostics() {
         <p>{t`Browsing capture`}: {data.capture?.active ? t`Recording` : data.capture ? t`Finished` : t`Not started`}</p>
         <p>{t`Peak rendered catalog rows`}: {data.capture?.peakRows ?? '—'}</p>
         <p>{t`Frame interval p95 (ms)`}: {data.capture?.frameIntervals.p95Ms ?? '—'}</p>
+        <p>{t`Slow frames (over 33 ms)`}: {data.capture?.slowFrameShare == null ? '—' : `${data.capture.slowFrameShare}%`}</p>
         <p>{t`Catalog request p95 (ms)`}: {data.capture?.catalog.p95Ms ?? '—'}</p>
         <p>{t`Title request p95 (ms)`}: {data.capture?.title.p95Ms ?? '—'}</p>
         <p>{t`Season request p95 (ms)`}: {data.capture?.seasons.p95Ms ?? '—'}</p>

@@ -376,6 +376,10 @@ function ControlsCard() {
   const [channelDelay, setChannelDelay] = useSetting(settings.controls.channelDelay);
   const [channelTimeout, setChannelTimeout] = useSetting(settings.controls.channelTimeout);
   const [channelBanner, setChannelBanner] = useSetting(settings.controls.channelBanner);
+  const [bannerDetails, setBannerDetails] = useSetting(settings.controls.channelBannerDetails);
+  const [frozenRecovery, setFrozenRecovery] = useSetting(settings.controls.liveFrozenRecovery);
+  const [rememberGroup, setRememberGroup] = useSetting(settings.controls.liveRememberGroup);
+  const [rememberChannel, setRememberChannel] = useSetting(settings.controls.liveRememberChannel);
   return (
     <SettingsCard name="controls" title={t`Controls`} holds="device">
       <Select
@@ -461,6 +465,12 @@ function ControlsCard() {
           help={t`Browse channels with left and right while the player controls are hidden. Press OK to tune.`}
           value={carousel} onValueChange={setCarousel} />
         <Switch side="right" label={t`Channel switching banner`} value={channelBanner} onValueChange={setChannelBanner} />
+        {supportsVisualPolish(currentHost().name) && <>
+          <Switch side="right" label={t`Extended channel switching information`} help={t`Include the next programme, remaining time and favourite status.`} value={bannerDetails} onValueChange={setBannerDetails} />
+          <Switch side="right" label={t`Recover frozen live playback`} help={t`Experimental: reconnect if an advancing live playhead stops while the player reports playing.`} value={frozenRecovery} onValueChange={setFrozenRecovery} />
+          <Switch side="right" label={t`Remember last channel group`} value={rememberGroup} onValueChange={setRememberGroup} />
+          <Switch side="right" label={t`Restore last channel on opening Live TV`} value={rememberChannel} onValueChange={setRememberChannel} />
+        </>}
         <Select label={t`Channel switching delay`} value={String(channelDelay)}
           options={[{ value: '0', label: t`Instant` }, { value: '500', label: '0.5 s' }, { value: '1000', label: '1 s' }]}
           onValueChange={(v) => setChannelDelay(Number(v))} />

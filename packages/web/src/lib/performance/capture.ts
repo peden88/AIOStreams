@@ -39,6 +39,11 @@ export const recordFocusMove = () => recordRendered('focus');
 let serial = 0;
 let frame = 0;
 
+export function slowFrameShare(values: readonly number[]) {
+  const valid = values.filter(ms => Number.isFinite(ms) && ms > 0);
+  return valid.length ? Math.round(valid.filter(ms => ms > 33.4).length / valid.length * 1000) / 10 : null;
+}
+
 export function summary(values: readonly number[]) {
   if (!values.length) return { count: 0, p50Ms: null, p95Ms: null };
   const sorted = [...values].sort((a, b) => a - b);
@@ -102,6 +107,7 @@ export function captureStats() {
     secondsRemaining: Math.max(0, Math.ceil((capture.until - performance.now()) / 1000)),
     frameIntervals: summary(capture.frames),
     framesOver33ms: capture.frames.filter((ms) => ms > 33.4).length,
+    slowFrameShare: slowFrameShare(capture.frames),
     peakRows: capture.peakRows,
     peakElements: capture.peakElements,
     focusToFrame: summary(capture.interactions.focus),

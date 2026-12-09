@@ -1,3 +1,5 @@
+import { settings, useSetting } from '@/lib/settings';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -209,7 +211,10 @@ export function LiveTvPage({
 }) {
   const view = useLiveTvView();
   const { groups, isLoading: groupsLoading } = useChannelGroups();
-  const wanted = requested ?? lastGroup();
+  const [rememberLastGroup] = useSetting(settings.controls.liveRememberGroup);
+  const [rememberLastChannel] = useSetting(settings.controls.liveRememberChannel);
+  const app = supportsVisualPolish(currentHost().name);
+  const wanted = requested ?? (app && !rememberLastGroup ? ALL : lastGroup());
   const group = groups.some((g) => g.id === wanted)
     ? wanted
     : groupsLoading
@@ -393,7 +398,7 @@ export function LiveTvPage({
     const typed = seeking.current;
     placed.current = group;
     seeking.current = false;
-    const id = lastChannelId() ?? playingId;
+    const id = typed || !app || rememberLastChannel ? lastChannelId() ?? playingId : playingId;
     void indexOf((c) => c.Id === id, id && far ? NUMBER_PAGES : 0).then(
       (index) => {
         place(Math.max(0, index));
@@ -597,16 +602,17 @@ export function LiveTvPage({
       replace: true,
     });
   };
+  const selectTvGroup = (next: string) => {
+    pendingFocus.current = next;
+    setGroupsOpen(false);
+    chooseGroup(next);
+  };
   const sidebar = tvGroups && (
     <GroupSidebar
       groups={groups}
       selected={group}
       open={groupsOpen}
-      onSelect={(next) => {
-        pendingFocus.current = next;
-        setGroupsOpen(false);
-        chooseGroup(next);
-      }}
+      onSelect={selectTvGroup}
     />
   );
   const empty = !loading && !channels.length && (
@@ -635,8 +641,16 @@ export function LiveTvPage({
       <PageHeader
         title={<Trans>Live TV</Trans>}
         actions={
-          ((!tvGroups && picked) || guide) && (
+          ((!tvGroups && picked) || (app && tvGroups && groupsOpen && picked) || guide) && (
             <>
+              {app && tvGroups && groupsOpen && picked && (
+                <Combobox data-ui="live-group-search" aria-label={t`Search channel groups`}
+                  placeholder={t`Search channel groups`} emptyMessage={t`Nothing matches.`}
+                  keepOpenOnSelect={false} className="rounded-full" fieldClass="sm:w-64"
+                  options={groups.map(g => ({ value: g.id, label: g.name, textValue: g.name }))}
+                  value={groups.some(g => g.id === group) ? [group] : []}
+                  onValueChange={next => next[0] && selectTvGroup(next[0])} />
+              )}
               {!tvGroups && picked && (
                 <Combobox
                   data-ui="live-group-picker"

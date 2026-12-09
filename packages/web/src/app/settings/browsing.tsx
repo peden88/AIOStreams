@@ -1,3 +1,4 @@
+import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { HomeRows } from './_components/home-rows';
 import { supportsVisualPolish, type HomeDensity } from '@/lib/performance/visual-polish';
 import { supportsHomeRows } from '@/lib/home-rows';
@@ -285,6 +286,7 @@ export function BrowsingSection() {
     settings.interface.cardPreview
   );
   const [trailers, setTrailers] = useSetting(settings.interface.trailers);
+  const [trailerVolume, setTrailerVolume] = useSetting(settings.interface.trailerVolume);
   const [trailerSound, setTrailerSound] = useSetting(
     settings.interface.trailerSound
   );
@@ -388,6 +390,11 @@ export function BrowsingSection() {
           value={trailerSound}
           onValueChange={setTrailerSound}
         />
+        {supportsVisualPolish(currentHost().name) && (
+          <Select label={t`Automatic trailer volume`} help={t`Percentage of normal playback volume for automatic previews. Full-screen trailers use normal volume.`}
+            options={TRAILER_VOLUME_STEPS.map(n => ({ value: String(n), label: t`${n}%` }))}
+            value={String(trailerVolume)} onValueChange={v => setTrailerVolume(Number(v))} />
+        )}
       </SettingsCard>
       <SettingsCard name="episodes" title={t`Episodes`} holds="profile">
         <DeviceOnly>

@@ -1,3 +1,4 @@
+import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { SKIP_PROMPT_MODES, type SkipPromptMode } from '@/lib/performance/v412';
 import {
   CAROUSEL_HEIGHTS, LIVE_CAROUSEL_HEIGHTS, CAROUSEL_OPACITIES, CONTROL_TIMEOUTS, HOME_DENSITIES, PAUSE_SCREEN_FIELDS,
@@ -532,6 +533,7 @@ export const settings = {
     ),
     trailer,
     trailers: group(trailer),
+    trailerVolume: local(device<number>('aiostreams-preview-trailer-volume', 25, TRAILER_VOLUME_STEPS)),
     trailerSound: device<boolean>(
       'aiostreams-web-interface-trailer-sound',
       onTv
@@ -723,6 +725,10 @@ export const settings = {
     channelDelay: local(device<number>('aiostreams-live-channel-delay', 1000, [0, 500, 1000])),
     channelTimeout: local(device<number>('aiostreams-live-carousel-timeout', 10, [0, 5, 10, 15])),
     channelBanner: local(device<boolean>('aiostreams-live-channel-banner', true)),
+    channelBannerDetails: local(device<boolean>('aiostreams-live-banner-details', true)),
+    liveFrozenRecovery: local(device<boolean>('aiostreams-live-frozen-recovery', false)),
+    liveRememberGroup: local(device<boolean>('aiostreams-live-remember-group', true)),
+    liveRememberChannel: local(device<boolean>('aiostreams-live-remember-channel', true)),
     seekStep: device<number>(
       'aiostreams-web-controls-seek-step',
       10,
