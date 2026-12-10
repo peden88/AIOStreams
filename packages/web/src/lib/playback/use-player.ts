@@ -7,7 +7,13 @@ import { settings, useSetting } from '@/lib/settings';
 import { storage } from '@/lib/storage';
 import { parseSubtitle, plainLines } from '@/lib/subtitles/cues';
 import { savedSubtitleDelay } from '@/lib/subtitles/delay';
-import { subtitleUrl, textSubtitles } from '@/lib/subtitles/tracks';
+import { subtitleUrl, textSubtitles, subtitleType } from '@/lib/subtitles/tracks';
+import { audioType } from './audio-tracks';
+import { sameLanguage } from '@/lib/languages';
+import { readCredentials } from '@/lib/jellyfin/credentials';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { currentHost } from '@/lib/hosts';
+import { readSeriesTracks, seriesTracksKey, matchSeriesTrack } from './series-tracks';
 import { SUBTITLE_LIFT_MS, subtitleHeight } from '@/lib/subtitles/style';
 import type { MediaStream } from '@/lib/jellyfin/types';
 import { appLog } from '@/lib/hosts/shell/bridge';
@@ -268,6 +274,31 @@ export function usePlayer(
       latest.current.source,
       !!engine.picksTracks
     );
+    // Explicit series preferences outrank the global language policy, but never
+    // change previews or use another profile's stored choices.
+    const { item, client, previewVolumePercent } = latest.current;
+    const credentials = readCredentials(client.base);
+    if (supportsVisualPolish(currentHost().name) && previewVolumePercent === undefined &&
+        item.Type === 'Episode' && item.SeriesId && credentials && credentials.token === client.token) {
+      const preference = readSeriesTracks(storage.get<unknown>(seriesTracksKey(client.base, credentials.userId)))
+        .find(entry => entry.seriesId === item.SeriesId);
+      if (preference?.audio) {
+        const choices = tracks.filter(t => t.type === 'audio' && !t.unplayable)
+          .map(t => ({ id: t.id, lang: t.lang, kind: audioType(t) }));
+        picks.audio = matchSeriesTrack(preference.audio, choices, sameLanguage) ?? picks.audio;
+      }
+      if (preference?.subtitle === null) picks.subtitle = null;
+      else if (preference?.subtitle) {
+        const choices = [
+          ...tracks.filter(t => t.type === 'subtitle' && !t.external)
+            .map(t => ({ id: t.id, lang: t.lang, kind: subtitleType(trackFacts(t)) })),
+          ...latestServers.current.map(s => ({ id: s.id, lang: s.lang, kind: subtitleType(serverFacts(s)) })),
+        ];
+        // For an explicit subtitle choice, don't substitute an unrelated
+        // language or a full translation when signs/forced were requested.
+        picks.subtitle = matchSeriesTrack(preference.subtitle, choices, sameLanguage, true) ?? null;
+      }
+    }
     if (!subtitleOnly && picks.audio && picks.audio !== audio)
       setAudio(picks.audio);
     if (picks.subtitle !== shown) setSubtitle(picks.subtitle);
@@ -574,13 +605,13 @@ export function usePlayer(
   return {
     state: { ...state, subtitle: shown },
     playhead,
-    audioTracks: tracks.filter((t) => t.type === 'audio').map(asTrack),
+    audioTracks: tracks.filter((t) => t.type === 'audio').map(t => ({ ...asTrack(t), audioKind: audioType(t), file: true })),
     // The file's own, the server's, then any the user added.
     subtitleTracks: [
       ...subtitleTracks
         .filter((t) => !t.external)
         .map((t) => ({ ...asTrack(t), file: true, facts: trackFacts(t) })),
-      ...servers.map((s) => ({ ...serverTrack(s), facts: serverFacts(s) })),
+      ...servers.map((s) => ({ ...serverTrack(s), facts: serverFacts(s), file: false })),
       ...subtitleTracks
         .filter(
           (t) =>

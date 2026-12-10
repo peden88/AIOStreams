@@ -28,6 +28,8 @@ export interface Track {
   file?: boolean;
   /** A subtitle's title and flags, which its type is read from. */
   facts?: SubtitleFacts;
+  /** Semantic audio kind, never a file-specific track index. */
+  audioKind?: 'main' | 'description' | 'commentary';
 }
 
 export interface PlayerState {

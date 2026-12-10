@@ -45,7 +45,10 @@ import { Drawer } from '@aiostreams/ui/drawer';
 import { useRestoreFocus } from '@/lib/input';
 import { itemTitle, itemSubtitle } from '@/lib/format';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { sameLanguage } from '@/lib/languages';
+import { sameLanguage, tagName } from '@/lib/languages';
+import { useSession } from '@/lib/jellyfin/session';
+import { storage } from '@/lib/storage';
+import { readSeriesTracks, editSeriesTracks, seriesTracksKey, audioPreference, subtitlePreference, type SeriesTracks } from '@/lib/playback/series-tracks';
 import { currentHost } from '@/lib/hosts';
 import type { PlayerController, Track } from '@/lib/playback/controller';
 import {
@@ -70,7 +73,7 @@ import {
   stepSubtitleSize,
   subtitleSizeLabel,
 } from '@/lib/subtitles/style';
-import { splitByLanguage } from '@/lib/subtitles/tracks';
+import { splitByLanguage, subtitleType } from '@/lib/subtitles/tracks';
 import {
   audioLanguages,
   subtitleLanguages,
@@ -582,7 +585,55 @@ function SubtitleTiming({
 }
 
 
-type TrackTab = 'subtitles' | 'audio' | 'style';
+type TrackTab = 'subtitles' | 'audio' | 'style' | 'series';
+function SeriesTrackSettings({ item, player }: { item: BaseItemDto; player: PlayerController }) {
+  const { client, user } = useSession();
+  const key = seriesTracksKey(client.base, user.Id!);
+  const id = item.SeriesId!;
+  const [list, setList] = React.useState(() => readSeriesTracks(storage.get<unknown>(key)));
+  React.useEffect(() => {
+    const reload = () => setList(readSeriesTracks(storage.get<unknown>(key)));
+    const receive = (e: Event) => { if ((e as CustomEvent).detail === key) reload(); };
+    reload();
+    window.addEventListener('aiostreams-app-sync-profile-data', receive);
+    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
+  }, [key]);
+  const saved = list.find(entry => entry.seriesId === id);
+  const write = (patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle'>>) => {
+    const next = editSeriesTracks(readSeriesTracks(storage.get<unknown>(key)), id, patch);
+    storage.set(key, next);
+    setList(next);
+    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
+  };
+  const audio = player.audioTracks.find(track => track.id === player.state.audio);
+  const subtitle = player.subtitleTracks.find(track => track.id === player.state.subtitle);
+  const chosenAudio = audio && audio.audioKind && audioPreference(audio.lang, audio.audioKind);
+  const chosenSubtitle = player.state.subtitle === null ? null :
+    subtitle && subtitlePreference(subtitle.lang, subtitleType(subtitle.facts ?? { title: subtitle.detail ?? subtitle.label }));
+  const kindLabel = (kind: string) => ({
+    main: t`Main`, description: t`Audio description`, commentary: t`Commentary`,
+    normal: t`Normal`, forced: t`Forced`, signs: t`Signs and songs`, sdh: t`SDH`,
+  } as Record<string, string>)[kind] ?? kind;
+  const describe = (choice?: { lang: string; kind: string } | null) =>
+    choice === undefined ? t`Use global settings` : choice === null ? t`Off` : [tagName(choice.lang) ?? choice.lang, kindLabel(choice.kind)].join(' · ');
+  return <div className="space-y-3">
+    <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">{item.SeriesName ?? t`Series preferences`}</p>
+    <p className="px-3 text-sm text-gray-300"><Trans>Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here.</Trans></p>
+    <div className="space-y-1 rounded-xl border border-white/15 p-2">
+      <p className="px-3 font-semibold"><Trans>Preferred audio</Trans></p>
+      <p className="px-3 text-sm text-gray-300">{describe(saved?.audio)}</p>
+      <TrackAction disabled={!chosenAudio || !player.state.loaded} onClick={() => chosenAudio && write({ audio: chosenAudio })}><LuCheck /><Trans>Save current audio for this series</Trans></TrackAction>
+      <TrackAction disabled={!saved?.audio} onClick={() => write({ audio: undefined })}><LuUndo2 /><Trans>Use global audio settings</Trans></TrackAction>
+    </div>
+    <div className="space-y-1 rounded-xl border border-white/15 p-2">
+      <p className="px-3 font-semibold"><Trans>Preferred subtitles</Trans></p>
+      <p className="px-3 text-sm text-gray-300">{describe(saved?.subtitle)}</p>
+      <TrackAction disabled={chosenSubtitle === undefined || !player.state.loaded} onClick={() => chosenSubtitle !== undefined && write({ subtitle: chosenSubtitle })}><LuCheck /><Trans>Save current subtitles for this series</Trans></TrackAction>
+      <TrackAction disabled={saved?.subtitle === undefined} onClick={() => write({ subtitle: undefined })}><LuUndo2 /><Trans>Use global subtitle settings</Trans></TrackAction>
+    </div>
+    <p className="px-3 text-sm text-gray-300"><Trans>Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type.</Trans></p>
+  </div>;
+}
 function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEar, onSyncToLine }: {
   item: BaseItemDto; player: PlayerController; open: boolean; onOpenChange(open: boolean): void;
   onAddFile(): void; onSyncByEar(): void; onSyncToLine(): void;
@@ -591,10 +642,14 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
   const { prefs, update, locked, isLoading } = usePlaybackPrefs();
   const [tab, setTab] = React.useState<TrackTab>('subtitles');
   const restore = useRestoreFocus(open);
+  React.useEffect(() => {
+    if (tab === 'series' && (item.Type !== 'Episode' || !item.SeriesId || player.external)) setTab('subtitles');
+  }, [tab, item.Type, item.SeriesId, player.external]);
   const tabs: { id: TrackTab; label: string }[] = [
     { id: 'subtitles', label: t`Subtitles` },
     { id: 'audio', label: t`Audio` },
     { id: 'style', label: t`Sync & style` },
+    ...(item.Type === 'Episode' && item.SeriesId && !player.external ? [{ id: 'series' as const, label: t`Series` }] : []),
   ];
   const rows = tab === 'audio' ? player.audioTracks : player.subtitleTracks;
   const selected = tab === 'audio' ? state.audio : state.subtitle;
@@ -642,7 +697,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
         </div>
       </div>
       <div data-nav-group className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-5">
-        {tab !== 'style' ? <>
+        {tab === 'series' && item.SeriesId ? <SeriesTrackSettings item={item} player={player} /> : tab !== 'style' ? <>
           <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Pinned</Trans></p>
           {tab === 'subtitles' && row({ id: '', label: t`Off` })}
           {pinned.map(row)}

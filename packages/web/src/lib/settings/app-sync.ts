@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { storage } from '@/lib/storage';
+import { readSeriesTracks, seriesTracksKey } from '@/lib/playback/series-tracks';
 import { pinnedProfileKey, readPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { releaseProfileKey, readReleaseOffsets, updateReleaseOffsets } from '@/lib/jellyfin/release-offsets';
 import { onSettingsChange, portableSettings, refreshSyncedPreferences, type PortableSetting } from './store';
@@ -30,6 +31,7 @@ export function appSyncAvailable() {
   return __STANDALONE__ && ['android-app', 'desktop'].includes(currentHost().name);
 }
 function category(key: string): Category | undefined {
+  if (key === 'seriesTracks') return 'playback';
   // Explicitly exclude secrets, external commands/URLs, telemetry consent, and hardware identifiers.
   if (/wireguard|vpn|network|audio-device|player-link|player-choice|mini-corner|usage-stats|user-agent/i.test(key)) return;
   if (/^(pinnedShows|releaseOffsets)$/.test(key) || /home-rows|recommendations|pinned-sort/i.test(key)) return 'personalisation';
@@ -60,6 +62,7 @@ function codecs(client: JellyfinClient, userId: string): Map<string, PortableSet
       },
     });
   };
+  extra('seriesTracks', seriesTracksKey(client.base, userId), readSeriesTracks);
   extra('pinnedShows', pinnedProfileKey(client.base, userId), readPinnedShows);
   extra('releaseOffsets', releaseProfileKey(client.base, userId), raw =>
     readReleaseOffsets(raw).reduce<ReturnType<typeof readReleaseOffsets>>((list, offset) =>
@@ -82,7 +85,7 @@ function alias(): string {
 function group() { const host = currentHost(); return host.tv ? 'tv' : host.name === 'desktop' ? 'desktop' : 'mobile'; }
 function playing() { return document.documentElement.classList.contains('playing') || !!document.querySelector('[data-ui="player-controls"]'); }
 function scoped(key: string, policy: Policy) {
-  return (key === 'pinnedShows' || key === 'releaseOffsets' ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
+  return (key === 'pinnedShows' || key === 'releaseOffsets' || key === 'seriesTracks' ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
 }
 class Controller {
   private readonly key: string;
