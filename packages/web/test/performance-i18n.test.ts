@@ -5,6 +5,7 @@ import test from 'node:test';
 const sources = [
   'app/settings/performance.tsx',
   'app/settings/page.tsx',
+  'app/settings/app-sync.tsx',
   'app/settings/apps.tsx',
   'components/media/release-offset-dialog.tsx',
   'app/settings/browsing.tsx',

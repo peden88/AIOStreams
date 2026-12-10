@@ -7794,3 +7794,247 @@ msgstr ""
 
 msgid "Recommended for you"
 msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Interface and appearance"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Player and navigation controls"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Personalisation and pinned shows"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Playback preferences"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Performance settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Cache and download settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Device streaming and audio settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "App update preferences"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Automatic sync is off"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Waiting to synchronise"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Synchronising settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings synchronised"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "No shared settings for this selection. Upload from your preferred device first."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Sync unavailable. Local changes are retained for retry."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Sync will resume after playback"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Invalid or unsupported settings backup"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings backup is too large"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Upload this device's settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Restore shared settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Restore previous configuration"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Automatic synchronisation"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Keep compatible app settings in sync through your existing account. The web interface is unchanged."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Sync mode"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "All linked devices"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "By device type"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Sync now"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Last successful sync"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Use the current device as the source for the selected settings."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Discard pending local edits in favour of the shared configuration."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "A local recovery copy is kept before settings are replaced."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings to synchronise"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Turn a category off to keep its device settings independent. Existing account preferences still follow the profile."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Linked devices"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Devices are listed after they synchronise. Forgetting a device disables its app sync when it next connects; it does not sign it out."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "No linked devices yet"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "This device"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Forget device"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings backup"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Portable JSON backups exclude authentication, VPN credentials and device-specific outputs. Only import a backup you trust."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Export settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Save JSON file"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings copied"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Clipboard unavailable"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Copy settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Import settings file"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Choose file"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Paste settings JSON"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Preview import"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Import preview"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Compatible settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Skipped"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Replace also resets omitted settings to their defaults."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Settings imported"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Restore is unavailable during playback"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Merge settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Replace settings"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Configuration history"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Local recovery copies"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Restore the most recent copy."
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "App Sync & Backup"
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "Synchronise, export and restore settings"
+msgstr ""

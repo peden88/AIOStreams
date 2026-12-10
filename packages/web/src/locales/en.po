@@ -5908,7 +5908,7 @@ msgstr "Updates, Discord and troubleshooting"
 
 #: src/lib/streams/index.ts
 msgid "Upload"
-msgstr ""
+msgstr "Upload"
 
 #: src/app/settings/streaming.tsx
 #, fuzzy
