@@ -21,6 +21,10 @@ const sources = [
   'app/home/personalised-rows.tsx',
   'components/media/library-list.tsx',
   'components/media/release-status-badge.tsx',
+  'features/player/options.tsx',
+  'app/settings/_components/player-controls.tsx',
+  'app/calendar/page.tsx',
+  'app/history/page.tsx',
 ];
 const read = (path: string) =>
   readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
@@ -31,7 +35,7 @@ test('static settings labels exist in the English catalog and translation templa
   const missing: string[] = [];
   for (const path of sources) {
     for (const match of read(path).matchAll(/\bt\x60([^\x60]+)\x60|<Trans>([^<]+)<\/Trans>/g)) {
-      const message = match[1] ?? match[2];
+      const message = (match[1] ?? match[2]).replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"');
       if (message.includes('$' + '{') || message.includes('\n') || message.includes('\\')) continue;
       const id = 'msgid ' + JSON.stringify(message) + '\n';
       const start = english.indexOf(id);
@@ -120,4 +124,47 @@ test('version carousel settings, fallback and position counter are translated', 
     const at = english.indexOf(id);
     assert.ok(at >= 0 && english.slice(at + id.length).startsWith('msgstr "') && !english.slice(at + id.length).startsWith('msgstr ""\n'), 'English: ' + label);
   }
+});
+
+test('unified tracks and V4.19 release and statistics messages are translated in both English locales', () => {
+  const template = read('locales/messages.pot');
+  const labels = [
+  "Use global settings",
+  "Preferred audio",
+  "Save current audio for this series",
+  "Use global audio settings",
+  "Preferred subtitles",
+  "Save current subtitles for this series",
+  "Use global subtitle settings",
+  "Sync & style",
+  "Series",
+  "Active",
+  "Preferred",
+  "In the file",
+  "External",
+  "Audio & subtitles",
+  "Pinned",
+  "All languages ({count})",
+  "Remember audio selections for shows",
+  "Remember subtitle selections for shows",
+  "Audio processing is unavailable during passthrough.",
+  "Select subtitles to adjust timing and style.",
+  "Experimental features",
+  "Local playback statistics",
+  "This device’s viewing statistics",
+  "Release centre",
+  "{remaining} released unwatched"
+];
+  for (const label of labels) {
+    const id = 'msgid ' + JSON.stringify(label) + '\n';
+    assert.ok(template.includes(id), 'Template: ' + label);
+    for (const locale of ['en-GB', 'en']) {
+      const catalog = read('locales/' + locale + '.po');
+      const at = catalog.indexOf(id);
+      assert.ok(at >= 0 && catalog.slice(at + id.length).startsWith('msgstr "') &&
+        !catalog.slice(at + id.length).startsWith('msgstr ""\n'), locale + ': ' + label);
+    }
+  }
+  assert.ok(read('features/player/options.tsx').includes('t\x60All languages ($' + '{count})\x60'));
+  assert.ok(read('app/home/pinned-shows-row.tsx').includes('t\x60$' + '{remaining} released unwatched\x60'));
 });

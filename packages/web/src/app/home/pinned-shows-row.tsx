@@ -134,6 +134,7 @@ export function PinnedShowsRow() {
     }>
       {ordered.map(({ pin, series, status, schedule }) => {
         const summary = completion && schedule ? completionSummary(series as BaseItemDto & {Status?:string|null}, schedule.episodes, (findOffset(offsets, series) ?? findOffset(offsets,pin))?.days ?? 0, now) : undefined;
+        const remaining = summary?.remaining ?? 0;
         return (
         <ItemMenu key={pin.Id} item={series} pinnedActions={{
           pin,
@@ -145,7 +146,7 @@ export function PinnedShowsRow() {
             unavailable={status.kind !== 'ready'}
             image={width => landscapeUrls(client, series, { maxWidth: width })}
             title={itemTitle(series)}
-            subtitle={[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series), summary?.kind === 'completed' ? t`Completed` : summary?.kind === 'caught-up' ? t`Caught up` : summary && summary.remaining > 0 ? t`${summary.remaining} released unwatched` : undefined].filter(Boolean).join(' · ')}
+            subtitle={[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series), summary?.kind === 'completed' ? t`Completed` : summary?.kind === 'caught-up' ? t`Caught up` : remaining > 0 ? t`${remaining} released unwatched` : undefined].filter(Boolean).join(' · ')}
             badgeSide="end"
             badge={<ReleaseStatusBadge pinned status={status} loading={loading} />}
             progress={status.episode && progressOf(status.episode)}

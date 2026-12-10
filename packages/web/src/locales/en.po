@@ -6852,3 +6852,615 @@ msgstr "App Sync & Backup"
 #: src/app/settings/app-sync.tsx
 msgid "Synchronise, export and restore settings"
 msgstr "Synchronise, export and restore settings"
+
+#: src/features/player/options.tsx
+msgid "Audio description"
+msgstr "Audio description"
+
+#: src/features/player/options.tsx
+msgid "Use global settings"
+msgstr "Use global settings"
+
+#: src/features/player/options.tsx
+msgid "Series preferences"
+msgstr "Series preferences"
+
+#: src/features/player/options.tsx
+msgid "Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here."
+msgstr "Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here."
+
+#: src/features/player/options.tsx
+msgid "Preferred audio"
+msgstr "Preferred audio"
+
+#: src/features/player/options.tsx
+msgid "Save current audio for this series"
+msgstr "Save current audio for this series"
+
+#: src/features/player/options.tsx
+msgid "Use global audio settings"
+msgstr "Use global audio settings"
+
+#: src/features/player/options.tsx
+msgid "Preferred subtitles"
+msgstr "Preferred subtitles"
+
+#: src/features/player/options.tsx
+msgid "Save current subtitles for this series"
+msgstr "Save current subtitles for this series"
+
+#: src/features/player/options.tsx
+msgid "Use global subtitle settings"
+msgstr "Use global subtitle settings"
+
+#: src/features/player/options.tsx
+msgid "Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type."
+msgstr "Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type."
+
+#: src/features/player/options.tsx
+msgid "Sync & style"
+msgstr "Sync & style"
+
+#: src/features/player/options.tsx
+msgid "Series"
+msgstr "Series"
+
+#: src/features/player/options.tsx
+msgid "Active"
+msgstr "Active"
+
+#: src/features/player/options.tsx
+msgid "Preferred"
+msgstr "Preferred"
+
+#: src/features/player/options.tsx
+msgid "In the file"
+msgstr "In the file"
+
+#: src/features/player/options.tsx
+msgid "External"
+msgstr "External"
+
+#: src/features/player/options.tsx
+msgid "Audio & subtitles"
+msgstr "Audio & subtitles"
+
+#: src/features/player/options.tsx
+msgid "Pinned"
+msgstr "Pinned"
+
+#: src/features/player/options.tsx
+msgid "All languages ({count})"
+msgstr "All languages ({count})"
+
+#: src/features/player/options.tsx
+msgid "No audio tracks available"
+msgstr "No audio tracks available"
+
+#: src/features/player/options.tsx
+msgid "Remember audio selections for shows"
+msgstr "Remember audio selections for shows"
+
+#: src/features/player/options.tsx
+msgid "Remember subtitle selections for shows"
+msgstr "Remember subtitle selections for shows"
+
+#: src/features/player/options.tsx
+msgid "Audio processing is unavailable during passthrough."
+msgstr "Audio processing is unavailable during passthrough."
+
+#: src/features/player/options.tsx
+msgid "Subtitle timing"
+msgstr "Subtitle timing"
+
+#: src/features/player/options.tsx
+msgid "Subtitle style"
+msgstr "Subtitle style"
+
+#: src/features/player/options.tsx
+msgid "Select subtitles to adjust timing and style."
+msgstr "Select subtitles to adjust timing and style."
+
+#: src/features/player/options.tsx
+msgid "Last channel"
+msgstr "Last channel"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Play / Pause"
+msgstr "Play / Pause"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Skip backwards"
+msgstr "Skip backwards"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Skip forwards"
+msgstr "Skip forwards"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Volume / Mute"
+msgstr "Volume / Mute"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Picture fit"
+msgstr "Picture fit"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Right side"
+msgstr "Right side"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Left side"
+msgstr "Left side"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Live player controls"
+msgstr "Live player controls"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "VOD player controls"
+msgstr "VOD player controls"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Select and reorder the player buttons on this device."
+msgstr "Select and reorder the player buttons on this device."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Back and Play / Pause are always available. Only controls supported on this device are listed. Some depend on what is playing."
+msgstr "Back and Play / Pause are always available. Only controls supported on this device are listed. Some depend on what is playing."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Move a button above or below the divider to change its side. Other buttons stay on their own side."
+msgstr "Move a button above or below the divider to change its side. Other buttons stay on their own side."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Programme actions"
+msgstr "Programme actions"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "You can always use Go live when playback is behind."
+msgstr "You can always use Go live when playback is behind."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Control order preview"
+msgstr "Control order preview"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "On touchscreens and narrow screens, playback buttons keep their centre placement."
+msgstr "On touchscreens and narrow screens, playback buttons keep their centre placement."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Actual controls and positions depend on the screen and available features."
+msgstr "Actual controls and positions depend on the screen and available features."
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Restore default Live controls"
+msgstr "Restore default Live controls"
+
+#: src/app/settings/_components/player-controls.tsx
+msgid "Restore default VOD controls"
+msgstr "Restore default VOD controls"
+
+#: src/app/settings/performance.tsx
+msgid "Performance profile"
+msgstr "Performance profile"
+
+#: src/app/settings/performance.tsx
+msgid "These settings apply to this TV only. Select a preset, then adjust any setting to make it your own."
+msgstr "These settings apply to this TV only. Select a preset, then adjust any setting to make it your own."
+
+#: src/app/settings/performance.tsx
+msgid "Balanced"
+msgstr "Balanced"
+
+#: src/app/settings/performance.tsx
+msgid "Performance"
+msgstr "Performance"
+
+#: src/app/settings/performance.tsx
+msgid "Ultra"
+msgstr "Ultra"
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive performance"
+msgstr "Adaptive performance"
+
+#: src/app/settings/performance.tsx
+msgid "Custom"
+msgstr "Custom"
+
+#: src/app/settings/performance.tsx
+msgid "Catalogs and artwork"
+msgstr "Catalogs and artwork"
+
+#: src/app/settings/performance.tsx
+msgid "Catalog lookahead (approximate rows)"
+msgstr "Catalog lookahead (approximate rows)"
+
+#: src/app/settings/performance.tsx
+msgid "Fetch upcoming rows in the direction you browse. Zero disables speculative row requests."
+msgstr "Fetch upcoming rows in the direction you browse. Zero disables speculative row requests."
+
+#: src/app/settings/performance.tsx
+msgid "Artwork to preload per row"
+msgstr "Artwork to preload per row"
+
+#: src/app/settings/performance.tsx
+msgid "Background request limit"
+msgstr "Background request limit"
+
+#: src/app/settings/performance.tsx
+msgid "Maximum simultaneous speculative tasks. Visible requests are not delayed."
+msgstr "Maximum simultaneous speculative tasks. Visible requests are not delayed."
+
+#: src/app/settings/performance.tsx
+msgid "Virtualise distant rows"
+msgstr "Virtualise distant rows"
+
+#: src/app/settings/performance.tsx
+msgid "Release rows far from the screen while retaining their data and position."
+msgstr "Release rows far from the screen while retaining their data and position."
+
+#: src/app/settings/performance.tsx
+msgid "Artwork quality"
+msgstr "Artwork quality"
+
+#: src/app/settings/performance.tsx
+msgid "High"
+msgstr "High"
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive"
+msgstr "Adaptive"
+
+#: src/app/settings/performance.tsx
+msgid "Optimised"
+msgstr "Optimised"
+
+#: src/app/settings/performance.tsx
+msgid "Browsing effects"
+msgstr "Browsing effects"
+
+#: src/app/settings/performance.tsx
+msgid "Reduced"
+msgstr "Reduced"
+
+#: src/app/settings/performance.tsx
+msgid "Minimal"
+msgstr "Minimal"
+
+#: src/app/settings/performance.tsx
+msgid "Artwork cache budget per cache (MB)"
+msgstr "Artwork cache budget per cache (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Limits encoded artwork and saved image URLs separately; decoded image memory is additional."
+msgstr "Limits encoded artwork and saved image URLs separately; decoded image memory is additional."
+
+#: src/app/settings/performance.tsx
+msgid "Rendered row margin (percent of viewport width)"
+msgstr "Rendered row margin (percent of viewport width)"
+
+#: src/app/settings/performance.tsx
+msgid "Titles and episodes"
+msgstr "Titles and episodes"
+
+#: src/app/settings/performance.tsx
+msgid "Prefetch focused titles"
+msgstr "Prefetch focused titles"
+
+#: src/app/settings/performance.tsx
+msgid "Load details and the opening season after resting on a title, never stream versions."
+msgstr "Load details and the opening season after resting on a title, never stream versions."
+
+#: src/app/settings/performance.tsx
+msgid "Focus delay (ms)"
+msgstr "Focus delay (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Adjacent seasons per direction"
+msgstr "Adjacent seasons per direction"
+
+#: src/app/settings/performance.tsx
+msgid "Watched titles to prepare on Home"
+msgstr "Watched titles to prepare on Home"
+
+#: src/app/settings/performance.tsx
+msgid "Low-latency browsing"
+msgstr "Low-latency browsing"
+
+#: src/app/settings/performance.tsx
+msgid "Fast directional navigation"
+msgstr "Fast directional navigation"
+
+#: src/app/settings/performance.tsx
+msgid "Compact long rows"
+msgstr "Compact long rows"
+
+#: src/app/settings/performance.tsx
+msgid "Keep fewer offscreen elements while preserving scroll position."
+msgstr "Keep fewer offscreen elements while preserving scroll position."
+
+#: src/app/settings/performance.tsx
+msgid "Progressive title rendering"
+msgstr "Progressive title rendering"
+
+#: src/app/settings/performance.tsx
+msgid "Predictive titles ahead"
+msgstr "Predictive titles ahead"
+
+#: src/app/settings/performance.tsx
+msgid "Metadata freshness (minutes)"
+msgstr "Metadata freshness (minutes)"
+
+#: src/app/settings/performance.tsx
+msgid "Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy."
+msgstr "Reuse cached details while fresh. Watch-state changes still invalidate cached data. Zero uses the original policy."
+
+#: src/app/settings/performance.tsx
+msgid "Adapt to frame pressure"
+msgstr "Adapt to frame pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Temporarily reduce speculative work and artwork processing when browsing is under load."
+msgstr "Temporarily reduce speculative work and artwork processing when browsing is under load."
+
+#: src/app/settings/performance.tsx
+msgid "Compositor catalog rendering"
+msgstr "Compositor catalog rendering"
+
+#: src/app/settings/performance.tsx
+msgid "Catalog rendering mode"
+msgstr "Catalog rendering mode"
+
+#: src/app/settings/performance.tsx
+msgid "Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised."
+msgstr "Keep scrolling smooth by pacing artwork updates and delaying offscreen row removal. Visible and focused rows are always prioritised."
+
+#: src/app/settings/performance.tsx
+msgid "Standard (compatibility)"
+msgstr "Standard (compatibility)"
+
+#: src/app/settings/performance.tsx
+msgid "Adaptive compositor"
+msgstr "Adaptive compositor"
+
+#: src/app/settings/performance.tsx
+msgid "Compositor preferred"
+msgstr "Compositor preferred"
+
+#: src/app/settings/performance.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#: src/app/settings/performance.tsx
+msgid "Elevated"
+msgstr "Elevated"
+
+#: src/app/settings/performance.tsx
+msgid "Pressure"
+msgstr "Pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Performance diagnostics"
+msgstr "Performance diagnostics"
+
+#: src/app/settings/performance.tsx
+msgid "Memory pressure"
+msgstr "Memory pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Available system memory (MB)"
+msgstr "Available system memory (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Active background tasks"
+msgstr "Active background tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Pending background tasks"
+msgstr "Pending background tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Processed artwork (MB)"
+msgstr "Processed artwork (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Saved image URLs"
+msgstr "Saved image URLs"
+
+#: src/app/settings/performance.tsx
+msgid "Browsing capture"
+msgstr "Browsing capture"
+
+#: src/app/settings/performance.tsx
+msgid "Recording"
+msgstr "Recording"
+
+#: src/app/settings/performance.tsx
+msgid "Finished"
+msgstr "Finished"
+
+#: src/app/settings/performance.tsx
+msgid "Not started"
+msgstr "Not started"
+
+#: src/app/settings/performance.tsx
+msgid "Peak rendered catalog rows"
+msgstr "Peak rendered catalog rows"
+
+#: src/app/settings/performance.tsx
+msgid "Frame interval p95 (ms)"
+msgstr "Frame interval p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Slow frames (over 33 ms)"
+msgstr "Slow frames (over 33 ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Catalog request p95 (ms)"
+msgstr "Catalog request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Title request p95 (ms)"
+msgstr "Title request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Season request p95 (ms)"
+msgstr "Season request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Episode request p95 (ms)"
+msgstr "Episode request p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Peak rendered elements"
+msgstr "Peak rendered elements"
+
+#: src/app/settings/performance.tsx
+msgid "Focus to frame p95 (ms)"
+msgstr "Focus to frame p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Title to frame p95 (ms)"
+msgstr "Title to frame p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Episodes to frame p95 (ms)"
+msgstr "Episodes to frame p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Long tasks"
+msgstr "Long tasks"
+
+#: src/app/settings/performance.tsx
+msgid "Frame pressure"
+msgstr "Frame pressure"
+
+#: src/app/settings/performance.tsx
+msgid "Effective catalog lookahead"
+msgstr "Effective catalog lookahead"
+
+#: src/app/settings/performance.tsx
+msgid "Start 60-second browsing capture"
+msgstr "Start 60-second browsing capture"
+
+#: src/app/settings/performance.tsx
+msgid "Export performance diagnostics"
+msgstr "Export performance diagnostics"
+
+#: src/app/settings/performance.tsx
+msgid "Experimental features"
+msgstr "Experimental features"
+
+#: src/app/settings/performance.tsx
+msgid "These switches apply only to this installation and are excluded from App Sync."
+msgstr "These switches apply only to this installation and are excluded from App Sync."
+
+#: src/app/settings/performance.tsx
+msgid "Release calendar enhancements"
+msgstr "Release calendar enhancements"
+
+#: src/app/settings/performance.tsx
+msgid "Series completion indicators"
+msgstr "Series completion indicators"
+
+#: src/app/settings/performance.tsx
+msgid "Local playback statistics"
+msgstr "Local playback statistics"
+
+#: src/app/settings/performance.tsx
+msgid "Record approximate active viewing time on this device only. No title names or stream URLs are recorded."
+msgstr "Record approximate active viewing time on this device only. No title names or stream URLs are recorded."
+
+#: src/app/settings/performance.tsx
+msgid "Dim watched posters"
+msgstr "Dim watched posters"
+
+#: src/app/history/page.tsx
+msgid "This device’s viewing statistics"
+msgstr "This device’s viewing statistics"
+
+#: src/app/history/page.tsx
+msgid "Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only."
+msgstr "Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only."
+
+#: src/app/history/page.tsx
+msgid "Total minutes"
+msgstr "Total minutes"
+
+#: src/app/history/page.tsx
+msgid "Movie minutes"
+msgstr "Movie minutes"
+
+#: src/app/history/page.tsx
+msgid "Episode minutes"
+msgstr "Episode minutes"
+
+#: src/app/history/page.tsx
+msgid "Live TV minutes"
+msgstr "Live TV minutes"
+
+#: src/app/history/page.tsx
+msgid "Pause recording"
+msgstr "Pause recording"
+
+#: src/app/history/page.tsx
+msgid "Enable recording"
+msgstr "Enable recording"
+
+#: src/app/history/page.tsx
+msgid "Confirm clear statistics"
+msgstr "Confirm clear statistics"
+
+#: src/app/history/page.tsx
+msgid "Clear statistics"
+msgstr "Clear statistics"
+
+#: src/app/calendar/page.tsx
+msgid "Awaiting release"
+msgstr "Awaiting release"
+
+#: src/app/calendar/page.tsx
+msgid "Released · sources unverified"
+msgstr "Released · sources unverified"
+
+#: src/app/calendar/page.tsx
+msgid "Release date unknown"
+msgstr "Release date unknown"
+
+#: src/app/calendar/page.tsx
+msgid "New season"
+msgstr "New season"
+
+#: src/app/calendar/page.tsx
+msgid "Release centre"
+msgstr "Release centre"
+
+#: src/app/calendar/page.tsx
+msgid "Pinned shows only"
+msgstr "Pinned shows only"
+
+#: src/app/calendar/page.tsx
+msgid "All shows"
+msgstr "All shows"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Pinned Shows"
+msgstr "Pinned Shows"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{ready} ready"
+msgstr "{ready} ready"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Completed"
+msgstr "Completed"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Caught up"
+msgstr "Caught up"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{remaining} released unwatched"
+msgstr "{remaining} released unwatched"

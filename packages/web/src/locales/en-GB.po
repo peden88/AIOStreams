@@ -8076,3 +8076,211 @@ msgstr "App Sync & Backup"
 #: src/app/settings/app-sync.tsx
 msgid "Synchronise, export and restore settings"
 msgstr "Synchronise, export and restore settings"
+
+#: src/features/player/options.tsx
+msgid "Audio description"
+msgstr "Audio description"
+
+#: src/features/player/options.tsx
+msgid "Use global settings"
+msgstr "Use global settings"
+
+#: src/features/player/options.tsx
+msgid "Series preferences"
+msgstr "Series preferences"
+
+#: src/features/player/options.tsx
+msgid "Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here."
+msgstr "Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here."
+
+#: src/features/player/options.tsx
+msgid "Preferred audio"
+msgstr "Preferred audio"
+
+#: src/features/player/options.tsx
+msgid "Save current audio for this series"
+msgstr "Save current audio for this series"
+
+#: src/features/player/options.tsx
+msgid "Use global audio settings"
+msgstr "Use global audio settings"
+
+#: src/features/player/options.tsx
+msgid "Preferred subtitles"
+msgstr "Preferred subtitles"
+
+#: src/features/player/options.tsx
+msgid "Save current subtitles for this series"
+msgstr "Save current subtitles for this series"
+
+#: src/features/player/options.tsx
+msgid "Use global subtitle settings"
+msgstr "Use global subtitle settings"
+
+#: src/features/player/options.tsx
+msgid "Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type."
+msgstr "Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type."
+
+#: src/features/player/options.tsx
+msgid "Sync & style"
+msgstr "Sync & style"
+
+#: src/features/player/options.tsx
+msgid "Series"
+msgstr "Series"
+
+#: src/features/player/options.tsx
+msgid "Active"
+msgstr "Active"
+
+#: src/features/player/options.tsx
+msgid "Preferred"
+msgstr "Preferred"
+
+#: src/features/player/options.tsx
+msgid "In the file"
+msgstr "In the file"
+
+#: src/features/player/options.tsx
+msgid "External"
+msgstr "External"
+
+#: src/features/player/options.tsx
+msgid "Audio & subtitles"
+msgstr "Audio & subtitles"
+
+#: src/features/player/options.tsx
+msgid "Pinned"
+msgstr "Pinned"
+
+#: src/features/player/options.tsx
+msgid "All languages ({count})"
+msgstr "All languages ({count})"
+
+#: src/features/player/options.tsx
+msgid "No audio tracks available"
+msgstr "No audio tracks available"
+
+#: src/features/player/options.tsx
+msgid "Remember audio selections for shows"
+msgstr "Remember audio selections for shows"
+
+#: src/features/player/options.tsx
+msgid "Remember subtitle selections for shows"
+msgstr "Remember subtitle selections for shows"
+
+#: src/features/player/options.tsx
+msgid "Audio processing is unavailable during passthrough."
+msgstr "Audio processing is unavailable during passthrough."
+
+#: src/features/player/options.tsx
+msgid "Subtitle timing"
+msgstr "Subtitle timing"
+
+#: src/features/player/options.tsx
+msgid "Subtitle style"
+msgstr "Subtitle style"
+
+#: src/features/player/options.tsx
+msgid "Select subtitles to adjust timing and style."
+msgstr "Select subtitles to adjust timing and style."
+
+#: src/app/settings/performance.tsx
+msgid "Experimental features"
+msgstr "Experimental features"
+
+#: src/app/settings/performance.tsx
+msgid "These switches apply only to this installation and are excluded from App Sync."
+msgstr "These switches apply only to this installation and are excluded from App Sync."
+
+#: src/app/settings/performance.tsx
+msgid "Release calendar enhancements"
+msgstr "Release calendar enhancements"
+
+#: src/app/settings/performance.tsx
+msgid "Series completion indicators"
+msgstr "Series completion indicators"
+
+#: src/app/settings/performance.tsx
+msgid "Local playback statistics"
+msgstr "Local playback statistics"
+
+#: src/app/settings/performance.tsx
+msgid "Record approximate active viewing time on this device only. No title names or stream URLs are recorded."
+msgstr "Record approximate active viewing time on this device only. No title names or stream URLs are recorded."
+
+#: src/app/settings/performance.tsx
+msgid "Dim watched posters"
+msgstr "Dim watched posters"
+
+#: src/app/history/page.tsx
+msgid "This device’s viewing statistics"
+msgstr "This device’s viewing statistics"
+
+#: src/app/history/page.tsx
+msgid "Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only."
+msgstr "Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only."
+
+#: src/app/history/page.tsx
+msgid "Total minutes"
+msgstr "Total minutes"
+
+#: src/app/history/page.tsx
+msgid "Movie minutes"
+msgstr "Movie minutes"
+
+#: src/app/history/page.tsx
+msgid "Episode minutes"
+msgstr "Episode minutes"
+
+#: src/app/history/page.tsx
+msgid "Live TV minutes"
+msgstr "Live TV minutes"
+
+#: src/app/history/page.tsx
+msgid "Pause recording"
+msgstr "Pause recording"
+
+#: src/app/history/page.tsx
+msgid "Enable recording"
+msgstr "Enable recording"
+
+#: src/app/history/page.tsx
+msgid "Confirm clear statistics"
+msgstr "Confirm clear statistics"
+
+#: src/app/history/page.tsx
+msgid "Clear statistics"
+msgstr "Clear statistics"
+
+#: src/app/calendar/page.tsx
+msgid "Released · sources unverified"
+msgstr "Released · sources unverified"
+
+#: src/app/calendar/page.tsx
+msgid "Release date unknown"
+msgstr "Release date unknown"
+
+#: src/app/calendar/page.tsx
+msgid "New season"
+msgstr "New season"
+
+#: src/app/calendar/page.tsx
+msgid "Release centre"
+msgstr "Release centre"
+
+#: src/app/calendar/page.tsx
+msgid "Pinned shows only"
+msgstr "Pinned shows only"
+
+#: src/app/calendar/page.tsx
+msgid "All shows"
+msgstr "All shows"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Completed"
+msgstr "Completed"
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{remaining} released unwatched"
+msgstr "{remaining} released unwatched"

@@ -161,7 +161,9 @@ export async function activate(requested: string): Promise<void> {
   if (latest !== requested) return;
   formatTag = formatTagFor(locale);
   setFormatLocale(formatTag);
-  i18n.loadAndActivate({ locale, messages });
+  // Packaged clients may introduce new features before every locale is translated.
+  // Use the source catalogue rather than exposing internal message identifiers.
+  i18n.loadAndActivate({ locale, messages: __STANDALONE__ ? { ...sourceMessages, ...messages } : messages });
   setUiText(uiWords());
   const html = document.documentElement;
   html.lang = locale;

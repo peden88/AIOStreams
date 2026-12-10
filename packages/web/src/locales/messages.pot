@@ -8075,3 +8075,211 @@ msgstr ""
 #: src/app/settings/page.tsx
 msgid "Synchronise, export and restore settings"
 msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Audio description"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Use global settings"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Series preferences"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here."
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Preferred audio"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Save current audio for this series"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Use global audio settings"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Preferred subtitles"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Save current subtitles for this series"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Use global subtitle settings"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type."
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Sync & style"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Series"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Active"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Preferred"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "In the file"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "External"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Audio & subtitles"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Pinned"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "All languages ({count})"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "No audio tracks available"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Remember audio selections for shows"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Remember subtitle selections for shows"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Audio processing is unavailable during passthrough."
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Subtitle timing"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Subtitle style"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Select subtitles to adjust timing and style."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Experimental features"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "These switches apply only to this installation and are excluded from App Sync."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Release calendar enhancements"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Series completion indicators"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Local playback statistics"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Record approximate active viewing time on this device only. No title names or stream URLs are recorded."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Dim watched posters"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "This device’s viewing statistics"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only."
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Total minutes"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Movie minutes"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Episode minutes"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Live TV minutes"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Pause recording"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Enable recording"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Confirm clear statistics"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Clear statistics"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Released · sources unverified"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Release date unknown"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "New season"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Release centre"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "Pinned shows only"
+msgstr ""
+
+#: src/app/calendar/page.tsx
+msgid "All shows"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Completed"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "{remaining} released unwatched"
+msgstr ""

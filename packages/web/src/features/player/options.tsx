@@ -657,6 +657,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
   const preferred = (track: Track) => languages.some(lang => sameLanguage(lang, track.lang));
   const pinned = rows.filter(track => track.id === selected || preferred(track));
   const others = rows.filter(track => !pinned.some(own => own.id === track.id));
+  const count = rows.length;
   const closeThen = (action: () => void) => {
     onOpenChange(false);
     action();
@@ -702,7 +703,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
           {tab === 'subtitles' && row({ id: '', label: t`Off` })}
           {pinned.map(row)}
           {others.length > 0 && <>
-            <p className="border-t border-white/15 px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">{t`All languages (${rows.length})`}</p>
+            <p className="border-t border-white/15 px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">{t`All languages (${count})`}</p>
             {others.map(row)}
           </>}
           {tab === 'audio' && !rows.length && <p className="px-3 py-2 text-sm text-gray-300"><Trans>No audio tracks available</Trans></p>}
