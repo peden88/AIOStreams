@@ -348,7 +348,24 @@ export function VersionPickerProvider({
   // Kept while it closes, so it leaves the way it came.
   const [sheet, setSheet] = React.useState(false);
   const [versionStyle] = useSetting(settings.controls.versionPickerStyle);
-  const carouselContent = useVodCarouselContent();
+  const sharedCarouselContent = useVodCarouselContent();
+  // Version cards contain multiline formatter output and badges, unlike the
+  // episode/chapter artwork cards. Treat the chosen height as a minimum and
+  // let the taller visible card determine the natural height. On unusually
+  // short displays the list (not each focused card) can scroll as a fallback.
+  const carouselContent = [
+    sharedCarouselContent,
+    '!h-auto min-h-[min(90vh,var(--episode-height))] max-h-[90vh]',
+    'supports-[height:100dvh]:min-h-[min(90dvh,var(--episode-height))] supports-[height:100dvh]:max-h-[90dvh]',
+    '[&_[data-ui=versions-header]]:!space-y-1 [&_[data-ui=versions-header]]:!py-1',
+    '[&_[data-version-carousel-list]]:!flex-auto [&_[data-version-carousel-list]]:!grid-rows-[auto]',
+    '[&_[data-version-carousel-list]]:!overflow-x-hidden [&_[data-version-carousel-list]]:!overflow-y-auto',
+    '[&_[data-version-carousel-list]]:!pt-1 [&_[data-version-carousel-list]]:!pb-1.5',
+    '[&_[data-ui=version]]:!h-auto [&_[data-ui=version]]:!items-stretch [&_[data-ui=version]]:!overflow-visible',
+    '[&_[data-ui=version-play]]:!h-auto [&_[data-ui=version-play]]:!overflow-visible [&_[data-ui=version-play]]:!py-1.5',
+    '[&_[data-ui=version-play]>span:last-child]:!space-y-0.5',
+    '[&_[data-ui=version-badges]]:!pt-0.5',
+  ].join(' ');
   const [carouselSheet, setCarouselSheet] = React.useState(false);
   const [override, setOverride] = React.useState<{ request: Request; carousel: boolean }>();
   const eligible = !!request?.playing && !!request.carouselEligible && supportsEpisodeCarousel(currentHost().name);
