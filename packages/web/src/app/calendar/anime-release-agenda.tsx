@@ -24,6 +24,9 @@ import { href,itemPath } from '@/lib/paths';
 import type { BaseItemDto,BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 
 const CHECK_TTL=10*60_000;
+// Visibility can change during an awaited request. Re-read it at each guard
+// instead of letting TypeScript narrow the mutable DOM property across awaits.
+const releasePageVisible = (): boolean => document.visibilityState === 'visible';
 type Filter='all'|'anime'|'other'|'unknown';
 type WindowFilter='all'|'released'|'upcoming';
 export function AnimeReleaseAgenda({items,loading,from}:{items:BaseItemDto[];loading:boolean;from:Date}){
@@ -84,13 +87,13 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
       (!english||fresh(i.Id!)?.english==='reported');
   }).sort((a,b)=>Date.parse(a.PremiereDate??'')-Date.parse(b.PremiereDate??''));
   const check=async (selected:BaseItemDto[],notify=false)=>{
-    if(running.current||!shown||document.visibilityState==='hidden')return;
+    if(running.current||!shown||!releasePageVisible())return;
     const token=++generation.current;running.current=true;setBusy(true);
     try{
       // Sequential and user initiated. Never scan an entire catalog, request
       // subtitles, or start playback. Reuse the normal source-list cache.
       for(const item of selected.slice(0,6)){
-        if(token!==generation.current||document.visibilityState==='hidden')break;
+        if(token!==generation.current||!releasePageVisible())break;
         if(!item.Id||Date.parse(item.PremiereDate??'')>Date.now()||item.UserData?.Played===true)continue;
         let result:SourceCheck;
         try{
@@ -99,7 +102,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         }catch{result=summarizeReleaseSources([],Date.now(),true);}
         if(token!==generation.current)break;
         const old=readReleaseChecks(storage.get<unknown>(checkKey),Date.now());
-        const recorded=recordReleaseCheck(old[item.Id],result,notify&&settings.experimental.releaseAlerts.read()&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&document.visibilityState!=='hidden');
+        const recorded=recordReleaseCheck(old[item.Id],result,notify&&settings.experimental.releaseAlerts.read()&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&releasePageVisible());
         const next=readReleaseChecks({...old,[item.Id]:recorded.entry},Date.now());
         storage.set(checkKey,next);setChecks(next);setNow(Date.now());
         if(recorded.english)toast.success(t`English audio reported`,{description:itemTitle(item)});
@@ -111,7 +114,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   // Deliberately only while the release centre is visible. No timer-based indexer
   // requests during playback, other pages, or after the app is closed.
   React.useEffect(()=>{
-    if(!automatic||!shown||running.current||busy||document.visibilityState==='hidden'||document.documentElement.classList.contains('playing'))return;
+    if(!automatic||!shown||running.current||busy||!releasePageVisible()||document.documentElement.classList.contains('playing'))return;
     const last=storage.get<number>(autoKey)??0;
     if(now-last<RELEASE_AUTO_INTERVAL)return;
     const candidates=automaticReleaseCandidates(combined,followIds,checks,now);
