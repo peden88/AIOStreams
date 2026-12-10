@@ -18,7 +18,7 @@ import {
   ticksToMs,
 } from '@/lib/format';
 import { versionsPath } from '@/lib/paths';
-import { continuationDecision, withAvailabilityDeadline } from './next-episode-policy';
+import { continuationDecision, continuationEligible, continuationShowsPicker, episodeAvailability, withAvailabilityDeadline } from './next-episode-policy';
 import {
   listVersionsFromPlayer,
   playOn as moveOn,
@@ -211,7 +211,7 @@ export function useUpNextPrompt({
   // Metadata is only a candidate; a successful source lookup is required
   // before a countdown can promise another episode.
   const localNext = next ? downloaded(next) : undefined;
-  const eligible = !!next?.Id && (group || localNext || pickable(next));
+  const eligible = !!next?.Id && (group || localNext || (pickable(next) && continuationEligible(next)));
   const listDue =
     !!eligible && !group &&
     durationMs >= MIN_DURATION_MS &&
@@ -230,8 +230,8 @@ export function useUpNextPrompt({
   const available = playableSources(availability.data).filter(s => !!s.Id);
   // Manual Next can open a selection of valid versions even when no binge
   // group matches; unattended autoplay has its stricter fallback policy.
-  const canPlayNext = !!eligible && (!!group || !!localNext ||
-    (availability.isSuccess && !availability.isError && available.length > 0));
+  const nextAvailability = episodeAvailability(next, { status: availability.status, sources: available });
+  const canPlayNext = !!eligible && (!!group || !!localNext || nextAvailability === 'available');
   const ready = canPlayNext && (!!group || !!localNext ||
     !autoplay || !!carryOn(available, source, fallbackFirst));
   const { refetch, dataUpdatedAt, isFetching } = availability;
@@ -289,7 +289,7 @@ export function useUpNextPrompt({
           go(local.source.Id);
           return true;
         }
-        if (automatic && !pickable(target)) return false;
+        if ((automatic || key === 'next') && (!pickable(target) || !continuationEligible(target))) return false;
         setLoading(key);
         const code = episodeCode(target.ParentIndexNumber, target.IndexNumber);
         const name = code || target.Name || '';
@@ -297,9 +297,9 @@ export function useUpNextPrompt({
         try {
           const request = queryClient.fetchQuery({
             ...infoOptions(target.Id!),
-            ...(automatic ? { staleTime: 30_000, retry: false } : {}),
+            ...(automatic ? { staleTime: 30_000, retry: false } : key === 'next' ? { staleTime: 0, retry: false } : {}),
           });
-          const info = await (automatic ? withAvailabilityDeadline(request) : request);
+          const info = await (automatic || key === 'next' ? withAvailabilityDeadline(request) : request);
           if (!current()) return true;
           const decision = continuationDecision(playableSources(info), source.aiostreams?.bingeGroup, fallbackFirst);
           if (decision.kind === 'play') {
@@ -307,9 +307,12 @@ export function useUpNextPrompt({
             go(decision.source.Id!);
             return true;
           }
-          // Manual navigation retains the version list, including the no-stream
-          // message. Automatic navigation must never leave playback for it.
-          if (automatic) return false;
+          // A transport Next can race with a source disappearing since prefetch.
+          // Never send it to an empty picker. Explicit selections still can.
+          if (!continuationShowsPicker(decision, automatic, key !== 'next')) {
+            if (!automatic) toast.error(t`Could not find versions of that episode`);
+            return false;
+          }
           leaving.current = true;
           listVersionsFromPlayer(versionsPath(target, playlist));
           return true;
@@ -366,7 +369,7 @@ export function useUpNextPrompt({
       const promise: Promise<boolean> = (async () => {
         if (!group && asksFirst(stillWatching)) {
           const local = downloaded(next);
-          if (!local && !pickable(next)) return false;
+          if (!local && (!pickable(next) || !continuationEligible(next))) return false;
           if (!local) {
             try {
               const info = await withAvailabilityDeadline(queryClient.fetchQuery({

@@ -25,3 +25,41 @@ export function withAvailabilityDeadline<T>(request: Promise<T>, ms = 15_000): P
     );
   });
 }
+
+/** Next transport controls must never promise a future episode. A date offset
+ * has already been applied by the episode metadata layer. Explicit episode
+ * selections and existing local downloads retain their separate behaviour. */
+export function continuationEligible(item: {
+  Id?: string | null; Type?: string | null; PremiereDate?: string | null;
+  LocationType?: string | null;
+}, now = Date.now()): boolean {
+  if (!item.Id || item.LocationType === 'Virtual') return false;
+  const release = Date.parse(item.PremiereDate ?? '');
+  return item.Type !== 'Episode' || !Number.isFinite(release) || release <= now;
+}
+
+export type EpisodeAvailability = 'upcoming' | 'unavailable' | 'unverified' |
+  'awaiting-sources' | 'temporarily-failed' | 'available';
+
+export function episodeAvailability<T extends Candidate>(
+  item: Parameters<typeof continuationEligible>[0] | null,
+  result: { status: 'pending' | 'success' | 'error'; sources: readonly T[] },
+  now = Date.now()
+): EpisodeAvailability {
+  if (!item?.Id) return 'unavailable';
+  const date = Date.parse(item.PremiereDate ?? '');
+  if (item.Type === 'Episode' && Number.isFinite(date) && date > now) return 'upcoming';
+  if (!continuationEligible(item, now)) return 'unavailable';
+  if (result.status === 'error') return 'temporarily-failed';
+  if (result.status !== 'success') return 'unverified';
+  return continuationDecision(result.sources, undefined, true).kind === 'play'
+    ? 'available' : 'awaiting-sources';
+}
+
+/** Explicit selection can show an empty picker; Next transport cannot. */
+export function continuationShowsPicker(
+  decision: ContinuationDecision<Candidate>, automatic: boolean, explicitSelection: boolean
+): boolean {
+  return !automatic && (decision.kind === 'selection-required' ||
+    (explicitSelection && decision.kind === 'unavailable'));
+}
