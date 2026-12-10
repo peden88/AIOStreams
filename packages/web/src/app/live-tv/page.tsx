@@ -1,4 +1,6 @@
 import { settings, useSetting } from '@/lib/settings';
+import {useSession} from '@/lib/jellyfin/session';
+import {selectionScope,useMultiscreenSelection,clearMultiscreenSelection} from '@/features/player/multiscreen-selection';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -210,6 +212,11 @@ export function LiveTvPage({
   view?: string;
 }) {
   const view = useLiveTvView();
+  const {client,user}=useSession();
+  const scope=selectionScope(client.base,user.Id!);
+  const selected=useMultiscreenSelection();
+  const [multiEnabled]=useSetting(settings.experimental.multiscreen);
+  const selectedFirst=multiEnabled&&selected?.scope===scope&&!selected.second&&selected.expires>Date.now()?selected.first:undefined;
   const { groups, isLoading: groupsLoading } = useChannelGroups();
   const [rememberLastGroup] = useSetting(settings.controls.liveRememberGroup);
   const [rememberLastChannel] = useSetting(settings.controls.liveRememberChannel);
@@ -638,6 +645,7 @@ export function LiveTvPage({
   );
   const header = (
     <header className="flex flex-none flex-col gap-6">
+      {selectedFirst&&<div className="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-3 py-2"><span><Trans>First multiscreen channel:</Trans> {selectedFirst.Name} · <Trans>Long-press another channel to add it.</Trans></span><button type="button" className="rounded bg-white/10 px-3 py-1 focus-visible:outline" onClick={()=>clearMultiscreenSelection(scope)}><Trans>Cancel</Trans></button></div>}
       <PageHeader
         title={<Trans>Live TV</Trans>}
         actions={

@@ -50,6 +50,10 @@ import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
 import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { currentHost } from '@/lib/hosts';
+import {appBridge} from '@/lib/hosts/shell/bridge';
+import {settings,useSetting} from '@/lib/settings';
+import {pickMultiscreenChannel,selectionScope,useMultiscreenSelection} from '@/features/player/multiscreen-selection';
+import {lastVersions} from '@/lib/playback/sources';
 import { usePersonalLists, useRecommendationFeedback, useFollowedSeries, useLibraryStatuses } from '@/lib/performance/use-personal-library';
 import { libraryTitle, toggleListTitle, setFeedback, MAX_LIST_ITEMS, MAX_FOLLOWED, toggleFollowedSeries, LIBRARY_STATUSES, setLibraryStatus } from '@/lib/performance/personal-library';
 import { useQuery } from '@tanstack/react-query';
@@ -381,6 +385,11 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
   const playable = canPlay(item);
   // A channel keeps no watch state, and has no page or download of its own.
   const channel = item.Type === 'TvChannel';
+  const [multiscreen]=useSetting(settings.experimental.multiscreen);
+  const selection=useMultiscreenSelection();
+  const scope=selectionScope(client.base,user.Id!);
+  const first=selection?.scope===scope&&!selection.second&&selection.expires>Date.now()?selection.first:undefined;
+  const canSelect=channel&&multiscreen&&currentHost().tv&&appBridge()?.platform==='android'&&/^#?\/live(?:[?]|$)/.test(window.location.hash);
   const played = !!item.UserData?.Played;
   const favorite = !!item.UserData?.IsFavorite;
   const resumeMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
@@ -405,6 +414,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
       </ContextMenuLabel>
       {pinnedActions && supportsPinnedShows(currentHost().name) && <PinnedRowEntries actions={pinnedActions} />}
       {playable && <PlayEntries item={item} />}
+      {canSelect&&<ContextMenuItem data-name="multiscreen-select" onSelect={()=>{const pair=pickMultiscreenChannel(scope,item);if(pair?.second&&pair.first.Id)navigate(to.play(pair.first.Id,lastVersions.get(pair.first.Id)?.id??'',0));}}><BiTv/> {first?.Id===item.Id?t`Remove first multiscreen channel`:t`Add to multiscreen`}</ContextMenuItem>}
       {playable && !channel && (
         <ContextMenuItem
           data-name="add-to-playlist"

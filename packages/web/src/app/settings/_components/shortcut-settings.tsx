@@ -160,6 +160,7 @@ export function ShortcutSettings() {
   const host = currentHost();
   return (
     <>
+      {host.tv&&!recording&&<RemoteInputDiagnostic/>}
       {groups().map(({ group, name, description }) => {
         const ids = groupActions(group, host);
         return (
@@ -207,4 +208,23 @@ export function ShortcutSettings() {
       </SettingsCard>
     </>
   );
+}
+
+// Uses the same normalized dispatch stream as the actual shortcut mapper.
+// Nothing is persisted or sent to the server.
+function RemoteInputDiagnostic(){
+ const [active,setActive]=React.useState(false);
+ const [events,setEvents]=React.useState<string[]>([]);
+ React.useEffect(()=>{
+  if(!active)return;
+  const unsubscribe=record(input=>{if(input==='Escape'||input==='Back'){setActive(false);return;}setEvents(old=>[...old,input].slice(-20));});
+  const timer=setTimeout(()=>setActive(false),30_000);
+  const hide=()=>{if(document.hidden)setActive(false);};
+  document.addEventListener('visibilitychange',hide);
+  return()=>{unsubscribe();clearTimeout(timer);document.removeEventListener('visibilitychange',hide);};
+ },[active]);
+ return <SettingsCard name="remote-input-diagnostic" title={t`Remote button diagnostic`} description={t`Record received button inputs for 30 seconds. Back cancels. Buttons reserved by Android may not appear.`}>
+  <Button size="sm" intent="gray-outline" onClick={()=>{setEvents([]);setActive(!active);}}>{active?t`Stop button test`:t`Start button test`}</Button>
+  <div className="flex flex-wrap gap-2">{events.map((input,i)=><span key={i} className="rounded bg-white/10 px-2 py-1 font-mono text-sm">{input}</span>)}</div>
+ </SettingsCard>;
 }
