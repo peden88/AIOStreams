@@ -634,27 +634,6 @@ export function Versions({
                   )}
                 </span>
                 <span className="min-w-0 flex-1 space-y-1">
-                  {/* Room for the menu, so only the first line gives way. */}
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'float-right rtl:float-left ms-2 h-6 w-8',
-                      !compact && 'sm:hidden'
-                    )}
-                  />
-                  {source.Id === request.playing && (
-                    <span
-                      data-ui="version-playing"
-                      className={cn("mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold", carouselCards ? "bg-green-600 text-white" : "bg-white text-black")}
-                    >
-                      <Trans>Playing</Trans>
-                    </span>
-                  )}
-                  {source === last && source.Id !== request.playing && (
-                    <span data-ui="version-last-played" className="mb-1 inline-block rounded-full bg-green-500/20 px-2 py-0.5 text-xs font-semibold text-green-300">
-                      <Trans>Last played</Trans>
-                    </span>
-                  )}
                   <span
                     data-ui="version-name"
                     className={cn(
@@ -662,6 +641,36 @@ export function Versions({
                       !compact && 'sm:text-base'
                     )}
                   >
+                    {/* Float the menu clearance and status inside the name's
+                        first line, so neither adds a separate formatter row. */}
+                    {!!actions.length && (
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'float-right rtl:float-left ms-2 h-6 w-8',
+                          !compact && 'sm:hidden'
+                        )}
+                      />
+                    )}
+                    {source.Id === request.playing && (
+                      <span
+                        data-ui="version-playing"
+                        className={cn(
+                          'float-right rtl:float-left ms-2 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold leading-none',
+                          carouselCards ? 'bg-green-600 text-white' : 'bg-white text-black'
+                        )}
+                      >
+                        <Trans>Playing</Trans>
+                      </span>
+                    )}
+                    {source === last && source.Id !== request.playing && (
+                      <span
+                        data-ui="version-last-played"
+                        className="float-right rtl:float-left ms-2 whitespace-nowrap rounded-full bg-green-500/20 px-2 py-0.5 text-xs font-semibold leading-none text-green-300"
+                      >
+                        <Trans>Last played</Trans>
+                      </span>
+                    )}
                     {source.aiostreams?.name || source.Name}
                   </span>
                   {source.aiostreams?.description && (
