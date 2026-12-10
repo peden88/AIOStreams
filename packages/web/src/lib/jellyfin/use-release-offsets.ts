@@ -18,6 +18,8 @@ function forProfile(base: string, user: string) {
     live = createLive(saved);
     stores.set(key, live);
   }
+  const saved = readReleaseOffsets(storage.get<unknown>(key));
+  if (JSON.stringify(saved) !== JSON.stringify(live.get())) live.set(saved);
   return { key, live };
 }
 
@@ -26,11 +28,21 @@ export function useReleaseOffsets() {
   const query = useQueryClient();
   const profile = React.useMemo(() => forProfile(client.base, user.Id!), [client.base, user.Id]);
   const offsets = useLive(profile.live);
+  React.useEffect(() => {
+    const receive = (event: Event) => {
+      if ((event as CustomEvent).detail !== profile.key) return;
+      profile.live.set(readReleaseOffsets(storage.get<unknown>(profile.key)));
+      void query.invalidateQueries({ queryKey: ['jf', client.base, user.Id] });
+    };
+    window.addEventListener('aiostreams-app-sync-profile-data', receive);
+    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
+  }, [profile, query, client.base, user.Id]);
   const set = React.useCallback((series: BaseItemDto, days: number) => {
     if (!series.Id || series.Type !== 'Series' || !validOffset(days)) return;
     const next = updateReleaseOffsets(profile.live.get(), series, days);
     storage.set(profile.key, next);
     profile.live.set(next);
+    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
     // Existing adjacent-episode and title queries may have cached selections.
     void query.invalidateQueries({ queryKey: ['jf', client.base, user.Id] });
   }, [profile, query, client.base, user.Id]);

@@ -15,6 +15,8 @@ function profileStore(key: string) {
     store = createLive(readPinnedShows(storage.get<unknown>(key)));
     stores.set(key, store);
   }
+  const saved = readPinnedShows(storage.get<unknown>(key));
+  if (JSON.stringify(saved) !== JSON.stringify(store.get())) store.set(saved);
   return store;
 }
 
@@ -23,11 +25,19 @@ export function usePinnedShows() {
   const key = pinnedProfileKey(client.base, user.Id!);
   const store = React.useMemo(() => profileStore(key), [key]);
   const pins = useLive(store);
+  React.useEffect(() => {
+    const receive = (event: Event) => {
+      if ((event as CustomEvent).detail === key) store.set(readPinnedShows(storage.get<unknown>(key)));
+    };
+    window.addEventListener('aiostreams-app-sync-profile-data', receive);
+    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
+  }, [key, store]);
   const update = React.useCallback((fn: (pins: BaseItemDto[]) => BaseItemDto[]) => {
     const next = fn(store.get());
     if (next === store.get()) return;
     storage.set(key, next);
     store.set(next);
+    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
   }, [key, store]);
   const setPinned = React.useCallback((item: BaseItemDto, pinned: boolean) =>
     update(pins => updatePinnedShows(pins, item, pinned)), [update]);

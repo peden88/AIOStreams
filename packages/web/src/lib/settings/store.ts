@@ -18,6 +18,15 @@ export interface Setting<T> {
   write(value: T, layer?: Layer): void;
 }
 
+/** Explicitly registered preference codecs; never enumerate browser storage. */
+export interface PortableSetting {
+  kind(): SettingKind;
+  read(): string;
+  valid(raw: string): boolean;
+  write(raw: string): void;
+  defaultRaw(): string;
+}
+export const portableSettings = new Map<string, PortableSetting>();
 type Synced = Record<string, string>;
 
 /** One profile's settings over everyone's, or everyone's alone. */
@@ -112,6 +121,9 @@ let session: {
   everyoneId?: string;
 } | null = null;
 let generation = 0;
+let readyGeneration = -1;
+let nativeRevision = 0;
+let nativeDirty = false;
 
 function known(
   prefs: Record<string, unknown> | null | undefined,
@@ -169,6 +181,8 @@ function push(
 ) {
   if (!target) return;
   const { client, userId } = target;
+  const revision = nativeRevision;
+  const own = target === session;
   saving = client
     .post(
       `/DisplayPreferences/${PREFS_ID}`,
@@ -179,7 +193,23 @@ function push(
       },
       { client: PREFS_ID, userId }
     )
+    .then(() => {
+      if (own && session === target && nativeRevision === revision) nativeDirty = false;
+    })
     .catch(() => undefined);
+}
+
+/** Read the existing profile settings without writing or interrupting a local edit. */
+export async function refreshSyncedPreferences(): Promise<void> {
+  const target = session;
+  const revision = nativeRevision;
+  if (!target || readyGeneration !== generation || nativeDirty || pendingPush) return;
+  const remote = await fetchPrefs(target.client, target.userId);
+  if (session !== target || revision !== nativeRevision || nativeDirty || pendingPush) return;
+  if (remote.CustomPrefs?.[SAVED_MARK]) {
+    const next = known(remote.CustomPrefs);
+    if (JSON.stringify(next) !== JSON.stringify(current)) publish(next);
+  }
 }
 
 /**
@@ -194,6 +224,7 @@ export function syncPreferences(
 ): () => void {
   const mine = ++generation;
   session = { client, userId, everyoneId };
+  nativeDirty = false;
   const folded = storage.get<unknown>(movedKey(userId));
   const older = Object.fromEntries(
     Object.entries(fromDevice()).filter(
@@ -215,7 +246,8 @@ export function syncPreferences(
       ])
     )
     .then(([remote, everyone]) => {
-      if (mine !== generation) return;
+      if (mine !== generation || !session) return;
+      readyGeneration = mine;
       if (everyoneId && everyone) {
         everyoneDoc = known(everyone.CustomPrefs, true);
         storage.set(cacheKey(everyoneId), everyoneDoc);
@@ -303,6 +335,8 @@ function flushPush() {
 }
 
 function update(key: string, value: string | undefined) {
+  nativeRevision++;
+  nativeDirty = true;
   const was = moved.get(key)?.was;
   if (was) forget(was);
   const next = { ...current };
@@ -329,7 +363,7 @@ export function synced<T>(
   SYNCED_KEYS.add(key);
   if (was.length) moved.set(key, { was, format });
   const seen = new WeakMap<Layer, { raw: string | undefined; value: T }>();
-  return {
+  const setting: Setting<T> = {
     kind: 'synced',
     read(layer = live) {
       const own = layer.own()[key];
@@ -353,6 +387,22 @@ export function synced<T>(
       );
     },
   };
+  portableSettings.set(key, {
+    kind: () => setting.kind,
+    read: () => JSON.stringify(format(setting.read()) ?? null),
+    defaultRaw: () => JSON.stringify(format(parse(live.inherited()[key])) ?? null),
+    valid(raw) {
+      try {
+        const value: unknown = JSON.parse(raw);
+        return value === null || (typeof value === 'string' && format(parse(value)) === value);
+      } catch { return false; }
+    },
+    write(raw) {
+      const value = JSON.parse(raw) as string | null;
+      setting.write(parse(value ?? undefined));
+    },
+  });
+  return setting;
 }
 
 export const syncedFlag = (
@@ -499,6 +549,15 @@ export function device<T extends string | number | boolean>(
       announce();
     },
   };
+  portableSettings.set(key, {
+    kind: () => setting.kind,
+    read: () => JSON.stringify(setting.read()),
+    defaultRaw: () => JSON.stringify(defaultIn(everyoneDoc) ?? initial()),
+    valid(raw) {
+      try { return ok(JSON.parse(raw)); } catch { return false; }
+    },
+    write(raw) { setting.write(JSON.parse(raw) as T); },
+  });
   return setting;
 }
 
@@ -515,7 +574,7 @@ export function deviceLists(
 ): Setting<Record<string, string[]>> {
   let seen: string | undefined;
   let value: Record<string, string[]> = {};
-  return {
+  const setting: Setting<Record<string, string[]>> = {
     kind: 'local',
     read() {
       const stored = storage.get<unknown>(key) ?? readWas(was)?.value;
@@ -542,6 +601,22 @@ export function deviceLists(
       announce();
     },
   };
+  portableSettings.set(key, {
+    kind: () => setting.kind,
+    read: () => JSON.stringify(setting.read()),
+    defaultRaw: () => '{}',
+    valid(raw) {
+      try {
+        const value: unknown = JSON.parse(raw);
+        return !!value && typeof value === 'object' && !Array.isArray(value) &&
+          Object.entries(value).every(([k, v]) => /^[a-zA-Z0-9_-]{1,100}$/.test(k) &&
+            Array.isArray(v) && v.length <= 64 &&
+            v.every(item => typeof item === 'string' && item.length <= 128));
+      } catch { return false; }
+    },
+    write(raw) { setting.write(JSON.parse(raw) as Record<string, string[]>); },
+  });
+  return setting;
 }
 
 type Values<G> = { [K in keyof G]: G[K] extends Setting<infer T> ? T : never };

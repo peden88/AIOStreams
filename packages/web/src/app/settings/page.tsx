@@ -69,6 +69,8 @@ import { DownloadsSection } from './downloads';
 import { AccountSection } from './account';
 import { AppSection, DesktopSection, AndroidSection } from './apps';
 import { AboutSection } from './about';
+import { AppSyncSection } from './app-sync';
+import { appSyncAvailable } from '@/lib/settings/app-sync';
 
 type Group = 'watching' | 'look' | 'app';
 
@@ -176,6 +178,14 @@ function sections(): Section[] {
       group: 'app' as const,
       Content: AccountSection,
     },
+    ...(appSyncAvailable() ? [{
+      id: 'app-sync',
+      label: t`App Sync & Backup`,
+      description: t`Synchronise, export and restore settings`,
+      icon: LuDatabase,
+      group: 'app' as const,
+      Content: AppSyncSection,
+    }] : []),
     ...(host.downloads
       ? [
           {
