@@ -48,8 +48,10 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { sameLanguage, tagName } from '@/lib/languages';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
-import { readSeriesTracks, editSeriesTracks, seriesTracksKey, audioPreference, subtitlePreference, type SeriesTracks } from '@/lib/playback/series-tracks';
+import { readSeriesTracks, editSeriesTracks, seriesTracksKey, audioPreference, subtitlePreference, type SeriesTracks, type SeriesSound } from '@/lib/playback/series-tracks';
 import { currentHost } from '@/lib/hosts';
+import { audioBoost } from '@/lib/playback/sound-levels';
+import { SERIES_SOUND_EVENT } from '@/lib/hosts/shell/player';
 import type { PlayerController, Track } from '@/lib/playback/controller';
 import {
   settings,
@@ -609,11 +611,17 @@ function SeriesTrackSettings({ item, player }: { item: BaseItemDto; player: Play
     return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
   }, [key]);
   const saved = list.find(entry => entry.seriesId === id);
-  const write = (patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle'>>) => {
+  const [soundEnabled]=useSetting(settings.experimental.seriesSound);
+  const [globalOverall]=useSetting(settings.audio.overallBoost);
+  const [globalDialogue]=useSetting(settings.audio.dialogueBoost);
+  const [globalNight]=useNightStrength();
+  const sound:SeriesSound=saved?.sound??{overallBoost:audioBoost(globalOverall),dialogueBoost:audioBoost(globalDialogue),nightStrength:globalNight};
+  const write = (patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle' | 'sound'>>) => {
     const next = editSeriesTracks(readSeriesTracks(storage.get<unknown>(key)), id, patch);
     storage.set(key, next);
     setList(next);
     window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
+    window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
   };
   const audio = player.audioTracks.find(track => track.id === player.state.audio);
   const subtitle = player.subtitleTracks.find(track => track.id === player.state.subtitle);
@@ -641,6 +649,14 @@ function SeriesTrackSettings({ item, player }: { item: BaseItemDto; player: Play
       <TrackAction disabled={chosenSubtitle === undefined || !player.state.loaded} onClick={() => chosenSubtitle !== undefined && write({ subtitle: chosenSubtitle })}><LuCheck /><Trans>Save current subtitles for this series</Trans></TrackAction>
       <TrackAction disabled={saved?.subtitle === undefined} onClick={() => write({ subtitle: undefined })}><LuUndo2 /><Trans>Use global subtitle settings</Trans></TrackAction>
     </div>
+    {soundEnabled&&supportsAdvancedSound()&&player.sound&&<div className="space-y-2 rounded-xl border border-white/15 p-2"><p className="px-3 font-semibold"><Trans>Per-series sound processing</Trans></p><p className="px-3 text-sm text-gray-300">{saved?.sound?t`Series sound override active`:t`Use global settings`}</p>
+      {player.state.passthrough?<p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p>:<>
+      {(['overallBoost','dialogueBoost','nightStrength'] as const).map(field=>{
+        const levels=field==='nightStrength'?[0,1,2,3]:[0,3,6,9,12];const at=levels.indexOf(sound[field]);const label=field==='overallBoost'?t`Overall audio boost`:field==='dialogueBoost'?t`Dialogue boost`:t`Night mode`;
+        const change=(n:number)=>write({sound:{...sound,[field]:n} as SeriesSound});
+        return <Stepper key={field} label={label} value={field==='nightStrength'?nightStrengthLabel(sound.nightStrength):dialogueLabel(sound[field])} less={{label:t`Decrease`,onClick:at>0?()=>change(levels[at-1]):undefined}} more={{label:t`Increase`,onClick:at<levels.length-1?()=>change(levels[at+1]):undefined}}/>;
+      })}<TrackAction onClick={()=>write({sound})}><LuCheck/><Trans>Save sound settings for this series</Trans></TrackAction></>}
+      <TrackAction disabled={!saved?.sound} onClick={()=>write({sound:undefined})}><LuUndo2/><Trans>Use global sound settings</Trans></TrackAction></div>}
     <p className="px-3 text-sm text-gray-300"><Trans>Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type.</Trans></p>
   </div>;
 }
@@ -727,6 +743,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
           </div>}
           {tab === 'audio' && player.sound && <div className="space-y-2 border-t border-white/15 pt-3">
             <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Sound</Trans></p>
+            {item.Type==='Episode'&&item.SeriesId&&settings.experimental.seriesSound.read()&&supportsAdvancedSound()&&<p className="px-3 text-sm text-gray-300"><Trans>Series sound overrides are adjusted in the Series tab and take priority over global sound settings.</Trans></p>}
             {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls />}
           </div>}
         </> : <>

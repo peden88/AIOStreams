@@ -1,6 +1,9 @@
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Button } from '@aiostreams/ui/button';
+import { currentHost } from '@/lib/hosts';
+import { ShortcutSettings } from './_components/shortcut-settings';
+import { openRemote } from '@/features/remote/remote-sheet';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { captureStats, startCapture } from '@/lib/performance/capture';
 import { getLimits, getMemory } from '@/lib/performance/resources';
@@ -262,11 +265,28 @@ function ExperimentalFeatures() {
   const [completion, setCompletion] = useSetting(settings.experimental.completion);
   const [stats, setStats] = useSetting(settings.experimental.localStatistics);
   const [dimming, setDimming] = useSetting(settings.experimental.watchedDimming);
-  return <SettingsCard name="experimental-features" title={t`Experimental features`} holds="local"
+  const [seriesSound,setSeriesSound]=useSetting(settings.experimental.seriesSound);
+  const [mappings,setMappings]=useSetting(settings.experimental.remoteMappings);
+  const [handoff,setHandoff]=useSetting(settings.experimental.deviceHandoff);
+  const [remote,setRemote]=useSetting(settings.experimental.connectedRemote);
+  const [multi,setMulti]=useSetting(settings.experimental.multiscreen);
+  const [quality,setQuality]=useSetting(settings.experimental.playbackQualityStats);
+  const android=appBridge()?.platform==='android';
+  const tv=!!currentHost().tv;
+  const [editKeys,setEditKeys]=React.useState(false);
+  return <><SettingsCard name="experimental-features" title={t`Experimental features`} holds="local"
     description={t`These switches apply only to this installation and are excluded from App Sync.`}>
     <Switch side="right" label={t`Release calendar enhancements`} value={calendar} onValueChange={setCalendar} />
     <Switch side="right" label={t`Series completion indicators`} value={completion} onValueChange={setCompletion} />
     <Switch side="right" label={t`Local playback statistics`} help={t`Record approximate active viewing time on this device only. No title names or stream URLs are recorded.`} value={stats} onValueChange={setStats} />
     <Switch side="right" label={t`Dim watched posters`} value={dimming} onValueChange={setDimming} />
-  </SettingsCard>;
+    {android&&<Switch side="right" label={t`Per-series sound processing`} help={t`Save independent audio boost, dialogue boost and night mode for a series without changing global defaults.`} value={seriesSound} onValueChange={setSeriesSound}/>}
+    {tv&&<Switch side="right" label={t`Custom remote mappings`} help={t`Remap keys received by the app. System-reserved buttons cannot be intercepted.`} value={mappings} onValueChange={setMappings}/>}
+    {tv&&mappings&&<Button size="sm" intent="gray-outline" onClick={()=>setEditKeys(!editKeys)}>{editKeys?t`Close remote mappings`:t`Edit remote mappings`}</Button>}
+    <Switch side="right" label={t`Device handoff`} help={t`Stop local playback only when the destination reports that playback is advancing.`} value={handoff} onValueChange={setHandoff}/>
+    <Switch side="right" label={t`Connected-device controls`} value={remote} onValueChange={setRemote}/>
+    {remote&&<Button size="sm" intent="gray-outline" onClick={()=>openRemote()}>{t`Open device controls`}</Button>}
+    {android&&tv&&<Switch side="right" label={t`Dual-stream Live TV`} help={t`Use the current channel and a second direct stream. Requires two provider connections and compatible hardware decoders.`} value={multi} onValueChange={setMulti}/>}
+    <Switch side="right" label={t`Playback quality statistics`} help={t`Record local aggregate playback starts, buffering and errors without title names or URLs.`} value={quality} onValueChange={setQuality}/>
+  </SettingsCard>{tv&&mappings&&editKeys&&<ShortcutSettings/>}</>;
 }

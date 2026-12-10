@@ -1,6 +1,6 @@
 import { i18n, type MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
-import type { Host } from '@/lib/hosts';
+import { currentHost,type Host } from '@/lib/hosts';
 import {
   browserFeatures,
   webGpuFeatures,
@@ -277,26 +277,32 @@ export function actionText(id: ActionId) {
 }
 
 type Overrides = Record<string, string[]>;
+export const shortcutSetting=()=>currentHost().tv?settings.experimental.remoteKeys:settings.controls.shortcuts;
+const NO_OVERRIDES:Overrides={};
+function activeOverrides():Overrides {
+  return currentHost().tv&&!settings.experimental.remoteMappings.read()?NO_OVERRIDES:shortcutSetting().read();
+}
 
 export function keysOf(
   id: ActionId,
-  overrides: Overrides = settings.controls.shortcuts.read()
+  overrides: Overrides = activeOverrides()
 ): readonly string[] {
   const { keys, fixed } = action(id);
-  const override = overrides[id];
+  const override = currentHost().tv&&(id==='back'||id.startsWith('nav.'))?undefined:overrides[id];
   return override && (!fixed || !override.length) ? override : keys;
 }
 
 export function useKeys(id: ActionId): readonly string[] {
-  const [overrides] = useSetting(settings.controls.shortcuts);
-  return keysOf(id, overrides);
+  const [overrides] = useSetting(shortcutSetting());
+  const [enabled]=useSetting(settings.experimental.remoteMappings);
+  return keysOf(id,currentHost().tv&&!enabled?NO_OVERRIDES:overrides);
 }
 
 let index: { overrides: Overrides; byInput: Map<string, ActionId[]> } | null =
   null;
 
 export function actionsFor(input: string): readonly ActionId[] {
-  const overrides = settings.controls.shortcuts.read();
+  const overrides = activeOverrides();
   if (index?.overrides !== overrides) {
     const byInput = new Map<string, ActionId[]>();
     for (const id of ACTION_IDS)
@@ -325,11 +331,11 @@ export const groupActions = (group: ActionGroup, host: Host) =>
 
 /** The defaults clear the change. */
 export function setKeys(id: ActionId, keys: string[]): void {
-  const { [id]: _, ...rest } = settings.controls.shortcuts.read();
+  const { [id]: _, ...rest } = activeOverrides();
   const defaults = action(id).keys;
   const same =
     keys.length === defaults.length && keys.every((k, i) => k === defaults[i]);
-  settings.controls.shortcuts.write(same ? rest : { ...rest, [id]: keys });
+  shortcutSetting().write(same ? rest : { ...rest, [id]: keys });
 }
 
 /** Actions of one group, or any that work everywhere, can't share an input. */

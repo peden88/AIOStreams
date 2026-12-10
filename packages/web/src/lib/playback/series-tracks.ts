@@ -1,3 +1,12 @@
+import { audioBoost,nightStrength } from './sound-levels.ts';
+export type SeriesSound={overallBoost:number;dialogueBoost:number;nightStrength:0|1|2|3};
+export function readSeriesSound(raw:unknown):SeriesSound|undefined {
+  if(!raw||typeof raw!=='object')return;
+  const v=raw as Partial<SeriesSound>;
+  if(typeof v.overallBoost!=='number'||typeof v.dialogueBoost!=='number'||typeof v.nightStrength!=='number'||![0,3,6,9,12].includes(v.overallBoost)||![0,3,6,9,12].includes(v.dialogueBoost)||![0,1,2,3].includes(v.nightStrength))return;
+  return {overallBoost:audioBoost(v.overallBoost),dialogueBoost:audioBoost(v.dialogueBoost),nightStrength:nightStrength(v.nightStrength,false)};
+}
+export function effectiveSeriesSound(global:SeriesSound,override:SeriesSound|undefined,enabled:boolean):SeriesSound{return enabled&&override?override:global;}
 /** Explicit portable series choices. Never store file-specific track IDs or URLs. */
 export type AudioKind = 'main' | 'description' | 'commentary';
 export type SubtitleKind = 'normal' | 'forced' | 'signs' | 'sdh' | 'commentary';
@@ -6,6 +15,7 @@ export type SeriesTracks = {
   seriesId: string;
   audio?: Choice<AudioKind>;
   subtitle?: Choice<SubtitleKind> | null;
+  sound?: SeriesSound;
 };
 export const MAX_SERIES_TRACKS = 150;
 const audioKinds = ['main', 'description', 'commentary'];
@@ -24,14 +34,15 @@ export function readSeriesTracks(raw: unknown): SeriesTracks[] {
     if (!record(entry) || !validId(entry.seriesId)) continue;
     const audio = choice<AudioKind>(entry.audio, audioKinds);
     const subtitle = entry.subtitle === null ? null : choice<SubtitleKind>(entry.subtitle, subtitleKinds);
-    if (!audio && subtitle === undefined) continue;
+    const sound=readSeriesSound(entry.sound);
+    if (!audio && subtitle === undefined && !sound) continue;
     out.delete(entry.seriesId);
-    out.set(entry.seriesId, { seriesId: entry.seriesId, ...(audio && { audio }), ...(subtitle !== undefined && { subtitle }) });
+    out.set(entry.seriesId, { seriesId: entry.seriesId, ...(audio && { audio }), ...(subtitle !== undefined && { subtitle }), ...(sound && {sound}) });
   }
   return [...out.values()];
 }
 export const seriesTracksKey = (base: string, user: string) => 'aiostreams-series-tracks:' + JSON.stringify([base, user]);
-export function editSeriesTracks(list: SeriesTracks[], id: string, patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle'>>): SeriesTracks[] {
+export function editSeriesTracks(list: SeriesTracks[], id: string, patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle' | 'sound'>>): SeriesTracks[] {
   if (!validId(id)) return list;
   const previous = list.find(e => e.seriesId === id);
   return readSeriesTracks([...list.filter(e => e.seriesId !== id), { ...previous, ...patch, seriesId: id }]);

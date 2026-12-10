@@ -199,6 +199,7 @@ export function usePlayer(
     paused: opts.startPaused,
     item: opts.item,
     source,
+    seriesSoundKey: (()=>{const credentials=readCredentials(opts.client.base);return credentials&&credentials.token===opts.client.token&&opts.previewVolumePercent===undefined&&!opts.launched&&opts.item.Type==='Episode'&&opts.item.SeriesId?seriesTracksKey(opts.client.base,credentials.userId):undefined;})(),
     prefs: opts.prefs,
     subtitles: servers,
     subtitleDelayMs: live.current.subtitleDelayMs,

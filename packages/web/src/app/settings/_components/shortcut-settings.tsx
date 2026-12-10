@@ -18,7 +18,8 @@ import {
   type ActionGroup,
   type ActionId,
 } from '@/lib/input';
-import { settings, useSetting } from '@/lib/settings';
+import { useSetting } from '@/lib/settings';
+import { shortcutSetting } from '@/lib/input/actions';
 import { KeyCaps } from '@/components/key-caps';
 import { SettingsCard, SettingsRow } from './settings-card';
 
@@ -67,7 +68,7 @@ function ShortcutRow({
   recording: boolean;
   onRecord(on: boolean): void;
 }) {
-  const { fixed } = action(id);
+  const fixed = action(id).fixed || (currentHost().tv && (id==='back'||id.startsWith('nav.')));
   const { label, help, summary } = actionText(id);
   const chips = summary
     ? keys.length
@@ -85,14 +86,14 @@ function ShortcutRow({
           return (
             <span key={input} className="inline-flex items-center gap-0.5">
               <KeyCaps input={input} />
-              <button
+              {!(currentHost().tv&&(id==='back'||id.startsWith('nav.')))&&<button
                 type="button"
                 aria-label={t`Remove ${key}`}
                 onClick={() => setKeys(id, rest)}
                 className="flex size-5 items-center justify-center rounded-full text-[--muted] transition-colors hover:bg-white/10 hover:text-white"
               >
                 <LuX className="size-3" />
-              </button>
+              </button>}
             </span>
           );
         })}
@@ -135,7 +136,7 @@ function ShortcutRow({
 }
 
 export function ShortcutSettings() {
-  const [overrides, setOverrides] = useSetting(settings.controls.shortcuts);
+  const [overrides, setOverrides] = useSetting(shortcutSetting());
   const [recording, setRecording] = React.useState<ActionId | null>(null);
 
   React.useEffect(() => {

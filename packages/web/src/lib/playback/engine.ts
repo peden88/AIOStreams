@@ -42,6 +42,8 @@ export interface EngineFile {
   paused?: boolean;
   item: BaseItemDto;
   source: SourceInfo;
+  /** Profile-owned sound context, absent for previews and non-series playback. */
+  seriesSoundKey?: string;
   prefs: PlaybackPrefs;
   subtitles: ServerSubtitle[];
   subtitleDelayMs: number;

@@ -10,7 +10,7 @@ import type { Host } from '..';
 import { androidHost, setupAndroid } from './android';
 import { appBridge, ask, bridgeStore, type ShellAnswer } from './bridge';
 import { desktopHost, setupDesktop } from './desktop';
-import { playerSettings } from './player';
+import { playerSettings,SERIES_SOUND_EVENT } from './player';
 import { engineSettings } from './streams';
 import { onUpscalingChange } from '@/lib/playback/upscaling';
 
@@ -96,12 +96,16 @@ export function ShellSetup() {
     apply();
     checkForUpdates(channel);
     const unsubscribeSettings = onSettingsChange(apply);
+    window.addEventListener(SERIES_SOUND_EVENT,apply);
+    window.addEventListener('aiostreams-app-sync-profile-data',apply);
     const unsubscribeUpscaling = onUpscalingChange(apply);
     const teardown =
       shell.platform === 'android' ? setupAndroid() : setupDesktop();
     shell.send({ type: 'player-sync' });
     return () => {
       unsubscribeSettings();
+      window.removeEventListener(SERIES_SOUND_EVENT,apply);
+      window.removeEventListener('aiostreams-app-sync-profile-data',apply);
       unsubscribeUpscaling();
       teardown();
     };

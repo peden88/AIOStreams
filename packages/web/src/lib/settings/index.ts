@@ -463,6 +463,13 @@ const discord = record(DISCORD_EVENTS, (event) =>
  */
 export const settings = {
   experimental: {
+    seriesSound: local(device<boolean>('aiostreams-experimental-series-sound', false)),
+    remoteMappings: local(device<boolean>('aiostreams-experimental-remote-mappings', false)),
+    remoteKeys: deviceLists('aiostreams-experimental-remote-keys'),
+    deviceHandoff: local(device<boolean>('aiostreams-experimental-device-handoff', false)),
+    connectedRemote: local(device<boolean>('aiostreams-experimental-connected-remote', false)),
+    multiscreen: local(device<boolean>('aiostreams-experimental-multiscreen', false)),
+    playbackQualityStats: local(device<boolean>('aiostreams-experimental-playback-quality-stats', false)),
     releaseCalendar: local(device<boolean>('aiostreams-experimental-release-calendar', true)),
     releaseAutoCheck: local(device<boolean>('aiostreams-experimental-release-auto-check', false)),
     releaseAlerts: local(device<boolean>('aiostreams-experimental-release-alerts', false)),

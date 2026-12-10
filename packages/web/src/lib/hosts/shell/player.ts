@@ -176,7 +176,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
   return {
     load(next) {
       unsubscribe();
-      if (!external) loadedBy = self;
+      if (!external) {loadedBy = self;setSoundContext(next);}
       file = next;
       subtitles = next.subtitles;
       tracks = [];
@@ -319,7 +319,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!external) {
         if (loadedBy !== self) return;
         loadedBy = null;
-        return send('player-stop');
+        send('player-stop');
+        setSoundContext();
+        return;
       }
       if (!moved) send('player-set', { paused: true });
       linger = setTimeout(
@@ -556,26 +558,37 @@ function subtitleLook(style: SubtitleStyle, height: number) {
 }
 
 import { nightStrength, audioBoost } from '@/lib/playback/sound-levels';
+import { storage } from '@/lib/storage';
+import { readSeriesTracks,effectiveSeriesSound } from '@/lib/playback/series-tracks';
+let soundContext:{key:string;seriesId:string}|undefined;
+export const SERIES_SOUND_EVENT='aiostreams-series-sound-change';
+function setSoundContext(file?:EngineFile){
+  soundContext=file?.seriesSoundKey&&file.item.SeriesId?{key:file.seriesSoundKey,seriesId:file.item.SeriesId}:undefined;
+  window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
+}
 
 /** This device's player settings, which each app applies its own way. */
 export function playerSettings() {
   const android = appBridge()?.platform === 'android';
   const { video, audio } = settings;
+  const global={overallBoost:audioBoost(audio.overallBoost.read()),dialogueBoost:audioBoost(audio.dialogueBoost.read()),nightStrength:nightStrength(audio.nightStrength.read(),audio.nightMode.read())};
+  const saved=soundContext&&readSeriesTracks(storage.get<unknown>(soundContext.key)).find(s=>s.seriesId===soundContext?.seriesId)?.sound;
+  const sound=effectiveSeriesSound(global,saved,android&&settings.experimental.seriesSound.read());
   return {
     hardwareDecoding: video.hardwareDecoding.read(),
     audioChannels: audio.channels.read(),
     ...passthroughFormats(),
     audioDelayMs: audio.delayMs.read(),
     dolbyVision: video.dolbyVision.read(),
-    dialogueBoost: audio.dialogueBoost.read(),
+    dialogueBoost: android?sound.dialogueBoost:audio.dialogueBoost.read(),
     nightMode: audio.nightMode.read(),
     ac3Encode: audio.ac3Encode.read(),
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
     ...(android
       ? {
-          overallBoost: audioBoost(audio.overallBoost.read()),
-          nightStrength: nightStrength(audio.nightStrength.read(), audio.nightMode.read()),
+          overallBoost: sound.overallBoost,
+          nightStrength: sound.nightStrength,
           frameRate: video.frameRate.read(),
           tunneling: video.tunneling.read(),
           gpuSubtitles: video.gpuSubtitles.read(),
