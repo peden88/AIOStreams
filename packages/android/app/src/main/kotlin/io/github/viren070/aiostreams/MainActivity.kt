@@ -333,6 +333,9 @@ class MainActivity : ComponentActivity() {
                 playback.sound = Sound(
                     dialogueBoost = message["dialogueBoost"]?.jsonPrimitive?.intOrNull ?: 0,
                     nightMode = message["nightMode"]?.jsonPrimitive?.booleanOrNull == true,
+                    overallBoost = message["overallBoost"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 12) ?: 0,
+                    nightStrength = message["nightStrength"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 3)
+                        ?: if (message["nightMode"]?.jsonPrimitive?.booleanOrNull == true) 3 else 0,
                     ac3Encode = message["ac3Encode"]?.jsonPrimitive?.booleanOrNull == true,
                 )
             }

@@ -555,6 +555,8 @@ function subtitleLook(style: SubtitleStyle, height: number) {
   };
 }
 
+import { nightStrength, audioBoost } from '@/lib/playback/sound-levels';
+
 /** This device's player settings, which each app applies its own way. */
 export function playerSettings() {
   const android = appBridge()?.platform === 'android';
@@ -572,6 +574,8 @@ export function playerSettings() {
     upscaling: upscalingOn(),
     ...(android
       ? {
+          overallBoost: audioBoost(audio.overallBoost.read()),
+          nightStrength: nightStrength(audio.nightStrength.read(), audio.nightMode.read()),
           frameRate: video.frameRate.read(),
           tunneling: video.tunneling.read(),
           gpuSubtitles: video.gpuSubtitles.read(),

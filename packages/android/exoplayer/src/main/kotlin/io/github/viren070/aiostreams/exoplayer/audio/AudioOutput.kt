@@ -44,7 +44,8 @@ internal class AudioOutput {
 
     fun setSound(sound: Sound) {
         levels.centreGain = 10f.pow(sound.dialogueBoost / 20f)
-        levels.nightMode = sound.nightMode
+        levels.nightStrength = sound.nightStrength.coerceIn(0, 3)
+        levels.overallGain = 10f.pow(sound.overallBoost.coerceIn(0, 12) / 20f)
         ac3Encode = sound.ac3Encode
         updateEncoding()
     }

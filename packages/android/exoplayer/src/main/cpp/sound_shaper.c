@@ -10,9 +10,8 @@
 #define HALF_POWER 0.70710678f
 // The compressor's gain is worked out once a block, as the logarithms cost more than the rest of a frame.
 #define CONTROL_FRAMES 32
-#define THRESHOLD_DB -24.0f
-#define RATIO 6.0f
-#define MAKEUP_DB 12.0f
+// Low, medium and high use independent real compression curves.
+// High preserves the original night mode parameters.
 #define MAX_CHANNELS 12
 
 enum { LEVEL, COMPRESSION, LIMITING, STATE_SIZE };
@@ -35,9 +34,12 @@ static float coefficient(float ms, int rate) {
     return 1.0f - expf(-1000.0f / (ms * (float)rate));
 }
 
-static float compressor_gain(float mean_square) {
-    float over = 10.0f * log10f(fmaxf(mean_square, 1e-10f)) - THRESHOLD_DB;
-    return powf(10.0f, (MAKEUP_DB - fmaxf(over, 0.0f) * (1.0f - 1.0f / RATIO)) / 20.0f);
+static float compressor_gain(float mean_square, int night) {
+    const float threshold = night == 1 ? -15.0f : night == 2 ? -20.0f : -24.0f;
+    const float ratio = night == 1 ? 2.0f : night == 2 ? 3.5f : 6.0f;
+    const float makeup = night == 1 ? 3.0f : night == 2 ? 7.0f : 12.0f;
+    float over = 10.0f * log10f(fmaxf(mean_square, 1e-10f)) - threshold;
+    return powf(10.0f, (makeup - fmaxf(over, 0.0f) * (1.0f - 1.0f / ratio)) / 20.0f);
 }
 
 // Stereo, or 5.1 from 6.1 and up, at equal power and without the LFE in stereo.
@@ -75,7 +77,7 @@ static int mix_matrix(int channels, int outputs, float matrix[][MAX_CHANNELS]) {
 JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_SoundShaper_nativeShape(
         JNIEnv *env, jclass cls, jobject input, jint input_offset, jint frames, jint input_channels, jintArray map_array,
         jint rate, jobject output, jint output_offset, jint outputs, jboolean float_output, jfloat centre,
-        jboolean night, jfloat gain, jfloatArray state_array) {
+        jint night, jfloat gain, jfloatArray state_array) {
     const uint8_t *in_base = (*env)->GetDirectBufferAddress(env, input);
     uint8_t *out_base = (*env)->GetDirectBufferAddress(env, output);
     jsize channels = (*env)->GetArrayLength(env, map_array);
@@ -115,14 +117,16 @@ JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_So
             if (night) {
                 float square = sum / channels;
                 state[LEVEL] += (square - state[LEVEL]) * (square > state[LEVEL] ? attack : release);
-                if (i % CONTROL_FRAMES == 0) state[COMPRESSION] = compressor_gain(state[LEVEL]);
+                if (i % CONTROL_FRAMES == 0) state[COMPRESSION] = compressor_gain(state[LEVEL], night);
                 frame_gain *= state[COMPRESSION];
+            } else {
+                state[LEVEL] = 0.0f;
+                state[COMPRESSION] = 1.0f;
             }
             float peak = 0.0f;
             for (int k = 0; k < outputs; k++) peak = fmaxf(peak, fabsf(o[k] * frame_gain));
-            state[LIMITING] = peak * state[LIMITING] > LIMIT
-                ? LIMIT / peak
-                : state[LIMITING] + (1.0f - state[LIMITING]) * limiter_release;
+            const float recovered = state[LIMITING] + (1.0f - state[LIMITING]) * limiter_release;
+            state[LIMITING] = peak > LIMIT ? fminf(recovered, LIMIT / peak) : recovered;
             frame_gain *= state[LIMITING];
         } else {
             state[LIMITING] = 1.0f;

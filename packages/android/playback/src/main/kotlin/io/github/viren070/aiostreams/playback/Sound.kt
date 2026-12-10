@@ -6,4 +6,6 @@ data class Sound(
     val dialogueBoost: Int = 0,
     val nightMode: Boolean = false,
     val ac3Encode: Boolean = false,
+    val overallBoost: Int = 0,
+    val nightStrength: Int = if (nightMode) 3 else 0,
 )

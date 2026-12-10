@@ -8283,3 +8283,31 @@ msgstr ""
 #: src/app/home/pinned-shows-row.tsx
 msgid "{remaining} released unwatched"
 msgstr ""
+
+#: src/lib/playback/sound.ts
+msgid "Low"
+msgstr ""
+
+#: src/app/settings/audio.tsx
+msgid "Overall audio boost"
+msgstr ""
+
+#: src/app/settings/audio.tsx
+msgid "Raises all decoded audio channels, with peak limiting. Not for sound passed through."
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Less overall audio boost"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "More overall audio boost"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Less night mode compression"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "More night mode compression"
+msgstr ""

@@ -22,6 +22,8 @@ const sources = [
   'components/media/library-list.tsx',
   'components/media/release-status-badge.tsx',
   'features/player/options.tsx',
+  'lib/playback/sound.ts',
+  'app/settings/audio.tsx',
   'app/settings/_components/player-controls.tsx',
   'app/calendar/page.tsx',
   'app/history/page.tsx',
@@ -167,4 +169,16 @@ test('unified tracks and V4.19 release and statistics messages are translated in
   }
   assert.ok(read('features/player/options.tsx').includes('t\x60All languages ($' + '{count})\x60'));
   assert.ok(read('app/home/pinned-shows-row.tsx').includes('t\x60$' + '{remaining} released unwatched\x60'));
+});
+
+test('advanced audio processing labels exist in both English catalogs and the template', () => {
+  for (const label of ['Overall audio boost','Less overall audio boost','More overall audio boost','Less night mode compression','More night mode compression','Raises all decoded audio channels, with peak limiting. Not for sound passed through.','Off','Low','Medium','High']) {
+    const id = 'msgid ' + JSON.stringify(label) + '\n';
+    assert.ok(read('locales/messages.pot').includes(id), label);
+    for(const locale of ['en','en-GB']) {
+      const catalog = read('locales/'+locale+'.po');
+      const at = catalog.indexOf(id);
+      assert.ok(at >= 0 && !catalog.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);
+    }
+  }
 });

@@ -66,6 +66,7 @@ import {
   audioDelayLabel,
   dialogueLabel,
   stepAudioDelay,
+  AUDIO_BOOSTS, nightStrengthLabel, supportsAdvancedSound, useNightStrength,
 } from '@/lib/playback/sound';
 import { delayLabel, SUBTITLE_DELAY_STEP_MS } from '@/lib/subtitles/delay';
 import {
@@ -459,12 +460,19 @@ function SubtitleStyleSteppers() {
 function SoundControls() {
   const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
+  const [strength, setStrength] = useNightStrength();
+  const [overall, setOverall] = useSetting(settings.audio.overallBoost);
+  const advanced = supportsAdvancedSound();
+  const overallAt = AUDIO_BOOSTS.indexOf(overall as typeof AUDIO_BOOSTS[number]);
   const [delay, setDelay] = useSetting(settings.audio.delayMs);
   const at = DIALOGUE_BOOSTS.indexOf(boost);
   return (
     <>
+      {advanced && <Stepper label={t`Overall audio boost`} value={dialogueLabel(overall)}
+        less={{label:t`Less overall audio boost`,onClick:overallAt > 0 ? () => setOverall(AUDIO_BOOSTS[overallAt-1]) : undefined}}
+        more={{label:t`More overall audio boost`,onClick:overallAt < AUDIO_BOOSTS.length-1 ? () => setOverall(AUDIO_BOOSTS[overallAt+1]) : undefined}} />}
       <Stepper
-        label={t`Dialogue`}
+        label={t`Dialogue boost`}
         value={dialogueLabel(boost)}
         less={{
           label: t`Less dialogue boost`,
@@ -494,7 +502,9 @@ function SoundControls() {
             delay < AUDIO_DELAY_LIMIT_MS ? () => stepAudioDelay(1) : undefined,
         }}
       />
-      <TrackAction
+      {advanced ? <Stepper label={t`Night mode`} value={nightStrengthLabel(strength)}
+        less={{label:t`Less night mode compression`,onClick:strength > 0 ? () => setStrength(strength-1) : undefined}}
+        more={{label:t`More night mode compression`,onClick:strength < 3 ? () => setStrength(strength+1) : undefined}} /> : <TrackAction
         onSelect={keepOpen}
         onClick={() => setNightMode(!nightMode)}
       >
@@ -502,7 +512,7 @@ function SoundControls() {
           className={cn('flex-none', nightMode ? 'opacity-100' : 'opacity-0')}
         />
         <Trans>Night mode</Trans>
-      </TrackAction>
+      </TrackAction>}
       {delay !== 0 && (
         <TrackAction onSelect={keepOpen} onClick={() => setDelay(0)}>
           <LuUndo2 className="flex-none rtl:-scale-x-100" />

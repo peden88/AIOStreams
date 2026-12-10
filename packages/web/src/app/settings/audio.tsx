@@ -12,7 +12,7 @@ import {
   ORIGINAL_LANGUAGE,
   usePlaybackPrefs,
 } from '@/lib/jellyfin/user-config';
-import { audioDelayLabel, dialogueLabel } from '@/lib/playback/sound';
+import { audioDelayLabel, dialogueLabel, AUDIO_BOOSTS, NIGHT_STRENGTHS, nightStrengthLabel, supportsAdvancedSound, useNightStrength } from '@/lib/playback/sound';
 import {
   settings,
   useSetting,
@@ -225,10 +225,16 @@ function AudioDeviceSelect() {
 function SoundCard() {
   const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
+  const [strength, setStrength] = useNightStrength();
+  const [overall, setOverall] = useSetting(settings.audio.overallBoost);
+  const advanced = supportsAdvancedSound();
   const [delay, setDelay] = useSetting(settings.audio.delayMs);
   const delayLabel = audioDelayLabel(delay);
   return (
     <SettingsCard name="sound" title={t`Sound`} holds="device">
+      {advanced && <Select label={t`Overall audio boost`} help={t`Raises all decoded audio channels, with peak limiting. Not for sound passed through.`}
+        options={AUDIO_BOOSTS.map(db => ({value: String(db), label: dialogueLabel(db)}))}
+        value={String(overall)} onValueChange={v => setOverall(Number(v))} />}
       <Select
         label={t`Dialogue boost`}
         help={t`Raises the centre channel, where surround sound puts dialogue. Not for sound passed through.`}
@@ -239,13 +245,15 @@ function SoundCard() {
         value={String(boost)}
         onValueChange={(v) => setBoost(Number(v))}
       />
-      <Switch
+      {advanced ? <Select label={t`Night mode`} help={t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.`}
+        options={NIGHT_STRENGTHS.map(level => ({value: String(level), label: nightStrengthLabel(level)}))}
+        value={String(strength)} onValueChange={v => setStrength(Number(v))} /> : <Switch
         side="right"
         label={t`Night mode`}
         help={t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.`}
         value={nightMode}
         onValueChange={setNightMode}
-      />
+      />}
       <Slider
         label={t`Delay: ${delayLabel}`}
         help={t`Below zero plays the sound earlier, as for wireless headphones that lag behind the picture.`}

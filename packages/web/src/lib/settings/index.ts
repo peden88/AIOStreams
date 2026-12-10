@@ -935,6 +935,9 @@ export const settings = {
       DIALOGUE_BOOSTS,
       ['aiostreams-app-dialogue-boost']
     ),
+    overallBoost: device<number>('aiostreams-web-audio-overall-boost', 0, [0, 3, 6, 9, 12]),
+    // -1 means follow the legacy boolean, including old synced defaults.
+    nightStrength: device<number>('aiostreams-web-audio-night-strength', -1, [-1, 0, 1, 2, 3]),
     nightMode: device<boolean>(
       'aiostreams-web-audio-night-mode',
       false,

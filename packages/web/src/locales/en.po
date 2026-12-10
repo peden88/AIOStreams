@@ -7464,3 +7464,31 @@ msgstr "Caught up"
 #: src/app/home/pinned-shows-row.tsx
 msgid "{remaining} released unwatched"
 msgstr "{remaining} released unwatched"
+
+#: src/lib/playback/sound.ts
+msgid "Low"
+msgstr "Low"
+
+#: src/app/settings/audio.tsx
+msgid "Overall audio boost"
+msgstr "Overall audio boost"
+
+#: src/app/settings/audio.tsx
+msgid "Raises all decoded audio channels, with peak limiting. Not for sound passed through."
+msgstr "Raises all decoded audio channels, with peak limiting. Not for sound passed through."
+
+#: src/features/player/options.tsx
+msgid "Less overall audio boost"
+msgstr "Less overall audio boost"
+
+#: src/features/player/options.tsx
+msgid "More overall audio boost"
+msgstr "More overall audio boost"
+
+#: src/features/player/options.tsx
+msgid "Less night mode compression"
+msgstr "Less night mode compression"
+
+#: src/features/player/options.tsx
+msgid "More night mode compression"
+msgstr "More night mode compression"

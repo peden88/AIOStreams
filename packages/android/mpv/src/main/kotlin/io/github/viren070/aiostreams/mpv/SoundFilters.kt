@@ -79,7 +79,12 @@ internal class SoundFilters(private val mpv: MPV) {
 
         /** mpv's error for an output that won't take what passes through, the encoder's AC-3 included. */
         const val REFUSED = "Passthrough format unsupported"
-        const val COMPRESSOR = "acompressor=threshold=0.063:ratio=6:attack=5:release=300:makeup=4"
+        fun compressor(strength: Int): String? = when (strength) {
+            1 -> "acompressor=threshold=0.178:ratio=2:attack=5:release=300:makeup=1.413"
+            2 -> "acompressor=threshold=0.1:ratio=3.5:attack=5:release=300:makeup=2.239"
+            3 -> "acompressor=threshold=0.063:ratio=6:attack=5:release=300:makeup=4"
+            else -> null
+        }
 
         /** Catches what the boosts push past full scale. */
         const val LIMITER = "alimiter=limit=0.891:level=disabled"
@@ -95,7 +100,8 @@ internal class SoundFilters(private val mpv: MPV) {
         fun graphOf(sound: Sound, channels: String, count: Int): String? {
             val filters = listOfNotNull(
                 centreBoost(channels, count, sound.dialogueBoost)?.let { "pan=$it" },
-                COMPRESSOR.takeIf { sound.nightMode },
+                compressor(sound.nightStrength),
+                sound.overallBoost.coerceIn(0, 12).takeIf { it > 0 }?.let { "volume=${it}dB" },
             )
             return if (filters.isEmpty()) null else "lavfi=[${(filters + LIMITER).joinToString(",")}]"
         }
