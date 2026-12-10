@@ -1,3 +1,4 @@
+import { SmartRowsSettings } from './_components/smart-rows';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { HomeRows } from './_components/home-rows';
 import { supportsVisualPolish, type HomeDensity } from '@/lib/performance/visual-polish';
@@ -234,10 +235,13 @@ function HomeCard() {
 function HomePersonalisationCard() {
   const [sort, setSort] = useSetting(settings.interface.pinnedSort);
   const [density, setDensity] = useSetting(settings.interface.homeDensity);
+  const [recommendations, setRecommendations] = useSetting(settings.interface.personalRecommendations);
   if (!supportsHomeRows(currentHost().name)) return null;
   return (
     <SettingsCard name="home-personalisation" title={t`Home personalisation`} holds="local">
       <HomeRows />
+      <Switch side="right" label={t`Personalised recommendations`} help={t`Show similar titles based on your recent viewing history. Uses metadata only.`} value={recommendations} onValueChange={setRecommendations} />
+      <SmartRowsSettings />
       <Select
         label={t`Home row density`}
         help={t`Adjust card sizes and spacing on Home without changing other pages or player carousels.`}
@@ -272,6 +276,7 @@ export function BrowsingSection() {
   const [posterPinned, setPosterPinned] = useSetting(settings.interface.posterPinned);
   const [focusNextEpisode, setFocusNextEpisode] = useSetting(settings.interface.focusNextEpisode);
   const [hideWatchedLibrary, setHideWatchedLibrary] = useSetting(settings.interface.hideWatchedLibrary);
+  const [libraryLayout, setLibraryLayout] = useSetting(settings.interface.libraryLayout);
   const [posterWatched, setPosterWatched] = useSetting(settings.interface.posterWatched);
   const [posterUnwatched, setPosterUnwatched] = useSetting(settings.interface.posterUnwatched);
   const [posterProgress, setPosterProgress] = useSetting(settings.interface.posterProgress);
@@ -311,6 +316,7 @@ export function BrowsingSection() {
       </SettingsCard>
       {supportsVisualPolish(currentHost().name) && (
         <SettingsCard name="library-refinements" title={t`Library refinements`} holds="local">
+          <Select label={t`Library view`} help={t`Choose posters or a compact list for favourites, catalogs and collections.`} value={libraryLayout} options={[option('grid', t`Poster grid`), option('list', t`List view`)]} onValueChange={v => setLibraryLayout(v as 'grid' | 'list')} />
           <Switch side="right" label={t`Focus the selected episode on TV`} help={t`When opening show details from a specific episode, focus that episode if it is playable.`} value={focusNextEpisode} onValueChange={setFocusNextEpisode} />
           <Switch side="right" label={t`Hide watched titles in favourites and collections`} help={t`Only titles explicitly marked watched are hidden. Home rows are unchanged.`} value={hideWatchedLibrary} onValueChange={setHideWatchedLibrary} />
         </SettingsCard>

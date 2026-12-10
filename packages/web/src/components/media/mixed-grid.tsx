@@ -1,3 +1,7 @@
+import { LibraryList } from './library-list';
+import { currentHost } from '@/lib/hosts';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { settings, useSetting } from '@/lib/settings';
 import React from 'react';
 import { Skeleton } from '@aiostreams/ui/skeleton';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
@@ -24,9 +28,12 @@ export function MixedGrid({
   loading?: boolean;
 }) {
   const height = React.useRef(0);
+  const [layout] = useSetting(settings.interface.libraryLayout);
   const landscape =
     items.length > 0 &&
     items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
+  if (supportsVisualPolish(currentHost().name) && layout === 'list')
+    return <LibraryList items={items} client={client} loading={loading}/>;
   return (
     <CardPreviewHost>
       <CardGrid shape={landscape ? 'wide' : 'poster'}>

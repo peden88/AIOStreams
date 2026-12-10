@@ -1,0 +1,109 @@
+import React from 'react';
+import { t } from '@lingui/core/macro';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/lib/jellyfin/session';
+import { useKey, useSimilar } from '@/lib/jellyfin/queries';
+import { useOwnHistory } from '@/lib/jellyfin/history';
+import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
+import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
+import { useNear } from '@/hooks/use-in-view';
+import { usePageShown } from '@/lib/page-shown';
+import { useSmartRows } from '@/lib/performance/use-smart-rows';
+import { smartRowItems, recommendationSeeds, recommendationItems, SMART_SAMPLE_LIMIT, type SmartRow } from '@/lib/performance/personalisation';
+import { settings, useSetting } from '@/lib/settings';
+import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
+import { itemSubtitle, progressOf } from '@/lib/format';
+import { href, itemPath } from '@/lib/paths';
+import type { BaseItemDto, BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
+import { MediaRow } from '@/components/media/media-row';
+import { PosterCard } from '@/components/media/cards';
+import { ItemMenu } from '@/components/media/item-menu';
+import { CardPreviewHost } from '@/components/media/card-preview';
+
+function TitleRow({id, title, items, loading, waiting, rowRef}: {
+  id: string; title: string; items: BaseItemDto[]; loading: boolean; waiting?: boolean;
+  rowRef: React.Ref<HTMLElement>;
+}) {
+  const {client} = useSession();
+  const landscape = items.length > 0 && items.filter(item => cardShape(item) === 'landscape').length > items.length / 2;
+  return <CardPreviewHost>
+    <MediaRow id={id} rowRef={rowRef} title={title} shape={landscape ? "wide" : "poster"} stableCards loading={loading} waiting={waiting}>
+      {items.map(item => <ItemMenu key={item.Id} item={item}>
+        <PosterCard href={href(itemPath(item))} shape={landscape ? 'landscape' : cardShape(item)}
+          image={width => cardImages(client,item,landscape ? 'landscape' : cardShape(item),{maxWidth:width})}
+          animated={animatedPosterOf(item)} title={item.Name ?? ''} subtitle={itemSubtitle(item)}
+          itemType={item.Type} pinItem={item} watched={item.UserData?.Played} favourite={item.UserData?.IsFavorite}
+          unwatched={item.UserData?.UnplayedItemCount ?? undefined} progress={progressOf(item)} />
+      </ItemMenu>)}
+    </MediaRow>
+  </CardPreviewHost>;
+}
+
+function SmartShelf({row}: {row: SmartRow}) {
+  const {client,user} = useSession();
+  const {hidden} = useHiddenTitles();
+  const {pins} = usePinnedShows();
+  const shown = usePageShown();
+  const [ref, near] = useNear<HTMLElement>('400px', false);
+  const pinned = row.source === 'pinned';
+  const favourite = row.source === 'favourites';
+  const parent = favourite || pinned ? undefined : row.source.slice(row.source.indexOf(':') + 1);
+  // One small result set per shelf. Rows with the same source share the same cache.
+  const query = useQuery({
+    queryKey: [...useKey(), 'smart-row-source', row.source],
+    enabled: near && shown && !pinned,
+    staleTime: 5 * 60_000,
+    meta: { cache: 'home' },
+    queryFn: ({signal}) => client.get<BaseItemDtoQueryResult>('/Items', {
+      userId:user.Id, ParentId:parent, Recursive:true, IncludeItemTypes:'Movie,Series',
+      Filters:favourite ? 'IsFavorite' : undefined, Fields:'ProviderIds,DateCreated,SortName',
+      Limit:SMART_SAMPLE_LIMIT,
+    }, signal),
+  });
+  // Pinned metadata is retrieved in one bounded batch, not a schedule lookup per title.
+  const ids = pins.flatMap(p => p.Id ? [p.Id] : []).slice(0, SMART_SAMPLE_LIMIT).sort();
+  const pinDetails = useQuery({
+    queryKey: [...useKey(), 'smart-row-pins', ids],
+    enabled: near && shown && pinned && ids.length > 0,
+    staleTime: 5 * 60_000,
+    meta: {cache:'home'},
+    queryFn: ({signal}) => client.get<BaseItemDtoQueryResult>('/Items', {
+      userId:user.Id, Ids:ids.join(','), IncludeItemTypes:'Series', Fields:'ProviderIds,DateCreated,SortName', Limit:ids.length,
+    }, signal),
+  });
+  const details = new Map((pinDetails.data?.Items ?? []).map(i => [i.Id,i]));
+  const source = pinned ? pins.slice(0,SMART_SAMPLE_LIMIT).map(p => details.get(p.Id) ?? p)
+    : (query.data?.Items ?? []).slice(0,SMART_SAMPLE_LIMIT).filter(item => !favourite || item.UserData?.IsFavorite === true);
+  const items = smartRowItems(source,row,hidden,Date.now());
+  const loading = !near || (pinned ? ids.length > 0 && pinDetails.isLoading : query.isLoading);
+  return <TitleRow id={'smart:' + row.id} title={row.name} items={items} loading={loading} waiting={!near} rowRef={ref}/>;
+}
+
+export function SmartHomeRows({placement}: {placement: SmartRow['placement']}) {
+  const {rows} = useSmartRows();
+  return <>{rows.filter(row => row.enabled && row.placement === placement).map(row => <SmartShelf key={row.id} row={row}/>)}</>;
+}
+
+export function RecommendationsRow({known}: {known: BaseItemDto[]}) {
+  const [enabled] = useSetting(settings.interface.personalRecommendations);
+  return enabled ? <RecommendationShelf known={known}/> : null;
+}
+function RecommendationShelf({known}: {known: BaseItemDto[]}) {
+  const {hidden} = useHiddenTitles();
+  const [ref, near] = useNear<HTMLElement>('400px', false);
+  const shown = usePageShown();
+  const active = near && shown;
+  const history = useOwnHistory(active);
+  // The own-history fallback can return an unfiltered catalog on some servers.
+  // Require explicit watched state and a real play date before using an entry.
+  const watched = (history.data?.pages[0]?.items ?? [])
+    .filter(entry => entry.played && (entry.lastPlayedAt ?? 0) > 0)
+    .map(entry => entry.item);
+  const seeds = recommendationSeeds(watched,hidden);
+  const first = useSimilar(seeds[0]?.Id ?? '',active && !!seeds[0]?.Id);
+  const second = useSimilar(seeds[1]?.Id ?? '',active && !!seeds[1]?.Id);
+  const items = recommendationItems([first.data?.Items ?? [],second.data?.Items ?? []],
+    [...known,...watched],hidden,Date.now());
+  const loading = !near || history.isLoading || (!!seeds[0] && first.isLoading) || (!!seeds[1] && second.isLoading);
+  return <TitleRow id="personal-recommendations" title={t`Recommended for you`} items={items} loading={loading} waiting={!near} rowRef={ref}/>;
+}

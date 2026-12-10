@@ -7713,3 +7713,84 @@ msgstr ""
 
 msgid "Height of the episode, chapter and version carousels. Small screens may need more room."
 msgstr ""
+
+msgid "Create up to six shelves from favourites, pins or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+msgstr ""
+
+msgid "Unavailable source"
+msgstr ""
+
+msgid "Custom row"
+msgstr ""
+
+msgid "Add custom row"
+msgstr ""
+
+msgid "Move row up"
+msgstr ""
+
+msgid "Move row down"
+msgstr ""
+
+msgid "Remove custom row"
+msgstr ""
+
+msgid "Show custom row"
+msgstr ""
+
+msgid "Row name"
+msgstr ""
+
+msgid "Row source"
+msgstr ""
+
+msgid "Row filter"
+msgstr ""
+
+msgid "Unwatched only"
+msgstr ""
+
+msgid "Released titles"
+msgstr ""
+
+msgid "Upcoming titles"
+msgstr ""
+
+msgid "Row sorting"
+msgstr ""
+
+msgid "Source order"
+msgstr ""
+
+msgid "Maximum titles"
+msgstr ""
+
+msgid "Row placement"
+msgstr ""
+
+msgid "Above built-in rows"
+msgstr ""
+
+msgid "Below built-in rows"
+msgstr ""
+
+msgid "Personalised recommendations"
+msgstr ""
+
+msgid "Show similar titles based on your recent viewing history. Uses metadata only."
+msgstr ""
+
+msgid "Library view"
+msgstr ""
+
+msgid "Choose posters or a compact list for favourites, catalogs and collections."
+msgstr ""
+
+msgid "Poster grid"
+msgstr ""
+
+msgid "List view"
+msgstr ""
+
+msgid "Recommended for you"
+msgstr ""

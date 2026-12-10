@@ -490,6 +490,8 @@ export const settings = {
     ),
     mergeNextUp: syncedFlag('mergeNextUp', true),
     homeRows: local(device<string>('aiostreams-home-rows', '')),
+    personalRecommendations: local(device<boolean>('aiostreams-personal-recommendations', false)),
+    libraryLayout: local(device<'grid' | 'list'>('aiostreams-library-layout', 'grid', ['grid','list'])),
     homeDensity: local(device<HomeDensity>('aiostreams-home-density', 'standard', HOME_DENSITIES)),
     pinnedSort: local(device<PinnedSort>('aiostreams-pinned-sort', 'pin', PINNED_SORTS)),
     posterFavourite: local(device<boolean>('aiostreams-poster-favourite', true)),

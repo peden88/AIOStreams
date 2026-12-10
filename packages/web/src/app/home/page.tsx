@@ -1,3 +1,4 @@
+import { SmartHomeRows, RecommendationsRow } from './personalised-rows';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -211,9 +212,14 @@ export function HomePage() {
   };
   const rows = (
     <HomeRowDensity.Provider value={density}>
+      {supportsHomeRows(currentHost().name) && <SmartHomeRows placement="before" />}
       {homePrefs.order.filter(id => !homePrefs.hidden.includes(id)).map(id => (
         <React.Fragment key={id}>{builtInRows[id]}</React.Fragment>
       ))}
+      {supportsHomeRows(currentHost().name) && <>
+        <SmartHomeRows placement="after" />
+        <RecommendationsRow known={warmTargets} />
+      </>}
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
           <NoCatalogs />

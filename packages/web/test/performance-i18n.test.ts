@@ -16,6 +16,9 @@ const sources = [
   'components/media/item-menu.tsx',
   'app/home/pinned-shows-row.tsx',
   'app/settings/_components/home-rows.tsx',
+  'app/settings/_components/smart-rows.tsx',
+  'app/home/personalised-rows.tsx',
+  'components/media/library-list.tsx',
   'components/media/release-status-badge.tsx',
 ];
 const read = (path: string) =>

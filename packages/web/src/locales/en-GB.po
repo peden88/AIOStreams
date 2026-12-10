@@ -7714,3 +7714,84 @@ msgstr "Classic version picker"
 
 msgid "Height of the episode, chapter and version carousels. Small screens may need more room."
 msgstr "Height of the episode, chapter and version carousels. Small screens may need more room."
+
+msgid "Create up to six shelves from favourites, pins or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+msgstr "Create up to six shelves from favourites, pins or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+
+msgid "Unavailable source"
+msgstr "Unavailable source"
+
+msgid "Custom row"
+msgstr "Custom row"
+
+msgid "Add custom row"
+msgstr "Add custom row"
+
+msgid "Move row up"
+msgstr "Move row up"
+
+msgid "Move row down"
+msgstr "Move row down"
+
+msgid "Remove custom row"
+msgstr "Remove custom row"
+
+msgid "Show custom row"
+msgstr "Show custom row"
+
+msgid "Row name"
+msgstr "Row name"
+
+msgid "Row source"
+msgstr "Row source"
+
+msgid "Row filter"
+msgstr "Row filter"
+
+msgid "Unwatched only"
+msgstr "Unwatched only"
+
+msgid "Released titles"
+msgstr "Released titles"
+
+msgid "Upcoming titles"
+msgstr "Upcoming titles"
+
+msgid "Row sorting"
+msgstr "Row sorting"
+
+msgid "Source order"
+msgstr "Source order"
+
+msgid "Maximum titles"
+msgstr "Maximum titles"
+
+msgid "Row placement"
+msgstr "Row placement"
+
+msgid "Above built-in rows"
+msgstr "Above built-in rows"
+
+msgid "Below built-in rows"
+msgstr "Below built-in rows"
+
+msgid "Personalised recommendations"
+msgstr "Personalised recommendations"
+
+msgid "Show similar titles based on your recent viewing history. Uses metadata only."
+msgstr "Show similar titles based on your recent viewing history. Uses metadata only."
+
+msgid "Library view"
+msgstr "Library view"
+
+msgid "Choose posters or a compact list for favourites, catalogs and collections."
+msgstr "Choose posters or a compact list for favourites, catalogs and collections."
+
+msgid "Poster grid"
+msgstr "Poster grid"
+
+msgid "List view"
+msgstr "List view"
+
+msgid "Recommended for you"
+msgstr "Recommended for you"
