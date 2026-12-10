@@ -31,6 +31,7 @@ import { PageBody } from '@/components/shell/page';
 import { Artwork } from '@/components/media/cards';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { Anchor } from '@/components/anchor';
+import { AnimeReleaseAgenda } from './anime-release-agenda';
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -384,6 +385,7 @@ export function CalendarPage({ month }: { month?: string }) {
   const app = enhanced && supportsVisualPolish(currentHost().name);
   const { pins } = usePinnedShows();
   const [followed,setFollowed] = React.useState(false);
+  const [anime,setAnime] = React.useState(false);
   const visible = app && followed ? followedCalendar(calendar.data?.Items ?? [], pins.map(p=>p.Id)) : calendar.data?.Items ?? [];
 
   const byDay = new Map<string, BaseItemDto[]>();
@@ -446,7 +448,8 @@ export function CalendarPage({ month }: { month?: string }) {
               />
             )}
           </div>
-          {app && <Button size="sm" intent={followed ? 'white' : 'gray-outline'} className="rounded-full" onClick={()=>setFollowed(!followed)}>{followed ? t`Pinned shows only` : t`All shows`}</Button>}
+          {app && <Button size="sm" intent={anime ? 'white' : 'gray-outline'} className="rounded-full" onClick={()=>setAnime(!anime)}>{anime ? t`Anime release centre` : t`Anime`}</Button>}
+          {app && !anime && <Button size="sm" intent={followed ? 'white' : 'gray-outline'} className="rounded-full" onClick={()=>setFollowed(!followed)}>{followed ? t`Pinned shows only` : t`All shows`}</Button>}
           {!current && (
             <Button
               data-ui="calendar-today"
@@ -462,6 +465,8 @@ export function CalendarPage({ month }: { month?: string }) {
 
         {calendar.isError ? (
           <LuffyError title={t`Could not load the calendar`} />
+        ) : app && anime ? (
+          <AnimeReleaseAgenda key={monthKey(first)} items={calendar.data?.Items ?? []} loading={calendar.isLoading} from={first} />
         ) : (
           <>
             <div className="hidden md:block">

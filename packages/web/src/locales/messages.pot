@@ -8427,3 +8427,79 @@ msgstr ""
 #: src/app/favourites/personal-library.tsx
 msgid "This list is empty."
 msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Anime release centre"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Anime"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "All series"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "TV shows"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Unclassified"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "All dates"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Sources found"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Awaiting sources"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Source check failed"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "English audio reported"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Checking sources…"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Check recent pinned releases"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Unwatched · not confirmed"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Checks search for versions without starting playback. English audio is shown only when reported in track metadata. Unknown anime metadata can be found under Unclassified."
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Some series metadata could not be loaded."
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Loading releases…"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "No releases match these filters."
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Release offset: {offset} days"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Check sources"
+msgstr ""

@@ -8428,3 +8428,79 @@ msgstr "Some saved titles could not be loaded. Manage list to remove them."
 #: src/app/favourites/personal-library.tsx
 msgid "This list is empty."
 msgstr "This list is empty."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Anime release centre"
+msgstr "Anime release centre"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Anime"
+msgstr "Anime"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "All series"
+msgstr "All series"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "TV shows"
+msgstr "TV shows"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Unclassified"
+msgstr "Unclassified"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "All dates"
+msgstr "All dates"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Sources found"
+msgstr "Sources found"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Awaiting sources"
+msgstr "Awaiting sources"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Source check failed"
+msgstr "Source check failed"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "English audio reported"
+msgstr "English audio reported"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Checking sources…"
+msgstr "Checking sources…"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Check recent pinned releases"
+msgstr "Check recent pinned releases"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Unwatched · not confirmed"
+msgstr "Unwatched · not confirmed"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Checks search for versions without starting playback. English audio is shown only when reported in track metadata. Unknown anime metadata can be found under Unclassified."
+msgstr "Checks search for versions without starting playback. English audio is shown only when reported in track metadata. Unknown anime metadata can be found under Unclassified."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Some series metadata could not be loaded."
+msgstr "Some series metadata could not be loaded."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Loading releases…"
+msgstr "Loading releases…"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "No releases match these filters."
+msgstr "No releases match these filters."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Release offset: {offset} days"
+msgstr "Release offset: {offset} days"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Check sources"
+msgstr "Check sources"

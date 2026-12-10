@@ -371,7 +371,7 @@ export function useCalendar(from: Date, to: Date) {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Items', {
         userId: user.Id, IncludeItemTypes: 'Episode,Movie', Recursive: true,
         MinPremiereDate: from.toISOString(), MaxPremiereDate: to.toISOString(),
-        SortBy: 'PremiereDate', Limit: 500,
+        SortBy: 'PremiereDate', Limit: 500, Fields: 'Genres,Tags,ProductionLocations,ProviderIds',
       }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
       if (!schedules.length) return result;
       const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);

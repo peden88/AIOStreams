@@ -26,6 +26,7 @@ const sources = [
   'app/settings/audio.tsx',
   'app/settings/_components/player-controls.tsx',
   'app/calendar/page.tsx',
+  'app/calendar/anime-release-agenda.tsx',
   'app/history/page.tsx',
   'app/favourites/page.tsx',
   'app/favourites/personal-library.tsx',
@@ -187,3 +188,5 @@ test('advanced audio processing labels exist in both English catalogs and the te
 });
 
  test('personal library labels and list-name placeholders are translated',()=>{ for(const label of ["My Library","Personal library","Personal lists","New personal list","Save search","Saved searches","More like this","Less like this","Add to {name}","Remove from {name}","Show as Home row","Remove selected"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
+
+test('anime release centre translations include dynamic offset',()=>{ for(const label of ["Anime release centre","Check recent pinned releases","Check sources","Sources found","Awaiting sources","Source check failed","English audio reported","Release offset: {offset} days","Unclassified"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
