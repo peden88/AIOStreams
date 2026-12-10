@@ -272,7 +272,7 @@ class MainActivity : ComponentActivity() {
                 val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
                 val status:(String)->Unit={ value -> bridge.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",value)}) }
                 if(!onTv()||!primaryLive||!player.hasFile||request.isEmpty())status("failed")
-                else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,status) }.onFailure { status("failed") }
+                else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,message["primaryVolume"]?.jsonPrimitive?.floatOrNull?.toDouble()?.takeIf{it.isFinite()}?:1.0,status) }.onFailure { status("failed") }
             }
             "multiscreen-audio" -> playback.multiscreenAudio(message["right"]?.jsonPrimitive?.booleanOrNull==true)
             "multiscreen-stop" -> playback.stopMultiscreen()

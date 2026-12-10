@@ -163,7 +163,7 @@ export function RemoteSheet() {
                 following.id === session.Id &&
                 Date.now() - following.at < STARTING_MS
               }
-              onDevices={() => setDevice(null)}
+              onDevices={() => {attempt.current++;setSheet({opening:{}});setDevice(null);}}
             />
           ) : devices.isLoading ? (
             <LoadingSpinner />

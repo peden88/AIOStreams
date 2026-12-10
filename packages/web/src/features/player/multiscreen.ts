@@ -32,7 +32,7 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
      if(!source)throw Error('no direct live source');
      const url=directUrl(client,picked.Id,source);
      if(!/^https?:\/\//i.test(url))throw Error('unsupported live URL');
-     appBridge()?.send({type:'multiscreen-start',request:token,url,headers:liveHeaders(requiredHeaders(source)),live:true,append:false,subtitleMode:'none',primaryMuted:player.state.muted});
+     appBridge()?.send({type:'multiscreen-start',request:token,url,headers:liveHeaders(requiredHeaders(source)),live:true,append:false,subtitleMode:'none',primaryMuted:player.state.muted,primaryVolume:player.state.volume});
    }catch{if(request.current===token){stop();toast.error(t`Second channel could not play`);}}
  };
  const selectAudio=(right:boolean)=>{if(!active||!request.current)return;appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};

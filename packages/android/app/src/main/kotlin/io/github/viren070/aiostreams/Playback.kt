@@ -49,7 +49,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
         first.layoutParams=FrameLayout.LayoutParams(half,MATCH_PARENT,Gravity.LEFT)
         second.layoutParams=FrameLayout.LayoutParams(stage.width-half,MATCH_PARENT,Gravity.RIGHT)
     }
-    fun startMultiscreen(request:LoadRequest,muted:Boolean,status:(String)->Unit){
+    fun startMultiscreen(request:LoadRequest,muted:Boolean,volume:Double,status:(String)->Unit){
         stopMultiscreen()
         primaryMuted=muted
         secondaryAudio=false
@@ -74,7 +74,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
             next.setSettings(PlayerSettings(audioChannels="stereo",cacheMb=32))
             next.setSound(Sound())
             next.setSubtitlesShown(false)
-            next.change(Change(muted=true,paused=false))
+            next.change(Change(muted=true,paused=false,volume=volume.coerceIn(0.0,1.0)))
             status("loading")
             next.load(request.copy(live=true,append=false))
             stage.postDelayed({if(secondary===next&&!secondReady)stopMultiscreen("failed")},25000)

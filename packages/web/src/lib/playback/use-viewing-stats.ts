@@ -36,7 +36,7 @@ export function usePlaybackQualityStats(itemId:string|null|undefined,started:boo
     const old=previous.current;
     previous.current={id:itemId,key,started,waiting,error,enabled};
     if(!enabled||!itemId||!supportsVisualPolish(currentHost().name))return;
-    const same=old?.id===itemId&&old.key===key&&old.enabled;
+    const same=!!old&&old.id===itemId&&old.key===key&&old.enabled;
     const events:QualityEvent[]=[];
     if(started&&(!same||!old?.started))events.push('starts');
     if(started&&waiting&&!paused&&same&&!old?.waiting)events.push('stalls');
