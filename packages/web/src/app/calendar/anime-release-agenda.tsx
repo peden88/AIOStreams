@@ -1,4 +1,5 @@
 import React from 'react';
+import {appBridge} from '@/lib/hosts/shell/bridge';
 import { toast } from 'sonner';
 import { storage } from '@/lib/storage';
 import { settings,useSetting } from '@/lib/settings';
@@ -44,6 +45,8 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   const [following,changeFollowing]=useFollowedSeries();
   const [automatic,setAutomatic]=useSetting(settings.experimental.releaseAutoCheck);
   const [alerts,setAlerts]=useSetting(settings.experimental.releaseAlerts);
+  const [nativeAlerts,setNativeAlerts]=useSetting(settings.experimental.nativeReleaseAlerts);
+  const android=appBridge()?.platform==='android';
   const checkKey=releaseChecksKey(client.base,user.Id!);
   const autoKey=checkKey+':last-auto';
   const [filter,setFilter]=React.useState<Filter>('anime');
@@ -105,6 +108,8 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         const recorded=recordReleaseCheck(old[item.Id],result,notify&&settings.experimental.releaseAlerts.read()&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&releasePageVisible());
         const next=readReleaseChecks({...old,[item.Id]:recorded.entry},Date.now());
         storage.set(checkKey,next);setChecks(next);setNow(Date.now());
+        window.dispatchEvent(new CustomEvent('aiostreams-release-check-data',{detail:checkKey}));
+        if((recorded.english||recorded.source)&&settings.experimental.nativeReleaseAlerts.read()&&appBridge()?.platform==='android')appBridge()?.send({type:'release-notification',title:recorded.english?t`English audio reported`:t`New episode sources found`,body:itemTitle(item),channel:t`Release notifications`});
         if(recorded.english)toast.success(t`English audio reported`,{description:itemTitle(item)});
         else if(recorded.source)toast.success(t`New episode sources found`,{description:itemTitle(item)});
       }
@@ -148,6 +153,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
     <div className="flex flex-wrap gap-2">
       <Button size="sm" intent={automatic?'white':'gray-outline'} onClick={()=>setAutomatic(!automatic)}><Trans>Automatic source checks</Trans></Button>
       <Button size="sm" intent={alerts?'white':'gray-outline'} onClick={()=>setAlerts(!alerts)}><Trans>In-app release alerts</Trans></Button>
+      {android&&<Button size="sm" intent={nativeAlerts?'white':'gray-outline'} onClick={()=>{setNativeAlerts(!nativeAlerts);if(!nativeAlerts)appBridge()?.send({type:'release-notification-permission'});}}><Trans>Android release notifications</Trans></Button>}
     </div>
     <p className="text-xs text-[--muted]"><Trans>Automatic checks run only while this centre is visible, up to three recent releases every 30 minutes. Alerts are local to this device.</Trans></p>
     {following.length>0&&<div className="flex flex-wrap gap-2"><span className="text-sm font-semibold"><Trans>Following releases</Trans></span>{following.map(f=><Button key={f.Id} size="sm" intent="gray-outline" onClick={()=>changeFollowing(old=>toggleFollowedSeries(old,f))}>{f.Name??f.Id} ×</Button>)}</div>}

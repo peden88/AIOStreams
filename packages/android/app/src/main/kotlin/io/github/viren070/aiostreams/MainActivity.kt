@@ -7,6 +7,11 @@ import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Intent
 import android.app.NotificationManager
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import android.app.PendingIntent
+import android.annotation.SuppressLint
 import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -268,6 +273,8 @@ class MainActivity : ComponentActivity() {
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
+            "release-notification-permission" -> if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))askForNotifications()
+            "release-notification" -> postReleaseNotification(message)
             "multiscreen-start" -> {
                 val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
                 val status:(String)->Unit={ value -> bridge.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",value)}) }
@@ -633,6 +640,26 @@ class MainActivity : ComponentActivity() {
         message["message"]?.jsonPrimitive?.content.orEmpty().take(MAX_PAGE_TEXT)
 
     /** Asked on the first download, whose progress shows in one, and before an update. */
+    private var releaseNotificationAt=0L
+    @SuppressLint("MissingPermission")
+    private fun postReleaseNotification(message:JsonObject){
+        if(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))return
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(now-releaseNotificationAt<1000)return
+        val notifications=NotificationManagerCompat.from(this)
+        if(!notifications.areNotificationsEnabled()||Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
+        val title=message["title"]?.jsonPrimitive?.contentOrNull?.take(100)?.takeIf{it.isNotBlank()}?:return
+        val body=message["body"]?.jsonPrimitive?.contentOrNull?.take(160)?.takeIf{it.isNotBlank()}?:return
+        val channel=message["channel"]?.jsonPrimitive?.contentOrNull?.take(80)?.takeIf{it.isNotBlank()}?:return
+        notifications.createNotificationChannel(NotificationChannelCompat.Builder("release-alerts",NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(channel).build())
+        val open=Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        runCatching{notifications.notify(10000+(title+body).hashCode().ushr(1)%100000,NotificationCompat.Builder(this,"release-alerts")
+            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build())}
+        releaseNotificationAt=now
+    }
+
     private fun askForNotifications(then: () -> Unit = {}) {
         val permission = Manifest.permission.POST_NOTIFICATIONS
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
