@@ -28,6 +28,7 @@ import {
   controlShown,
   middleControlOrder,
   parsePlayerControls,
+  unifiedTrackLayout,
   sameOrder,
   type TopControl,
 } from '@/lib/player-controls';
@@ -156,11 +157,12 @@ export function PlayerControls({
   const [storedLayout] = useSetting(
     live ? settings.controls.liveLayout : settings.controls.vodLayout
   );
-  const layout = React.useMemo(
-    () => parsePlayerControls(storedLayout, mode),
-    [storedLayout, mode]
-  );
-  const defaultBarOrder = sameOrder(layout.bottom, defaultBottomOrder(mode));
+  const unified = supportsVisualPolish(currentHost().name);
+  const layout = React.useMemo(() => {
+    const parsed = parsePlayerControls(storedLayout, mode);
+    return unified ? unifiedTrackLayout(parsed) : parsed;
+  }, [storedLayout, mode, unified]);
+  const defaultBarOrder = sameOrder(layout.bottom, unified ? unifiedTrackLayout(parsePlayerControls('', mode)).bottom : defaultBottomOrder(mode));
   const latest = useLatest(player);
   const tv = !!currentHost().tv;
   const root = React.useRef<HTMLDivElement>(null);
@@ -882,6 +884,8 @@ export function PlayerControls({
           </>
         )}
         <OptionButtons
+          item={item}
+          unifiedTracks={unified}
           player={player}
           onMenu={onMenu}
           onVersions={onVersions}

@@ -306,3 +306,22 @@ export function middleControlOrder(
   );
   return sameOrder(defaults, configured) ? middle : configured;
 }
+
+/** Packaged clients combine the two legacy track controls. Preserve the first
+ * visible legacy button's position and keep a deliberately hidden pair hidden. */
+export function unifiedTrackLayout(value: PlayerControlPreferences): PlayerControlPreferences {
+  const track = (id: string) => id === 'audio' || id === 'subtitles';
+  const first = value.bottom.find(id => track(id) && !value.hidden.includes(id as PlayerControl))
+    ?? value.bottom.find(track);
+  const bottom: BottomOrderEntry[] = [];
+  for (const id of value.bottom) {
+    if (!track(id)) bottom.push(id);
+    else if (id === first) bottom.push('audio');
+  }
+  const visible = !value.hidden.includes('audio') || !value.hidden.includes('subtitles');
+  const hidden = value.hidden.filter(id => !track(id));
+  // Persist the legacy subtitle ID as hidden; it must not resurrect on parsing.
+  hidden.push('subtitles');
+  if (!visible) hidden.push('audio');
+  return { ...value, bottom, hidden };
+}

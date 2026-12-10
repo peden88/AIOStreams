@@ -55,6 +55,7 @@ import {
   middleControlOrder,
   moveControl,
   parsePlayerControls,
+  unifiedTrackLayout,
   showControl,
   type PlayerControl,
   type PlayerControlDevice,
@@ -117,7 +118,7 @@ function controlName(id: PlayerControl, mode: PlayerMode): string {
     case 'versions':
       return t`Versions`;
     case 'audio':
-      return t`Audio`;
+      return supportsVisualPolish(currentHost().name) ? t`Audio & subtitles` : t`Audio`;
     case 'subtitles':
       return t`Subtitles`;
     case 'speed':
@@ -179,10 +180,10 @@ export function PlayerControlSettings({ mode }: { mode: PlayerMode }) {
   const [stored, setStored] = useSetting(
     mode === 'live' ? settings.controls.liveLayout : settings.controls.vodLayout
   );
-  const value = React.useMemo(
-    () => parsePlayerControls(stored, mode),
-    [stored, mode]
-  );
+  const value = React.useMemo(() => {
+    const parsed = parsePlayerControls(stored, mode);
+    return device.packaged ? unifiedTrackLayout(parsed) : parsed;
+  }, [stored, mode, device.packaged]);
   const top = value.top.filter(supported);
   const bottom = value.bottom.filter(
     (id) => id === BAR_DIVIDER || supported(id)

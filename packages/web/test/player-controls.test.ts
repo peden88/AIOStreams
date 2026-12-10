@@ -12,6 +12,7 @@ import {
   middleControlOrder,
   moveControl,
   parsePlayerControls,
+  unifiedTrackLayout,
   sameOrder,
   showControl,
   TOP_CONTROLS,
@@ -534,4 +535,24 @@ test('old default live bar layout keeps native ordering when the hidden last-cha
   assert.deepEqual(upgraded.bottom, defaultBottomOrder('live'));
   assert.equal(controlShown(upgraded, 'last-channel'), false);
   assert.equal(controlShown(upgraded, 'audio'), false);
+});
+
+test('unified tracks preserve visible legacy position and hidden pair', () => {
+  const old = parsePlayerControls('{"bottom":["subtitles","divider","audio"],"hidden":["audio"]}', 'vod');
+  const combined = unifiedTrackLayout(old);
+  assert.equal(combined.bottom[0], 'audio');
+  assert.equal(combined.bottom.includes('subtitles'), false);
+  assert.equal(controlShown(combined, 'audio'), true);
+  const hidden = showControl(combined, 'audio', false);
+  const reloaded = unifiedTrackLayout(parsePlayerControls(formatPlayerControls(hidden, 'vod'), 'vod'));
+  assert.equal(controlShown(reloaded, 'audio'), false);
+  assert.equal(reloaded.bottom.includes('subtitles'), false);
+});
+test('unified tracks are present exactly once in both default player modes', () => {
+  for (const mode of ['vod', 'live'] as const) {
+    const value = unifiedTrackLayout(parsePlayerControls('', mode));
+    assert.equal(value.bottom.filter(id => id === 'audio').length, 1);
+    assert.equal(value.bottom.includes('subtitles'), false);
+    assert.equal(controlShown(value, 'audio'), true);
+  }
 });

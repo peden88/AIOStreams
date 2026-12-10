@@ -41,6 +41,11 @@ import {
   DropdownMenuLabel,
 } from '@aiostreams/ui/dropdown-menu';
 import { cn } from '@aiostreams/ui/core/styling';
+import { Drawer } from '@aiostreams/ui/drawer';
+import { useRestoreFocus } from '@/lib/input';
+import { itemTitle, itemSubtitle } from '@/lib/format';
+import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { sameLanguage } from '@/lib/languages';
 import { currentHost } from '@/lib/hosts';
 import type { PlayerController, Track } from '@/lib/playback/controller';
 import {
@@ -67,6 +72,7 @@ import {
 } from '@/lib/subtitles/style';
 import { splitByLanguage } from '@/lib/subtitles/tracks';
 import {
+  audioLanguages,
   subtitleLanguages,
   usePlaybackPrefs,
 } from '@/lib/jellyfin/user-config';
@@ -317,6 +323,20 @@ function FitButton({ notice }: { notice: (text: string) => void }) {
 }
 
 const keepOpen = (e: Event) => e.preventDefault();
+const TrackPanelContext = React.createContext(false);
+/** Reuse the actual timing and sound actions in either a Radix menu or drawer. */
+function TrackAction({ onSelect, onClick, className, children, disabled, 'aria-label': label }: {
+  onSelect?: (event: Event) => void; onClick?: () => void;
+  className?: string; children?: React.ReactNode; disabled?: boolean; 'aria-label'?: string;
+}) {
+  const panel = React.useContext(TrackPanelContext);
+  if (!panel) return <DropdownMenuItem onSelect={onSelect} onClick={onClick}
+    className={className} disabled={disabled} aria-label={label}>{children}</DropdownMenuItem>;
+  return <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
+    className={cn('flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40', className)}>
+    {children}
+  </button>;
+}
 
 interface Step {
   label: string;
@@ -360,7 +380,7 @@ function Stepper({
   more: Step;
 }) {
   const button = (step: Step, icon: React.ReactNode) => (
-    <DropdownMenuItem
+    <TrackAction
       onSelect={keepOpen}
       onClick={step.onClick}
       disabled={!step.onClick}
@@ -368,7 +388,7 @@ function Stepper({
       aria-label={step.label}
     >
       {icon}
-    </DropdownMenuItem>
+    </TrackAction>
   );
   return (
     <div
@@ -471,7 +491,7 @@ function SoundControls() {
             delay < AUDIO_DELAY_LIMIT_MS ? () => stepAudioDelay(1) : undefined,
         }}
       />
-      <DropdownMenuItem
+      <TrackAction
         onSelect={keepOpen}
         onClick={() => setNightMode(!nightMode)}
       >
@@ -479,12 +499,12 @@ function SoundControls() {
           className={cn('flex-none', nightMode ? 'opacity-100' : 'opacity-0')}
         />
         <Trans>Night mode</Trans>
-      </DropdownMenuItem>
+      </TrackAction>
       {delay !== 0 && (
-        <DropdownMenuItem onSelect={keepOpen} onClick={() => setDelay(0)}>
+        <TrackAction onSelect={keepOpen} onClick={() => setDelay(0)}>
           <LuUndo2 className="flex-none rtl:-scale-x-100" />
           <Trans>Reset delay</Trans>
-        </DropdownMenuItem>
+        </TrackAction>
       )}
     </>
   );
@@ -536,29 +556,129 @@ function SubtitleTiming({
         </p>
       )}
       {status === 'hand' && (
-        <DropdownMenuItem onClick={autoSync?.run}>
+        <TrackAction onClick={autoSync?.run}>
           <LuWandSparkles className="flex-none" />
           <Trans>Sync automatically</Trans>
-        </DropdownMenuItem>
+        </TrackAction>
       )}
-      <DropdownMenuItem onClick={onSyncByEar}>
+      <TrackAction onClick={onSyncByEar}>
         <LuEar className="flex-none" />
         <Trans>Sync by ear…</Trans>
-      </DropdownMenuItem>
+      </TrackAction>
       {onSyncToLine && (
-        <DropdownMenuItem onClick={onSyncToLine}>
+        <TrackAction onClick={onSyncToLine}>
           <LuListVideo className="flex-none" />
           <Trans>Sync to a line…</Trans>
-        </DropdownMenuItem>
+        </TrackAction>
       )}
       {!autoSync && delayMs !== 0 && (
-        <DropdownMenuItem onSelect={keepOpen} onClick={() => onChange(0)}>
+        <TrackAction onSelect={keepOpen} onClick={() => onChange(0)}>
           <LuUndo2 className="flex-none rtl:-scale-x-100" />
           <Trans>Reset</Trans>
-        </DropdownMenuItem>
+        </TrackAction>
       )}
     </>
   );
+}
+
+
+type TrackTab = 'subtitles' | 'audio' | 'style';
+function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEar, onSyncToLine }: {
+  item: BaseItemDto; player: PlayerController; open: boolean; onOpenChange(open: boolean): void;
+  onAddFile(): void; onSyncByEar(): void; onSyncToLine(): void;
+}) {
+  const { state } = player;
+  const { prefs, update, locked, isLoading } = usePlaybackPrefs();
+  const [tab, setTab] = React.useState<TrackTab>('subtitles');
+  const restore = useRestoreFocus(open);
+  const tabs: { id: TrackTab; label: string }[] = [
+    { id: 'subtitles', label: t`Subtitles` },
+    { id: 'audio', label: t`Audio` },
+    { id: 'style', label: t`Sync & style` },
+  ];
+  const rows = tab === 'audio' ? player.audioTracks : player.subtitleTracks;
+  const selected = tab === 'audio' ? state.audio : state.subtitle;
+  const languages = tab === 'audio' ? audioLanguages(prefs) : subtitleLanguages(prefs);
+  const preferred = (track: Track) => languages.some(lang => sameLanguage(lang, track.lang));
+  const pinned = rows.filter(track => track.id === selected || preferred(track));
+  const others = rows.filter(track => !pinned.some(own => own.id === track.id));
+  const closeThen = (action: () => void) => {
+    onOpenChange(false);
+    action();
+  };
+  const row = (track: Track) => (
+    <button key={track.id} type="button" data-ui="player-menu-item"
+      data-selected={(selected ?? '') === track.id || undefined}
+      aria-pressed={(selected ?? '') === track.id}
+      onClick={() => tab === 'audio' ? player.setAudio(track.id) : player.setSubtitle(track.id || null)}
+      className={cn('flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
+        (selected ?? '') === track.id ? 'bg-white/20 text-white' : 'text-white/85 hover:bg-white/10')}>
+      <LuCheck className={cn('flex-none', (selected ?? '') !== track.id && 'opacity-0')} />
+      <span className="min-w-0 flex-1">
+        <span className="block break-words">{track.label}</span>
+        {track.detail && <span className="block text-xs text-gray-300">{track.detail}</span>}
+      </span>
+      {(selected ?? '') === track.id ? <span className="rounded bg-white/15 px-1.5 text-xs"><Trans>Active</Trans></span>
+        : preferred(track) ? <span className="rounded bg-white/10 px-1.5 text-xs"><Trans>Preferred</Trans></span> : null}
+      {track.file === true && <span className="text-xs text-gray-300"><Trans>In the file</Trans></span>}
+      {track.file === false && <span className="text-xs text-gray-300"><Trans>External</Trans></span>}
+    </button>
+  );
+  return <TrackPanelContext.Provider value={true}>
+    <Drawer data-ui="player-menu" data-name="audio-subtitles"
+      open={open} onOpenChange={onOpenChange} onCloseAutoFocus={restore}
+      title={t`Audio & subtitles`} headerClass="sr-only" side="left" size="md"
+      overlayClass="!bg-transparent"
+      contentClass="flex flex-col gap-0 overflow-hidden !bg-black/85 p-0 text-white"
+      closeClass="end-2 top-[calc(0.75rem+env(safe-area-inset-top))]">
+      <div className="flex-none space-y-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))]">
+        <p className="pe-10 text-xl font-semibold"><Trans>Audio & subtitles</Trans></p>
+        <p className="truncate text-sm text-gray-300">{itemTitle(item)} {itemSubtitle(item)}</p>
+        <div className="flex gap-1 rounded-full border border-white/25 p-1" role="group" aria-label={t`Audio & subtitles`}>
+          {tabs.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id}
+            data-nav-start={tab === id || undefined} onClick={() => setTab(id)}
+            className={cn('min-w-0 flex-1 rounded-full px-2 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-white',
+              tab === id ? 'bg-white/20 text-white' : 'text-white/75')}>{label}</button>)}
+        </div>
+      </div>
+      <div data-nav-group className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-5">
+        {tab !== 'style' ? <>
+          <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Pinned</Trans></p>
+          {tab === 'subtitles' && row({ id: '', label: t`Off` })}
+          {pinned.map(row)}
+          {others.length > 0 && <>
+            <p className="border-t border-white/15 px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">{t`All languages (${rows.length})`}</p>
+            {others.map(row)}
+          </>}
+          {tab === 'audio' && !rows.length && <p className="px-3 py-2 text-sm text-gray-300"><Trans>No audio tracks available</Trans></p>}
+          {tab === 'subtitles' && player.subtitleFiles && <TrackAction onClick={() => closeThen(onAddFile)}><LuFilePlus /><Trans>Add a file…</Trans></TrackAction>}
+          {item.Type === 'Episode' && !locked && !isLoading && <div className="border-t border-white/15 pt-2">
+            {tab === 'audio' ? <TrackAction onClick={() => update({ RememberAudioSelections: prefs.RememberAudioSelections === false })}>
+              <LuCheck className={cn(prefs.RememberAudioSelections === false && 'opacity-0')} /><Trans>Remember audio selections for shows</Trans>
+            </TrackAction> : <TrackAction onClick={() => update({ RememberSubtitleSelections: prefs.RememberSubtitleSelections === false })}>
+              <LuCheck className={cn(prefs.RememberSubtitleSelections === false && 'opacity-0')} /><Trans>Remember subtitle selections for shows</Trans>
+            </TrackAction>}
+          </div>}
+          {tab === 'audio' && player.sound && <div className="space-y-2 border-t border-white/15 pt-3">
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Sound</Trans></p>
+            {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls />}
+          </div>}
+        </> : <>
+          {state.subtitle && player.setSubtitleDelay && <div className="space-y-2">
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Subtitle timing</Trans></p>
+            <SubtitleTiming delayMs={state.subtitleDelayMs} onChange={player.setSubtitleDelay}
+              autoSync={player.autoSync} onSyncByEar={() => closeThen(onSyncByEar)}
+              onSyncToLine={player.subtitleLines && (player.canReadSubtitle?.(state.subtitle) ?? true) ? () => closeThen(onSyncToLine) : undefined} />
+          </div>}
+          {state.subtitle && !player.external && <div className="space-y-2">
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Subtitle style</Trans></p>
+            <SubtitleStyleSteppers />
+          </div>}
+          {!state.subtitle && <p className="px-3 py-2 text-sm text-gray-300"><Trans>Select subtitles to adjust timing and style.</Trans></p>}
+        </>}
+      </div>
+    </Drawer>
+  </TrackPanelContext.Provider>;
 }
 
 /** Where the server converts a version, the most it may stream at, which starts it again. */
@@ -575,6 +695,8 @@ export interface PlayerControlEntry {
 /** Build the available option controls once, retaining the shared menu state.
  * The player places them beside its transport and volume controls. */
 export function OptionButtons({
+  item,
+  unifiedTracks = false,
   player,
   onMenu,
   onVersions,
@@ -592,6 +714,8 @@ export function OptionButtons({
   preferences,
   render,
 }: {
+  item?: BaseItemDto;
+  unifiedTracks?: boolean;
   player: PlayerController;
   onMenu(open: boolean): void;
   onParty?: () => void;
@@ -675,7 +799,13 @@ export function OptionButtons({
     },
     {
       id: 'audio',
-      element: (player.audioTracks.length > 1 || player.sound) && (
+      element: unifiedTracks && item ? (
+        (player.audioTracks.length > 0 || player.sound || player.subtitleTracks.length > 0 || player.subtitleFiles) && <>
+          <ControlButton name="audio-subtitles" label={t`Audio & subtitles`} onClick={() => setOpenMenu('audio')}><LuAudioLines /></ControlButton>
+          <UnifiedTracks item={item} player={player} {...menuState('audio')}
+            onAddFile={onAddFile} onSyncByEar={onSyncByEar} onSyncToLine={onSyncToLine} />
+        </>
+      ) : (player.audioTracks.length > 1 || player.sound) && (
         <Menu
           name="audio"
           label={t`Audio`}
@@ -701,7 +831,7 @@ export function OptionButtons({
     },
     {
       id: 'subtitles',
-      element: (player.subtitleTracks.length > 0 || player.subtitleFiles) && (
+      element: !unifiedTracks && (player.subtitleTracks.length > 0 || player.subtitleFiles) && (
         <Menu
           name="subtitles"
           label={t`Subtitles`}
