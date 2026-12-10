@@ -8643,3 +8643,147 @@ msgstr ""
 #: src/lib/performance/library-labels.ts
 msgid "Dropped"
 msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Per-series sound processing"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Save independent audio boost, dialogue boost and night mode for a series without changing global defaults."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Custom remote mappings"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Remap keys received by the app. System-reserved buttons cannot be intercepted."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Close remote mappings"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Edit remote mappings"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Device handoff"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Stop local playback only when the destination reports that playback is advancing."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Connected-device controls"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Open device controls"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Dual-stream Live TV"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Use the current channel and a second direct stream. Requires two provider connections and compatible hardware decoders."
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Playback quality statistics"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Record local aggregate playback starts, buffering and errors without title names or URLs."
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Series sound override active"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Decrease"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Increase"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Save sound settings for this series"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Use global sound settings"
+msgstr ""
+
+#: src/features/player/options.tsx
+msgid "Series sound overrides are adjusted in the Series tab and take priority over global sound settings."
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Continue on another device"
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Device controls"
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Cancel second channel"
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Left audio"
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Right audio"
+msgstr ""
+
+#: src/features/player/controls.tsx
+msgid "Close multiscreen"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Choose an idle device on your own profile"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Playback transferred"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Handoff not confirmed. Local playback was kept."
+msgstr ""
+
+#: src/features/player/live.tsx
+msgid "Select or long-press a second channel"
+msgstr ""
+
+#: src/features/player/live.tsx
+msgid "Add to multiscreen"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Approximate local event counts for up to 90 recorded days. Not a complete diagnostic log."
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Playback starts"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Buffering events"
+msgstr ""
+
+#: src/app/history/page.tsx
+msgid "Playback errors"
+msgstr ""
+
+#: src/features/player/multiscreen.ts
+msgid "Second channel could not play"
+msgstr ""

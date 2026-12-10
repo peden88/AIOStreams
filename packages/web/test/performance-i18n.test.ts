@@ -22,6 +22,11 @@ const sources = [
   'components/media/library-list.tsx',
   'components/media/release-status-badge.tsx',
   'features/player/options.tsx',
+  'features/player/multiscreen.ts',
+  'features/player/controls.tsx',
+  'features/remote/remote-sheet.tsx',
+  'features/player/live.tsx',
+  'app/settings/_components/shortcut-settings.tsx',
   'lib/playback/sound.ts',
   'app/settings/audio.tsx',
   'app/settings/_components/player-controls.tsx',
@@ -195,3 +200,5 @@ test('advanced audio processing labels exist in both English catalogs and the te
 test('anime release centre translations include dynamic offset',()=>{ for(const label of ["Anime release centre","Check recent pinned releases","Check sources","Sources found","Awaiting sources","Source check failed","English audio reported","Release offset: {offset} days","Unclassified"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
 
 test('followed release controls and season progress are translated',()=>{ for(const label of ["Follow releases","Unfollow releases","Automatic source checks","In-app release alerts","Following releases","Check recent followed releases","Season: {watched} of {known} known episodes watched","New episode sources found"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
+
+test('experimental features and playback controls have complete English translations',()=>{ for(const label of ["Per-series sound processing","Custom remote mappings","Device handoff","Connected-device controls","Dual-stream Live TV","Playback quality statistics","Continue on another device","Playback transferred","Handoff not confirmed. Local playback was kept.","Add to multiscreen","Left audio","Right audio","Close multiscreen","Second channel could not play","Save sound settings for this series","Use global sound settings"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
