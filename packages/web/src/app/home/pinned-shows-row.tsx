@@ -2,6 +2,8 @@ import React from 'react';
 import { t } from '@lingui/core/macro';
 import { StableMediaRow } from './stable-media-row';
 import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
+import { completionSummary } from '@/lib/performance/release-centre';
+import { findOffset } from '@/lib/jellyfin/release-offsets';
 import { settings, useSetting } from '@/lib/settings';
 import { WideCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
@@ -34,6 +36,7 @@ type PinnedLaunch = {
 export function PinnedShowsRow() {
   const shown = usePageShown();
   const [sort] = useSetting(settings.interface.pinnedSort);
+  const [completion] = useSetting(settings.experimental.completion);
   const { client } = useSession();
   const { pins, schedules, loading } = usePinnedSchedules(shown);
   const { offsets } = useReleaseOffsets();
@@ -129,7 +132,9 @@ export function PinnedShowsRow() {
         {(ready > 0 || (!loading && schedules?.length === pins.length)) && <span className={ready > 0 ? "ms-2 text-sm font-medium text-green-400" : "ms-2 text-sm font-medium text-[--muted]"} data-ui="pinned-ready-count">{t`${ready} ready`}</span>}
       </>
     }>
-      {ordered.map(({ pin, series, status }) => (
+      {ordered.map(({ pin, series, status, schedule }) => {
+        const summary = completion && schedule ? completionSummary(series as BaseItemDto & {Status?:string|null}, schedule.episodes, (findOffset(offsets, series) ?? findOffset(offsets,pin))?.days ?? 0, now) : undefined;
+        return (
         <ItemMenu key={pin.Id} item={series} pinnedActions={{
           pin,
           next: () => nextEpisode(pin),
@@ -140,7 +145,7 @@ export function PinnedShowsRow() {
             unavailable={status.kind !== 'ready'}
             image={width => landscapeUrls(client, series, { maxWidth: width })}
             title={itemTitle(series)}
-            subtitle={status.episode ? itemSubtitle(status.episode) : itemSubtitle(series)}
+            subtitle={[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series), summary?.kind === 'completed' ? t`Completed` : summary?.kind === 'caught-up' ? t`Caught up` : summary && summary.remaining > 0 ? t`${summary.remaining} released unwatched` : undefined].filter(Boolean).join(' · ')}
             badgeSide="end"
             badge={<ReleaseStatusBadge pinned status={status} loading={loading} />}
             progress={status.episode && progressOf(status.episode)}
@@ -152,7 +157,7 @@ export function PinnedShowsRow() {
             }}
           />
         </ItemMenu>
-      ))}
+      );})}
     </StableMediaRow>
   );
 }

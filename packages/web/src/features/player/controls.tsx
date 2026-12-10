@@ -34,6 +34,7 @@ import {
 } from '@/lib/player-controls';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
+import { useViewingStats } from '@/lib/playback/use-viewing-stats';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import {
   ControlButton,
@@ -153,6 +154,8 @@ export function PlayerControls({
   showAtOpen?: boolean;
 }) {
   const { state } = player;
+  useViewingStats(steps === 'trailer' || player.external ? undefined : live ? 'live' : item.Type === 'Movie' ? 'movie' : item.Type === 'Episode' ? 'episode' : undefined,
+    state.started && !state.paused && !state.waiting && !state.error, item.Id);
   const mode = live ? 'live' : 'vod';
   const [storedLayout] = useSetting(
     live ? settings.controls.liveLayout : settings.controls.vodLayout

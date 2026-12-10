@@ -193,6 +193,7 @@ export function PerformanceSection() {
           ]}
           onValueChange={(v) => setCompositor(v as typeof compositor)} />
       </SettingsCard>
+      <ExperimentalFeatures />
       <PerformanceDiagnostics />
     </>
   );
@@ -254,4 +255,18 @@ function PerformanceDiagnostics() {
       </Button>
     </SettingsCard>
   );
+}
+
+function ExperimentalFeatures() {
+  const [calendar, setCalendar] = useSetting(settings.experimental.releaseCalendar);
+  const [completion, setCompletion] = useSetting(settings.experimental.completion);
+  const [stats, setStats] = useSetting(settings.experimental.localStatistics);
+  const [dimming, setDimming] = useSetting(settings.experimental.watchedDimming);
+  return <SettingsCard name="experimental-features" title={t`Experimental features`} holds="local"
+    description={t`These switches apply only to this installation and are excluded from App Sync.`}>
+    <Switch side="right" label={t`Release calendar enhancements`} value={calendar} onValueChange={setCalendar} />
+    <Switch side="right" label={t`Series completion indicators`} value={completion} onValueChange={setCompletion} />
+    <Switch side="right" label={t`Local playback statistics`} help={t`Record approximate active viewing time on this device only. No title names or stream URLs are recorded.`} value={stats} onValueChange={setStats} />
+    <Switch side="right" label={t`Dim watched posters`} value={dimming} onValueChange={setDimming} />
+  </SettingsCard>;
 }

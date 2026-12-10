@@ -31,6 +31,7 @@ export function appSyncAvailable() {
   return __STANDALONE__ && ['android-app', 'desktop'].includes(currentHost().name);
 }
 function category(key: string): Category | undefined {
+  if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
   // Explicitly exclude secrets, external commands/URLs, telemetry consent, and hardware identifiers.
   if (/wireguard|vpn|network|audio-device|player-link|player-choice|mini-corner|usage-stats|user-agent/i.test(key)) return;

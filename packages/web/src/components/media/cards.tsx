@@ -476,6 +476,7 @@ export function PosterCard(props: PosterCardProps) {
   const [showFavourite] = useSetting(settings.interface.posterFavourite);
   const [showWatched] = useSetting(settings.interface.posterWatched);
   const [showUnwatched] = useSetting(settings.interface.posterUnwatched);
+  const [dimWatched] = useSetting(settings.experimental.watchedDimming);
   const [showProgress] = useSetting(settings.interface.posterProgress);
   const showTitle = lines.includes('title');
   const showSubtitle = !!subtitle && lines.includes('year');
@@ -490,7 +491,7 @@ export function PosterCard(props: PosterCardProps) {
       href={href}
       title={showTitle ? undefined : title}
       data-focus="own"
-      className={cn('group/poster block space-y-2', props.className)}
+      className={cn('group/poster block space-y-2', dimWatched && watched && supportsPinnedShows(currentHost().name) && 'opacity-55 hover:opacity-100 focus-visible:opacity-100', props.className)}
       {...(animated && {
         onPointerEnter: () => setActive(true),
         onPointerLeave: () => setActive(false),

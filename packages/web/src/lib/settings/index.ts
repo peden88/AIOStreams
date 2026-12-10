@@ -462,6 +462,12 @@ const discord = record(DISCORD_EVENTS, (event) =>
  * screen, input, sound or hardware stays on it.
  */
 export const settings = {
+  experimental: {
+    releaseCalendar: local(device<boolean>('aiostreams-experimental-release-calendar', true)),
+    completion: local(device<boolean>('aiostreams-experimental-completion', true)),
+    localStatistics: local(device<boolean>('aiostreams-experimental-local-statistics', false)),
+    watchedDimming: local(device<boolean>('aiostreams-experimental-watched-dimming', false)),
+  },
   interface: {
     /** A catalog's locale, or `auto` for the system's language. */
     language: synced<string>(
