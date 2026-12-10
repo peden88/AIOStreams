@@ -8787,3 +8787,67 @@ msgstr ""
 #: src/features/player/multiscreen.ts
 msgid "Second channel could not play"
 msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Remove first multiscreen channel"
+msgstr ""
+
+#: src/app/live-tv/page.tsx
+msgid "First multiscreen channel:"
+msgstr ""
+
+#: src/app/live-tv/page.tsx
+msgid "Long-press another channel to add it."
+msgstr ""
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Remote button diagnostic"
+msgstr ""
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Record received button inputs for 30 seconds. Back cancels. Buttons reserved by Android may not appear."
+msgstr ""
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Stop button test"
+msgstr ""
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Start button test"
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Across catalogues"
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Browse matching catalogue filters in batches of eight. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Previous catalogues"
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Next catalogues"
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Loading catalogue filters…"
+msgstr ""
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Some catalogues could not be loaded."
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Release notifications"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Android release notifications"
+msgstr ""
+
+#: src/components/media/release-status-badge.tsx
+msgid "Unverified"
+msgstr ""

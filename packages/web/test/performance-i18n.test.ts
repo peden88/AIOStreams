@@ -36,6 +36,9 @@ const sources = [
   'app/favourites/page.tsx',
   'app/favourites/personal-library.tsx',
   'app/discover/page.tsx',
+  'app/discover/cross-catalog-discovery.tsx',
+  'app/live-tv/page.tsx',
+  'features/player/next-episode.tsx',
   'app/person/page.tsx',
   'lib/performance/library-labels.ts',
   'app/search/page.tsx',
@@ -202,3 +205,5 @@ test('anime release centre translations include dynamic offset',()=>{ for(const 
 test('followed release controls and season progress are translated',()=>{ for(const label of ["Follow releases","Unfollow releases","Automatic source checks","In-app release alerts","Following releases","Check recent followed releases","Season: {watched} of {known} known episodes watched","New episode sources found"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
 
 test('experimental features and playback controls have complete English translations',()=>{ for(const label of ["Per-series sound processing","Custom remote mappings","Device handoff","Connected-device controls","Dual-stream Live TV","Playback quality statistics","Continue on another device","Playback transferred","Handoff not confirmed. Local playback was kept.","Add to multiscreen","Left audio","Right audio","Close multiscreen","Second channel could not play","Save sound settings for this series","Use global sound settings"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });
+
+test('V4.19 closeout features have complete English translations',()=>{ for(const label of ["First multiscreen channel:","Long-press another channel to add it.","Remove first multiscreen channel","Remote button diagnostic","Start button test","Stop button test","Across catalogues","Previous catalogues","Next catalogues","Android release notifications","Release notifications","Unverified"]){const id='msgid '+JSON.stringify(label)+'\n';assert.ok(read('locales/messages.pot').includes(id),label);for(const locale of ['en','en-GB']){const c=read('locales/'+locale+'.po');const at=c.indexOf(id);assert.ok(at>=0&&!c.slice(at+id.length).startsWith('msgstr ""\n'),locale+': '+label);}} });

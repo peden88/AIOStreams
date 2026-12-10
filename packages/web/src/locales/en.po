@@ -8044,3 +8044,87 @@ msgstr "Playback errors"
 #: src/features/player/multiscreen.ts
 msgid "Second channel could not play"
 msgstr "Second channel could not play"
+
+#: src/components/media/item-menu.tsx
+msgid "Remove first multiscreen channel"
+msgstr "Remove first multiscreen channel"
+
+#: src/app/live-tv/page.tsx
+msgid "First multiscreen channel:"
+msgstr "First multiscreen channel:"
+
+#: src/app/live-tv/page.tsx
+msgid "Long-press another channel to add it."
+msgstr "Long-press another channel to add it."
+
+#: src/app/live-tv/page.tsx
+msgid "Search channel groups"
+msgstr "Search channel groups"
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Remote button diagnostic"
+msgstr "Remote button diagnostic"
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Record received button inputs for 30 seconds. Back cancels. Buttons reserved by Android may not appear."
+msgstr "Record received button inputs for 30 seconds. Back cancels. Buttons reserved by Android may not appear."
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Stop button test"
+msgstr "Stop button test"
+
+#: src/app/settings/_components/shortcut-settings.tsx
+msgid "Start button test"
+msgstr "Start button test"
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Across catalogues"
+msgstr "Across catalogues"
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Browse matching catalogue filters in batches of eight. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+msgstr "Browse matching catalogue filters in batches of eight. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Previous catalogues"
+msgstr "Previous catalogues"
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Next catalogues"
+msgstr "Next catalogues"
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Loading catalogue filters…"
+msgstr "Loading catalogue filters…"
+
+#: src/app/discover/cross-catalog-discovery.tsx
+msgid "Some catalogues could not be loaded."
+msgstr "Some catalogues could not be loaded."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Release notifications"
+msgstr "Release notifications"
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Android release notifications"
+msgstr "Android release notifications"
+
+#: src/components/media/release-status-badge.tsx
+msgid "Episode available"
+msgstr "Episode available"
+
+#: src/components/media/release-status-badge.tsx
+msgid "{days}D"
+msgstr "{days}D"
+
+#: src/components/media/release-status-badge.tsx
+msgid "TBA"
+msgstr "TBA"
+
+#: src/components/media/release-status-badge.tsx
+msgid "Unverified"
+msgstr "Unverified"
+
+#: src/components/media/release-status-badge.tsx
+msgid "{count} ready"
+msgstr "{count} ready"
