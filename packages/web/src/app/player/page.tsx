@@ -210,12 +210,14 @@ export function PlayerPage({
   sourceId,
   startMs,
   playlist,
+  automatic,
   mini,
 }: {
   itemId: string;
   sourceId: string;
   startMs: number;
   playlist?: string;
+  automatic?: boolean;
   mini: boolean;
 }) {
   const download = useDownloadOf(itemId);
@@ -265,7 +267,7 @@ export function PlayerPage({
   const gone =
     !playing &&
     !!item.data &&
-    (info.data ? !source : !sourceId && !!listed.error);
+    (info.data ? !source : (!sourceId && !!listed.error) || (!!automatic && !!info.error));
   // A named version that is gone: its release from another addon, else the
   // first where the setting skips the list.
   let standIn: SourceInfo | undefined;
@@ -276,7 +278,7 @@ export function PlayerPage({
       (autoPlay ? sources[0] : undefined);
     if (standIn) setInstead(standIn.Id!);
   }
-  const missing = gone && !standIn;
+  const missing = gone && !standIn && (!automatic || !info.isFetching);
   const zap = useZap(itemId, channel);
   const youTubeId = playing ? undefined : source?.aiostreams?.ytId;
   const youTube = useYouTubeStream(youTubeId);
@@ -302,8 +304,8 @@ export function PlayerPage({
   React.useEffect(() => {
     if (!winner) return;
     winner.stream?.close();
-    playOn({ itemId, sourceId: winner.source.Id!, startMs, playlist });
-  }, [winner, itemId, startMs, playlist]);
+    playOn({ itemId, sourceId: winner.source.Id!, startMs, playlist, automatic });
+  }, [winner, itemId, startMs, playlist, automatic]);
   const miniNow = React.useRef(mini);
   miniNow.current = mini;
   React.useEffect(() => {
@@ -315,9 +317,11 @@ export function PlayerPage({
       if (channel) toast.error(t`Nothing plays on this channel right now.`);
     }
     // A channel stays in the player, which zaps on from it.
-    else if (!channel)
-      navigate(versionsPath(item.data, playlist), { replace: true });
-  }, [missing, item.data, itemId, playlist, channel]);
+    else if (!channel) {
+      if (automatic) stopPlayback(to.home, true);
+      else navigate(versionsPath(item.data, playlist), { replace: true });
+    }
+  }, [missing, item.data, itemId, playlist, channel, automatic]);
   React.useEffect(() => {
     if (playing) noteLastPlayed(playing.item, playing.source);
   }, [playing]);
@@ -352,6 +356,13 @@ export function PlayerPage({
     youTube.isLoading ||
     (fromEngine && !engine.opened && !engine.failed) ||
     (missing && !channel);
+  React.useEffect(() => {
+    // A named source can also fail before the player starts (engine, item or
+    // URL lookup). Automatic continuation must not strand the user there.
+    if (!automatic || playing || loading || channel || missing) return;
+    if (mini) closePlayback();
+    else stopPlayback(to.home, true);
+  }, [automatic, playing, loading, channel, missing, mini]);
   useFullWindowFor(mini || (!playing && !loading));
   const failed = missing
     ? t`Nothing plays on this channel right now.`
@@ -429,22 +440,30 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
   latestClose.current = close;
   const small = React.useRef(mini);
   small.current = mini;
-  const stop = React.useCallback(() => {
+  const stopping = React.useRef(false);
+  const ending = React.useRef(false);
+  const stop = React.useCallback((finished = false) => {
+    if (stopping.current) return;
+    stopping.current = true;
     latestClose.current?.();
     if (small.current) closePlayback();
+    else if (finished && item.Type === 'Episode') stopPlayback(to.home, true);
     else stopPlayback(to.item(item.Id!));
-  }, [item.Id]);
-  const ended = React.useRef(stop);
+  }, [item.Id, item.Type]);
+  const finish = React.useCallback(() => stop(true), [stop]);
+  const ended = React.useRef(finish);
   const onEnded = React.useCallback(() => ended.current(), []);
   const connect = (next: ReturnType<typeof useUpNextPrompt>) => {
     ended.current = () => {
-      if (!next.autoplay || !next.next) return stop();
+      if (stopping.current || ending.current) return;
+      ending.current = true;
+      if (!next.autoplay || !next.next) return finish();
       void next.playOn().then((ok) => {
-        if (!ok) stop();
-      });
+        if (!ok) finish();
+      }, finish);
     };
   };
-  return { stop, onEnded, connect };
+  return { stop, finish, onEnded, connect };
 }
 
 function useSwitchVersion(
@@ -981,6 +1000,7 @@ function Player({
         sourceId: next.source.Id!,
         startMs: next.startMs,
         playlist: next.playlist,
+        automatic: true,
       });
     },
     // A party plays one version for everyone.
@@ -1033,6 +1053,7 @@ function Player({
     player,
     segments,
     onBack: stop,
+    onExhausted: ended.finish,
     group,
     playlist,
   });

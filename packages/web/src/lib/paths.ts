@@ -48,8 +48,8 @@ export const to = {
   item: (itemId: string) => `/item/${itemId}`,
   person: (personId: string) => `/person/${personId}`,
   /** With `playlist`, it plays on through that playlist. */
-  play: (itemId: string, sourceId: string, startMs = 0, playlist?: string) =>
-    `/play/${itemId}?source=${sourceId}${startMs ? `&start=${Math.round(startMs)}` : ''}${playlist ? `&playlist=${playlist}` : ''}`,
+  play: (itemId: string, sourceId: string, startMs = 0, playlist?: string, automatic = false) =>
+    `/play/${itemId}?source=${sourceId}${startMs ? `&start=${Math.round(startMs)}` : ''}${playlist ? `&playlist=${playlist}` : ''}${automatic ? '&automatic=1' : ''}`,
   trailer: (itemId: string, index = 0) =>
     `/play/trailer/${itemId}${index ? `?trailer=${index}` : ''}`,
   /** A pasted address, magnet or info hash, played outside any title. */
