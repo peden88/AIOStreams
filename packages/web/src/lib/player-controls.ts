@@ -319,7 +319,7 @@ export function unifiedTrackLayout(value: PlayerControlPreferences): PlayerContr
     else if (id === first) bottom.push('audio');
   }
   const visible = !value.hidden.includes('audio') || !value.hidden.includes('subtitles');
-  const hidden = value.hidden.filter(id => !track(id));
+  const hidden: PlayerControl[] = value.hidden.filter(id => !track(id));
   // Persist the legacy subtitle ID as hidden; it must not resurrect on parsing.
   hidden.push('subtitles');
   if (!visible) hidden.push('audio');

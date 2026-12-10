@@ -556,3 +556,25 @@ test('unified tracks are present exactly once in both default player modes', () 
     assert.equal(controlShown(value, 'audio'), true);
   }
 });
+
+test('unified track migration is idempotent across legacy visibility and placement combinations', () => {
+  const layouts = [
+    ['play', 'divider', 'audio', 'subtitles', 'versions'],
+    ['subtitles', 'play', 'divider', 'audio'],
+    ['audio', 'divider', 'subtitles', 'play'],
+  ];
+  for (const mode of ['vod', 'live'] as const) {
+    for (const bottom of layouts) {
+      for (const hidden of [[], ['audio'], ['subtitles'], ['audio', 'subtitles']]) {
+        const original = parsePlayerControls(JSON.stringify({ bottom, hidden }), mode);
+        const unified = unifiedTrackLayout(original);
+        assert.equal(unified.bottom.filter(id => id === 'audio').length, 1);
+        assert.equal(unified.bottom.includes('subtitles'), false);
+        assert.equal(controlShown(unified, 'audio'), hidden.length !== 2);
+        assert.equal(controlShown(unified, 'subtitles'), false);
+        assert.deepEqual(unifiedTrackLayout(unified), unified);
+        assert.deepEqual(unifiedTrackLayout(parsePlayerControls(formatPlayerControls(unified, mode), mode)), unified);
+      }
+    }
+  }
+});
