@@ -8503,3 +8503,47 @@ msgstr ""
 #: src/app/calendar/anime-release-agenda.tsx
 msgid "Check sources"
 msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Unfollow releases"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Follow releases"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "New episode sources found"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Followed and pinned shows"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Check recent followed releases"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Automatic source checks"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "In-app release alerts"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Automatic checks run only while this centre is visible, up to three recent releases every 30 minutes. Alerts are local to this device."
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Following releases"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Loading followed schedules…"
+msgstr ""
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Season: {watched} of {known} known episodes watched"
+msgstr ""

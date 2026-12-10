@@ -3,7 +3,7 @@ import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { storage } from '@/lib/storage';
 import { readSeriesTracks, seriesTracksKey } from '@/lib/playback/series-tracks';
-import { libraryKey, readPersonalLists, readSavedSearches, readFeedback } from '@/lib/performance/personal-library';
+import { libraryKey, readPersonalLists, readSavedSearches, readFeedback, readFollowedSeries } from '@/lib/performance/personal-library';
 import { pinnedProfileKey, readPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { releaseProfileKey, readReleaseOffsets, updateReleaseOffsets } from '@/lib/jellyfin/release-offsets';
 import { onSettingsChange, portableSettings, refreshSyncedPreferences, type PortableSetting } from './store';
@@ -34,7 +34,7 @@ export function appSyncAvailable() {
 function category(key: string): Category | undefined {
   if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
-  if (['personalLists','savedSearches','recommendationFeedback'].includes(key)) return 'personalisation';
+  if (['personalLists','savedSearches','recommendationFeedback','followedSeries'].includes(key)) return 'personalisation';
   // Explicitly exclude secrets, external commands/URLs, telemetry consent, and hardware identifiers.
   if (/wireguard|vpn|network|audio-device|player-link|player-choice|mini-corner|usage-stats|user-agent/i.test(key)) return;
   if (/^(pinnedShows|releaseOffsets)$/.test(key) || /home-rows|recommendations|pinned-sort/i.test(key)) return 'personalisation';
@@ -67,6 +67,7 @@ function codecs(client: JellyfinClient, userId: string): Map<string, PortableSet
   };
   extra('seriesTracks', seriesTracksKey(client.base, userId), readSeriesTracks);
   extra('personalLists', libraryKey(client.base,userId,'lists'), readPersonalLists);
+  extra('followedSeries', libraryKey(client.base,userId,'followed'), readFollowedSeries);
   extra('savedSearches', libraryKey(client.base,userId,'searches'), readSavedSearches);
   extra('recommendationFeedback', libraryKey(client.base,userId,'feedback'), readFeedback);
   extra('pinnedShows', pinnedProfileKey(client.base, userId), readPinnedShows);
@@ -91,7 +92,7 @@ function alias(): string {
 function group() { const host = currentHost(); return host.tv ? 'tv' : host.name === 'desktop' ? 'desktop' : 'mobile'; }
 function playing() { return document.documentElement.classList.contains('playing') || !!document.querySelector('[data-ui="player-controls"]'); }
 function scoped(key: string, policy: Policy) {
-  return (key === 'pinnedShows' || key === 'releaseOffsets' || key === 'seriesTracks' || ['personalLists','savedSearches','recommendationFeedback'].includes(key) ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
+  return (key === 'pinnedShows' || key === 'releaseOffsets' || key === 'seriesTracks' || ['personalLists','savedSearches','recommendationFeedback','followedSeries'].includes(key) ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
 }
 class Controller {
   private readonly key: string;

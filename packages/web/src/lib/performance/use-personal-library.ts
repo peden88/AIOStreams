@@ -4,10 +4,10 @@ import { useSession } from '@/lib/jellyfin/session';
 import { useKey } from '@/lib/jellyfin/queries';
 import type { BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { storage } from '@/lib/storage';
-import { libraryKey, readPersonalLists, readSavedSearches, readFeedback, type LibraryTitle } from './personal-library';
+import { libraryKey, readPersonalLists, readSavedSearches, readFeedback, readFollowedSeries, type LibraryTitle } from './personal-library';
 const DATA='aiostreams-app-sync-profile-data';
 const DIRTY='aiostreams-app-sync-profile-dirty';
-function useSection<T>(section:'lists'|'searches'|'feedback',clean:(raw:unknown)=>T) {
+function useSection<T>(section:'lists'|'searches'|'feedback'|'followed',clean:(raw:unknown)=>T) {
   const {client,user}=useSession();
   const key=libraryKey(client.base,user.Id!,section);
   const [snapshot,setSnapshot]=React.useState(()=>({key,value:clean(storage.get<unknown>(key))}));
@@ -29,6 +29,7 @@ function useSection<T>(section:'lists'|'searches'|'feedback',clean:(raw:unknown)
   return [value,update] as const;
 }
 export const usePersonalLists=()=>useSection('lists',readPersonalLists);
+export const useFollowedSeries=()=>useSection('followed',readFollowedSeries);
 export const useSavedSearches=()=>useSection('searches',readSavedSearches);
 export const useRecommendationFeedback=()=>useSection('feedback',readFeedback);
 /** A single bounded lookup, with a defensive identity filter for servers

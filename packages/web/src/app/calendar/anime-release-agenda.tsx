@@ -1,4 +1,9 @@
 import React from 'react';
+import { toast } from 'sonner';
+import { storage } from '@/lib/storage';
+import { settings,useSetting } from '@/lib/settings';
+import { useFollowedSeries } from '@/lib/performance/use-personal-library';
+import { toggleFollowedSeries,MAX_FOLLOWED } from '@/lib/performance/personal-library';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,11 +11,11 @@ import { Button } from '@aiostreams/ui/button';
 import { useSession } from '@/lib/jellyfin/session';
 import { useKey } from '@/lib/jellyfin/queries';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
-import { findOffset } from '@/lib/jellyfin/release-offsets';
+import { useReleaseOffsets,loadReleaseSchedules,releaseKey } from '@/lib/jellyfin/use-release-offsets';
+import { findOffset,adjustEpisode } from '@/lib/jellyfin/release-offsets';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
 import { usePageShown } from '@/lib/page-shown';
-import { animeClassification, releaseCheckCandidates, summarizeReleaseSources, releaseLabelKind, type SourceCheck, type AnimeFacts } from '@/lib/performance/release-centre';
+import { animeClassification, releaseCheckCandidates, summarizeReleaseSources, releaseLabelKind, type SourceCheck, type AnimeFacts, type StoredReleaseCheck, readReleaseChecks, recordReleaseCheck, releaseChecksKey, automaticReleaseCandidates, seasonCompletion, RELEASE_AUTO_INTERVAL } from '@/lib/performance/release-centre';
 import { episodeCode, itemTitle, airDay, dateFormat } from '@/lib/format';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import { Artwork } from '@/components/media/cards';
@@ -33,17 +38,32 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   const shown=usePageShown();
   const {pins}=usePinnedShows();
   const {offsets}=useReleaseOffsets();
+  const [following,changeFollowing]=useFollowedSeries();
+  const [automatic,setAutomatic]=useSetting(settings.experimental.releaseAutoCheck);
+  const [alerts,setAlerts]=useSetting(settings.experimental.releaseAlerts);
+  const checkKey=releaseChecksKey(client.base,user.Id!);
+  const autoKey=checkKey+':last-auto';
   const [filter,setFilter]=React.useState<Filter>('anime');
   const [windowFilter,setWindowFilter]=React.useState<WindowFilter>('all');
   const [followed,setFollowed]=React.useState(false);
   const [english,setEnglish]=React.useState(false);
-  const [checks,setChecks]=React.useState<Record<string,SourceCheck>>({});
+  const [checks,setChecks]=React.useState<Record<string,StoredReleaseCheck>>(()=>readReleaseChecks(storage.get<unknown>(checkKey),Date.now()));
   const [busy,setBusy]=React.useState(false);
   const [now,setNow]=React.useState(Date.now);
   const running=React.useRef(false);
   const generation=React.useRef(0);
   React.useEffect(()=>{if(!shown){generation.current++;running.current=false;setBusy(false);return;}const timer=setInterval(()=>setNow(Date.now()),30_000);return()=>{clearInterval(timer);generation.current++;running.current=false;};},[shown]);
-  const monthItems=React.useMemo(()=>items.filter(i=>i.Type==='Episode'&&!!i.Id&&!!i.PremiereDate&&Number.isFinite(Date.parse(i.PremiereDate))&&airDay(i.PremiereDate).getMonth()===from.getMonth()&&airDay(i.PremiereDate).getFullYear()===from.getFullYear()),[items,from.getMonth(),from.getFullYear()]);
+  const schedules=useQuery({
+    queryKey:[...useKey(),'followed-release-schedules',following.map(f=>f.Id),...releaseKey(offsets)],
+    enabled:shown&&following.length>0,staleTime:15*60_000,retry:false,
+    queryFn:()=>loadReleaseSchedules(query,client,user.Id!,following.map(series=>({series,days:findOffset(offsets,series.Id)?.days??0})))
+  });
+  const combined=React.useMemo(()=>{
+    const found=new Map(items.filter(i=>!!i.Id).map(i=>[i.Id!,i]));
+    for(const s of schedules.data??[])for(const e of s.episodes){if(e.Id&&!found.has(e.Id))found.set(e.Id,adjustEpisode(e,s.offset.days));}
+    return [...found.values()];
+  },[items,schedules.data]);
+  const monthItems=React.useMemo(()=>combined.filter(i=>i.Type==='Episode'&&!!i.Id&&!!i.PremiereDate&&Number.isFinite(Date.parse(i.PremiereDate))&&airDay(i.PremiereDate).getMonth()===from.getMonth()&&airDay(i.PremiereDate).getFullYear()===from.getFullYear()),[combined,from.getMonth(),from.getFullYear()]);
   // A bounded parent lookup, never an indexer request. Missing parents remain unknown.
   const ids=[...new Set(monthItems.flatMap(i=>i.SeriesId?[i.SeriesId]:[]))].sort().slice(0,100);
   const parents=useQuery({
@@ -52,34 +72,53 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   });
   const parentMap=new Map((parents.data?.Items??[]).filter(i=>i.Id&&ids.includes(i.Id)&&i.Type==='Series').map(i=>[i.Id,i]));
   const pinIds=pins.flatMap(p=>p.Id?[p.Id]:[]);
+  const followIds=[...new Set([...pinIds,...following.map(f=>f.Id)])];
+  const explicitIds=new Set(following.map(f=>f.Id));
   const fresh=(id:string)=>{const entry=checks[id];return entry&&now-entry.at<CHECK_TTL?entry:undefined;};
   const rows=monthItems.filter(i=>{
     const parent=parentMap.get(i.SeriesId??'');
     const kind=animeClassification(i as AnimeFacts,parent as AnimeFacts|undefined);
     const date=Date.parse(i.PremiereDate??'');
-    return (filter==='all'||kind===filter)&&(!followed||!!i.SeriesId&&pinIds.includes(i.SeriesId))&&
+    return (filter==='all'||kind===filter)&&(!followed||!!i.SeriesId&&followIds.includes(i.SeriesId))&&
       (windowFilter==='all'||(windowFilter==='released'?date<=now:date>now))&&
       (!english||fresh(i.Id!)?.english==='reported');
   }).sort((a,b)=>Date.parse(a.PremiereDate??'')-Date.parse(b.PremiereDate??''));
-  const check=async (selected:BaseItemDto[])=>{
-    if(running.current||!shown)return;
+  const check=async (selected:BaseItemDto[],notify=false)=>{
+    if(running.current||!shown||document.visibilityState==='hidden')return;
     const token=++generation.current;running.current=true;setBusy(true);
     try{
       // Sequential and user initiated. Never scan an entire catalog, request
       // subtitles, or start playback. Reuse the normal source-list cache.
       for(const item of selected.slice(0,6)){
-        if(token!==generation.current||!item.Id||Date.parse(item.PremiereDate??'')>Date.now()||item.UserData?.Played===true)continue;
+        if(token!==generation.current||document.visibilityState==='hidden')break;
+        if(!item.Id||Date.parse(item.PremiereDate??'')>Date.now()||item.UserData?.Played===true)continue;
         let result:SourceCheck;
         try{
           const data=await query.fetchQuery({...infoOptions(item.Id,undefined,{full:true}),retry:false,staleTime:CHECK_TTL});
           result=summarizeReleaseSources(data.MediaSources??[],Date.now(),!!data.ErrorCode);
         }catch{result=summarizeReleaseSources([],Date.now(),true);}
         if(token!==generation.current)break;
-        setChecks(old=>({...old,[item.Id!]:result}));setNow(Date.now());
+        const old=readReleaseChecks(storage.get<unknown>(checkKey),Date.now());
+        const recorded=recordReleaseCheck(old[item.Id],result,notify&&settings.experimental.releaseAlerts.read()&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&document.visibilityState!=='hidden');
+        const next=readReleaseChecks({...old,[item.Id]:recorded.entry},Date.now());
+        storage.set(checkKey,next);setChecks(next);setNow(Date.now());
+        if(recorded.english)toast.success(t`English audio reported`,{description:itemTitle(item)});
+        else if(recorded.source)toast.success(t`New episode sources found`,{description:itemTitle(item)});
       }
     }finally{if(token===generation.current){running.current=false;setBusy(false);}}
   };
-  const batch=releaseCheckCandidates(rows,pinIds,now).filter(i=>!fresh(i.Id!)||fresh(i.Id!)?.status==='temporarily-failed');
+  const batch=releaseCheckCandidates(monthItems.filter(i=>!fresh(i.Id!)||fresh(i.Id!)?.status==='temporarily-failed'),followIds,now);
+  // Deliberately only while the release centre is visible. No timer-based indexer
+  // requests during playback, other pages, or after the app is closed.
+  React.useEffect(()=>{
+    if(!automatic||!shown||running.current||busy||document.visibilityState==='hidden'||document.documentElement.classList.contains('playing'))return;
+    const last=storage.get<number>(autoKey)??0;
+    if(now-last<RELEASE_AUTO_INTERVAL)return;
+    const candidates=automaticReleaseCandidates(combined,followIds,checks,now);
+    if(!candidates.length)return;
+    storage.set(autoKey,now);
+    void check(candidates,true);
+  });
   const kinds:{id:Filter;label:string}[]=[{id:'all',label:t`All series`},{id:'anime',label:t`Anime`},{id:'other',label:t`TV shows`},{id:'unknown',label:t`Unclassified`}];
   const windows:{id:WindowFilter;label:string}[]=[{id:'all',label:t`All dates`},{id:'released',label:t`Released`},{id:'upcoming',label:t`Upcoming`}];
   const counts={available:0,waiting:0,upcoming:0};
@@ -96,13 +135,20 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
     <h2 className="text-xl font-semibold"><Trans>Anime release centre</Trans></h2>
     <div className="flex flex-wrap gap-2">
       {kinds.map(k=><Button key={k.id} size="sm" intent={filter===k.id?'white':'gray-outline'} onClick={()=>setFilter(k.id)}>{k.label}</Button>)}
-      <Button size="sm" intent={followed?'white':'gray-outline'} onClick={()=>setFollowed(!followed)}><Trans>Pinned shows only</Trans></Button>
+      <Button size="sm" intent={followed?'white':'gray-outline'} onClick={()=>setFollowed(!followed)}><Trans>Followed and pinned shows</Trans></Button>
     </div>
     <div className="flex flex-wrap gap-2">
       {windows.map(w=><Button key={w.id} size="sm" intent={windowFilter===w.id?'white':'gray-outline'} onClick={()=>setWindowFilter(w.id)}>{w.label}</Button>)}
       <Button size="sm" intent={english?'white':'gray-outline'} onClick={()=>setEnglish(!english)}><Trans>English audio reported</Trans></Button>
-      <Button size="sm" disabled={busy||!batch.length||!shown} onClick={()=>void check(batch)}>{busy?t`Checking sources…`:t`Check recent pinned releases`}</Button>
+      <Button size="sm" disabled={busy||!batch.length||!shown} onClick={()=>void check(batch)}>{busy?t`Checking sources…`:t`Check recent followed releases`}</Button>
     </div>
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" intent={automatic?'white':'gray-outline'} onClick={()=>setAutomatic(!automatic)}><Trans>Automatic source checks</Trans></Button>
+      <Button size="sm" intent={alerts?'white':'gray-outline'} onClick={()=>setAlerts(!alerts)}><Trans>In-app release alerts</Trans></Button>
+    </div>
+    <p className="text-xs text-[--muted]"><Trans>Automatic checks run only while this centre is visible, up to three recent releases every 30 minutes. Alerts are local to this device.</Trans></p>
+    {following.length>0&&<div className="flex flex-wrap gap-2"><span className="text-sm font-semibold"><Trans>Following releases</Trans></span>{following.map(f=><Button key={f.Id} size="sm" intent="gray-outline" onClick={()=>changeFollowing(old=>toggleFollowedSeries(old,f))}>{f.Name??f.Id} ×</Button>)}</div>}
+    {schedules.isFetching&&<p className="text-xs text-[--muted]"><Trans>Loading followed schedules…</Trans></p>}
     <div className="grid grid-cols-3 gap-2">
       {[{label:t`Sources found`,value:counts.available},{label:t`Unwatched · not confirmed`,value:counts.waiting},{label:t`Upcoming`,value:counts.upcoming}].map(s=><div key={s.label} className="rounded-lg bg-white/5 p-3"><p className="text-xl font-semibold tabular-nums">{s.value}</p><p className="text-xs text-[--muted]">{s.label}</p></div>)}
     </div>
@@ -116,14 +162,21 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         const offset=(findOffset(offsets,parentMap.get(item.SeriesId??'')??item.SeriesId??'')?.days??0);
         const label=offset===0?undefined:t`Release offset: ${offset} days`;
         const eligible=Date.parse(item.PremiereDate!)<=now&&item.UserData?.Played!==true;
+        const schedule=schedules.data?.find(s=>s.series.Id===item.SeriesId||s.offset.series.Id===item.SeriesId);
+        const season=schedule&&(item.ParentIndexNumber??0)>0?seasonCompletion(schedule.episodes,item.ParentIndexNumber!,schedule.offset.days,now):undefined;
+        const watched=season?.watched??0,known=season?.known??0,remaining=season?.remaining??0;
+        const isFollowing=!!item.SeriesId&&explicitIds.has(item.SeriesId);
+        const series=item.SeriesId?{Id:item.SeriesId,Type:'Series',Name:item.SeriesName}:undefined;
         return <div key={item.Id} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/5 p-2">
           <Anchor href={href(itemPath(item))} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1">
             <div className="relative aspect-video w-28 flex-none overflow-hidden rounded-lg"><Artwork src={width=>landscapeUrls(client,item,{maxWidth:width})} alt={itemTitle(item)}/></div>
             <div className="min-w-0"><p className="truncate font-medium">{itemTitle(item)}</p>
               <p className="text-sm text-[--muted]">{[episodeCode(item.ParentIndexNumber,item.IndexNumber),dateFormat({weekday:'short',day:'numeric',month:'short'}).format(date),label].filter(Boolean).join(' · ')}</p>
               <p className="text-sm">{statusLabel(item,result)}{result?.english==='reported'?' · '+t`English audio reported`:''}{item.IndexNumber===1&&(item.ParentIndexNumber??0)>0?' · '+(item.ParentIndexNumber===1?t`Premiere`:t`New season`):''}</p>
+              {known>0&&<p className="text-xs text-[--muted]">{t`Season: ${watched} of ${known} known episodes watched`} · {t`${remaining} released unwatched`}</p>}
             </div>
           </Anchor>
+          {series&&<Button size="sm" intent="gray-outline" disabled={!isFollowing&&following.length>=MAX_FOLLOWED} onClick={()=>changeFollowing(old=>toggleFollowedSeries(old,series))}>{isFollowing?t`Unfollow releases`:t`Follow releases`}</Button>}
           {eligible&&<Button size="sm" intent="gray-outline" disabled={busy||!shown} onClick={()=>void check([item])}><Trans>Check sources</Trans></Button>}
         </div>;
       })}

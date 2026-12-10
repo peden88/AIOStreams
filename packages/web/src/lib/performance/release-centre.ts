@@ -60,3 +60,35 @@ export function releaseCheckCandidates(items:readonly BaseItemDto[], followed:re
     seen.add(i.Id);return true;
   }).slice(0,Math.max(0,Math.min(6,limit)));
 }
+
+export const RELEASE_CHECK_TTL=10*60_000;
+export const RELEASE_AUTO_INTERVAL=30*60_000;
+export const releaseChecksKey=(base:string,user:string)=>'aiostreams-release-checks:'+JSON.stringify([base,user]);
+export type StoredReleaseCheck=SourceCheck&{sourceAlerted?:boolean;englishAlerted?:boolean};
+export function readReleaseChecks(raw:unknown,now:number):Record<string,StoredReleaseCheck>{
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+  const entries: [string,StoredReleaseCheck][]=[];
+  for(const [id,value] of Object.entries(raw)){
+    if(!id||id.length>160||id==='__proto__'||id==='constructor'||id==='prototype'||!value||typeof value!=='object')continue;
+    const c=value as Partial<StoredReleaseCheck>;
+    if(typeof c.at!=='number'||!Number.isFinite(c.at)||c.at>now||c.at<now-14*86400000||
+      !['available','awaiting-sources','temporarily-failed'].includes(c.status??'')||!['reported','unknown'].includes(c.english??''))continue;
+    entries.push([id,{status:c.status!,english:c.english!,at:c.at,sourceAlerted:c.sourceAlerted===true,englishAlerted:c.englishAlerted===true}]);
+  }
+  return Object.fromEntries(entries.sort((a,b)=>a[1].at-b[1].at).slice(-200));
+}
+export function recordReleaseCheck(previous:StoredReleaseCheck|undefined,result:SourceCheck,alerts:boolean){
+  const source=alerts&&result.status==='available'&&!previous?.sourceAlerted;
+  const english=alerts&&result.english==='reported'&&!previous?.englishAlerted;
+  return {entry:{...result,sourceAlerted:!!previous?.sourceAlerted||source,englishAlerted:!!previous?.englishAlerted||english},source,english};
+}
+/** Rotate oldest/unchecked episodes first. Future/old/watched items are excluded. */
+export function automaticReleaseCandidates(items:readonly BaseItemDto[],followed:readonly string[],checks:Record<string,StoredReleaseCheck>,now:number){
+  const eligible=items.filter(i=>!!i.Id&&(!checks[i.Id]||now-checks[i.Id].at>=RELEASE_AUTO_INTERVAL)&&
+    (checks[i.Id]?.english!=='reported'||checks[i.Id]?.status!=='available'));
+  const all=releaseCheckCandidates(eligible,followed,now,6);
+  return all.sort((a,b)=>(checks[a.Id!]?.at??0)-(checks[b.Id!]?.at??0)).slice(0,3);
+}
+export function seasonCompletion(episodes:readonly BaseItemDto[],season:number,days:number,now:number){
+  return completionSummary({},episodes.filter(e=>e.ParentIndexNumber===season),days,now);
+}

@@ -464,6 +464,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
 export const settings = {
   experimental: {
     releaseCalendar: local(device<boolean>('aiostreams-experimental-release-calendar', true)),
+    releaseAutoCheck: local(device<boolean>('aiostreams-experimental-release-auto-check', false)),
+    releaseAlerts: local(device<boolean>('aiostreams-experimental-release-alerts', false)),
     completion: local(device<boolean>('aiostreams-experimental-completion', true)),
     localStatistics: local(device<boolean>('aiostreams-experimental-local-statistics', false)),
     watchedDimming: local(device<boolean>('aiostreams-experimental-watched-dimming', false)),
