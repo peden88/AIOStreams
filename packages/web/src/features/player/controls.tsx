@@ -34,7 +34,8 @@ import {
 } from '@/lib/player-controls';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
-import { useViewingStats } from '@/lib/playback/use-viewing-stats';
+import { useViewingStats,usePlaybackQualityStats } from '@/lib/playback/use-viewing-stats';
+import { openRemote } from '@/features/remote/remote-sheet';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import {
   ControlButton,
@@ -156,6 +157,11 @@ export function PlayerControls({
   const { state } = player;
   useViewingStats(steps === 'trailer' || player.external ? undefined : live ? 'live' : item.Type === 'Movie' ? 'movie' : item.Type === 'Episode' ? 'episode' : undefined,
     state.started && !state.paused && !state.waiting && !state.error, item.Id);
+  usePlaybackQualityStats(steps==='trailer'||player.external?undefined:item.Id,state.started,state.waiting,!!state.error,state.paused);
+  const [handoff]=useSetting(settings.experimental.deviceHandoff);
+  const [connectedRemote]=useSetting(settings.experimental.connectedRemote);
+  const transferOwner=React.useRef<object|null>(null);
+  React.useEffect(()=>{const owner={};transferOwner.current=owner;return()=>{if(transferOwner.current===owner)transferOwner.current=null;};},[item.Id,source?.Id]);
   const mode = live ? 'live' : 'vod';
   const [storedLayout] = useSetting(
     live ? settings.controls.liveLayout : settings.controls.vodLayout
@@ -886,6 +892,10 @@ export function PlayerControls({
             />
           </>
         )}
+        {app&&!player.external&&((handoff&&!live&&steps!=='trailer'&&state.started&&!!item.Id)||connectedRemote)&&<div className="flex justify-end gap-2 pb-1">
+          {handoff&&!live&&steps!=='trailer'&&state.started&&item.Id&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>{const owner=transferOwner.current;openRemote({play:{item,startMs:player.playhead.positionMs},handoff:{position:()=>player.playhead.positionMs,valid:()=>!!owner&&transferOwner.current===owner&&settings.experimental.deviceHandoff.read(),confirmed:()=>{if(owner&&transferOwner.current===owner)(onStop??onBack)();}}});}}>{t`Continue on another device`}</button>}
+          {connectedRemote&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>openRemote()}>{t`Device controls`}</button>}
+        </div>}
         <OptionButtons
           item={item}
           unifiedTracks={unified}

@@ -30,11 +30,13 @@ import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
 import type { BaseItemDto, SessionInfoDto } from '@/lib/jellyfin/types';
 import { createLive, useLive } from '@/lib/live-value';
+import { handoffSample,confirmedHandoff } from '@/lib/remote/handoff';
 
 interface Opening {
   /** What picking a device plays there. */
   play?: { item: BaseItemDto; startMs: number };
   device?: string;
+  handoff?: {position():number;valid():boolean;confirmed():void};
 }
 
 interface Sheet {
@@ -80,6 +82,9 @@ export function RemoteSheet() {
     enabled: open || !!following,
   });
   const control = useRemoteControl();
+  const {client,user}=useSession();
+  const attempt=React.useRef(0);
+  React.useEffect(()=>()=>{attempt.current++;},[client,user.Id]);
   const [device, setDevice] = React.useState<string | null>(null);
   const [shown, setShown] = React.useState(opening);
   if (shown !== opening) {
@@ -92,6 +97,32 @@ export function RemoteSheet() {
     setDevice(target.Id!);
     const play = opening.play;
     if (!play) return;
+    const handoff=opening.handoff;
+    if(handoff){
+      if(!handoff.valid()||!target.Id||target.UserId!==user.Id||!target.SupportsMediaControl||target.NowPlayingItem){toast.error(t`Choose an idle device on your own profile`);return;}
+      const token=++attempt.current,id=target.Id,started=Date.now(),position=handoff.position();
+      const pendingOpening={device:id};
+      setSheet({opening:pendingOpening});
+      const current=()=>attempt.current===token&&sheet.get().open&&sheet.get().opening===pendingOpening&&handoff.valid();
+      void (async()=>{
+        try{
+          await control.play(id,play.item,{startMs:position});
+          let prior:ReturnType<typeof handoffSample>;
+          while(Date.now()-started<60_000&&current()){
+            await new Promise(resolve=>setTimeout(resolve,3000));
+            if(!current())return;
+            const sessions=await client.get<SessionInfoDto[]>('/Sessions',{ControllableByUserId:user.Id});
+            const sample=handoffSample(sessions.find(s=>s.Id===id&&s.UserId===user.Id),play.item.Id!,started);
+            if(confirmedHandoff(prior,sample,position)&&current()){
+              setSheet({following:{id,at:Date.now()},open:false});handoff.confirmed();toast.success(t`Playback transferred`);return;
+            }
+            // Repeated reports are normal between server check-ins; retain the latest valid distinct sample.
+            if(!sample)prior=undefined;else if(!prior||sample.at>prior.at)prior=sample;
+          }
+          if(current())toast.error(t`Handoff not confirmed. Local playback was kept.`);
+        }catch{if(current())toast.error(t`Handoff not confirmed. Local playback was kept.`);}
+      })();return;
+    }
     setSheet({ opening: { device: target.Id! } });
     control.play(target.Id!, play.item, { startMs: play.startMs }).then(
       () => setSheet({ following: { id: target.Id!, at: Date.now() } }),
@@ -137,7 +168,7 @@ export function RemoteSheet() {
           ) : devices.isLoading ? (
             <LoadingSpinner />
           ) : (
-            <Devices devices={devices.data ?? []} onPick={pick} />
+            <Devices devices={opening.handoff?(devices.data??[]).filter(s=>s.UserId===user.Id&&s.SupportsMediaControl&&!s.NowPlayingItem):devices.data??[]} onPick={pick} />
           )}
         </div>
       </Drawer>
