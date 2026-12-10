@@ -6,6 +6,8 @@ import { useKey, useSimilar } from '@/lib/jellyfin/queries';
 import { useOwnHistory } from '@/lib/jellyfin/history';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
+import { usePersonalLists, useListItems, useRecommendationFeedback } from '@/lib/performance/use-personal-library';
+import type { PersonalList } from '@/lib/performance/personal-library';
 import { useNear } from '@/hooks/use-in-view';
 import { usePageShown } from '@/lib/page-shown';
 import { useSmartRows } from '@/lib/performance/use-smart-rows';
@@ -99,11 +101,29 @@ function RecommendationShelf({known}: {known: BaseItemDto[]}) {
   const watched = (history.data?.pages[0]?.items ?? [])
     .filter(entry => entry.played && (entry.lastPlayedAt ?? 0) > 0)
     .map(entry => entry.item);
-  const seeds = recommendationSeeds(watched,hidden);
+  const [feedback] = useRecommendationFeedback();
+  const less = feedback.filter(f=>f.direction==='less');
+  const more = feedback.filter(f=>f.direction==='more').slice().reverse();
+  const excluded = [...hidden,...less];
+  const seeds = recommendationSeeds([...more,...watched],excluded);
   const first = useSimilar(seeds[0]?.Id ?? '',active && !!seeds[0]?.Id);
   const second = useSimilar(seeds[1]?.Id ?? '',active && !!seeds[1]?.Id);
   const items = recommendationItems([first.data?.Items ?? [],second.data?.Items ?? []],
-    [...known,...watched],hidden,Date.now());
+    [...known,...watched],excluded,Date.now());
   const loading = !near || history.isLoading || (!!seeds[0] && first.isLoading) || (!!seeds[1] && second.isLoading);
   return <TitleRow id="personal-recommendations" title={t`Recommended for you`} items={items} loading={loading} waiting={!near} rowRef={ref}/>;
+}
+
+function PersonalShelf({list}:{list:PersonalList}){
+  const [ref,near]=useNear<HTMLElement>('400px',false);
+  const shown=usePageShown();
+  const {hidden}=useHiddenTitles();
+  const result=useListItems(list.items,near&&shown);
+  const items=smartRowItems(result.items,{id:list.id,name:list.name,source:'favourites',filter:'all',sort:'source',limit:50,enabled:true,placement:'after'},hidden,Date.now());
+  return <TitleRow id={'personal-list:'+list.id} title={list.name} items={items}
+    loading={!near||(list.items.length>0&&result.isLoading)} waiting={!near} rowRef={ref}/>;
+}
+export function PersonalHomeRows(){
+  const [lists]=usePersonalLists();
+  return <>{lists.filter(l=>l.home&&l.items.length>0).map(list=><PersonalShelf key={list.id} list={list}/>)}</>;
 }

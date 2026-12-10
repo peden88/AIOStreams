@@ -34,6 +34,9 @@ import {
 import { settings, useSetting } from '@/lib/settings';
 import { linkProblem, parseLink, type PlayLink } from '@/lib/playback/links';
 import { useSearchHistory } from './search-history';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { useSavedSearches } from '@/lib/performance/use-personal-library';
+import { readSavedSearches } from '@/lib/performance/personal-library';
 import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
 import { itemSubtitle, progressOf } from '@/lib/format';
 import { href, itemPath, navigate, to } from '@/lib/paths';
@@ -95,6 +98,10 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     suggesting
   );
   const history = useSearchHistory(user.Id!);
+  const [saved,updateSaved]=useSavedSearches();
+  const app=supportsVisualPolish(currentHost().name);
+  const canSave=app&&!link&&readSavedSearches([typed]).length>0;
+  const isSaved=saved.some(s=>s.toLowerCase()===typed.toLowerCase());
   const choose = (picked: string) => {
     const next = picked.trim();
     setTerm(next);
@@ -189,6 +196,14 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
         />
         {!voiceFirst && voice?.button}
       </div>
+      {canSave && <Button size="sm" intent="gray-outline" disabled={!isSaved&&saved.length>=30} onClick={()=>updateSaved(old=>isSaved?old.filter(s=>s.toLowerCase()!==typed.toLowerCase()):[typed,...old])}>{isSaved?t`Remove saved search`:t`Save search`}</Button>}
+      {app&&!typed&&saved.length>0&&<section className="max-w-xl space-y-2">
+        <h2 className="text-sm font-semibold text-[--muted]"><Trans>Saved searches</Trans></h2>
+        {saved.map(term=><div key={term} className="flex items-center gap-2">
+          <TermButton icon={<BiSearch/>} label={term} onClick={()=>choose(term)}/>
+          <IconButton size="sm" intent="gray-basic" icon={<BiX/>} aria-label={t`Remove saved search`} onClick={()=>updateSaved(old=>old.filter(s=>s!==term))}/>
+        </div>)}
+      </section>}
       {link && <LinkRow link={link} text={typed} />}
       {hints.length > 0 && (
         <ul data-ui="search-suggestions" className="-mx-2 max-w-xl">

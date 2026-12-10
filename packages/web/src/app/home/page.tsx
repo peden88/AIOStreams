@@ -1,4 +1,4 @@
-import { SmartHomeRows, RecommendationsRow } from './personalised-rows';
+import { SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -218,6 +218,7 @@ export function HomePage() {
       ))}
       {supportsHomeRows(currentHost().name) && <>
         <SmartHomeRows placement="after" />
+        <PersonalHomeRows />
         <RecommendationsRow known={warmTargets} />
       </>}
       {noCatalogs ? (

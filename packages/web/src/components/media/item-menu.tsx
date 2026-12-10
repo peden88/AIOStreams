@@ -50,6 +50,8 @@ import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
 import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { currentHost } from '@/lib/hosts';
+import { usePersonalLists, useRecommendationFeedback } from '@/lib/performance/use-personal-library';
+import { libraryTitle, toggleListTitle, setFeedback, MAX_LIST_ITEMS } from '@/lib/performance/personal-library';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { episodeCode, itemTitle, ticksToMs } from '@/lib/format';
@@ -429,6 +431,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
         </ContextMenuItem>
       )}
       {supportsPinnedShows(currentHost().name) && pinnedIdentity(item) && <PinShowEntry item={item} />}
+      {supportsPinnedShows(currentHost().name) && hiddenIdentity(item) && <PersonalLibraryEntries item={item}/>}
       {hiddenIdentity(item) && (
         <ContextMenuItem data-name="hide-title" onSelect={() => {
           if (item.Type === 'Episode' && item.SeriesId) {
@@ -511,4 +514,29 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
       )}
     </ContextMenuContent>
   );
+}
+
+function PersonalLibraryEntries({item}:{item:BaseItemDto}){
+  const [lists,update]=usePersonalLists();
+  const [feedback,changeFeedback]=useRecommendationFeedback();
+  const title=libraryTitle(hiddenIdentity(item));
+  if(!title)return null;
+  const direction=feedback.find(f=>f.Id===title.Id)?.direction;
+  return <>
+    {lists.length>0&&<ContextMenuLabel><Trans>Personal lists</Trans></ContextMenuLabel>}
+    {lists.map(list=>{
+      const added=list.items.some(t=>t.Id===title.Id);
+      const name=list.name;
+      return <ContextMenuItem key={list.id} disabled={!added&&list.items.length>=MAX_LIST_ITEMS}
+        onSelect={()=>update(old=>toggleListTitle(old,list.id,title))}>
+        {added?<BiCheck/>:<BiListPlus/>} {added?t`Remove from ${name}`:t`Add to ${name}`}
+      </ContextMenuItem>;
+    })}
+    <ContextMenuItem onSelect={()=>changeFeedback(old=>setFeedback(old,title,direction==='more'?undefined:'more'))}>
+      {direction==='more'?<BiCheck/>:<BiHeart/>} <Trans>More like this</Trans>
+    </ContextMenuItem>
+    <ContextMenuItem onSelect={()=>changeFeedback(old=>setFeedback(old,title,direction==='less'?undefined:'less'))}>
+      {direction==='less'?<BiCheck/>:<BiDislike/>} <Trans>Less like this</Trans>
+    </ContextMenuItem>
+  </>;
 }

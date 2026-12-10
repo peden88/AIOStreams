@@ -7492,3 +7492,187 @@ msgstr "Less night mode compression"
 #: src/features/player/options.tsx
 msgid "More night mode compression"
 msgstr "More night mode compression"
+
+#: src/app/favourites/page.tsx
+msgid "My Library"
+msgstr "My Library"
+
+#: src/app/favourites/page.tsx
+msgid "Personal library"
+msgstr "Personal library"
+
+#: src/app/favourites/page.tsx
+msgid "No unwatched favourites."
+msgstr "No unwatched favourites."
+
+#: src/components/media/item-menu.tsx
+msgid "Unpin show"
+msgstr "Unpin show"
+
+#: src/components/media/item-menu.tsx
+msgid "Pin show"
+msgstr "Pin show"
+
+#: src/components/media/item-menu.tsx
+msgid "The next episode has changed. Open the menu again."
+msgstr "The next episode has changed. Open the menu again."
+
+#: src/components/media/item-menu.tsx
+msgid "Resume episode"
+msgstr "Resume episode"
+
+#: src/components/media/item-menu.tsx
+msgid "Play next episode"
+msgstr "Play next episode"
+
+#: src/components/media/item-menu.tsx
+msgid "Choose stream"
+msgstr "Choose stream"
+
+#: src/components/media/item-menu.tsx
+msgid "Mark {code} watched"
+msgstr "Mark {code} watched"
+
+#: src/components/media/item-menu.tsx
+msgid "Mark next episode watched"
+msgstr "Mark next episode watched"
+
+#: src/components/media/item-menu.tsx
+msgid "Move to front of pin order"
+msgstr "Move to front of pin order"
+
+#: src/components/media/item-menu.tsx
+msgid "Release offset"
+msgstr "Release offset"
+
+#: src/components/media/item-menu.tsx
+msgid "Unhide title"
+msgstr "Unhide title"
+
+#: src/components/media/item-menu.tsx
+msgid "Not interested / hide title"
+msgstr "Not interested / hide title"
+
+#: src/components/media/item-menu.tsx
+msgid "Open show details"
+msgstr "Open show details"
+
+#: src/components/media/item-menu.tsx
+msgid "Mark entire show unwatched"
+msgstr "Mark entire show unwatched"
+
+#: src/components/media/item-menu.tsx
+msgid "Mark entire show watched"
+msgstr "Mark entire show watched"
+
+#: src/components/media/item-menu.tsx
+msgid "Personal lists"
+msgstr "Personal lists"
+
+#: src/components/media/item-menu.tsx
+msgid "Remove from {name}"
+msgstr "Remove from {name}"
+
+#: src/components/media/item-menu.tsx
+msgid "Add to {name}"
+msgstr "Add to {name}"
+
+#: src/components/media/item-menu.tsx
+msgid "Less like this"
+msgstr "Less like this"
+
+#: src/app/home/personalised-rows.tsx
+msgid "Recommended for you"
+msgstr "Recommended for you"
+
+#: src/app/search/page.tsx
+msgid "Remove saved search"
+msgstr "Remove saved search"
+
+#: src/app/search/page.tsx
+msgid "Save search"
+msgstr "Save search"
+
+#: src/app/search/page.tsx
+msgid "Saved searches"
+msgstr "Saved searches"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Pinned shows"
+msgstr "Pinned shows"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Recommendation feedback"
+msgstr "Recommendation feedback"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Watch history"
+msgstr "Watch history"
+
+#: src/app/favourites/personal-library.tsx
+msgid "No recommendation feedback yet."
+msgstr "No recommendation feedback yet."
+
+#: src/app/favourites/personal-library.tsx
+msgid "New personal list"
+msgstr "New personal list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Create a list, then long-press a movie or series to add it. Lists can also appear on Home."
+msgstr "Create a list, then long-press a movie or series to add it. Lists can also appear on Home."
+
+#: src/app/favourites/personal-library.tsx
+msgid "List name"
+msgstr "List name"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Create list"
+msgstr "Create list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Personal list limit reached."
+msgstr "Personal list limit reached."
+
+#: src/app/favourites/personal-library.tsx
+msgid "Remove Home row"
+msgstr "Remove Home row"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Show as Home row"
+msgstr "Show as Home row"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Manage list"
+msgstr "Manage list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Rename list"
+msgstr "Rename list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Remove selected"
+msgstr "Remove selected"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Confirm delete list"
+msgstr "Confirm delete list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Delete list"
+msgstr "Delete list"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Add loaded favourites"
+msgstr "Add loaded favourites"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Could not load list titles. Your saved list is unchanged."
+msgstr "Could not load list titles. Your saved list is unchanged."
+
+#: src/app/favourites/personal-library.tsx
+msgid "Some saved titles could not be loaded. Manage list to remove them."
+msgstr "Some saved titles could not be loaded. Manage list to remove them."
+
+#: src/app/favourites/personal-library.tsx
+msgid "This list is empty."
+msgstr "This list is empty."

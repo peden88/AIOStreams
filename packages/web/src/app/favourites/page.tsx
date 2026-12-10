@@ -1,4 +1,5 @@
 import { currentHost } from '@/lib/hosts';
+import { PersonalLibrary } from './personal-library';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { hideWatchedTitles } from '@/lib/performance/v412';
 import { settings, useSetting } from '@/lib/settings';
@@ -62,6 +63,8 @@ const FAVOURITE_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
 
 export function FavouritesPage({ kind }: { kind?: string }) {
   const { client } = useSession();
+  const app = supportsVisualPolish(currentHost().name);
+  const [library,setLibrary] = React.useState(false);
   const live = useLiveTvShown();
   const kinds = live
     ? [...KINDS, { value: CHANNELS, label: t`Channels` }]
@@ -76,7 +79,7 @@ export function FavouritesPage({ kind }: { kind?: string }) {
     filter: 'favorite',
     types,
     recursive: true,
-    enabled: !channels,
+    enabled: !channels && !library,
     sortBy: SORTS[sort.key],
     descending: sort.descending,
   });
@@ -95,9 +98,9 @@ export function FavouritesPage({ kind }: { kind?: string }) {
     <PageBody>
       <div className="space-y-6">
         <PageHeader
-          title={<Trans>Favourites</Trans>}
+          title={app ? t`My Library` : t`Favourites`}
           actions={
-            !channels && (
+            !channels && !library && (
               <>
                 <SortPicker
                   keys={FAVOURITE_SORTS}
@@ -120,6 +123,11 @@ export function FavouritesPage({ kind }: { kind?: string }) {
             )
           }
         />
+        {app && <div className="flex flex-wrap gap-2">
+          <Button size="sm" intent={!library?'white':'gray-outline'} onClick={()=>setLibrary(false)}><Trans>Favourites</Trans></Button>
+          <Button size="sm" intent={library?'white':'gray-outline'} onClick={()=>setLibrary(true)}><Trans>Personal library</Trans></Button>
+        </div>}
+        {library && app ? <PersonalLibrary favourites={items}/> : <>
         <PillTabs
           name="kind"
           options={kinds}
@@ -152,6 +160,7 @@ export function FavouritesPage({ kind }: { kind?: string }) {
           <Skeleton className="h-40 w-full rounded-xl" />
         )}
         <div ref={sentinel} />
+        </>}
       </div>
     </PageBody>
   );

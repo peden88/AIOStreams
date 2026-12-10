@@ -8311,3 +8311,119 @@ msgstr ""
 #: src/features/player/options.tsx
 msgid "More night mode compression"
 msgstr ""
+
+#: src/app/favourites/page.tsx
+msgid "My Library"
+msgstr ""
+
+#: src/app/favourites/page.tsx
+msgid "Personal library"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Personal lists"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Remove from {name}"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Add to {name}"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Less like this"
+msgstr ""
+
+#: src/app/search/page.tsx
+msgid "Remove saved search"
+msgstr ""
+
+#: src/app/search/page.tsx
+msgid "Save search"
+msgstr ""
+
+#: src/app/search/page.tsx
+msgid "Saved searches"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Pinned shows"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Recommendation feedback"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Watch history"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "No recommendation feedback yet."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "New personal list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Create a list, then long-press a movie or series to add it. Lists can also appear on Home."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "List name"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Create list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Personal list limit reached."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Remove Home row"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Show as Home row"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Manage list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Rename list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Remove selected"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Confirm delete list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Delete list"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Add loaded favourites"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Could not load list titles. Your saved list is unchanged."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Some saved titles could not be loaded. Manage list to remove them."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "This list is empty."
+msgstr ""
