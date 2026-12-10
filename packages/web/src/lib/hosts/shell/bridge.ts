@@ -112,6 +112,7 @@ export type ShellMessage =
   | { type: 'player-engine'; name: string }
   | { type: 'mpv-config'; text: string }
   | { type: 'mpv-shaders'; names: string[] }
+  | { type: 'subtitle-font' }
   | {
       type: 'player-stats';
       stats: Record<string, unknown>;
