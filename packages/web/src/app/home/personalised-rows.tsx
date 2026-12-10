@@ -6,8 +6,8 @@ import { useKey, useSimilar } from '@/lib/jellyfin/queries';
 import { useOwnHistory } from '@/lib/jellyfin/history';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { usePersonalLists, useListItems, useRecommendationFeedback } from '@/lib/performance/use-personal-library';
-import type { PersonalList } from '@/lib/performance/personal-library';
+import { usePersonalLists, useListItems, useRecommendationFeedback, useExcludedGenres } from '@/lib/performance/use-personal-library';
+import { genreExcluded,type PersonalList } from '@/lib/performance/personal-library';
 import { useNear } from '@/hooks/use-in-view';
 import { usePageShown } from '@/lib/page-shown';
 import { useSmartRows } from '@/lib/performance/use-smart-rows';
@@ -102,13 +102,14 @@ function RecommendationShelf({known}: {known: BaseItemDto[]}) {
     .filter(entry => entry.played && (entry.lastPlayedAt ?? 0) > 0)
     .map(entry => entry.item);
   const [feedback] = useRecommendationFeedback();
+  const [excludedGenres] = useExcludedGenres();
   const less = feedback.filter(f=>f.direction==='less');
   const more = feedback.filter(f=>f.direction==='more').slice().reverse();
   const excluded = [...hidden,...less];
   const seeds = recommendationSeeds([...more,...watched],excluded);
-  const first = useSimilar(seeds[0]?.Id ?? '',active && !!seeds[0]?.Id);
-  const second = useSimilar(seeds[1]?.Id ?? '',active && !!seeds[1]?.Id);
-  const items = recommendationItems([first.data?.Items ?? [],second.data?.Items ?? []],
+  const first = useSimilar(seeds[0]?.Id ?? '',active && !!seeds[0]?.Id,true);
+  const second = useSimilar(seeds[1]?.Id ?? '',active && !!seeds[1]?.Id,true);
+  const items = recommendationItems([first.data?.Items ?? [],second.data?.Items ?? []].map(rows=>rows.filter(i=>!genreExcluded(i,excludedGenres))),
     [...known,...watched],excluded,Date.now());
   const loading = !near || history.isLoading || (!!seeds[0] && first.isLoading) || (!!seeds[1] && second.isLoading);
   return <TitleRow id="personal-recommendations" title={t`Recommended for you`} items={items} loading={loading} waiting={!near} rowRef={ref}/>;

@@ -7796,3 +7796,107 @@ msgstr "Loading followed schedules…"
 #: src/app/calendar/anime-release-agenda.tsx
 msgid "Season: {watched} of {known} known episodes watched"
 msgstr "Season: {watched} of {known} known episodes watched"
+
+#: src/components/media/item-menu.tsx
+msgid "Watch status"
+msgstr "Watch status"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Personal watch status is set by you and does not change server watch history."
+msgstr "Personal watch status is set by you and does not change server watch history."
+
+#: src/app/favourites/personal-library.tsx
+msgid "Clear watch status"
+msgstr "Clear watch status"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Excluded recommendation genres"
+msgstr "Excluded recommendation genres"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Exclude genres from the Discover page. Normal browsing is unaffected."
+msgstr "Exclude genres from the Discover page. Normal browsing is unaffected."
+
+#: src/app/favourites/personal-library.tsx
+msgid "Transfer selected titles"
+msgstr "Transfer selected titles"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Copy selected"
+msgstr "Copy selected"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Move selected"
+msgstr "Move selected"
+
+#: src/app/favourites/personal-library.tsx
+msgid "Titles that do not fit remain in the original list."
+msgstr "Titles that do not fit remain in the original list."
+
+#: src/app/discover/page.tsx
+msgid "Genre hub"
+msgstr "Genre hub"
+
+#: src/app/discover/page.tsx
+msgid "Default layout"
+msgstr "Default layout"
+
+#: src/app/discover/page.tsx
+msgid "Poster grid"
+msgstr "Poster grid"
+
+#: src/app/discover/page.tsx
+msgid "Landscape grid"
+msgstr "Landscape grid"
+
+#: src/app/discover/page.tsx
+msgid "List view"
+msgstr "List view"
+
+#: src/app/discover/page.tsx
+msgid "Browse genres and catalogue filters"
+msgstr "Browse genres and catalogue filters"
+
+#: src/app/discover/page.tsx
+msgid "Catalogue filters may include services or languages rather than genres."
+msgstr "Catalogue filters may include services or languages rather than genres."
+
+#: src/app/discover/page.tsx
+msgid "Restore genre recommendations"
+msgstr "Restore genre recommendations"
+
+#: src/app/discover/page.tsx
+msgid "Exclude this genre from recommendations"
+msgstr "Exclude this genre from recommendations"
+
+#: src/app/person/page.tsx
+msgid "All credits"
+msgstr "All credits"
+
+#: src/app/person/page.tsx
+msgid "Acting"
+msgstr "Acting"
+
+#: src/app/person/page.tsx
+msgid "Directing"
+msgstr "Directing"
+
+#: src/app/person/page.tsx
+msgid "Showing matching credits reported in loaded titles. Missing credit metadata is not inferred."
+msgstr "Showing matching credits reported in loaded titles. Missing credit metadata is not inferred."
+
+#: src/app/person/page.tsx
+msgid "Load more credits"
+msgstr "Load more credits"
+
+#: src/lib/performance/library-labels.ts
+msgid "Plan to watch"
+msgstr "Plan to watch"
+
+#: src/lib/performance/library-labels.ts
+msgid "On hold"
+msgstr "On hold"
+
+#: src/lib/performance/library-labels.ts
+msgid "Dropped"
+msgstr "Dropped"

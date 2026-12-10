@@ -8,15 +8,21 @@ import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { useResume, useNextUp } from '@/lib/jellyfin/queries';
 import { MixedGrid } from '@/components/media/mixed-grid';
 import { navigate,to } from '@/lib/paths';
-import { usePersonalLists,useListItems,useRecommendationFeedback } from '@/lib/performance/use-personal-library';
-import { MAX_LISTS,MAX_LIST_ITEMS,libraryTitle, type PersonalList } from '@/lib/performance/personal-library';
+import { usePersonalLists,useListItems,useRecommendationFeedback,useLibraryStatuses,useExcludedGenres,useFollowedSeries } from '@/lib/performance/use-personal-library';
+import { MAX_LISTS,MAX_LIST_ITEMS,libraryTitle,transferListTitles,LIBRARY_STATUSES,setLibraryStatus,type LibraryStatus, type PersonalList } from '@/lib/performance/personal-library';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { statusLabel } from '@/lib/performance/library-labels';
 
 export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
   const {client}=useSession();
   const [lists,update]=usePersonalLists();
   const [feedback,changeFeedback]=useRecommendationFeedback();
   const {pins}=usePinnedShows();
+  const [statuses,changeStatus]=useLibraryStatuses();
+  const [excluded,changeExcluded]=useExcludedGenres();
+  const [following]=useFollowedSeries();
+  const [status,setStatus]=React.useState<LibraryStatus>('planned');
+  const [destination,setDestination]=React.useState('');
   const [section,setSection]=React.useState('lists');
   const [selected,setSelected]=React.useState<string>();
   const [name,setName]=React.useState('');
@@ -25,8 +31,8 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
   const [checked,setChecked]=React.useState<string[]>([]);
   const [filter,setFilter]=React.useState<'all'|'movies'|'shows'|'unwatched'|'watched'>('all');
   const active=lists.find(l=>l.id===selected);
-  const result=useListItems(section==='pins'?pins.flatMap(p=>libraryTitle(p)??[]):active?.items??[],section==='pins'||(section==='lists'&&!!active));
-  const select=(id?:string)=>{setSelected(id);setEditing(false);setConfirm(false);setChecked([]);setName('');setFilter('all');};
+  const result=useListItems(section==='pins'?pins.flatMap(p=>libraryTitle(p)??[]):section==='statuses'?statuses.filter(s=>s.status===status):section==='followed'?following:active?.items??[],section==='pins'||section==='statuses'||section==='followed'||(section==='lists'&&!!active));
+  const select=(id?:string)=>{setSelected(id);setEditing(false);setConfirm(false);setChecked([]);setName('');setFilter('all');setDestination('');};
   const patch=(fn:(list:PersonalList)=>PersonalList)=>update(old=>old.map(l=>l.id===selected?fn(l):l));
   const create=()=>{
     if(!name.trim()||lists.length>=MAX_LISTS)return;
@@ -35,7 +41,7 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
     select(id);
   };
   const filterItems=(items:BaseItemDto[])=>items.filter(i=>filter==='all'||(filter==='movies'&&i.Type==='Movie')||(filter==='shows'&&i.Type==='Series')||(filter==='unwatched'&&i.UserData?.Played===false)||(filter==='watched'&&i.UserData?.Played===true));
-  const sections=[{id:'lists',label:t`Personal lists`},{id:'pins',label:t`Pinned shows`},{id:'continue',label:t`Continue watching`},{id:'feedback',label:t`Recommendation feedback`}];
+  const sections=[{id:'lists',label:t`Personal lists`},{id:'pins',label:t`Pinned shows`},{id:'continue',label:t`Continue watching`},{id:'feedback',label:t`Recommendation feedback`},{id:'statuses',label:t`Watch status`},{id:'followed',label:t`Following releases`}];
   return <section className="space-y-4">
     <div className="flex flex-wrap gap-2">
       {sections.map(s=><Button key={s.id} size="sm" intent={s.id===section?'white':'gray-outline'} onClick={()=>{setSection(s.id);select();}}>{s.label}</Button>)}
@@ -44,8 +50,18 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
       <Button size="sm" intent="gray-outline" onClick={()=>navigate(to.search())}><Trans>Saved searches</Trans></Button>
     </div>
     {section==='continue'&&<ContinueLibrary/>}
+    {section==='followed'&&<MixedGrid client={client} items={result.items} loading={following.length>0&&result.isLoading}/>}
+    {section==='statuses'&&<>
+      <p className="text-sm text-[--muted]"><Trans>Personal watch status is set by you and does not change server watch history.</Trans></p>
+      <div className="flex flex-wrap gap-2">{LIBRARY_STATUSES.map(s=><Button key={s} size="sm" intent={status===s?'white':'gray-outline'} onClick={()=>setStatus(s)}>{statusLabel(s)} ({statuses.filter(i=>i.status===s).length})</Button>)}</div>
+      <MixedGrid client={client} items={result.items} loading={result.isLoading&&statuses.some(s=>s.status===status)}/>
+      {statuses.filter(s=>s.status===status).map(s=><div key={s.Id} className="flex items-center justify-between gap-2"><span>{s.Name??s.Id}</span><Button size="sm" intent="gray-outline" onClick={()=>changeStatus(old=>setLibraryStatus(old,s))}><Trans>Clear watch status</Trans></Button></div>)}
+    </>}
     {section==='pins'&&<MixedGrid client={client} items={result.items} loading={pins.length>0&&result.isLoading}/>}
     {section==='feedback'&&<div className="space-y-2">
+      <h3 className="font-semibold"><Trans>Excluded recommendation genres</Trans></h3>
+      {excluded.map(g=><Button key={g} size="sm" intent="gray-outline" onClick={()=>changeExcluded(old=>old.filter(x=>x!==g))}>{g} ×</Button>)}
+      <p className="text-sm text-[--muted]"><Trans>Exclude genres from the Discover page. Normal browsing is unaffected.</Trans></p>
       {!feedback.length&&<p className="text-[--muted]"><Trans>No recommendation feedback yet.</Trans></p>}
       {feedback.map(f=><div key={f.Id} className="flex items-center gap-3 rounded-lg bg-white/5 p-3">
         <div className="min-w-0 flex-1"><p className="truncate">{f.Name??f.Id}</p><p className="text-sm text-[--muted]">{f.direction==='more'?t`More like this`:t`Less like this`}</p></div>
@@ -75,6 +91,7 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
             <Button size="sm" intent="gray-outline" onClick={()=>{patch(l=>({...l,items:l.items.filter(t=>!checked.includes(t.Id))}));setChecked([]);}} disabled={!checked.length}><Trans>Remove selected</Trans></Button>
             <Button size="sm" intent="gray-outline" onClick={()=>{if(!confirm){setConfirm(true);return;}update(old=>old.filter(l=>l.id!==selected));select();}}>{confirm?t`Confirm delete list`:t`Delete list`}</Button>
           </div>
+          {lists.some(l=>l.id!==selected)&&<div className="space-y-2"><p className="text-sm font-semibold"><Trans>Transfer selected titles</Trans></p><div className="flex flex-wrap gap-2">{lists.filter(l=>l.id!==selected).map(l=><Button key={l.id} size="sm" intent={destination===l.id?'white':'gray-outline'} onClick={()=>setDestination(l.id)}>{l.name}</Button>)}</div><div className="flex gap-2"><Button size="sm" disabled={!destination||!checked.length} onClick={()=>update(old=>transferListTitles(old,active.id,destination,checked,false))}><Trans>Copy selected</Trans></Button><Button size="sm" disabled={!destination||!checked.length} onClick={()=>{update(old=>transferListTitles(old,active.id,destination,checked,true));setChecked([]);}}><Trans>Move selected</Trans></Button></div><p className="text-xs text-[--muted]"><Trans>Titles that do not fit remain in the original list.</Trans></p></div>}
           <div className="grid gap-1 md:grid-cols-2">
             {active.items.map(item=><Button key={item.Id} size="sm" intent={checked.includes(item.Id)?'white':'gray-outline'} onClick={()=>setChecked(old=>old.includes(item.Id)?old.filter(id=>id!==item.Id):[...old,item.Id])}>{item.Name??item.Id}</Button>)}
           </div>

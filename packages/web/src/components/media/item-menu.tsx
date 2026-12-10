@@ -50,9 +50,10 @@ import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
 import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { currentHost } from '@/lib/hosts';
-import { usePersonalLists, useRecommendationFeedback, useFollowedSeries } from '@/lib/performance/use-personal-library';
-import { libraryTitle, toggleListTitle, setFeedback, MAX_LIST_ITEMS, MAX_FOLLOWED, toggleFollowedSeries } from '@/lib/performance/personal-library';
+import { usePersonalLists, useRecommendationFeedback, useFollowedSeries, useLibraryStatuses } from '@/lib/performance/use-personal-library';
+import { libraryTitle, toggleListTitle, setFeedback, MAX_LIST_ITEMS, MAX_FOLLOWED, toggleFollowedSeries, LIBRARY_STATUSES, setLibraryStatus } from '@/lib/performance/personal-library';
 import { useQuery } from '@tanstack/react-query';
+import { statusLabel } from '@/lib/performance/library-labels';
 import { toast } from 'sonner';
 import { episodeCode, itemTitle, ticksToMs } from '@/lib/format';
 import { itemPath, navigate, to } from '@/lib/paths';
@@ -520,12 +521,16 @@ function PersonalLibraryEntries({item}:{item:BaseItemDto}){
   const [lists,update]=usePersonalLists();
   const [feedback,changeFeedback]=useRecommendationFeedback();
   const [followed,changeFollowed]=useFollowedSeries();
+  const [statuses,changeStatus]=useLibraryStatuses();
   const title=libraryTitle(hiddenIdentity(item));
   if(!title)return null;
   const direction=feedback.find(f=>f.Id===title.Id)?.direction;
   const following=followed.some(f=>f.Id===title.Id);
+  const status=statuses.find(s=>s.Id===title.Id)?.status;
   return <>
     {title.Type==='Series'&&<ContextMenuItem data-name="follow-releases" disabled={!following&&followed.length>=MAX_FOLLOWED} onSelect={()=>changeFollowed(old=>toggleFollowedSeries(old,title))}><BiCalendar/> {following?t`Unfollow releases`:t`Follow releases`}</ContextMenuItem>}
+    <ContextMenuLabel><Trans>Watch status</Trans></ContextMenuLabel>
+    {LIBRARY_STATUSES.map(s=><ContextMenuItem key={s} onSelect={()=>changeStatus(old=>setLibraryStatus(old,title,status===s?undefined:s))}>{status===s&&<BiCheck/>}{statusLabel(s)}</ContextMenuItem>)}
     {lists.length>0&&<ContextMenuLabel><Trans>Personal lists</Trans></ContextMenuLabel>}
     {lists.map(list=>{
       const added=list.items.some(t=>t.Id===title.Id);

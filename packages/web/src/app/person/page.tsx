@@ -1,4 +1,9 @@
 import { t } from '@lingui/core/macro';
+import React from 'react';
+import { Button } from '@aiostreams/ui/button';
+import { currentHost } from '@/lib/hosts';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
+import { creditMatches } from '@/lib/performance/personal-library';
 import { Trans } from '@lingui/react/macro';
 import { Skeleton } from '@aiostreams/ui/skeleton';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
@@ -108,8 +113,11 @@ function Header({ person }: { person: BaseItemDto }) {
 function Filmography({ personId }: { personId: string }) {
   const { client } = useSession();
   const [types, setTypes] = useKindParam();
-  const pages = usePersonItems(personId, types);
-  const items = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
+  const app=supportsVisualPolish(currentHost().name);
+  const [role,setRole]=React.useState<'all'|'actor'|'director'>('all');
+  const pages = usePersonItems(personId, types, app);
+  const loaded = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
+  const items = !app||role==='all'?loaded:loaded.filter(i=>creditMatches(i,personId,role));
   const total = pages.data?.pages[0]?.TotalRecordCount;
   // Keyed on pages, not items: a page can hold nothing this setup can open.
   const sentinel = useInView<HTMLDivElement>(
@@ -125,7 +133,7 @@ function Filmography({ personId }: { personId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 data-ui="section-title" className="text-xl font-semibold">
           <Trans>Filmography</Trans>
-          {total != null && (
+          {total != null && (!app||role==='all') && (
             <span className="ms-2 text-base font-normal text-[--muted]">
               {total}
             </span>
@@ -133,6 +141,7 @@ function Filmography({ personId }: { personId: string }) {
         </h2>
         <KindTabs types={types} onChange={setTypes} />
       </div>
+      {app&&<><div className="flex flex-wrap gap-2">{([{id:'all',label:t`All credits`},{id:'actor',label:t`Acting`},{id:'director',label:t`Directing`}] as const).map(r=><Button key={r.id} size="sm" intent={role===r.id?'white':'gray-outline'} onClick={()=>setRole(r.id)}>{r.label}</Button>)}</div>{role!=='all'&&<p className="text-sm text-[--muted]"><Trans>Showing matching credits reported in loaded titles. Missing credit metadata is not inferred.</Trans></p>}</>}
       {pages.isError ? (
         <LuffyError title={t`Could not load their work`} />
       ) : (
@@ -148,6 +157,7 @@ function Filmography({ personId }: { personId: string }) {
       {pages.isFetchingNextPage && (
         <Skeleton className="h-40 w-full rounded-xl" />
       )}
+      {app&&role!=='all'&&pages.hasNextPage&&<Button disabled={pages.isFetchingNextPage} onClick={()=>void pages.fetchNextPage()}><Trans>Load more credits</Trans></Button>}
       <div ref={sentinel} />
     </section>
   );

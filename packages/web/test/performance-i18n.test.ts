@@ -30,6 +30,9 @@ const sources = [
   'app/history/page.tsx',
   'app/favourites/page.tsx',
   'app/favourites/personal-library.tsx',
+  'app/discover/page.tsx',
+  'app/person/page.tsx',
+  'lib/performance/library-labels.ts',
   'app/search/page.tsx',
 ];
 const read = (path: string) =>

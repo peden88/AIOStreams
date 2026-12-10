@@ -1,4 +1,5 @@
 import { LibraryList } from './library-list';
+import type { CatalogLayout } from '@/lib/performance/personal-library';
 import { currentHost } from '@/lib/hosts';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { settings, useSetting } from '@/lib/settings';
@@ -22,17 +23,20 @@ export function MixedGrid({
   items,
   client,
   loading,
+  layoutOverride,
 }: {
   items: BaseItemDto[];
   client: JellyfinClient;
   loading?: boolean;
+  layoutOverride?: CatalogLayout;
 }) {
   const height = React.useRef(0);
   const [layout] = useSetting(settings.interface.libraryLayout);
-  const landscape =
-    items.length > 0 &&
-    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
-  if (supportsVisualPolish(currentHost().name) && layout === 'list')
+  const app=supportsVisualPolish(currentHost().name);
+  const selected=app?(layoutOverride??layout):'grid';
+  const landscape = selected==='wide'||(!layoutOverride&&items.length > 0 &&
+    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2);
+  if (app && selected === 'list')
     return <LibraryList items={items} client={client} loading={loading}/>;
   return (
     <CardPreviewHost>
@@ -55,12 +59,12 @@ export function MixedGrid({
             <ItemMenu item={child}>
               <PosterCard
                 href={href(itemPath(child))}
-                shape={landscape ? 'landscape' : cardShape(child)}
+                shape={landscape ? 'landscape' : app&&layoutOverride==='grid'?'poster':cardShape(child)}
                 image={(width) =>
                   cardImages(
                     client,
                     child,
-                    landscape ? 'landscape' : cardShape(child),
+                    landscape ? 'landscape' : app&&layoutOverride==='grid'?'poster':cardShape(child),
                     { maxWidth: width }
                   )
                 }

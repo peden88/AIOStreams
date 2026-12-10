@@ -310,16 +310,17 @@ export function useLibraryHeads(views: BaseItemDto[], limit: number) {
  * A person's work, newest first. Pages advance by the server's offset, since
  * a title no addon here can open is left out of its page.
  */
-export function usePersonItems(personId: string, types: string) {
+export function usePersonItems(personId: string, types: string, credits=false) {
   const { client, user } = useSession();
   return useInfiniteQuery({
-    queryKey: [...useKey(), 'person-items', personId, types],
+    queryKey: [...useKey(), 'person-items', personId, types, credits],
     meta: { cache: 'titles' },
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       client.get<BaseItemDtoQueryResult>('/Items', {
         userId: user.Id,
         PersonIds: personId,
+        Fields:credits?'People,Genres,ProviderIds':undefined,
         IncludeItemTypes: types,
         Recursive: true,
         SortBy: 'PremiereDate,ProductionYear,SortName',
@@ -958,14 +959,15 @@ export function useAdjacentSeasons(
   }, [client, show, seriesId, ids, shown]);
 }
 
-export function useSimilar(itemId: string, enabled: boolean) {
+export function useSimilar(itemId: string, enabled: boolean, genres=false) {
   const { client, user } = useSession();
   return useQuery({
-    queryKey: [...useKey(), 'similar', itemId],
+    queryKey: [...useKey(), 'similar', itemId, genres],
     meta: { cache: 'titles' },
     queryFn: () =>
       client.get<BaseItemDtoQueryResult>(`/Items/${itemId}/Similar`, {
         userId: user.Id,
+        Fields:genres?'Genres,ProviderIds':undefined,
         Limit: 20,
       }),
     enabled,

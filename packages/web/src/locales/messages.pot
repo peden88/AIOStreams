@@ -8547,3 +8547,99 @@ msgstr ""
 #: src/app/calendar/anime-release-agenda.tsx
 msgid "Season: {watched} of {known} known episodes watched"
 msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Watch status"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Personal watch status is set by you and does not change server watch history."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Clear watch status"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Excluded recommendation genres"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Exclude genres from the Discover page. Normal browsing is unaffected."
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Transfer selected titles"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Copy selected"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Move selected"
+msgstr ""
+
+#: src/app/favourites/personal-library.tsx
+msgid "Titles that do not fit remain in the original list."
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Genre hub"
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Default layout"
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Landscape grid"
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Browse genres and catalogue filters"
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Catalogue filters may include services or languages rather than genres."
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Restore genre recommendations"
+msgstr ""
+
+#: src/app/discover/page.tsx
+msgid "Exclude this genre from recommendations"
+msgstr ""
+
+#: src/app/person/page.tsx
+msgid "All credits"
+msgstr ""
+
+#: src/app/person/page.tsx
+msgid "Acting"
+msgstr ""
+
+#: src/app/person/page.tsx
+msgid "Directing"
+msgstr ""
+
+#: src/app/person/page.tsx
+msgid "Showing matching credits reported in loaded titles. Missing credit metadata is not inferred."
+msgstr ""
+
+#: src/app/person/page.tsx
+msgid "Load more credits"
+msgstr ""
+
+#: src/lib/performance/library-labels.ts
+msgid "Plan to watch"
+msgstr ""
+
+#: src/lib/performance/library-labels.ts
+msgid "On hold"
+msgstr ""
+
+#: src/lib/performance/library-labels.ts
+msgid "Dropped"
+msgstr ""
