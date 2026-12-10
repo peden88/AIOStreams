@@ -102,6 +102,7 @@ export function ChannelList({
   playingId,
   onActive,
   onPlay,
+  onMultiscreen,
   onRange,
   onLeaveUp = () => void move('up'),
   className,
@@ -115,6 +116,7 @@ export function ChannelList({
   playingId?: string;
   onActive?(index: number): void;
   onPlay(channel: BaseItemDto): void;
+  onMultiscreen?: (channel:BaseItemDto)=>void;
   onRange(first: number, last: number): void;
   /** Up from the first row, which goes to what is above where not given. */
   onLeaveUp?: () => void;
@@ -265,9 +267,11 @@ export function ChannelList({
         const pointed = rowAt(e.target);
         const index = pointed < 0 ? active : pointed;
         const channel = channels[index];
-        if (!channel || !openMenu) return;
+        if (!channel || (!openMenu&&!onMultiscreen)) return;
         e.preventDefault();
         go(index);
+        if(onMultiscreen){onMultiscreen(channel);return;}
+        if(!openMenu)return;
         // A key's menu opens beside the active row.
         const row = scroller.current?.querySelector(`[data-index="${index}"]`);
         const box = row?.getBoundingClientRect();

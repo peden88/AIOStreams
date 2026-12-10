@@ -36,6 +36,7 @@ import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
 import { useViewingStats,usePlaybackQualityStats } from '@/lib/playback/use-viewing-stats';
 import { openRemote } from '@/features/remote/remote-sheet';
+import { useMultiscreen } from './multiscreen';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import {
   ControlButton,
@@ -206,6 +207,7 @@ export function PlayerControls({
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
+  const multi=useMultiscreen(item,player,live&&!!channel&&!player.external);
   const behind = useBehindLive(player);
   const [scrub, setScrub] = React.useState<{
     fromMs: number;
@@ -892,9 +894,11 @@ export function PlayerControls({
             />
           </>
         )}
-        {app&&!player.external&&((handoff&&!live&&steps!=='trailer'&&state.started&&!!item.Id)||connectedRemote)&&<div className="flex justify-end gap-2 pb-1">
+        {app&&!player.external&&((handoff&&!live&&steps!=='trailer'&&state.started&&!!item.Id)||connectedRemote||multi.active||multi.pending)&&<div className="flex justify-end gap-2 pb-1">
           {handoff&&!live&&steps!=='trailer'&&state.started&&item.Id&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>{const owner=transferOwner.current;openRemote({play:{item,startMs:player.playhead.positionMs},handoff:{position:()=>player.playhead.positionMs,valid:()=>!!owner&&transferOwner.current===owner&&settings.experimental.deviceHandoff.read(),confirmed:()=>{if(owner&&transferOwner.current===owner)(onStop??onBack)();}}});}}>{t`Continue on another device`}</button>}
           {connectedRemote&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>openRemote()}>{t`Device controls`}</button>}
+          {multi.pending&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={multi.stop}>{t`Cancel second channel`}</button>}
+          {multi.active&&<><button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" aria-pressed={!multi.secondAudio} onFocus={()=>multi.selectAudio(false)} onClick={()=>multi.selectAudio(false)}>{t`Left audio`}</button><button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" aria-pressed={multi.secondAudio} onFocus={()=>multi.selectAudio(true)} onClick={()=>multi.selectAudio(true)}>{t`Right audio`}</button><button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={multi.stop}>{t`Close multiscreen`}</button></>}
         </div>}
         <OptionButtons
           item={item}
@@ -944,6 +948,7 @@ export function PlayerControls({
           channel={channel}
           open={channels}
           onClose={() => setChannels(false)}
+          onMultiscreen={multi.enabled&&!multi.active&&!multi.pending?(picked)=>{setChannels(false);void multi.start(picked);}:undefined}
           onBack={tv ? (onStop ?? onBack) : undefined}
         />
       )}

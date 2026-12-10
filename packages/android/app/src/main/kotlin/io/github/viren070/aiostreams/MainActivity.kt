@@ -261,10 +261,21 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
+        if(type=="player-load"){playback.stopMultiscreen();primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true}
+        if(type=="player-stop"||type=="player-retry"||type=="player-engine"||type=="player-set"&&(message["paused"]?.jsonPrimitive?.booleanOrNull==true||message["muted"]!=null||message["volume"]!=null))playback.stopMultiscreen()
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
+            "multiscreen-start" -> {
+                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
+                val status:(String)->Unit={ value -> bridge.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",value)}) }
+                if(!onTv()||!primaryLive||!player.hasFile||request.isEmpty())status("failed")
+                else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,status) }.onFailure { status("failed") }
+            }
+            "multiscreen-audio" -> playback.multiscreenAudio(message["right"]?.jsonPrimitive?.booleanOrNull==true)
+            "multiscreen-stop" -> playback.stopMultiscreen()
             "performance-memory" -> {
                 val info = android.app.ActivityManager.MemoryInfo()
                 getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
@@ -707,6 +718,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!started) return
+        playback.stopMultiscreen()
         val background = player.session.item?.background == true
         if (!isChangingConfigurations && !isInPictureInPictureMode && !background) player.change(Change(paused = true))
         noteDoing()
@@ -723,6 +735,7 @@ class MainActivity : ComponentActivity() {
         focus.release()
         passthrough.release()
         youtube.release()
+        playback.stopMultiscreen()
         playback.engine.release()
         web.destroy()
         super.onDestroy()

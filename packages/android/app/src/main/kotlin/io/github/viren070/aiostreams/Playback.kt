@@ -1,6 +1,7 @@
 package io.github.viren070.aiostreams
 
 import android.content.Context
+import android.view.Gravity
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +11,13 @@ import androidx.core.view.children
 import io.github.viren070.aiostreams.exoplayer.ExoEngine
 import io.github.viren070.aiostreams.mpv.MpvEngine
 import io.github.viren070.aiostreams.playback.Engine
+import io.github.viren070.aiostreams.playback.Change
+import io.github.viren070.aiostreams.playback.LoadRequest
+import io.github.viren070.aiostreams.playback.PlayerState
+import io.github.viren070.aiostreams.playback.PlayerTrack
+import io.github.viren070.aiostreams.playback.PlayerChapter
+import io.github.viren070.aiostreams.playback.SubtitleLine
+import io.github.viren070.aiostreams.playback.PlayerSettings
 import io.github.viren070.aiostreams.playback.PlayerChannel
 import io.github.viren070.aiostreams.playback.Sound
 
@@ -24,6 +32,72 @@ class Playback(private val context: Context, private val announce: (engine: Stri
 
     /** Where the engine's view goes. */
     val stage = FrameLayout(context)
+
+    private var secondary:Engine?=null
+    private var secondaryView:View?=null
+    private var secondaryStatus:((String)->Unit)?=null
+    private var primaryMuted=false
+    private var secondaryAudio=false
+    private var secondReady=false
+
+    private fun layoutMultiscreen(){
+        val first=stage.getChildAt(0)?:return
+        val second=secondaryView
+        if(second==null){first.layoutParams=FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT);return}
+        if(stage.width<=1)return
+        val half=stage.width/2
+        first.layoutParams=FrameLayout.LayoutParams(half,MATCH_PARENT,Gravity.LEFT)
+        second.layoutParams=FrameLayout.LayoutParams(stage.width-half,MATCH_PARENT,Gravity.RIGHT)
+    }
+    fun startMultiscreen(request:LoadRequest,muted:Boolean,status:(String)->Unit){
+        stopMultiscreen()
+        primaryMuted=muted
+        secondaryAudio=false
+        secondReady=false
+        val next=try{ExoEngine(context)}catch(_:Exception){status("failed");return}
+        secondary=next;secondaryStatus=status
+        try{
+            val view=next.createView(context)
+            secondaryView=view
+            stage.addView(view,MATCH_PARENT,MATCH_PARENT)
+            layoutMultiscreen()
+            next.start(object:Engine.Listener{
+                override fun onState(state:PlayerState){}
+                override fun onTracks(tracks:List<PlayerTrack>){}
+                override fun onChapters(chapters:List<PlayerChapter>){}
+                override fun onEvent(name:String){if(name=="restart")stage.post{if(secondary===next&&!secondReady){secondReady=true;status("ready")}}}
+                override fun onEnded(reason:String,error:String?,cause:String?){if(reason!="stop")stage.post{if(secondary===next)stopMultiscreen("failed")}}
+                override fun onUnplayable(error:String){stage.post{if(secondary===next)stopMultiscreen("failed")}}
+                override fun onSubtitleLines(track:String,lines:List<SubtitleLine>){}
+                override fun onVideo(width:Int?,height:Int?,frameRate:Double?){}
+            })
+            next.setSettings(PlayerSettings(audioChannels="stereo",cacheMb=32))
+            next.setSound(Sound())
+            next.setSubtitlesShown(false)
+            next.change(Change(muted=true,paused=false))
+            status("loading")
+            next.load(request.copy(live=true,append=false))
+            stage.postDelayed({if(secondary===next&&!secondReady)stopMultiscreen("failed")},25000)
+        }catch(_:Exception){stopMultiscreen("failed")}
+    }
+    fun multiscreenAudio(right:Boolean){
+        val next=secondary?:return
+        if(!secondReady||secondaryAudio==right)return
+        secondaryAudio=right
+        if(right){engine.change(Change(muted=true));next.change(Change(muted=primaryMuted))}
+        else{next.change(Change(muted=true));engine.change(Change(muted=primaryMuted))}
+    }
+    fun stopMultiscreen(reason:String="closed"){
+        val next=secondary?:return
+        secondary=null
+        val status=secondaryStatus;secondaryStatus=null
+        next.change(Change(muted=true));next.release()
+        secondaryView?.let{stage.removeView(it)};secondaryView=null
+        layoutMultiscreen()
+        if(secondaryAudio)engine.change(Change(muted=primaryMuted))
+        secondaryAudio=false;secondReady=false
+        status?.invoke(reason)
+    }
 
     var tunneling = false
         set(value) {
@@ -60,10 +134,12 @@ class Playback(private val context: Context, private val announce: (engine: Stri
 
     init {
         stage.addView(engine.createView(context), MATCH_PARENT, MATCH_PARENT)
+        stage.addOnLayoutChangeListener { _,left,_,right,_,oldLeft,_,oldRight,_ -> if(secondary!=null&&right-left!=oldRight-oldLeft)layoutMultiscreen() }
     }
 
     /** Hidden while nothing plays: a surface keeps showing its last frame, and an HDR one keeps the display in HDR. */
     fun showVideo(shown: Boolean) {
+        if(!shown)stopMultiscreen()
         val visibility = if (shown) View.VISIBLE else View.INVISIBLE
         stage.visibility = visibility
         // A SurfaceView keeps its surface while only a parent hides.
@@ -103,6 +179,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
 
     private fun use(next: String, player: PlayerChannel, reload: Boolean) {
         if (next == name) return
+        stopMultiscreen()
         name = next
         // The old engine lets go of its surface while it still runs.
         stage.removeAllViews()

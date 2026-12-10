@@ -236,6 +236,7 @@ export function ChannelsSheet({
   open,
   onClose,
   onBack,
+  onMultiscreen,
 }: {
   item: BaseItemDto;
   channel: LiveChannel;
@@ -243,7 +244,10 @@ export function ChannelsSheet({
   onClose(): void;
   /** On a TV, Back from the channel drawer leaves the full player. */
   onBack?: () => void;
+  onMultiscreen?: (channel:BaseItemDto)=>void;
 }) {
+  const [selectSecond,setSelectSecond]=React.useState(false);
+  React.useEffect(()=>{if(!open)setSelectSecond(false);},[open]);
   const { lineup } = channel;
   const now = useNow();
   const restoreFocus = useRestoreFocus(open);
@@ -312,6 +316,7 @@ export function ChannelsSheet({
           </button>
         )}
       </div>
+      {onMultiscreen&&<button type="button" className="mx-3 mb-2 rounded-lg bg-white/10 p-2 text-sm focus-visible:outline focus-visible:outline-2" aria-pressed={selectSecond} onClick={()=>setSelectSecond(!selectSecond)}>{selectSecond?t`Select or long-press a second channel`:t`Add to multiscreen`}</button>}
       {open && (
         <ChannelList
           className="min-h-0 flex-1 px-2 pb-[env(safe-area-inset-bottom)]"
@@ -322,9 +327,11 @@ export function ChannelsSheet({
           placed={placed}
           playingId={item.Id}
           onPlay={(picked) => {
+            if(selectSecond&&onMultiscreen){if(picked.Id!==item.Id)onMultiscreen(picked);return;}
             onClose();
             channel.play(picked);
           }}
+          onMultiscreen={selectSecond&&onMultiscreen?(picked)=>{if(picked.Id!==item.Id)onMultiscreen(picked);}:undefined}
           onRange={onRange}
         />
       )}
