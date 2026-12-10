@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { COLLECTIONS,mergeCollection } from './collection-merge';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { storage } from '@/lib/storage';
@@ -104,6 +105,7 @@ class Controller {
   private policy: Policy;
   private doc: SyncDocument;
   private baseline: Values = {};
+  private acknowledged: SyncDocument | undefined;
   private initialized = false;
   private allowRelink = false;
   private closed = false;
@@ -121,6 +123,7 @@ class Controller {
     this.policy = readPolicy(this.key + ':policy');
     try { this.doc = decodeDocument(storage.get<string>(this.key + ':document')); }
     catch { this.doc = emptyDocument(); }
+    try {const raw=storage.get<string>(this.key+':acknowledged');if(raw)this.acknowledged=decodeDocument(raw);}catch{}
     const history = storage.get<Controller['history']>(this.key + ':history');
     this.history = Array.isArray(history) ? history.slice(0, 5).filter(h => h && typeof h.at === 'number' && h.values && typeof h.values === 'object') : [];
     this.last = storage.get<number>(this.key + ':last') ?? undefined;
@@ -212,6 +215,26 @@ class Controller {
     notify({ policy: this.policy, status: this.policy.enabled ? 'waiting' : 'off' });
     if (this.policy.enabled) this.wake();
   }
+  private acknowledge(doc:SyncDocument){
+    storage.set(this.key+':acknowledged',encodeDocument(doc));
+    this.acknowledged=doc;
+  }
+  private reconcile(remote:SyncDocument,local:SyncDocument,base:SyncDocument|undefined){
+    const merged=mergeDocuments(remote,local);
+    if(!base)return merged;
+    for(const name of COLLECTIONS){
+      const codec=this.registry.get(name),key='profile/'+name;
+      if(!codec||!this.selected(name))continue;
+      const b=base.entries[key],l=local.entries[key],r=remote.entries[key];
+      if(!b||!l||!r||l.value===r.value||l.value===b.value||r.value===b.value)continue;
+      const localWins=l.clock>r.clock||(l.clock===r.clock&&l.writer>r.writer);
+      const raw=mergeCollection(name,b.value,l.value,r.value,localWins);
+      if(raw===undefined||raw.length>MAX_VALUE||!codec.valid(raw)||raw===merged.entries[key]?.value)continue;
+      stamp(merged,key,raw,this.id);
+    }
+    // Never discard the original LWW result merely because a combined collection is too large.
+    try{encodeDocument(merged);return merged;}catch{return mergeDocuments(remote,local);}
+  }
   private async remote() {
     const response = await this.client.get<{ CustomPrefs?: Record<string, unknown> }>(`/DisplayPreferences/${ID}`, { client: ID, userId: this.userId });
     return decodeDocument(response.CustomPrefs?.[FIELD]);
@@ -252,7 +275,7 @@ class Controller {
       if (!valid()) return;
       // Capture edits made while the GET was outstanding, before applying any remote values.
       this.capture();
-      let merged = action === 'restore' ? remote : mergeDocuments(remote, this.doc);
+      let merged = action === 'restore' ? remote : this.reconcile(remote,this.doc,this.acknowledged);
       if (action === 'publish') {
         merged = mergeDocuments(merged, emptyDocument());
         for (const [key, value] of Object.entries(this.snapshot(false))) stamp(merged, scoped(key, this.policy), value, this.id);
@@ -291,11 +314,14 @@ class Controller {
         const verified = await this.remote();
         if (!valid()) return;
         this.capture();
-        this.doc = mergeDocuments(verified, this.doc);
+        this.doc = this.reconcile(verified,this.doc,remote);
+        this.acknowledge(verified);
         this.persist();
         if (!same(mergeDocuments(verified, this.doc), verified)) {
           notify({ status: 'waiting', devices: this.doc.devices }); return;
         }
+      } else {
+        this.acknowledge(remote);
       }
       if (!valid()) return;
       // Profile settings already have their own server document. Do not duplicate them in this one.

@@ -7,7 +7,12 @@ export type Entry = { value: string; clock: number; writer: string };
 export type Device = { name: string; group: string; seen: number; removed?: boolean };
 export type Document = { schema: 1; entries: Record<string, Entry>; devices: Record<string, Device> };
 export const emptyDocument = (): Document => ({ schema: SCHEMA, entries: {}, devices: {} });
-export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function canonical(value:unknown):unknown{
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,canonical(v)]));
+  return value;
+}
+export const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 const safe = (key: string) => /^[a-zA-Z0-9_:/.-]{1,180}$/.test(key) &&
@@ -16,7 +21,7 @@ const integer = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v < Number.MAX_SAFE_INTEGER - 1000;
 export function decodeDocument(raw: unknown): Document {
   if (raw === undefined || raw === null) return emptyDocument();
-  if (typeof raw !== 'string' || raw.length > MAX_DOCUMENT) throw Error('invalid sync document');
+  if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_DOCUMENT) throw Error('invalid sync document');
   const value: unknown = JSON.parse(raw);
   if (!record(value) || value.schema !== SCHEMA || !record(value.entries) || !record(value.devices))
     throw Error('unsupported sync document');
@@ -52,7 +57,8 @@ export function mergeDocuments(a: Document, b: Document): Document {
   return { schema: SCHEMA, entries, devices };
 }
 export function stamp(doc: Document, key: string, value: string, writer: string): void {
-  const clock = Math.max(0, ...Object.values(doc.entries).map(e => e.clock)) + 1;
+  const clock = Object.values(doc.entries).reduce((max,e)=>Math.max(max,e.clock),0)+1;
+  if(!integer(clock))throw Error('sync clock exhausted');
   doc.entries[key] = { value, clock, writer };
 }
 export function encodeDocument(doc: Document): string {
