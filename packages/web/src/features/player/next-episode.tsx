@@ -219,14 +219,29 @@ export function useUpNextPrompt({
     pastList && player.state.started;
   const availability = useQuery({
     ...infoOptions(next?.Id ?? ''),
-    enabled: !!listDue && !localNext,
+    // The manual transport button needs availability before the end prompt.
+    enabled: !!eligible && !group && !localNext && player.state.started,
     staleTime: 30_000,
     retry: false,
+    // Recheck near the end, including an episode that releases mid-playback.
+    refetchInterval: listDue ? 60_000 : false,
+    refetchIntervalInBackground: false,
   });
   const available = playableSources(availability.data).filter(s => !!s.Id);
-  const ready = !!eligible && (!!group || !!localNext ||
-    (availability.isSuccess && !availability.isError &&
-      (autoplay ? !!carryOn(available, source, fallbackFirst) : available.length > 0)));
+  // Manual Next can open a selection of valid versions even when no binge
+  // group matches; unattended autoplay has its stricter fallback policy.
+  const canPlayNext = !!eligible && (!!group || !!localNext ||
+    (availability.isSuccess && !availability.isError && available.length > 0));
+  const ready = canPlayNext && (!!group || !!localNext ||
+    !autoplay || !!carryOn(available, source, fallbackFirst));
+  const { refetch, dataUpdatedAt, isFetching } = availability;
+  React.useEffect(() => {
+    if (listDue && !localNext && !isFetching && Date.now() - dataUpdatedAt > 30_000)
+      void refetch();
+    // Only revalidate immediately when entering the end-of-episode window;
+    // the interval handles subsequent changes without an error retry loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listDue, next?.Id, refetch]);
   // Until it starts, a file still has the length of the one before it.
   const due = ready && pastPrompt && player.state.started;
   const [dismissed, setDismissed] = React.useState(false);
@@ -620,6 +635,7 @@ export function useUpNextPrompt({
     element,
     asking,
     next,
+    canPlayNext,
     previous,
     /** The playlist it plays on through. */
     playlist: upNext.playlist,

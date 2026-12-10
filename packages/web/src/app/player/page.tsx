@@ -1089,7 +1089,7 @@ function Player({
   useReporting(player, { item, source, playSessionId });
   const act = useNowPlaying(item, player, {
     onStop: stop,
-    onNext: next.next ? next.playNext : undefined,
+    onNext: next.canPlayNext ? next.playNext : undefined,
     onPrevious: next.previous ? next.playPrevious : undefined,
   });
   useRemotePlayer(controls, item, source, act, queue);
@@ -1145,7 +1145,7 @@ function Player({
                   offeringNext={!!next.element}
                   onVersions={switchVersion}
                   onPrevious={next.previous ? next.playPrevious : undefined}
-                  onNext={next.next ? next.playNext : undefined}
+                  onNext={next.canPlayNext ? next.playNext : undefined}
                   onEpisode={next.playEpisode}
                   loadingEpisode={next.loading}
                   steps={next.listed ? 'playlist' : undefined}

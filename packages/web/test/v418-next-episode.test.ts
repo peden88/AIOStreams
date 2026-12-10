@@ -22,3 +22,10 @@ test('availability deadline resolves success and propagates failure', async () =
   await assert.rejects(withAvailabilityDeadline(Promise.reject(new Error('network')), 50), /network/);
   await assert.rejects(withAvailabilityDeadline(new Promise(() => {}), 5), /timed out/);
 });
+
+test('manual Next can offer valid unmatched versions without enabling unattended fallback', () => {
+  const versions = [{ Id: 'one' }, { Id: 'two' }];
+  assert.equal(continuationDecision(versions, 'other', false).kind, 'selection-required');
+  assert.equal(continuationDecision(versions, 'other', true).kind, 'play');
+  assert.equal(continuationDecision([{ Id: 'notice', Type: 'Placeholder' }], 'other', true).kind, 'unavailable');
+});

@@ -486,7 +486,10 @@ export function PlayerControls({
         icon: <LuRotateCw />,
         onClick: () => seekBy(seekStep * 1000),
       },
-    next: !!stepping && {
+    // A missing episode/playlist action is omitted, not rendered disabled.
+    // Channel and trailer stepping retain their existing boundary behaviour.
+    next: !!stepping &&
+      (stepping !== 'episode' && stepping !== 'playlist' || !!onNext || !!step) && {
       name: 'next',
       label: stepLabels[stepping][1],
       icon: loadingEpisode === 'next' ? spinner : <LuSkipForward />,
