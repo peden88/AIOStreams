@@ -211,7 +211,7 @@ export function useUpNextPrompt({
   // Metadata is only a candidate; a successful source lookup is required
   // before a countdown can promise another episode.
   const localNext = next ? downloaded(next) : undefined;
-  const eligible = !!next?.Id && (group || localNext || (pickable(next) && continuationEligible(next)));
+  const eligible = !!next?.Id && (localNext || (continuationEligible(next) && (group || pickable(next))));
   const listDue =
     !!eligible && !group &&
     durationMs >= MIN_DURATION_MS &&
@@ -263,6 +263,7 @@ export function useUpNextPrompt({
       if (!target?.Id || !active.current) return Promise.resolve(false);
       if (leaving.current) return Promise.resolve(true);
       if (group) {
+        if ((automatic || key === 'next') && !continuationEligible(target)) return Promise.resolve(false);
         if (key === 'next' || key === 'previous') group.step(key);
         else group.play(target, playlist);
         return Promise.resolve(true);

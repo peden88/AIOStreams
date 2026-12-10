@@ -183,11 +183,13 @@ class Controller {
     const now = this.snapshot(false);
     let dirty = false;
     const next = mergeDocuments(this.doc, emptyDocument());
-    for (const [key, value] of Object.entries(now)) {
-      if (this.baseline[key] === value) continue;
-      stamp(next, scoped(key, this.policy), value, this.id);
-      dirty = true;
-    }
+    try {
+      for (const [key, value] of Object.entries(now)) {
+        if (this.baseline[key] === value) continue;
+        stamp(next, scoped(key, this.policy), value, this.id);
+        dirty = true;
+      }
+    } catch { notify({status:'offline'}); return; }
     if (dirty) {
       try { encodeDocument(next); this.doc = next; this.persist(); this.baseline = now; }
       catch { notify({ status: 'offline' }); return; }
@@ -227,6 +229,7 @@ class Controller {
       if(!codec||!this.selected(name))continue;
       const b=base.entries[key],l=local.entries[key],r=remote.entries[key];
       if(!b||!l||!r||l.value===r.value||l.value===b.value||r.value===b.value)continue;
+      if(l.clock<b.clock||r.clock<b.clock||(l.clock===b.clock&&l.writer<b.writer)||(r.clock===b.clock&&r.writer<b.writer))continue;
       const localWins=l.clock>r.clock||(l.clock===r.clock&&l.writer>r.writer);
       const raw=mergeCollection(name,b.value,l.value,r.value,localWins);
       if(raw===undefined||raw.length>MAX_VALUE||!codec.valid(raw)||raw===merged.entries[key]?.value)continue;

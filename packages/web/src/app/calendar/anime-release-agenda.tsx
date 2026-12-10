@@ -105,13 +105,15 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         }catch{result=summarizeReleaseSources([],Date.now(),true);}
         if(token!==generation.current)break;
         const old=readReleaseChecks(storage.get<unknown>(checkKey),Date.now());
-        const recorded=recordReleaseCheck(old[item.Id],result,notify&&settings.experimental.releaseAlerts.read()&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&releasePageVisible());
+        const recorded=recordReleaseCheck(old[item.Id],result,notify&&(settings.experimental.releaseAlerts.read()||settings.experimental.nativeReleaseAlerts.read())&&!!item.SeriesId&&followIds.includes(item.SeriesId)&&releasePageVisible());
         const next=readReleaseChecks({...old,[item.Id]:recorded.entry},Date.now());
         storage.set(checkKey,next);setChecks(next);setNow(Date.now());
         window.dispatchEvent(new CustomEvent('aiostreams-release-check-data',{detail:checkKey}));
         if((recorded.english||recorded.source)&&settings.experimental.nativeReleaseAlerts.read()&&appBridge()?.platform==='android')appBridge()?.send({type:'release-notification',title:recorded.english?t`English audio reported`:t`New episode sources found`,body:itemTitle(item),channel:t`Release notifications`});
-        if(recorded.english)toast.success(t`English audio reported`,{description:itemTitle(item)});
-        else if(recorded.source)toast.success(t`New episode sources found`,{description:itemTitle(item)});
+        if(settings.experimental.releaseAlerts.read()){
+          if(recorded.english)toast.success(t`English audio reported`,{description:itemTitle(item)});
+          else if(recorded.source)toast.success(t`New episode sources found`,{description:itemTitle(item)});
+        }
       }
     }finally{if(token===generation.current){running.current=false;setBusy(false);}}
   };
