@@ -43,7 +43,7 @@ test('all final experimental features are opt-in and excluded from sync',()=>{
 test('native multiscreen is a separate engine and stops on main playback transitions',()=>{
  const native=readFileSync(new URL('../../android/app/src/main/kotlin/io/github/viren070/aiostreams/Playback.kt',import.meta.url),'utf8');
  const activity=readFileSync(new URL('../../android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt',import.meta.url),'utf8');
- assert.match(native,/val next=try\{ExoEngine\(context\)\}/);
+ assert.match(native,/val next=try\{if\(useMpv\)MpvEngine\(context\) else ExoEngine\(context\)\}/);
  assert.match(native,/next\.release\(\)/);
  assert.match(native,/if\(!shown\)stopMultiscreen\(\)/);
  assert.match(activity,/if\(type=="player-load"\)\{playback\.stopMultiscreen\(\)/);

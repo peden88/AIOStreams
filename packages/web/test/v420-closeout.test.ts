@@ -26,7 +26,7 @@ test('sync decoding measures UTF-8 bytes and rejects oversized documents',()=>{
 test('secondary retry is bounded, preserves original mute, and checks visibility',()=>{
  const source=read('features/player/multiscreen.ts');
  assert.match(source,/\.slice\(0,3\)/);
- assert.match(source,/if\(candidates.length===1\)candidates.push\(candidates\[0\]\)/);
+ assert.match(source,/attempts.current=multiscreenAttempts\(candidates\)/);
  assert.match(source,/primaryMuted:originalAudio.current.muted/);
  assert.match(source,/document.hidden/);
  assert.match(source,/player.state.error\|\|player.state.paused/);

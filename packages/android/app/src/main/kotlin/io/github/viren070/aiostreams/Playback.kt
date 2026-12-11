@@ -20,6 +20,7 @@ import io.github.viren070.aiostreams.playback.SubtitleLine
 import io.github.viren070.aiostreams.playback.PlayerSettings
 import io.github.viren070.aiostreams.playback.PlayerChannel
 import io.github.viren070.aiostreams.playback.Sound
+import io.github.viren070.aiostreams.logs.AppLog
 
 /**
  * The engine drawing beneath the page: the one the page picked, or with
@@ -49,25 +50,32 @@ class Playback(private val context: Context, private val announce: (engine: Stri
         first.layoutParams=FrameLayout.LayoutParams(half,MATCH_PARENT,Gravity.LEFT)
         second.layoutParams=FrameLayout.LayoutParams(stage.width-half,MATCH_PARENT,Gravity.RIGHT)
     }
-    fun startMultiscreen(request:LoadRequest,muted:Boolean,volume:Double,status:(String)->Unit){
+    fun startMultiscreen(request:LoadRequest,muted:Boolean,volume:Double,preferred:String,status:(String)->Unit){
         stopMultiscreen()
         primaryMuted=muted
         secondaryAudio=false
         secondReady=false
-        val next=try{ExoEngine(context)}catch(_:Exception){status("failed");return}
+        // Keep the secondary independent. Prefer Exo, retry MPV when the
+        // primary is not already using MPV (avoid two MPV instances).
+        val useMpv=preferred==MPV && name!=MPV
+        val next=try{if(useMpv)MpvEngine(context) else ExoEngine(context)}catch(e:Exception){AppLog.w("multiscreen","secondary engine creation failed",e);status("failed");return}
+        AppLog.i("multiscreen","secondary engine=${if(useMpv) MPV else EXOPLAYER}")
         secondary=next;secondaryStatus=status
         try{
             val view=next.createView(context)
             secondaryView=view
             stage.addView(view,MATCH_PARENT,MATCH_PARENT)
+            view.visibility=View.VISIBLE
+            surfaces(view).forEach { it.visibility=View.VISIBLE }
             layoutMultiscreen()
+            stage.post { if(secondary===next)layoutMultiscreen() }
             next.start(object:Engine.Listener{
                 override fun onState(state:PlayerState){}
                 override fun onTracks(tracks:List<PlayerTrack>){}
                 override fun onChapters(chapters:List<PlayerChapter>){}
                 override fun onEvent(name:String){if(name=="restart")stage.post{if(secondary===next&&!secondReady){secondReady=true;status("ready")}}}
-                override fun onEnded(reason:String,error:String?,cause:String?){if(reason!="stop")stage.post{if(secondary===next)stopMultiscreen("failed")}}
-                override fun onUnplayable(error:String){stage.post{if(secondary===next)stopMultiscreen("failed")}}
+                override fun onEnded(reason:String,error:String?,cause:String?){if(reason!="stop")stage.post{if(secondary===next){AppLog.w("multiscreen","secondary ended: $reason");stopMultiscreen("failed")}}}
+                override fun onUnplayable(error:String){stage.post{if(secondary===next){AppLog.w("multiscreen","secondary unplayable");stopMultiscreen("failed")}}}
                 override fun onSubtitleLines(track:String,lines:List<SubtitleLine>){}
                 override fun onVideo(width:Int?,height:Int?,frameRate:Double?){}
             })
@@ -78,7 +86,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
             status("loading")
             next.load(request.copy(live=true,append=false))
             stage.postDelayed({if(secondary===next&&!secondReady)stopMultiscreen("failed")},25000)
-        }catch(_:Exception){stopMultiscreen("failed")}
+        }catch(e:Exception){AppLog.w("multiscreen","secondary startup failed",e);stopMultiscreen("failed")}
     }
     fun multiscreenAudio(right:Boolean){
         val next=secondary?:return

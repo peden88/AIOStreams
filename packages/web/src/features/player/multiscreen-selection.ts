@@ -13,7 +13,7 @@ export function pickMultiscreenChannel(scope:string,item:BaseItemDto,now=Date.no
  const existing=current?.scope===scope&&current.expires>now&&!current.second?current:undefined;
  if(!existing){set({scope,first:item,expires:now+5*60_000});return;}
  if(existing.first.Id===item.Id){set(undefined);return;}
- const pair={...existing,second:item,expires:now+60_000};set(pair);return pair;
+ const pair={...existing,second:item,expires:now+180_000};set(pair);return pair;
 }
 export function takeMultiscreenSecond(scope:string,primary:string,now=Date.now()){
  if(!current?.second)return;

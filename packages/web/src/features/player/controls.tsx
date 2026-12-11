@@ -207,7 +207,7 @@ export function PlayerControls({
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
-  const multi=useMultiscreen(item,player,live&&!!channel&&!player.external);
+  const multi=useMultiscreen(item,player,item.Type==='TvChannel'&&live&&!player.external);
   const behind = useBehindLive(player);
   const [scrub, setScrub] = React.useState<{
     fromMs: number;
@@ -987,7 +987,7 @@ export function PlayerControls({
       )}
     </ControlsLayer>
   );
-  return controls;
+  return <>{controls}{(multi.pending||multi.failed)&&<div role="status" className="pointer-events-none absolute end-4 top-1/3 z-20 rounded-lg bg-black/80 px-4 py-3 text-white">{multi.pending?<>{multi.secondName} · {t`Loading…`}</>:t`Second channel could not play`}</div>}</>;
 }
 
 /** Its children come from the controls, so resting draws again only what follows it. */
