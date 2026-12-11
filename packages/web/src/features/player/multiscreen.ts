@@ -104,8 +104,9 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
    if(transfer){request.current=transfer.request;second.current=transfer.second;audio.current=transfer.rightAudio;originalAudio.current={muted:transfer.muted,volume:transfer.volume};setSecondItem(transfer.second);setSecondName(transfer.second.Name??undefined);setSecondAudio(transfer.rightAudio);setActive(true);setPending(true);setAdopting(true);appBridge()?.send({type:'multiscreen-adopt-primary',request:transfer.request});return;}
    const queuedSecond=takeMultiscreenSecond(scope,item.Id);if(queuedSecond)void startLatest.current(queuedSecond);
  },[enabled,player.state.started,player.state.paused,player.state.waiting,player.state.error,item.Id,scope,selection]);
- React.useEffect(()=>{if(player.state.error||player.state.paused)stop();},[player.state.error,player.state.paused,stop]);
- const selectAudio=(right:boolean)=>{if(!active||pending||!request.current)return;audio.current=right;appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};
+ // A transient pause (e.g. Android audio focus) must not tear down the split.
+ React.useEffect(()=>{if(player.state.error)stop();},[player.state.error,stop]);
+ const selectAudio=(right:boolean)=>{if(!active||pending||!request.current||audio.current===right)return;audio.current=right;appLog('info',`multiscreen: audio ${right?'right':'left'}`);appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};
  const replaceLeft=(picked:BaseItemDto,play:(channel:BaseItemDto)=>void)=>{
    if(!active||pending||!request.current||!second.current||!picked.Id||picked.Type!=='TvChannel'||picked.Id===item.Id||picked.Id===second.current.Id)return;
    const transfer=beginPrimaryHandoff({scope,target:picked.Id,request:request.current,second:second.current,rightAudio:audio.current,...originalAudio.current});

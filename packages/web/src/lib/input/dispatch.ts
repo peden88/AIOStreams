@@ -13,6 +13,7 @@ import {
   overlayOpen,
   topOverlay,
   openMenu,
+  focusOn,
   ownsKey,
   sendKey,
 } from './focus';
@@ -63,6 +64,44 @@ export function useAction(
   }, [id, on, latest]);
 }
 
+// The split-screen surface owns navigation, ahead of the general player and
+// page shortcuts. Dialogs still own their own arrows and Select.
+function multiscreenRoot(): HTMLElement | null {
+  return overlayOpen() ? null : document.querySelector<HTMLElement>('[data-ui=multiscreen]');
+}
+
+function multiscreenPane(root: HTMLElement): HTMLButtonElement | null {
+  const active = document.activeElement;
+  if (active instanceof HTMLButtonElement && root.contains(active) && active.matches('[data-ui=multiscreen-pane]')) return active;
+  return root.querySelector<HTMLButtonElement>('[data-ui=multiscreen-pane][data-focused=true]') ??
+    root.querySelector<HTMLButtonElement>('[data-ui=multiscreen-pane][aria-pressed=true]') ??
+    root.querySelector<HTMLButtonElement>('[data-ui=multiscreen-pane]');
+}
+
+function multiscreenInput(root: HTMLElement, ids: readonly ActionId[], input: string, repeat: boolean): boolean {
+  const side = input === 'ArrowLeft' || ids.includes('nav.left') ? 'left' :
+    input === 'ArrowRight' || ids.includes('nav.right') ? 'right' : null;
+  if (side) {
+    const pane = root.querySelector<HTMLElement>(`[data-ui=multiscreen-pane][data-side=${side}]`);
+    if (pane) focusOn(pane);
+    return true;
+  }
+  if (input === 'ArrowUp' || input === 'ArrowDown' || ids.includes('nav.up') || ids.includes('nav.down') ||
+      input === 'ChannelUp' || input === 'ChannelDown' || input === 'PageUp' || input === 'PageDown' ||
+      ids.includes('live.channelUp') || ids.includes('live.channelDown') || ids.includes('player.jump')) return true;
+  if (input === 'Enter' || input === 'GamepadA' || ids.includes('nav.select') || ids.includes('player.controls')) {
+    if (!repeat) multiscreenPane(root)?.click();
+    return true;
+  }
+  if (ids.includes('nav.menu') || input === 'Hold+Enter' || input === 'Hold+GamepadA') {
+    const pane = multiscreenPane(root);
+    if (pane && document.activeElement !== pane) focusOn(pane);
+    if (!repeat) openMenu();
+    return true;
+  }
+  return false;
+}
+
 function runHandlers(
   ids: readonly ActionId[],
   input: string,
@@ -76,6 +115,8 @@ function runHandlers(
     if (!owner || owner.run(input, repeat) === false) sendKey('Escape', { quiet: true });
     return true;
   }
+  const paneRoot = multiscreenRoot();
+  if (paneRoot && multiscreenInput(paneRoot, ids, input, repeat)) return true;
   const ordered = [...entries]
     .filter((e) => !e.overlay && ids.includes(e.id))
     .sort(
@@ -221,22 +262,33 @@ function takesHold(e: KeyboardEvent, input: string): boolean {
   // The virtualised live guide/list owns Select, but also has a row context
   // menu. Delay Select on these two surfaces so holding it never starts a stream.
   const liveMenu = !recorder && !!target?.closest('[data-ui=guide], [data-ui=channel-list]') && actionsFor(`Hold+${input}`).includes('nav.menu');
-  const paneMenu = !recorder && !!target?.closest('[data-ui=multiscreen-pane]') && actionsFor(`Hold+${input}`).includes('nav.menu');
+  const paneRoot = !recorder ? multiscreenRoot() : null;
+  const paneMenu = !!paneRoot && (input === 'Enter' || input === 'GamepadA' || actionsFor(`Hold+${input}`).includes('nav.menu'));
+  const pane = paneMenu && paneRoot ? multiscreenPane(paneRoot) : null;
   if (isTextField(target) || (!liveMenu && !paneMenu && (!holdable(input) || inKeyedList(target))))
     return false;
   swallow(e);
   holding = {
     key: e.key,
     at: e.timeStamp,
-    release: liveMenu || paneMenu
+    release: paneMenu
       ? pressAndHold(input, () => {
-          if (document.activeElement === target) activate(e.key);
+          // No synthetic Select key: only the originally focused pane can
+          // change audio, and only if it still owns focus at release.
+          if (pane?.isConnected && document.activeElement === pane) pane.click();
         }, () => {
-          if (document.activeElement === target) openMenu();
-          // Even without a menu (e.g. unloaded row), a hold must not play it.
+          if (pane?.isConnected && document.activeElement === pane) openMenu();
           return true;
         })
-      : pressAndHold(input, () => replay(input, e.key)),
+      : liveMenu
+        ? pressAndHold(input, () => {
+            if (document.activeElement === target) activate(e.key);
+          }, () => {
+            if (document.activeElement === target) openMenu();
+            // Even without a menu (e.g. unloaded row), a hold must not play it.
+            return true;
+          })
+        : pressAndHold(input, () => replay(input, e.key)),
   };
   return true;
 }
@@ -319,7 +371,17 @@ function onKey(e: KeyboardEvent, early: boolean): void {
       repeats.add(e);
     down.set(e.key, e.timeStamp);
   }
+  // A new direction must not finish a previous Select on another pane.
+  const paneRoot = !recorder ? multiscreenRoot() : null;
+  if (early && paneRoot && holding && holding.key !== e.key) {
+    holding.release(true);
+    holding = null;
+  }
   if (early && takesHold(e, input)) return;
+  if (early && paneRoot && multiscreenInput(paneRoot, actionsFor(input), input, repeats.has(e))) {
+    swallow(e);
+    return;
+  }
   if (recorder) {
     if (!early) return;
     e.preventDefault();

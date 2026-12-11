@@ -19,10 +19,13 @@ test('primary channel transfer is scoped, target-bound, one-shot and expires',()
 test('pane focus is separate from audio selection and holds open a targeted channel picker',()=>{
  const ui=read('web/src/features/player/multiscreen-panes.tsx');
  assert.match(ui,/onClick=\{\(\)=>onAudio\(side==='right'\)\}/);
- assert.doesNotMatch(ui,/onFocus=/);
+ assert.match(ui,/onFocus=\{\(\)=>setFocused\(side\)\}/);
+ assert.doesNotMatch(ui,/onFocus=[^\n]*onAudio/);
  assert.match(ui,/setPicker\(side\)/);
- assert.match(ui,/onAction\('nav.left'/);assert.match(ui,/onAction\('nav.right'/);
- assert.match(ui,/onAction\('nav.up',consume\)/);assert.match(ui,/onAction\('nav.down',consume\)/);
+ const dispatch=read('web/src/lib/input/dispatch.ts');
+ assert.match(dispatch,/input === 'ArrowLeft'/);assert.match(dispatch,/input === 'ArrowRight'/);
+ assert.match(dispatch,/input === 'ArrowUp' \|\| input === 'ArrowDown'/);
+ assert.match(dispatch,/if \(paneRoot && multiscreenInput\(paneRoot, ids, input, repeat\)\) return true;/);
  const controls=read('web/src/features/player/controls.tsx');
  assert.match(controls,/!channels && !multiview/);
  assert.match(controls,/zap: !multiview && channel/);
@@ -47,4 +50,21 @@ test('primary adoption does not shadow the secondary ref and uses the loaded fil
  const shell=read('web/src/lib/hosts/shell/player.ts');
  assert.match(shell,/!external && !append \? primaryHandoffToken\(file\?\.item\.Id \?\? undefined\)/);
  assert.doesNotMatch(shell,/primaryHandoffToken\(played\.item/);
+});
+
+test('pane Select is isolated from player actions, and a direction drops a held Select',()=>{
+ const s=read('web/src/lib/input/dispatch.ts');
+ assert.match(s,/if \(pane\?\.isConnected && document.activeElement === pane\) pane.click\(\)/);
+ assert.match(s,/holding.key !== e.key\) \{\s*holding.release\(true\)/);
+ assert.match(s,/return overlayOpen\(\) \? null : document.querySelector/);
+ const native=read('android/app/src/main/kotlin/io/github/viren070/aiostreams/Playback.kt');
+ assert.match(native,/if\(multiscreenOpen\)primaryMuted else it/);
+ assert.match(native,/fun pauseMultiscreen\(paused:Boolean\)\{secondary\?\.change/);
+ const activity=read('android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt');
+ assert.match(activity,/reportMute = playback::reportedMute/);
+ assert.match(activity,/playback.pauseMultiscreen\(true\);player.change/);
+ const hook=read('web/src/features/player/multiscreen.ts');
+ assert.match(hook,/if\(player.state.error\)stop\(\)/);
+ assert.doesNotMatch(hook,/if\(player.state.error\|\|player.state.paused\)stop/);
+ assert.match(hook,/audio.current===right\)return/);
 });

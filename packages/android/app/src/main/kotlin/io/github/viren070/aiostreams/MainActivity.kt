@@ -186,6 +186,7 @@ class MainActivity : ComponentActivity() {
             showVideo = playback::showVideo,
             passthrough = passthrough::supported,
             trustedRoots = { trustedRoots },
+            reportMute = playback::reportedMute,
         )
         val identity = AppIdentity(
             BuildConfig.VERSION_NAME,
@@ -210,8 +211,8 @@ class MainActivity : ComponentActivity() {
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
-            pause = { player.change(Change(paused = true)) },
-            resume = { player.change(Change(paused = false)) },
+            pause = { playback.pauseMultiscreen(true);player.change(Change(paused = true)) },
+            resume = { playback.pauseMultiscreen(false);player.change(Change(paused = false)) },
             expectedDrop = frameRates::relinking,
         )
         player.start()
@@ -273,7 +274,8 @@ class MainActivity : ComponentActivity() {
             if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
         }
         if(type=="now-playing"&&message["item"] !is JsonObject&&playback.changingPrimary)return
-        if((type=="player-stop"&&!playback.changingPrimary)||type=="player-retry"||type=="player-engine"||type=="player-set"&&message["paused"]?.jsonPrimitive?.booleanOrNull==true&&!playback.changingPrimary)playback.stopMultiscreen()
+        if((type=="player-stop"&&!playback.changingPrimary)||type=="player-retry"||type=="player-engine")playback.stopMultiscreen()
+        if(type=="player-set"&&playback.multiscreenOpen&&!playback.changingPrimary)message["paused"]?.jsonPrimitive?.booleanOrNull?.let(playback::pauseMultiscreen)
         if(type=="player-set"&&playback.multiscreenOpen&&(message["muted"]!=null||message["volume"]!=null)){
             playback.changeMultiscreenVolume(message["volume"]?.jsonPrimitive?.floatOrNull?.toDouble(),message["muted"]?.jsonPrimitive?.booleanOrNull)
             player.handle(type,JsonObject(message.filterKeys{it!="muted"&&it!="volume"}))

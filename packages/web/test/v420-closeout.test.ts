@@ -29,7 +29,7 @@ test('secondary retry is bounded, preserves original mute, and checks visibility
  assert.match(source,/attempts.current=multiscreenAttempts\(candidates\)/);
  assert.match(source,/primaryMuted:originalAudio.current.muted/);
  assert.match(source,/document.hidden/);
- assert.match(source,/player.state.error\|\|player.state.paused/);
+ assert.match(source,/player.state.paused\|\|player.state.waiting\|\|player.state.error/);
 });
 test('native notification opt-in stays device-local and no token is sent',()=>{
  const source=read('app/calendar/anime-release-agenda.tsx');

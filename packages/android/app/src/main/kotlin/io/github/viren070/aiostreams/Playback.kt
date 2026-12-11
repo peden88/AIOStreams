@@ -45,6 +45,9 @@ class Playback(private val context: Context, private val announce: (engine: Stri
     private var handoffGeneration=0
     val changingPrimary get()=primaryHandoff!=null
     val multiscreenOpen get()=secondary!=null
+    // Keep pane routing out of the ordinary player's reported mute state.
+    fun reportedMute(muted:Boolean?):Boolean?=muted?.let{if(multiscreenOpen)primaryMuted else it}
+    fun pauseMultiscreen(paused:Boolean){secondary?.change(Change(paused=paused))}
 
     /** Keep the right decoder and its surface through a normal left channel navigation. */
     fun beginPrimaryHandoff(token:String){
@@ -121,12 +124,14 @@ class Playback(private val context: Context, private val announce: (engine: Stri
         val next=secondary?:return
         if(!secondReady||secondaryAudio==right)return
         secondaryAudio=right
+        AppLog.i("multiscreen","audio pane=${if(right) "right" else "left"}")
         if(right){engine.change(Change(muted=true));next.change(Change(muted=primaryMuted))}
         else{next.change(Change(muted=true));engine.change(Change(muted=primaryMuted))}
     }
     fun stopMultiscreen(reason:String="closed"){
         primaryHandoff=null
         val next=secondary?:return
+        AppLog.i("multiscreen","closing secondary: $reason")
         secondary=null;secondaryIsMpv=false
         val status=secondaryStatus;secondaryStatus=null
         next.change(Change(muted=true));next.release()

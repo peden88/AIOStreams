@@ -52,6 +52,8 @@ class PlayerChannel(
     private val passthrough: (List<String>) -> List<String> = { emptyList() },
     /** The device's trusted roots as PEM, for reading a file's index outside the players. */
     private val trustedRoots: () -> ByteArray? = { null },
+    /** A local output routing mute is not the user's logical mute. */
+    private val reportMute: (Boolean?) -> Boolean? = { it },
 ) : Engine.Listener {
     private val main = Handler(Looper.getMainLooper())
     private var state = PlayerState()
@@ -311,7 +313,8 @@ class PlayerChannel(
     }
 
     /** Positions come several times a second, so they go out at most every [THROTTLE_MS]; the rest at once. */
-    private fun receive(update: PlayerState) {
+    private fun receive(raw: PlayerState) {
+        val update = raw.copy(muted = reportMute(raw.muted))
         state = state.then(update)
         session.onState(update)
         val rest = update.copy(positionMs = null, buffered = null)

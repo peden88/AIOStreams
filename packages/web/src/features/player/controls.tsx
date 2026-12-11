@@ -679,7 +679,7 @@ export function PlayerControls({
   const strip = scrub?.resume !== undefined && player.thumbnails;
   const timeProps = { playhead: player.playhead, atMs: shownAt };
 
-  if (!ready)
+  if (!ready && !multi.active)
     return (
       <div
         data-ui="player-controls"
