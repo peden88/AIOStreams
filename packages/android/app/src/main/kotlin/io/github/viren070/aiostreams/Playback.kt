@@ -42,6 +42,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
     private var secondReady=false
     private var secondaryIsMpv=false
     private var primaryHandoff:String?=null
+    private var handoffGeneration=0
     val changingPrimary get()=primaryHandoff!=null
     val multiscreenOpen get()=secondary!=null
 
@@ -49,7 +50,8 @@ class Playback(private val context: Context, private val announce: (engine: Stri
     fun beginPrimaryHandoff(token:String){
         if(!secondReady||token.isEmpty())return
         primaryHandoff=token
-        stage.postDelayed({if(primaryHandoff==token)stopMultiscreen("failed")},60000)
+        val generation=++handoffGeneration
+        stage.postDelayed({if(primaryHandoff==token&&generation==handoffGeneration)stopMultiscreen("failed")},60000)
     }
     fun acceptsPrimaryHandoff(token:String?)=token!=null&&token==primaryHandoff&&secondary!=null
     fun adoptPrimaryHandoff(token:String):Boolean{
@@ -86,6 +88,8 @@ class Playback(private val context: Context, private val announce: (engine: Stri
         val next=try{if(useMpv)MpvEngine(context) else ExoEngine(context)}catch(e:Exception){AppLog.w("multiscreen","secondary engine creation failed",e);status("failed");return}
         AppLog.i("multiscreen","secondary engine=${if(useMpv) MPV else EXOPLAYER}")
         secondary=next;secondaryStatus=status;secondaryIsMpv=useMpv
+        secondaryAudio=rightAudio
+        if(rightAudio)engine.change(Change(muted=true))
         try{
             val view=next.createView(context)
             secondaryView=view
@@ -98,7 +102,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
                 override fun onState(state:PlayerState){}
                 override fun onTracks(tracks:List<PlayerTrack>){}
                 override fun onChapters(chapters:List<PlayerChapter>){}
-                override fun onEvent(name:String){if(name=="restart")stage.post{if(secondary===next&&!secondReady){secondReady=true;if(rightAudio)multiscreenAudio(true);status("ready")}}}
+                override fun onEvent(name:String){if(name=="restart")stage.post{if(secondary===next&&!secondReady){secondReady=true;if(secondaryAudio)next.change(Change(muted=primaryMuted));status("ready")}}}
                 override fun onEnded(reason:String,error:String?,cause:String?){if(reason!="stop")stage.post{if(secondary===next){AppLog.w("multiscreen","secondary ended: $reason");stopMultiscreen("failed")}}}
                 override fun onUnplayable(error:String){stage.post{if(secondary===next){AppLog.w("multiscreen","secondary unplayable");stopMultiscreen("failed")}}}
                 override fun onSubtitleLines(track:String,lines:List<SubtitleLine>){}

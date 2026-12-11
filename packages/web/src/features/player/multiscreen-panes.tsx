@@ -12,7 +12,7 @@ export function MultiscreenPanes({primary,secondary,channel,audioRight,pending,p
 }){
  const left=React.useRef<HTMLButtonElement>(null),right=React.useRef<HTMLButtonElement>(null);
  const [picker,setPicker]=React.useState<'left'|'right'|null>(null);
- const close=()=>setPicker(null);
+ const close=()=>{const el=picker==='right'?right.current:left.current;setPicker(null);requestAnimationFrame(()=>{if(el?.isConnected&&!dialogOpen())focusOn(el);});};
  React.useLayoutEffect(()=>{const frame=requestAnimationFrame(()=>{const el=audioRight?right.current:left.current;if(el)focusOn(el);});return()=>cancelAnimationFrame(frame);},[]);
  React.useEffect(()=>{
    const move=(side:'left'|'right')=>{if(dialogOpen())return false;const el=side==='right'?right.current:left.current;if(el)focusOn(el);return true;};
@@ -22,8 +22,9 @@ export function MultiscreenPanes({primary,secondary,channel,audioRight,pending,p
  },[]);
  const pane=(side:'left'|'right',item:BaseItemDto,ref:React.RefObject<HTMLButtonElement|null>)=>{
    const selected=audioRight===(side==='right');
+   const name=item.Name??'';
    return <button type="button" ref={ref} data-ui="multiscreen-pane" data-side={side} aria-pressed={selected}
-     aria-label={side==='right'?t`Right video: ${item.Name??''}`:t`Left video: ${item.Name??''}`}
+     aria-label={side==='right'?t`Right video: ${name}`:t`Left video: ${name}`}
      className="group relative flex h-full w-1/2 min-w-0 items-center justify-center bg-transparent p-0 outline-none"
      onClick={()=>onAudio(side==='right')}
      onContextMenu={e=>{e.preventDefault();e.stopPropagation();if(!pending)setPicker(side);}}>

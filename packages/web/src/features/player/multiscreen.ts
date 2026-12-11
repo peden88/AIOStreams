@@ -65,6 +65,7 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
    if(!enabled||pending||(!replaceRight&&request.current)||!picked.Id||picked.Id===item.Id||picked.Type!=='TvChannel'||picked.Id===second.current?.Id)return;
    const previous=replaceRight?request.current:null;
    const previousItem=second.current;
+   attempts.current=[];
    if(!previous)originalAudio.current={muted:latest.current.muted,volume:latest.current.volume};
    const token=newRequest();request.current=token;setFailed(false);setSecondName(picked.Name ?? undefined);setPending(true);
    appLog('info','multiscreen: resolving second channel');

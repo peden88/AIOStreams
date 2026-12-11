@@ -136,6 +136,7 @@ import type {
 } from '@/lib/jellyfin/types';
 import { useDownloadOf, type Download } from '@/lib/downloads';
 import { Cover } from '@/features/player/cover';
+import { primaryHandoffToken } from '@/features/player/multiscreen-handoff';
 import { party, useParty } from '@/lib/party/party';
 import {
   leavePartyPlayback,
@@ -378,6 +379,7 @@ export function PlayerPage({
       {!mini && (
         <Cover
           item={item.data}
+          leftPane={!!primaryHandoffToken(itemId)}
           hidden={!!playing && !covered}
           status={
             engine.status ??

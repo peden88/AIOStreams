@@ -8852,3 +8852,19 @@ msgstr "Android release notifications"
 #: src/components/media/release-status-badge.tsx
 msgid "Unverified"
 msgstr "Unverified"
+
+#: src/features/player/live.tsx
+msgid "Change left channel"
+msgstr "Change left channel"
+
+#: src/features/player/live.tsx
+msgid "Change right channel"
+msgstr "Change right channel"
+
+#: src/features/player/multiscreen-panes.tsx
+msgid "Left video: {name}"
+msgstr "Left video: {name}"
+
+#: src/features/player/multiscreen-panes.tsx
+msgid "Right video: {name}"
+msgstr "Right video: {name}"

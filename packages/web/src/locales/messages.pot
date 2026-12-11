@@ -8851,3 +8851,19 @@ msgstr ""
 #: src/components/media/release-status-badge.tsx
 msgid "Unverified"
 msgstr ""
+
+#: src/features/player/live.tsx
+msgid "Change left channel"
+msgstr ""
+
+#: src/features/player/live.tsx
+msgid "Change right channel"
+msgstr ""
+
+#: src/features/player/multiscreen-panes.tsx
+msgid "Left video: {name}"
+msgstr ""
+
+#: src/features/player/multiscreen-panes.tsx
+msgid "Right video: {name}"
+msgstr ""
