@@ -168,7 +168,7 @@ export function ChannelList({
   const go = (index: number) =>
     setFocus({ row: Math.max(0, Math.min(total - 1, index)) });
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const channel = channels[active];
     switch (e.key) {
       case 'ArrowDown':
@@ -199,6 +199,9 @@ export function ChannelList({
         if (channel) onPlay(channel);
         break;
       case 'Escape':
+        // A drawer owns Escape. Redispatching it through the overlay router
+        // from here can recurse instead of letting the drawer exit.
+        if (e.currentTarget.closest('[role=dialog]')) return;
         runAction('back');
         break;
       default:

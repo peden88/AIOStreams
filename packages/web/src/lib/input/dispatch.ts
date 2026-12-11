@@ -11,6 +11,8 @@ import {
   markPointerFocus,
   remember,
   overlayOpen,
+  topOverlay,
+  openMenu,
   ownsKey,
   sendKey,
 } from './focus';
@@ -30,6 +32,7 @@ interface Entry {
   run: ActionHandler;
   order: number;
   fallback: boolean;
+  overlay?: string;
 }
 
 const entries = new Set<Entry>();
@@ -39,9 +42,9 @@ let order = 0;
 export function onAction(
   id: ActionId,
   run: ActionHandler,
-  { fallback = false } = {}
+  { fallback = false, overlay }: { fallback?: boolean; overlay?: string } = {}
 ): () => void {
-  const entry = { id, run, order: order++, fallback };
+  const entry = { id, run, order: order++, fallback, overlay };
   entries.add(entry);
   return () => void entries.delete(entry);
 }
@@ -65,13 +68,16 @@ function runHandlers(
   input: string,
   repeat = false
 ): Outcome {
-  // Back closes an open dialog or menu first, as Esc does.
-  if (ids.includes('back') && overlayOpen()) {
-    sendKey('Escape', { quiet: true });
+  // A drawer may own Back explicitly. Only the top overlay can claim it;
+  // nested menus and ordinary dialogs retain their normal Escape behaviour.
+  const overlay = ids.includes('back') ? topOverlay() : undefined;
+  if (overlay) {
+    const owner = [...entries].filter((e) => e.id === 'back' && e.overlay && overlay.matches(e.overlay)).sort((a, b) => b.order - a.order)[0];
+    if (!owner || owner.run(input, repeat) === false) sendKey('Escape', { quiet: true });
     return true;
   }
   const ordered = [...entries]
-    .filter((e) => ids.includes(e.id))
+    .filter((e) => !e.overlay && ids.includes(e.id))
     .sort(
       (a, b) => Number(a.fallback) - Number(b.fallback) || b.order - a.order
     );
@@ -165,11 +171,12 @@ export function holdable(input: string): boolean {
  */
 export function pressAndHold(
   input: string,
-  press: () => void
+  press: () => void,
+  hold: () => Outcome = () => dispatch(`Hold+${input}`)
 ): (drop?: boolean) => void {
   let took: Outcome = false;
   const timer = setTimeout(() => {
-    took = dispatch(`Hold+${input}`);
+    took = hold();
   }, HOLD_MS);
   return (drop) => {
     clearTimeout(timer);
@@ -211,13 +218,24 @@ function takesHold(e: KeyboardEvent, input: string): boolean {
     holding = null;
   }
   const target = e.target instanceof Element ? e.target : null;
-  if (!holdable(input) || isTextField(target) || inKeyedList(target))
+  // The virtualised live guide/list owns Select, but also has a row context
+  // menu. Delay Select on these two surfaces so holding it never starts a stream.
+  const liveMenu = !recorder && !!target?.closest('[data-ui=guide], [data-ui=channel-list]') && actionsFor(`Hold+${input}`).includes('nav.menu');
+  if (isTextField(target) || (!liveMenu && (!holdable(input) || inKeyedList(target))))
     return false;
   swallow(e);
   holding = {
     key: e.key,
     at: e.timeStamp,
-    release: pressAndHold(input, () => replay(input, e.key)),
+    release: liveMenu
+      ? pressAndHold(input, () => {
+          if (document.activeElement === target) activate(e.key);
+        }, () => {
+          if (document.activeElement === target) openMenu();
+          // Even without a menu (e.g. unloaded row), a hold must not play it.
+          return true;
+        })
+      : pressAndHold(input, () => replay(input, e.key)),
   };
   return true;
 }

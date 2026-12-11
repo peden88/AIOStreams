@@ -79,7 +79,9 @@ export function keyboardFocus(): HTMLElement | null {
     : null;
 }
 
-export const overlayOpen = () => !!document.querySelector(OPEN_OVERLAY);
+/** Portalled overlays are mounted in stacking order, with the newest last. */
+export const topOverlay = () => Array.from(document.querySelectorAll(OPEN_OVERLAY)).pop();
+export const overlayOpen = () => !!topOverlay();
 
 /** A list that pops up from a page sits outside it, unlike the page's own lists. */
 export const inOverlay = (el: Element) =>

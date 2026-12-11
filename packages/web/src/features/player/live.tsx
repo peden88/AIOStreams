@@ -24,7 +24,7 @@ import { party } from '@/lib/party/party';
 import { lastVersions } from '@/lib/playback/sources';
 import { zapTo } from '@/lib/playback/session';
 import type { PlayerController } from '@/lib/playback/controller';
-import { focusOn, useRestoreFocus } from '@/lib/input';
+import { focusOn, onAction, useRestoreFocus } from '@/lib/input';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { ChannelList, useRowSchedules } from '@/features/live-tv/channel-list';
 
@@ -252,6 +252,18 @@ export function ChannelsSheet({
   const now = useNow();
   const restoreFocus = useRestoreFocus(open);
   const exiting = React.useRef(false);
+  const exit = React.useCallback(() => {
+    if (exiting.current || !onBack) return;
+    exiting.current = true;
+    onClose();
+    onBack();
+  }, [onBack, onClose]);
+  React.useEffect(() => {
+    if (!open || !onBack) return;
+    exiting.current = false;
+    // Android sends Back via the app bridge, not necessarily a DOM Escape.
+    return onAction('back', exit, { overlay: '[data-name=channels]' });
+  }, [open, onBack, exit]);
   const { schedules, onRange } = useRowSchedules(lineup);
   const playingAt = Math.max(
     0,
@@ -286,8 +298,7 @@ export function ChannelsSheet({
           ? (e) => {
               e.preventDefault();
               e.stopPropagation();
-              exiting.current = true;
-              onBack();
+              exit();
             }
           : undefined
       }
@@ -331,7 +342,7 @@ export function ChannelsSheet({
             onClose();
             channel.play(picked);
           }}
-          onMultiscreen={selectSecond&&onMultiscreen?(picked)=>{if(picked.Id!==item.Id)onMultiscreen(picked);}:undefined}
+          onMultiscreen={onMultiscreen?(picked)=>{if(picked.Id!==item.Id)onMultiscreen(picked);}:undefined}
           onRange={onRange}
         />
       )}
