@@ -32,7 +32,8 @@ internal class SoundLevels {
     /** Whether the levels change sound with this many channels at all. */
     fun shape(channels: Int) = nightStrength != 0 || overallGain != 1f || gain != 1f || centreGain(channels) != 1f
 
-    fun centreGain(channels: Int) = if (channels in CENTRED) centreGain else 1f
+    // Stereo uses the virtual centre (the common L/R signal).
+    fun centreGain(channels: Int) = if (channels == 2 || channels in CENTRED) centreGain else 1f
 
     private companion object {
         /** Android's layouts with a centre channel, which each have it third. */

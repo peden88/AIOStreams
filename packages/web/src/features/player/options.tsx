@@ -385,10 +385,25 @@ function Stepper({
   less: Step;
   more: Step;
 }) {
-  const button = (step: Step, icon: React.ReactNode) => (
+  const row = React.useRef<HTMLDivElement>(null);
+  const pending = React.useRef<0 | 1 | null>(null);
+  const buttons = () => row.current?.querySelectorAll<HTMLElement>('button, [role=menuitem]');
+  // Capture focus before React disables the just-used control. Restore it to
+  // the other end of this row in the same commit, before the next D-pad press.
+  React.useLayoutEffect(() => {
+    const index = pending.current;
+    pending.current = null;
+    if (index === null || (index === 0 ? less.onClick : more.onClick)) return;
+    if (!(index === 0 ? more.onClick : less.onClick)) return;
+    buttons()?.[1 - index]?.focus({ preventScroll: true });
+  });
+  const button = (step: Step, icon: React.ReactNode, index: 0 | 1) => (
     <TrackAction
       onSelect={keepOpen}
-      onClick={step.onClick}
+      onClick={step.onClick && (() => {
+        pending.current = document.activeElement === buttons()?.[index] ? index : null;
+        step.onClick?.();
+      })}
       disabled={!step.onClick}
       className="justify-center"
       aria-label={step.label}
@@ -398,11 +413,12 @@ function Stepper({
   );
   return (
     <div
+      ref={row}
       className="flex items-center gap-1 px-1 pb-1"
       onKeyDownCapture={rowKeys}
     >
       {label && <span className="flex-1 px-1 text-sm">{label}</span>}
-      {button(less, <LuMinus />)}
+      {button(less, <LuMinus />, 0)}
       <span
         className={cn(
           'min-w-16 text-center text-sm tabular-nums',
@@ -411,7 +427,7 @@ function Stepper({
       >
         {value}
       </span>
-      {button(more, <LuPlus />)}
+      {button(more, <LuPlus />, 1)}
     </div>
   );
 }
@@ -459,17 +475,51 @@ function SubtitleStyleSteppers() {
   );
 }
 
-function SoundControls() {
-  const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
+function SoundControls({ item }: { item?: BaseItemDto }) {
+  const [globalBoost, setGlobalBoost] = useSetting(settings.audio.dialogueBoost);
   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
-  const [strength, setStrength] = useNightStrength();
-  const [overall, setOverall] = useSetting(settings.audio.overallBoost);
+  const [globalStrength, setGlobalStrength] = useNightStrength();
+  const [globalOverall, setGlobalOverall] = useSetting(settings.audio.overallBoost);
+  const [seriesEnabled] = useSetting(settings.experimental.seriesSound);
   const advanced = supportsAdvancedSound();
+  const { client, user } = useSession();
+  const key = seriesTracksKey(client.base, user.Id!);
+  const seriesId = item?.Type === 'Episode' ? item.SeriesId : undefined;
+  const [, refresh] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    const receive = () => refresh();
+    window.addEventListener(SERIES_SOUND_EVENT, receive);
+    window.addEventListener('aiostreams-app-sync-profile-data', receive);
+    return () => {
+      window.removeEventListener(SERIES_SOUND_EVENT, receive);
+      window.removeEventListener('aiostreams-app-sync-profile-data', receive);
+    };
+  }, []);
+  // Display and change the actual effective sound, not masked global settings.
+  const override = advanced && seriesEnabled && seriesId
+    ? readSeriesTracks(storage.get<unknown>(key)).find(entry => entry.seriesId === seriesId)?.sound
+    : undefined;
+  const changeOverride = (patch: Partial<SeriesSound>) => {
+    if (!override || !seriesId) return;
+    const entries = readSeriesTracks(storage.get<unknown>(key));
+    const current = entries.find(entry => entry.seriesId === seriesId)?.sound;
+    if (!current) return;
+    storage.set(key, editSeriesTracks(entries, seriesId, { sound: { ...current, ...patch } }));
+    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
+    window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
+  };
+  const boost = override?.dialogueBoost ?? globalBoost;
+  const strength = override?.nightStrength ?? globalStrength;
+  const overall = override?.overallBoost ?? globalOverall;
+  const setBoost = (n: number) => override ? changeOverride({ dialogueBoost: n }) : setGlobalBoost(n);
+  const setOverall = (n: number) => override ? changeOverride({ overallBoost: n }) : setGlobalOverall(n);
+  const setStrength = (n: number) => override ? changeOverride({ nightStrength: n as SeriesSound['nightStrength'] }) : setGlobalStrength(n);
   const overallAt = AUDIO_BOOSTS.indexOf(overall as typeof AUDIO_BOOSTS[number]);
   const [delay, setDelay] = useSetting(settings.audio.delayMs);
   const at = DIALOGUE_BOOSTS.indexOf(boost);
   return (
     <>
+      {override && <p className="px-3 text-sm text-gray-300"><Trans>Series sound override active</Trans></p>}
       {advanced && <Stepper label={t`Overall audio boost`} value={dialogueLabel(overall)}
         less={{label:t`Less overall audio boost`,onClick:overallAt > 0 ? () => setOverall(AUDIO_BOOSTS[overallAt-1]) : undefined}}
         more={{label:t`More overall audio boost`,onClick:overallAt < AUDIO_BOOSTS.length-1 ? () => setOverall(AUDIO_BOOSTS[overallAt+1]) : undefined}} />}
@@ -743,8 +793,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
           </div>}
           {tab === 'audio' && player.sound && <div className="space-y-2 border-t border-white/15 pt-3">
             <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Sound</Trans></p>
-            {item.Type==='Episode'&&item.SeriesId&&settings.experimental.seriesSound.read()&&supportsAdvancedSound()&&<p className="px-3 text-sm text-gray-300"><Trans>Series sound overrides are adjusted in the Series tab and take priority over global sound settings.</Trans></p>}
-            {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls />}
+            {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls item={item} />}
           </div>}
         </> : <>
           {state.subtitle && player.setSubtitleDelay && <div className="space-y-2">
@@ -904,7 +953,7 @@ export function OptionButtons({
                     name: 'sound',
                     label: t`Sound`,
                     icon: <LuSlidersHorizontal className="flex-none" />,
-                    content: <SoundControls />,
+                    content: state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls item={item} />,
                   },
                 ]
               : []

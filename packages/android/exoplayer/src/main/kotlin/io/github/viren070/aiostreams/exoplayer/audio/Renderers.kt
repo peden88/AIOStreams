@@ -21,7 +21,7 @@ internal class Renderers(context: Context, private val audio: AudioOutput) : Def
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParameters: Boolean,
-    ): AudioSink = audio.sink(context, enableFloatOutput, enableAudioOutputPlaybackParameters)
+    ): AudioSink = audio.sink(context, enableAudioOutputPlaybackParameters)
 
     // FFmpeg after the device's own decoders, for what they can't play, such as TrueHD. DTS skips them, as some play silence.
     override fun buildAudioRenderers(

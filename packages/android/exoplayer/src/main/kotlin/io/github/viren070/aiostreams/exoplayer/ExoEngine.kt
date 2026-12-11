@@ -147,6 +147,9 @@ class ExoEngine(private val context: Context) : Engine {
     /** The file's own subtitle whose lines the page asked for. */
     private var reference: Int? = null
     private var tunneling = false
+    // Requested by the user; active tunneling cannot run the PCM DSP chain.
+    private var requestedTunneling = false
+    private var soundProcessing = false
     private var upscaling = false
     private var upscaler: Upscaler? = null
     private var upscalerFailed = false
@@ -293,10 +296,23 @@ class ExoEngine(private val context: Context) : Engine {
         useDolbyVision = on
     }
 
-    override fun setSound(sound: Sound) = audio.setSound(sound)
+    override fun setSound(sound: Sound) {
+        audio.setSound(sound)
+        main.post {
+            soundProcessing = sound.dialogueBoost > 0 || sound.overallBoost > 0 || sound.nightStrength > 0
+            updateTunneling()
+        }
+    }
 
     fun setTunneling(on: Boolean) = main.post {
-        val selector = player.trackSelector as? DefaultTrackSelector ?: return@post
+        requestedTunneling = on
+        updateTunneling()
+    }
+
+    private fun updateTunneling() {
+        val on = requestedTunneling && !soundProcessing
+        if (tunneling == on) return
+        val selector = player.trackSelector as? DefaultTrackSelector ?: return
         selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(on))
         tunneling = on
         updateClock()

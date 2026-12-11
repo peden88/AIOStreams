@@ -100,8 +100,15 @@ JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_So
         float sum = 0.0f;
         for (int c = 0; c < channels; c++) {
             s[c] = frame[map[c]] / FULL_SCALE * (c == CENTRE ? centre : 1.0f);
-            sum += s[c] * s[c];
         }
+        // Stereo has no discrete centre. Boost only the signal common to both
+        // channels; the difference (stereo width) is unchanged.
+        if (channels == 2 && centre != 1.0f) {
+            const float common = (s[0] + s[1]) * 0.5f * (centre - 1.0f);
+            s[0] += common;
+            s[1] += common;
+        }
+        for (int c = 0; c < channels; c++) sum += s[c] * s[c];
         const float *o = s;
         if (mixing) {
             for (int k = 0; k < outputs; k++) {

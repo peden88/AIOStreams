@@ -109,12 +109,19 @@ internal class SoundFilters(private val mpv: MPV) {
         /** `pan` raising the centre channel, where the layout has one beside the front pair. */
         fun centreBoost(channels: String, count: Int, db: Int): String? {
             if (db <= 0) return null
+            val amplitude = 10.0.pow(db / 20.0)
+            // On stereo, raise the virtual centre without raising side-only sound.
+            if (count == 2 && channels in setOf("stereo", "fl-fr")) {
+                val direct = "%.6f".format(Locale.ROOT, (amplitude + 1.0) / 2.0)
+                val cross = "%.6f".format(Locale.ROOT, (amplitude - 1.0) / 2.0)
+                return "stereo|c0=$direct*c0+$cross*c1|c1=$cross*c0+$direct*c1"
+            }
             val layout = when {
                 channels in CENTRED -> channels
                 channels.startsWith("fl-fr-fc-") -> channels.split('-').joinToString("+") { it.uppercase(Locale.ROOT) }
                 else -> return null
             }
-            val gain = "%.3f".format(Locale.ROOT, 10.0.pow(db / 20.0))
+            val gain = "%.3f".format(Locale.ROOT, amplitude)
             return (listOf(layout) + (0 until count).map { if (it == 2) "c2=$gain*c2" else "c$it=c$it" }).joinToString("|")
         }
     }
