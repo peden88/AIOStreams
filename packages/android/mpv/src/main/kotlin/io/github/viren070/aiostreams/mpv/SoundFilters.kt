@@ -79,10 +79,11 @@ internal class SoundFilters(private val mpv: MPV) {
 
         /** mpv's error for an output that won't take what passes through, the encoder's AC-3 included. */
         const val REFUSED = "Passthrough format unsupported"
+        // Linked downward compression: unity makeup, no increase to quiet sounds.
         fun compressor(strength: Int): String? = when (strength) {
-            1 -> "acompressor=threshold=0.178:ratio=2:attack=5:release=300:makeup=1.413"
-            2 -> "acompressor=threshold=0.1:ratio=3.5:attack=5:release=300:makeup=2.239"
-            3 -> "acompressor=threshold=0.063:ratio=6:attack=5:release=300:makeup=4"
+            1 -> "acompressor=mode=downward:threshold=0.178:ratio=2:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
+            2 -> "acompressor=mode=downward:threshold=0.1:ratio=3.5:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
+            3 -> "acompressor=mode=downward:threshold=0.063:ratio=6:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
             else -> null
         }
 
