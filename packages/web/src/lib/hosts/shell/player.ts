@@ -144,7 +144,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       startMs: played.startMs,
       live,
       append,
-      multiscreenPrimary: !external && !append ? primaryHandoffToken(played.item.Id ?? undefined) : undefined,
+      multiscreenPrimary: !external && !append ? primaryHandoffToken(file?.item.Id ?? undefined) : undefined,
       audioLanguages: audioCodes(prefs, played.source),
       subtitleLanguages: subtitleLanguages(prefs),
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name

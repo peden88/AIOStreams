@@ -102,7 +102,7 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
    if(!enabled||!player.state.started||player.state.paused||player.state.waiting||player.state.error||!item.Id||document.hidden||request.current)return;
    const transfer=takePrimaryHandoff(scope,item.Id);
    if(transfer){request.current=transfer.request;second.current=transfer.second;audio.current=transfer.rightAudio;originalAudio.current={muted:transfer.muted,volume:transfer.volume};setSecondItem(transfer.second);setSecondName(transfer.second.Name??undefined);setSecondAudio(transfer.rightAudio);setActive(true);setPending(true);setAdopting(true);appBridge()?.send({type:'multiscreen-adopt-primary',request:transfer.request});return;}
-   const second=takeMultiscreenSecond(scope,item.Id);if(second)void startLatest.current(second);
+   const queuedSecond=takeMultiscreenSecond(scope,item.Id);if(queuedSecond)void startLatest.current(queuedSecond);
  },[enabled,player.state.started,player.state.paused,player.state.waiting,player.state.error,item.Id,scope,selection]);
  React.useEffect(()=>{if(player.state.error||player.state.paused)stop();},[player.state.error,player.state.paused,stop]);
  const selectAudio=(right:boolean)=>{if(!active||pending||!request.current)return;audio.current=right;appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};

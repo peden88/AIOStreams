@@ -36,5 +36,15 @@ test('left replacement retains the native secondary surface while ordinary loads
  assert.match(native,/if\(!shown&&changingPrimary\)return/);
  assert.match(activity,/!playback.acceptsPrimaryHandoff/);
  assert.match(activity,/multiscreen-adopt-primary/);
- assert.match(read('web/src/lib/hosts/shell/player.ts'),/primaryHandoffToken\(played.item.Id/);
+ assert.match(read('web/src/lib/hosts/shell/player.ts'),/primaryHandoffToken\(file\?\.item\.Id/);
+});
+
+test('primary adoption does not shadow the secondary ref and uses the loaded file identity',()=>{
+ const hook=read('web/src/features/player/multiscreen.ts');
+ assert.match(hook,/second\.current=transfer\.second/);
+ assert.match(hook,/const queuedSecond=takeMultiscreenSecond\(scope,item.Id\)/);
+ assert.doesNotMatch(hook,/const second=takeMultiscreenSecond/);
+ const shell=read('web/src/lib/hosts/shell/player.ts');
+ assert.match(shell,/!external && !append \? primaryHandoffToken\(file\?\.item\.Id \?\? undefined\)/);
+ assert.doesNotMatch(shell,/primaryHandoffToken\(played\.item/);
 });
