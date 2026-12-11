@@ -46,5 +46,5 @@ test('native multiscreen is a separate engine and stops on main playback transit
  assert.match(native,/val next=try\{if\(useMpv\)MpvEngine\(context\) else ExoEngine\(context\)\}/);
  assert.match(native,/next\.release\(\)/);
  assert.match(native,/if\(!shown\)stopMultiscreen\(\)/);
- assert.match(activity,/if\(type=="player-load"\)\{playback\.stopMultiscreen\(\)/);
+ assert.match(activity,/if\(!primaryLive\|\|!playback\.acceptsPrimaryHandoff\([^\n]+\)\)playback\.stopMultiscreen\(\)/);
 });

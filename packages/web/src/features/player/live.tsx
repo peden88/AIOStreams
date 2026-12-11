@@ -237,6 +237,8 @@ export function ChannelsSheet({
   onClose,
   onBack,
   onMultiscreen,
+  replacePane,
+  onReplace,
 }: {
   item: BaseItemDto;
   channel: LiveChannel;
@@ -245,6 +247,8 @@ export function ChannelsSheet({
   /** On a TV, Back from the channel drawer leaves the full player. */
   onBack?: () => void;
   onMultiscreen?: (channel:BaseItemDto)=>void;
+  replacePane?: 'left'|'right';
+  onReplace?: (channel:BaseItemDto)=>void;
 }) {
   const [selectSecond,setSelectSecond]=React.useState(false);
   React.useEffect(()=>{if(!open)setSelectSecond(false);},[open]);
@@ -302,7 +306,7 @@ export function ChannelsSheet({
             }
           : undefined
       }
-      title={t`Channels`}
+      title={replacePane==='left'?t`Change left channel`:replacePane==='right'?t`Change right channel`:t`Channels`}
       headerClass="sr-only"
       side="right"
       size="md"
@@ -311,9 +315,9 @@ export function ChannelsSheet({
     >
       <div className="flex items-center gap-3 px-4 pb-3 pe-12 pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <p className="text-xs font-semibold uppercase tracking-wider text-[--muted]">
-          <Trans>Channels</Trans>
+          {replacePane==='left'?t`Change left channel`:replacePane==='right'?t`Change right channel`:t`Channels`}
         </p>
-        {channel.previous && (
+        {!onReplace && channel.previous && (
           <button
             type="button"
             data-ui="previous-channel"
@@ -338,11 +342,12 @@ export function ChannelsSheet({
           placed={placed}
           playingId={item.Id}
           onPlay={(picked) => {
+            if(onReplace){onClose();onReplace(picked);return;}
             if(selectSecond&&onMultiscreen){if(picked.Id!==item.Id)onMultiscreen(picked);return;}
             onClose();
             channel.play(picked);
           }}
-          onMultiscreen={onMultiscreen?(picked)=>{if(picked.Id!==item.Id)onMultiscreen(picked);}:undefined}
+          onMultiscreen={onReplace?(picked)=>{onClose();onReplace(picked);}:onMultiscreen?(picked)=>{if(picked.Id!==item.Id)onMultiscreen(picked);}:undefined}
           onRange={onRange}
         />
       )}

@@ -268,8 +268,17 @@ class MainActivity : ComponentActivity() {
 
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
-        if(type=="player-load"){playback.stopMultiscreen();primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true}
-        if(type=="player-stop"||type=="player-retry"||type=="player-engine"||type=="player-set"&&(message["paused"]?.jsonPrimitive?.booleanOrNull==true||message["muted"]!=null||message["volume"]!=null))playback.stopMultiscreen()
+        if(type=="player-load"){
+            primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
+            if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
+        }
+        if(type=="now-playing"&&message["item"] !is JsonObject&&playback.changingPrimary)return
+        if((type=="player-stop"&&!playback.changingPrimary)||type=="player-retry"||type=="player-engine"||type=="player-set"&&message["paused"]?.jsonPrimitive?.booleanOrNull==true&&!playback.changingPrimary)playback.stopMultiscreen()
+        if(type=="player-set"&&playback.multiscreenOpen&&(message["muted"]!=null||message["volume"]!=null)){
+            playback.changeMultiscreenVolume(message["volume"]?.jsonPrimitive?.floatOrNull?.toDouble(),message["muted"]?.jsonPrimitive?.booleanOrNull)
+            player.handle(type,JsonObject(message.filterKeys{it!="muted"&&it!="volume"}))
+            return
+        }
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
@@ -281,7 +290,16 @@ class MainActivity : ComponentActivity() {
                 if(!onTv()||!primaryLive||!player.hasFile||request.isEmpty()){
                     AppLog.w("multiscreen","secondary rejected: primary not ready or unsupported device")
                     status("failed")
-                } else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,message["primaryVolume"]?.jsonPrimitive?.floatOrNull?.toDouble()?.takeIf{it.isFinite()}?:1.0,message["engine"]?.jsonPrimitive?.contentOrNull.orEmpty(),status) }.onFailure { AppLog.w("multiscreen","secondary request invalid");status("failed") }
+                } else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,message["primaryVolume"]?.jsonPrimitive?.floatOrNull?.toDouble()?.takeIf{it.isFinite()}?:1.0,message["engine"]?.jsonPrimitive?.contentOrNull.orEmpty(),message["rightAudio"]?.jsonPrimitive?.booleanOrNull==true,status) }.onFailure { AppLog.w("multiscreen","secondary request invalid");status("failed") }
+            }
+            "multiscreen-change-primary" -> {
+                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
+                if(primaryLive&&player.hasFile)playback.beginPrimaryHandoff(request)
+            }
+            "multiscreen-adopt-primary" -> {
+                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
+                val ready=playback.adoptPrimaryHandoff(request)
+                bridge.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",if(ready)"ready" else "failed")})
             }
             "multiscreen-audio" -> playback.multiscreenAudio(message["right"]?.jsonPrimitive?.booleanOrNull==true)
             "multiscreen-stop" -> playback.stopMultiscreen()

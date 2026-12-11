@@ -14,6 +14,7 @@ import type {BaseItemDto} from '@/lib/jellyfin/types';
 import type {PlayerController} from '@/lib/playback/controller';
 import {selectionScope,takeMultiscreenSecond,useMultiscreenSelection} from './multiscreen-selection';
 import {multiscreenAttempts,usableSecondarySource} from './multiscreen-policy';
+import {beginPrimaryHandoff,primaryHandoff,takePrimaryHandoff,clearPrimaryHandoff} from './multiscreen-handoff';
 let sequence=0;
 const newRequest=()=>`multi-${Date.now()}-${++sequence}`;
 export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boolean){
@@ -31,10 +32,23 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
  const [active,setActive]=React.useState(false);const [pending,setPending]=React.useState(false);
  const [attempt,setAttempt]=React.useState(0);const [secondAudio,setSecondAudio]=React.useState(false);
  const [secondName,setSecondName]=React.useState<string>();
+ const second=React.useRef<BaseItemDto|undefined>(undefined);
+ const [secondItem,setSecondItem]=React.useState<BaseItemDto>();
+ const [adopting,setAdopting]=React.useState(false);
  const [failed,setFailed]=React.useState(false);
- const stop=React.useCallback(()=>{const token=request.current;request.current=null;attempts.current=[];audio.current=false;if(token)appBridge()?.send({type:'multiscreen-stop'});setActive(false);setPending(false);setSecondAudio(false);setSecondName(undefined);setFailed(false);},[]);
+ const reset=React.useCallback(()=>{request.current=null;attempts.current=[];audio.current=false;second.current=undefined;setActive(false);setPending(false);setSecondAudio(false);setSecondName(undefined);setSecondItem(undefined);setAdopting(false);setFailed(false);},[]);
+ const stop=React.useCallback(()=>{const token=request.current;if(token){clearPrimaryHandoff(token);appBridge()?.send({type:'multiscreen-stop'});}reset();},[reset]);
  const fail=React.useCallback(()=>{stop();setFailed(true);toast.error(t`Second channel could not play`);},[stop]);
- React.useEffect(()=>{stop();if(!enabled)return;const unsubscribe=appBridge()?.subscribe(m=>{if(m.type!=='multiscreen-state'||m.request!==request.current)return;appLog('info',`multiscreen: native ${m.status}`);if(m.status==='ready'){setActive(true);setPending(false);if(audio.current){appBridge()?.send({type:'multiscreen-audio',right:true});setSecondAudio(true);}}else if(m.status==='failed'||m.status==='closed'){if(m.status==='failed'&&retry.current())return;if(m.status==='failed')fail();else stop();}});return()=>{unsubscribe?.();stop();};},[enabled,item.Id,scope,stop,fail]);
+ React.useEffect(()=>{
+   if(!enabled)return;
+   const unsubscribe=appBridge()?.subscribe(m=>{
+     if(m.type!=='multiscreen-state'||m.request!==request.current)return;
+     appLog('info',`multiscreen: native ${m.status}`);
+     if(m.status==='ready'){setActive(true);setPending(false);setAdopting(false);setSecondItem(second.current);setSecondAudio(audio.current);if(audio.current)appBridge()?.send({type:'multiscreen-audio',right:true});}
+     else if(m.status==='failed'||m.status==='closed'){if(m.status==='failed'&&retry.current())return;if(m.status==='failed')fail();else stop();}
+   });
+   return()=>{unsubscribe?.();if(request.current&&primaryHandoff()?.request===request.current)reset();else stop();};
+ },[enabled,item.Id,scope,stop,fail,reset]);
  React.useEffect(()=>{if(!active&&!pending)return;const hide=()=>{if(document.hidden)stop();};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[active,pending,stop]);
  React.useEffect(()=>{if(!pending)return;const timer=setTimeout(()=>{appLog('warn','multiscreen: startup timed out');if(!retry.current())fail();},35000);return()=>clearTimeout(timer);},[pending,attempt,fail]);
  React.useEffect(()=>{if(!failed)return;const timer=setTimeout(()=>setFailed(false),8000);return()=>clearTimeout(timer);},[failed]);
@@ -42,14 +56,16 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
    if(!request.current||!enabled||document.hidden||!attempts.current.length)return false;
    const next=attempts.current.shift()!;const token=newRequest();request.current=token;setAttempt(n=>n+1);
    appLog('info',`multiscreen: starting ${next.engine} secondary`);
-   setActive(false);setPending(true);setSecondAudio(false);
-   appBridge()?.send({type:'multiscreen-start',request:token,...next,live:true,append:false,subtitleMode:'none',primaryMuted:originalAudio.current.muted,primaryVolume:originalAudio.current.volume});
+   setPending(true);
+   appBridge()?.send({type:'multiscreen-start',request:token,...next,live:true,append:false,subtitleMode:'none',primaryMuted:originalAudio.current.muted,primaryVolume:originalAudio.current.volume,rightAudio:audio.current});
    return true;
  };
  retry.current=sendNext;
- const start=async(picked:BaseItemDto)=>{
-   if(!enabled||request.current||!picked.Id||picked.Id===item.Id||picked.Type!=='TvChannel')return;
-   originalAudio.current={muted:latest.current.muted,volume:latest.current.volume};
+ const start=async(picked:BaseItemDto,replaceRight=false)=>{
+   if(!enabled||pending||(!replaceRight&&request.current)||!picked.Id||picked.Id===item.Id||picked.Type!=='TvChannel'||picked.Id===second.current?.Id)return;
+   const previous=replaceRight?request.current:null;
+   const previousItem=second.current;
+   if(!previous)originalAudio.current={muted:latest.current.muted,volume:latest.current.volume};
    const token=newRequest();request.current=token;setFailed(false);setSecondName(picked.Name ?? undefined);setPending(true);
    appLog('info','multiscreen: resolving second channel');
    try{
@@ -76,12 +92,24 @@ export function useMultiscreen(item:BaseItemDto,player:PlayerController,live:boo
      }
      if(request.current!==token)return;
      attempts.current=multiscreenAttempts(candidates);
+     second.current=picked;
      if(!sendNext())throw Error('no direct live source');
-   }catch{if(request.current===token){appLog('warn','multiscreen: no playable secondary source');fail();}}
+   }catch{if(request.current===token){appLog('warn','multiscreen: no playable secondary source');if(previous&&previousItem){request.current=previous;second.current=previousItem;setSecondName(previousItem.Name??undefined);setPending(false);toast.error(t`Second channel could not play`);}else fail();}}
  };
  const startLatest=React.useRef(start);startLatest.current=start;
- React.useEffect(()=>{if(!enabled||!player.state.started||player.state.paused||player.state.waiting||player.state.error||!item.Id||document.hidden||request.current)return;const second=takeMultiscreenSecond(scope,item.Id);if(second)void startLatest.current(second);},[enabled,player.state.started,player.state.paused,player.state.waiting,player.state.error,item.Id,scope,selection]);
+ React.useEffect(()=>{
+   if(!enabled||!player.state.started||player.state.paused||player.state.waiting||player.state.error||!item.Id||document.hidden||request.current)return;
+   const transfer=takePrimaryHandoff(scope,item.Id);
+   if(transfer){request.current=transfer.request;second.current=transfer.second;audio.current=transfer.rightAudio;originalAudio.current={muted:transfer.muted,volume:transfer.volume};setSecondItem(transfer.second);setSecondName(transfer.second.Name??undefined);setSecondAudio(transfer.rightAudio);setActive(true);setPending(true);setAdopting(true);appBridge()?.send({type:'multiscreen-adopt-primary',request:transfer.request});return;}
+   const second=takeMultiscreenSecond(scope,item.Id);if(second)void startLatest.current(second);
+ },[enabled,player.state.started,player.state.paused,player.state.waiting,player.state.error,item.Id,scope,selection]);
  React.useEffect(()=>{if(player.state.error||player.state.paused)stop();},[player.state.error,player.state.paused,stop]);
- const selectAudio=(right:boolean)=>{if(!active||!request.current)return;audio.current=right;appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};
- return {enabled,active,pending,secondAudio,secondName,failed,start,stop,selectAudio};
+ const selectAudio=(right:boolean)=>{if(!active||pending||!request.current)return;audio.current=right;appBridge()?.send({type:'multiscreen-audio',right});setSecondAudio(right);};
+ const replaceLeft=(picked:BaseItemDto,play:(channel:BaseItemDto)=>void)=>{
+   if(!active||pending||!request.current||!second.current||!picked.Id||picked.Type!=='TvChannel'||picked.Id===item.Id||picked.Id===second.current.Id)return;
+   const transfer=beginPrimaryHandoff({scope,target:picked.Id,request:request.current,second:second.current,rightAudio:audio.current,...originalAudio.current});
+   appBridge()?.send({type:'multiscreen-change-primary',request:transfer.request,target:transfer.target});
+   play(picked);
+ };
+ return {enabled,active,pending,adopting,secondAudio,secondName,secondItem,failed,start,stop,selectAudio,replaceLeft,replaceRight:(picked:BaseItemDto)=>start(picked,true)};
 }

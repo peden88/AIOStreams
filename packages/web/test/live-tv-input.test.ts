@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL('../src/' + path, import.met
 test('live virtualised surfaces have a scoped hold-to-menu path and replay only a short Select', () => {
   const dispatch = read('lib/input/dispatch.ts');
   assert.match(dispatch, /const liveMenu = !recorder && !!target\?\.closest\('\[data-ui=guide\], \[data-ui=channel-list\]'\)/);
-  assert.match(dispatch, /!liveMenu && \(!holdable\(input\) \|\| inKeyedList\(target\)\)/);
+  assert.match(dispatch, /!liveMenu && !paneMenu && \(!holdable\(input\) \|\| inKeyedList\(target\)\)/);
   assert.match(dispatch, /if \(document\.activeElement === target\) activate\(e\.key\)/);
   assert.match(dispatch, /if \(document\.activeElement === target\) openMenu\(\);[\s\S]*?return true;/);
   assert.match(dispatch, /else if \(!took && !drop\) press\(\)/);

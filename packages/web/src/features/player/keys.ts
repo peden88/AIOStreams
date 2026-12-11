@@ -48,6 +48,8 @@ interface PlayerKeys {
   ready: boolean;
   /** A live stream, which Select doesn't pause while the controls are hidden. */
   live?: boolean;
+  /** Multiview owns the D-pad and does not expose ordinary playback shortcuts. */
+  multiscreen?: boolean;
   /** Whether the controls show, which Back hides first on a TV. */
   visible(): boolean;
   wake(): void;
@@ -313,6 +315,12 @@ export function usePlayerKeys(keys: PlayerKeys): void {
 
     const stops = Object.entries(actions).map(([id, run]) =>
       onAction(id as ActionId, (input, repeat) => {
+        if (k().multiscreen) {
+          // Pane navigation and Select are handled by the dedicated view.
+          if (movesFocus(input) || id === 'player.controls') return false;
+          if (id === 'player.stop') return k().onLiveBack?.();
+          return true; // Consume channel keys, numbers and normal player shortcuts.
+        }
         if (!k().ready) return id === 'player.stop' ? k().onBack() : undefined;
         // A control with keyboard focus moves on to the next with the arrows.
         if (keyboardFocus() && movesFocus(input) && !k().carousel?.active) return false;
@@ -325,7 +333,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
     // A focused control keeps its key.
     stops.push(
       onAction('player.speedUp', () =>
-        keyboardFocus() || !k().ready ? false : k().speedUp()
+        k().multiscreen || keyboardFocus() || !k().ready ? false : k().speedUp()
       )
     );
     stops.push(

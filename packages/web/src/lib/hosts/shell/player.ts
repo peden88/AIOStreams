@@ -37,6 +37,7 @@ import { currentHost, type Host } from '..';
 import { appBridge, ask, type AppTrack, type ShellMessage } from './bridge';
 import { exoStats } from './exo-stats';
 import { passthroughFormats } from './sound';
+import { primaryHandoffToken } from '@/features/player/multiscreen-handoff';
 
 const statsPages = (): Track[] => [
   { id: '1', label: t`Playback` },
@@ -143,6 +144,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       startMs: played.startMs,
       live,
       append,
+      multiscreenPrimary: !external && !append ? primaryHandoffToken(played.item.Id ?? undefined) : undefined,
       audioLanguages: audioCodes(prefs, played.source),
       subtitleLanguages: subtitleLanguages(prefs),
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name

@@ -221,13 +221,14 @@ function takesHold(e: KeyboardEvent, input: string): boolean {
   // The virtualised live guide/list owns Select, but also has a row context
   // menu. Delay Select on these two surfaces so holding it never starts a stream.
   const liveMenu = !recorder && !!target?.closest('[data-ui=guide], [data-ui=channel-list]') && actionsFor(`Hold+${input}`).includes('nav.menu');
-  if (isTextField(target) || (!liveMenu && (!holdable(input) || inKeyedList(target))))
+  const paneMenu = !recorder && !!target?.closest('[data-ui=multiscreen-pane]') && actionsFor(`Hold+${input}`).includes('nav.menu');
+  if (isTextField(target) || (!liveMenu && !paneMenu && (!holdable(input) || inKeyedList(target))))
     return false;
   swallow(e);
   holding = {
     key: e.key,
     at: e.timeStamp,
-    release: liveMenu
+    release: liveMenu || paneMenu
       ? pressAndHold(input, () => {
           if (document.activeElement === target) activate(e.key);
         }, () => {
