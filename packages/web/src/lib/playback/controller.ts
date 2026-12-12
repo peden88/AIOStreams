@@ -98,6 +98,8 @@ export type SyncStatus = 'hand' | 'synced' | 'retimed' | 'unmatched' | 'speed';
 /** One set of controls over whichever player the page runs in. */
 export interface PlayerController {
   state: PlayerState;
+  /** Report an accepted end-credit continuation as a completed playback. */
+  recordPlaybackEnded?: () => void;
   playhead: Playhead;
   audioTracks: Track[];
   subtitleTracks: Track[];

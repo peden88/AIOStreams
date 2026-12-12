@@ -3,7 +3,7 @@
 export type ReportPhase = 'starting' | 'playing' | 'paused' | 'buffering' | 'error';
 export type ReportEvent = 'opening' | 'first-frame' | 'playing' | 'paused' | 'buffering' | 'error' | 'retry' | 'engine-fallback' | 'version-failover' | 'failover-exhausted' | 'live-reconnect' | 'seek' | 'audio-change' | 'subtitle-change' | 'ended' | 'advanced' | 'closed' | 'stopped';
 export interface ReportRow { label: string; value: string }
-export interface ReportSample { at: number; positionMs: number; durationMs: number; phase: ReportPhase; bufferMs: number | null; rate: number; muted: boolean; volume: number; passthrough: boolean | null }
+export interface ReportSample { at: number; positionMs: number; durationMs: number; phase: ReportPhase; bufferMs: number | null; rate: number; muted: boolean; volume: number; passthrough: boolean | null; audio?: string; subtitle?: string }
 export interface ReportAttempt { at: number; source: ReportRow[]; startupMs: number | null; }
 export interface PlaybackReport {
   schema: 1; owner: string; itemId: string; title: string; openedAt: number; updatedAt: number;
@@ -44,12 +44,13 @@ export function appendEvent(report:PlaybackReport, kind:ReportEvent, at:number, 
   switch(kind){
     case 'first-frame': { const attempt=report.attempts.at(-1); if(attempt && attempt.startupMs===null)attempt.startupMs=finite(at-attempt.at); break; }
     case 'buffering': report.stalls++;break;
-    case 'error':report.errors++;break;
-    case 'retry':report.retries++;break;
-    case 'engine-fallback':report.engineFallbacks++;break;
+    case 'error':report.errors++;report.outcome='error';break;
+    case 'playing':if(report.outcome==='error')report.outcome='active';break;
+    case 'retry':report.retries++;report.outcome='active';break;
+    case 'engine-fallback':report.engineFallbacks++;report.outcome='active';break;
     case 'version-failover':report.failovers++;report.outcome='switching';break;
     case 'failover-exhausted':report.outcome='error';break;
-    case 'live-reconnect':report.reconnects++;break;
+    case 'live-reconnect':report.reconnects++;report.outcome='active';break;
     case 'seek':report.seeks++;break;
     case 'ended':case 'advanced':report.outcome='ended';break;
     case 'closed':case 'stopped':if(report.outcome==='active')report.outcome='stopped';break;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { storage } from '@/lib/storage';
 import { useLatest } from '@/hooks/use-latest';
-import type { PlayerEngine, StatsRow } from './engine';
+import type { PlayerEngine, StatsRow, EngineTrack } from './engine';
 import type { PlayerOptions, PlayerState } from './controller';
 import type { Playhead } from './playhead';
 import type { StreamStats } from '@/lib/streams';
@@ -36,9 +36,10 @@ function streamRows(s:StreamStats):ReportRow[]{
     .filter(([,v])=>v!==null&&v!==undefined).map(([label,value])=>({label,value:String(value)}));
 }
 /** Main title player only. All work is off React state; samples are periodic, not per frame. */
-export function usePlaybackReport(opts:PlayerOptions,state:PlayerState,head:Playhead,engine:PlayerEngine,overlay:string|null,overlayRows:()=>StatsRow[]|undefined){
+export function usePlaybackReport(opts:PlayerOptions,state:PlayerState,head:Playhead,engine:PlayerEngine,tracks:EngineTrack[],overlay:string|null,overlayRows:()=>StatsRow[]|undefined){
   const key=opts.reportKey;
-  const latest=useLatest({opts,state,engine,overlay,overlayRows});
+  const latest=useLatest({opts,state,engine,tracks,overlay,overlayRows});
+  const selected=(id:string|null,kind:'audio'|'subtitle')=>{const track=latest.current.tracks.find(t=>t.type===kind&&t.id===id);return safeReportText(track?[track.label,track.lang,track.codec].filter(Boolean).join(' · '):id?'Selected (details unavailable)':'Off');};
   const recorder=React.useRef<{key:string;report:PlaybackReport;at:number;phase:ReportPhase;first:boolean;audio:string|null;subtitle:string|null;save():void}|null>(null);
   const event=React.useCallback((kind:ReportEvent,detail?:string)=>{
     const r=recorder.current;if(!r||!reportEnabled(r.key))return;
@@ -61,7 +62,7 @@ export function usePlaybackReport(opts:PlayerOptions,state:PlayerState,head:Play
       if(recorder.current!==r||!reportEnabled(key))return;
       updateTime();
       const s=latest.current.state;
-      appendSample(report,{at:Date.now(),positionMs:Math.max(0,Math.round(head.positionMs)),durationMs:Math.max(0,Math.round(s.durationMs)),phase:r.phase,bufferMs:bufferedAhead(head.positionMs,head.buffered),rate:s.rate,muted:s.muted,volume:s.volume,passthrough:s.passthrough??null});
+      appendSample(report,{at:Date.now(),positionMs:Math.max(0,Math.round(head.positionMs)),durationMs:Math.max(0,Math.round(s.durationMs)),phase:r.phase,bufferMs:bufferedAhead(head.positionMs,head.buffered),rate:s.rate,muted:s.muted,volume:s.volume,passthrough:s.passthrough??null,audio:selected(s.audio,'audio'),subtitle:selected(s.subtitle,'subtitle')});
       save();
     };
     let sampling=false,closed=false;
@@ -71,7 +72,7 @@ export function usePlaybackReport(opts:PlayerOptions,state:PlayerState,head:Play
       const current=latest.current;
       try{
         const stats=current.engine.stats;
-        const rows=current.overlay?current.overlayRows():stats?.capture?await stats.capture():stats?.read?await stats.read(stats.pages[0]?.id??''):undefined;
+        const rows=current.overlay&&current.overlay!=='stream'?current.overlayRows():stats?.capture?await stats.capture():stats?.read?await stats.read(stats.pages[0]?.id??''):undefined;
         if(!closed&&recorder.current===r&&rows?.length){report.native=reportRows(rows);appendMetrics(report,Date.now(),report.native);save();}
       }catch{}finally{sampling=false;}
     };
@@ -96,9 +97,9 @@ export function usePlaybackReport(opts:PlayerOptions,state:PlayerState,head:Play
     const now=performance.now();accountTime(r.report,r.phase,now-r.at);r.at=now;
     const next=phaseOf(state);
     if(state.started&&!r.first){r.first=true;event('first-frame');}
-    if(next!==r.phase){r.phase=next;if(next!=='starting')event(next==='error'?'error':next,next==='error'?errorCategory(state.error??''):undefined);}
-    if(state.audio!==r.audio){r.audio=state.audio;event('audio-change');}
-    if(state.subtitle!==r.subtitle){r.subtitle=state.subtitle;event('subtitle-change');}
+    if(next!==r.phase){r.phase=next;if(next==='error'){if(r.report.outcome!=='error')event('error',errorCategory(state.error??''));}else if(next!=='starting')event(next);}
+    if(state.audio!==r.audio){r.audio=state.audio;event('audio-change',selected(state.audio,'audio'));}
+    if(state.subtitle!==r.subtitle){r.subtitle=state.subtitle;event('subtitle-change',selected(state.subtitle,'subtitle'));}
     r.save();
   },[state.started,state.waiting,state.paused,state.error,state.audio,state.subtitle,key,event]);
   return event;

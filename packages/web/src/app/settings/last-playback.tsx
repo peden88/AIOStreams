@@ -45,6 +45,7 @@ export function LastPlaybackCard(){
     {label:'Last position / duration',value:duration(latest?.positionMs)+' / '+duration(latest?.durationMs)},
     {label:'Buffer ahead (min / avg / max)',value:duration(report.bufferMinMs)+' / '+duration(report.bufferSamples?report.bufferSumMs/report.bufferSamples:null)+' / '+duration(report.bufferMaxMs)},
     {label:'Playback rate',value:latest?latest.rate+'×':'—'},{label:'Volume / mute',value:latest?(latest.muted?'Muted':Math.round(latest.volume*100)+'%'):'—'},
+    {label:'Selected audio',value:latest?.audio??'—'},{label:'Selected subtitle',value:latest?.subtitle??'—'},
     {label:'Audio passthrough',value:latest?.passthrough==null?'—':latest.passthrough?'Yes':'No'},
     {label:'Older events / samples / metrics omitted',value:[report.discardedEvents,report.discardedSamples,report.discardedMetrics].join(' / ')}
   ]:[];

@@ -47,6 +47,7 @@ import {
 import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
 import { reportKey } from '@/lib/playback/playback-report';
+import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
 import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
@@ -639,7 +640,8 @@ function useReporting(
   React.useEffect(() => {
     reporter.current?.progress('SubtitleTrackChange');
   }, [subtitle]);
-  return React.useCallback(() => reporter.current?.finish(), []);
+  const recordEnded = useLatest(player.recordPlaybackEnded);
+  return React.useCallback(() => { reporter.current?.finish(); recordEnded.current?.(); }, [recordEnded]);
 }
 
 function Failure({
@@ -1000,7 +1002,7 @@ function Player({
   const own = usePlayer(engines, {
     client,
     item,
-    reportKey: docked ? undefined : reportKey(client.base, user.Id!),
+    reportKey: !docked && supportsVisualPolish(currentHost().name) ? reportKey(client.base, user.Id!) : undefined,
     url: local?.local
       ? local.local.video
       : (youTube ?? engine?.url ?? directUrl(client, item.Id!, source)),

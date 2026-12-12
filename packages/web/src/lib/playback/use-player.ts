@@ -177,7 +177,7 @@ export function usePlayer(
   const [statsRows] = React.useState(() =>
     createLive<StatsRow[] | undefined>(undefined)
   );
-  const report = usePlaybackReport(opts, state, playhead, engine, statsPage, statsRows.get);
+  const report = usePlaybackReport(opts, state, playhead, engine, tracks, statsPage, statsRows.get);
   const [retry, setRetry] = React.useState<PlayerController['retry']>();
   const [lift] = React.useState(() => createLive(0));
   const [shownLift] = React.useState(() => createLive(0));
@@ -652,6 +652,7 @@ export function usePlayer(
     togglePlay: () => engine.setPaused(!live.current.paused),
     setPaused: (paused) => engine.setPaused(paused),
     seek: (ms, snapMs) => {
+      report('seek');
       engine.seek(ms, snapMs);
       playhead.set({ positionMs: ms });
     },
@@ -704,5 +705,6 @@ export function usePlayer(
     fit: engine.fits,
     retry,
     goLive: liveSource ? reopen : undefined,
+    recordPlaybackEnded: () => report('ended'),
   };
 }
