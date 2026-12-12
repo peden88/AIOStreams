@@ -277,6 +277,7 @@ class MainActivity : ComponentActivity() {
         openingGuide = true
         playback.stopMultiscreen()
         if (player.hasFile) player.handle("player-stop", buildJsonObject {})
+        else playback.engine.stop() // Do not leave a failed or idle native load holding a provider connection.
         pip.update(false, androidx.media3.common.VideoSize.UNKNOWN)
         try {
             startActivity(Intent().setClassName(this, "app.tiviate.TiviateActivity")

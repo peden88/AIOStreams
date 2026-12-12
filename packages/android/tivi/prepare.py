@@ -92,8 +92,8 @@ android = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", android[1:-1])
 ET.register_namespace("tools", "http://schemas.android.com/tools")
 manifest = main / "AndroidManifest.xml"
-tree = ET.parse(manifest)
-doc = tree.getroot()
+manifest_tree = ET.parse(manifest)
+doc = manifest_tree.getroot()
 for node in doc.findall("uses-permission"):
     if node.get(android+"name") in {"android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.REQUEST_INSTALL_PACKAGES",
@@ -112,8 +112,8 @@ activity.attrib.pop(android+"banner")
 for key, value in dict(exported="false", launchMode="singleTop", theme="@style/Theme.Tiviate",
                        enableOnBackInvokedCallback="false").items():
     activity.set(android+key, value)
-ET.indent(tree)
-tree.write(manifest, encoding="utf-8", xml_declaration=True)
+ET.indent(manifest_tree)
+manifest_tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
 replace(src/"TiviateApp.kt", "class TiviateApp :", "open class TiviateApp :")
 replace(src/"TiviateApp.kt", "        app.tiviate.data.Logs.keepCrashes(this)\n", "")
@@ -133,6 +133,7 @@ replace(screen, '        Heading("${app.tiviate.APP_NAME} ${BuildConfig.VERSION_
         Caption("Modified for AIOStreams Tivi · 12 December 2026 · github.com/peden88/AIOStreams/tree/tivi")''')
 replace(screen, 'tf("Source code and updates: %s", PROJECT_URL)', 'tf("Source code: %s", PROJECT_URL)')
 activity = src / "MainActivity.kt"
+replace(activity, "        super.onPause()\n        val player = graph.player", "        super.onPause()\n        val player = graph.player\n        // The host may resume before this activity reaches onStop. Close any\n        // provider stream and release its decoder before returning to AIOStreams.\n        if (isFinishing && !isChangingConfigurations) {\n            app.tiviate.player.BackgroundPlayback.stop(this)\n            playingInBackground = false\n            player.onAppHidden(resumeLater = false)\n            player.release()\n            return\n        }")
 replace(activity, '        HomeChannels.start(this, graph)\n', '')
 replace(activity, 'if (!isChangingConfigurations && !app.tiviate.player.ExternalPlayer.handedOff', 'if (!isFinishing && !isChangingConfigurations && !app.tiviate.player.ExternalPlayer.handedOff')
 replace(activity, 'graph.player.onAppHidden()', 'graph.player.onAppHidden(resumeLater = !isFinishing)')
@@ -152,17 +153,17 @@ for patch in (playback / "embedded.patch", playback.parent / "navigation.patch")
             target.write_text(target.read_text())
     git("apply", str(patch))
 shutil.copyfile(playback / "LiveStartup.kt", src / "player/LiveStartup.kt")
-for tree, filename in [("main", "M3uPlayback.kt"), ("test", "M3uPlaybackTest.kt")]:
-    shutil.copyfile(playback / filename, root / "core/src" / tree / "kotlin/app/tiviate/core/m3u" / filename)
+for source_set, filename in [("main", "M3uPlayback.kt"), ("test", "M3uPlaybackTest.kt")]:
+    shutil.copyfile(playback / filename, root / "core/src" / source_set / "kotlin/app/tiviate/core/m3u" / filename)
 # Diagnostic activity is host-only; register it through the embedded manifest.
 diagnostic = ET.SubElement(application, "activity")
 diagnostic.set(android+"name", "io.github.viren070.aiostreams.TiviDiagnosticActivity")
 diagnostic.set(android+"exported", "false")
 diagnostic.set(android+"theme", "@android:style/Theme.Material.NoActionBar.Fullscreen")
-ET.indent(tree)
-tree.write(manifest, encoding="utf-8", xml_declaration=True)
+ET.indent(manifest_tree)
+manifest_tree.write(manifest, encoding="utf-8", xml_declaration=True)
 shutil.copyfile(playback / "TiviDiagnosticBridge.kt", src / "player/TiviDiagnosticBridge.kt")
-replace(src / "player/PlayerController.kt", "    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }", "    fun diagnoseLive(activity: android.app.Activity, channel: ChannelEntity, playlistUserAgent: String?) {\n        if (!foreground || DrmSupport.of(channel) != null) return\n        if (needsPin(channel) { diagnoseLive(activity, channel, playlistUserAgent) }) return\n        val link = app.tiviate.core.m3u.M3uPlayback.parse(channel.streamUrl)\n        if (!link.url.startsWith(\"http://\", true) && !link.url.startsWith(\"https://\", true)) return\n        val agent = link.userAgent(userAgent(channel, playlistUserAgent))\n        val requestHeaders = link.headers(headers(channel)).toMutableMap()\n        if (agent.isNotBlank() && agent != HttpClients.defaultUserAgent) requestHeaders[\"User-Agent\"] = agent\n        stop()\n        TiviDiagnosticBridge.open(activity, TiviDiagnosticInput(link.url, requestHeaders, settings, http))\n    }\n\n    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }")
+replace(src / "player/PlayerController.kt", "    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }", "    fun diagnoseLive(activity: android.app.Activity, channel: ChannelEntity, playlistUserAgent: String?) {\n        if (!foreground || DrmSupport.of(channel) != null) return\n        if (needsPin(channel) { diagnoseLive(activity, channel, playlistUserAgent) }) return\n        val link = app.tiviate.core.m3u.M3uPlayback.parse(channel.streamUrl)\n        if (!link.url.startsWith(\"http://\", true) && !link.url.startsWith(\"https://\", true)) return\n        val agent = link.userAgent(userAgent(channel, playlistUserAgent))\n        val requestHeaders = link.headers(headers(channel)).toMutableMap()\n        if (agent.isNotBlank() && agent != HttpClients.defaultUserAgent) requestHeaders[\"User-Agent\"] = agent\n        foreground = false\n        stop()\n        if (!TiviDiagnosticBridge.open(activity, TiviDiagnosticInput(link.url, requestHeaders, settings, http))) foreground = true\n    }\n\n    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }")
 replace(src / "ui/guide/GuideViewModel.kt", "    fun tune(channel: ChannelEntity) = graph.player.tune(channel, playlistOf(channel)?.userAgent)", "    fun tune(channel: ChannelEntity) = graph.player.tune(channel, playlistOf(channel)?.userAgent)\n\n    fun diagnoseLive(activity: android.app.Activity, channel: ChannelEntity) =\n        graph.player.diagnoseLive(activity, channel, playlistOf(channel)?.userAgent)")
 replace(src / "ui/guide/GuideScreen.kt", "            onProgrammes = t.channel?.let { c -> { tabsFocused = false; openList(c) } },", "            onProgrammes = t.channel?.let { c -> { tabsFocused = false; openList(c) } },\n            onDiagnostic = if (activity != null && !kids) t.channel?.let { c -> { vm.diagnoseLive(activity, c) } } else null,")
 replace(src / "ui/organise/ContextSheet.kt", "    onProgrammes: (() -> Unit)? = null,", "    onProgrammes: (() -> Unit)? = null,\n    onDiagnostic: (() -> Unit)? = null,")

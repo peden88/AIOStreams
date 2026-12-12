@@ -103,7 +103,7 @@ class TiviDiagnosticActivity : Activity() {
 
     private fun describe() {
         val other = reference
-        val comparison = if (other == null) "No AIOStreams reference (play the same channel in the original guide first)."
+        val comparison = if (other == null) "No AIOStreams reference. Attempt the same channel in the original guide first if possible."
         else {
             fun origin(url: String) = runCatching { URI(url).let { Triple(it.scheme?.lowercase(), it.host?.lowercase(), if (it.port >= 0) it.port else if (it.scheme.equals("https", true)) 443 else 80) } }.getOrNull()
             fun canonical(headers: Map<String, String>) = headers.entries.associate { it.key.lowercase() to it.value }
@@ -114,7 +114,7 @@ class TiviDiagnosticActivity : Activity() {
                 " · Origin: " + (if (sameOrigin) "same" else "different") +
                 " · Headers: " + (if (canonical(imported.headers) == canonical(other.headers)) "same" else "different")
         }
-        sourceLabel.text = (if (selected === imported) "Imported playlist source" else "Last AIOStreams live source") + "\n" + comparison
+        sourceLabel.text = (if (selected === imported) "Imported playlist source" else "Last attempted AIOStreams live source") + "\n" + comparison
     }
 
     private fun controls() {

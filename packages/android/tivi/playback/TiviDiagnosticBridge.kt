@@ -17,12 +17,14 @@ class TiviDiagnosticInput(
 object TiviDiagnosticBridge {
     private var pending: TiviDiagnosticInput? = null
 
-    fun open(activity: Activity, input: TiviDiagnosticInput) {
+    fun open(activity: Activity, input: TiviDiagnosticInput): Boolean {
         pending = input
-        try {
+        return try {
             activity.startActivity(Intent().setClassName(activity, "io.github.viren070.aiostreams.TiviDiagnosticActivity"))
+            true
         } catch (_: android.content.ActivityNotFoundException) {
             pending = null
+            false
         }
     }
 
