@@ -114,51 +114,72 @@
 +++ b/app/src/main/java/app/tiviate/player/Media3Engine.kt
 @@ -1,6 +1,7 @@
  package app.tiviate.player
-
+ 
  import android.content.Context
 +import app.tiviate.core.m3u.M3uPlayback
  import android.os.Handler
  import android.os.Looper
  import android.os.SystemClock
-@@ -75,6 +76,7 @@
+@@ -75,6 +76,7 @@ class Media3Engine(
          /** Links still to try while nothing has played yet. */
          val alternatives: List<String> = emptyList(),
          val subtitle: ExternalSubtitle? = null,
 +        val alternateHttp: Boolean = false,
      )
-
+ 
      /** Channels that only played in the other format: later tunes go straight to it (this run of the app). */
-@@ -85,6 +87,10 @@
+@@ -85,6 +87,10 @@ class Media3Engine(
      override val state: StateFlow<PlaybackState> = _state
-
+ 
      private var request: Request? = null
 +    private var startup: LiveStartup? = null
 +    private val liveHttp by lazy {
 +        http.newBuilder().dispatcher(okhttp3.Dispatcher()).connectionPool(okhttp3.ConnectionPool()).build()
 +    }
-
+ 
      /** Sound against picture, µs (+ = sound later); read by the audio sink on the playback thread. */
      @Volatile private var audioOffsetUs: Long = settings.audioOffsetMs * 1_000L
-@@ -168,6 +174,7 @@
+@@ -168,6 +174,7 @@ class Media3Engine(
      )
-
+ 
      internal fun gaveUp(issue: PlaybackIssue, detail: String?) {
 +        startup = null
          handingOver = true // set before stop(): its idle event must not hide the spinner
          player.stop() // a stalled stream still holds the account's connection
          when {
-@@ -178,9 +185,33 @@
-
+@@ -178,17 +185,57 @@ class Media3Engine(
+ 
      /** The error card for [issue]. */
      fun showIssue(issue: PlaybackIssue, detail: String?) {
 +        startup = null
          handingOver = false
          _state.update {
              it.copy(isBuffering = false, isPlaying = false, issue = issue, issueDetail = detail, error = issue.title, notice = null, retrying = 0)
+         }
+     }
+ 
++    private fun retryLive(r: Request, detail: String) {
++        startup = null
++        val other = if (r.triedOtherFormat || r.url.contains("playseek=", true)) null
++            else StreamFallback.otherFormat(r.url)
++        val next = when {
++            !r.alternateHttp -> r.copy(alternateHttp = true)
++            other != null && other != r.url -> r.copy(url = other, manifestMime = null,
++                forcedMime = null, triedOtherFormat = true, alternateHttp = false)
++            else -> null
 +        }
++        if (next == null) {
++            workingUrl.remove(r.channelKey)
++            main.removeCallbacks(retryRunnable)
++            player.stop()
++            showIssue(PlaybackIssue.NO_CONNECTION, detail)
++            return
++        }
++        request = next
++        player.stop()
++        startCurrent()
 +    }
 +
-+    /** Give a stalled first tune one serial attempt with the host player's HTTP stack. */
 +    private fun checkStartup(now: Long) {
 +        val pending = startup ?: return
 +        val r = request ?: return
@@ -166,41 +187,38 @@
 +        val elapsed = now - pending.startedMs
 +        if (elapsed < 3_000) return
 +        val tracks = !player.currentTracks.isEmpty
-+        val detail = pending.status + if (tracks) " · ${player.totalBufferedDuration} ms buffered" else ""
++        val detail = pending.report() + if (tracks) " · ${player.totalBufferedDuration} ms buffered" else ""
 +        _state.update { it.copy(notice = detail) }
-+        // Leave actual HTTP refusals, busy accounts and errors to the provider-specific retry policy.
-+        if (pending.refused || elapsed < 12_000 || player.playbackState != Player.STATE_BUFFERING) return
-+        if (tracks && player.totalBufferedDuration > 0) return
-+        startup = null
-+        if (!pending.alternate) {
-+            request = r.copy(alternateHttp = true)
-+            player.stop()
-+            startCurrent()
-+        } else {
-+            gaveUp(PlaybackIssue.NO_CONNECTION, "$detail · no playable data")
-         }
-     }
-
-@@ -188,7 +219,9 @@
++        if (player.playbackState != Player.STATE_BUFFERING) return
++        if (elapsed < (if (tracks && player.totalBufferedDuration > 0) 25_000L else 15_000L)) return
++        if (pending.refused) gaveUp(PlaybackIssue.CHANNEL_UNAVAILABLE, detail)
++        else retryLive(r, detail)
++    }
++
+     private val tick = object : Runnable {
          override fun run() {
              val p = player
              if (request != null && pausedAtMs == null) {
 -                reconnector.onSample(SystemClock.elapsedRealtime(), p.isPlaying, p.playbackState == Player.STATE_BUFFERING, p.currentPosition)
 +                val now = SystemClock.elapsedRealtime()
 +                checkStartup(now)
-+                reconnector.onSample(now, p.isPlaying, p.playbackState == Player.STATE_BUFFERING, p.currentPosition)
++                if (startup == null && _state.value.issue == null) reconnector.onSample(now, p.isPlaying, p.playbackState == Player.STATE_BUFFERING, p.currentPosition)
              }
              main.postDelayed(this, 1_000)
          }
-@@ -208,6 +241,7 @@
-
+@@ -208,9 +255,11 @@ class Media3Engine(
+ 
          override fun onIsPlayingChanged(isPlaying: Boolean) {
              if (isPlaying) {
 +                startup = null
                  reconnector.onPlaying()
                  request?.let {
                      if (!it.played) {
-@@ -385,9 +419,11 @@
++                        if (it.triedOtherFormat) workingUrl[it.channelKey] = it.url
+                         // The settings that change what is heard, for a report on a silent channel (TOX3 reports).
+                         val how = listOfNotNull(
+                             if (settings.liveRewind) "rewind" else null, if (settings.tunneling) "tunneling" else null,
+@@ -385,9 +434,11 @@ class Media3Engine(
          alternatives: List<String>, subtitle: ExternalSubtitle?, quick: Boolean,
      ) {
          main.removeCallbacks(retryRunnable)
@@ -214,7 +232,7 @@
          )
          reconnector.reset()
          reconnector.quick = quick
-@@ -418,10 +454,20 @@
+@@ -418,13 +469,29 @@ class Media3Engine(
          startCount++
          main.removeCallbacks(retryRunnable)
          reconnector.onStarted()
@@ -223,13 +241,18 @@
 -            .setUserAgent(r.userAgent)
 -            .setDefaultRequestProperties(r.headers)
 +        val declared = r.forcedMime ?: r.manifestMime ?: StreamType.mimeFromUrl(r.url)
-+        val initialLive = !r.played && !r.channelKey.startsWith("vod:") && !isFilm() && r.drm == null &&
++        val directLive = !r.channelKey.startsWith("vod:") && !isFilm() && r.drm == null &&
 +            !bufferable(r) && (r.url.startsWith("https://", true) || r.url.startsWith("http://", true))
-+        val attempt = if (initialLive) LiveStartup(SystemClock.elapsedRealtime(), declared, r.forcedMime == null, r.alternateHttp) else null
++        val attempt = if (directLive && !r.played) LiveStartup(SystemClock.elapsedRealtime(), declared, r.forcedMime == null, r.alternateHttp) else null
 +        startup = attempt
-+        val network = if (r.alternateHttp && !isFilm() && r.drm == null) {
++        val network = if (directLive && !r.alternateHttp) {
 +            androidx.media3.datasource.DefaultHttpDataSource.Factory()
-+                .setAllowCrossProtocolRedirects(true).setUserAgent(r.userAgent).setDefaultRequestProperties(r.headers)
++                .setAllowCrossProtocolRedirects(true)
++                .setDefaultRequestProperties(r.headers)
++                .apply {
++                    if (r.userAgent.isNotBlank() && r.userAgent != app.tiviate.data.sync.HttpClients.defaultUserAgent)
++                        setUserAgent(r.userAgent)
++                }
 +        } else {
 +            val client = (if (attempt == null) http else liveHttp).newBuilder()
 +                .addInterceptor(SealCatchupInterceptor())
@@ -238,8 +261,13 @@
 +        }
          // Links go over the network; recordings (file://) and picked files (content://) are read locally.
          // Stalker portal channels are stored as stalker:// links: each connect (and reconnect) asks the portal for a fresh one.
-         val dataSource = androidx.media3.datasource.ResolvingDataSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context, network)) { spec ->
-@@ -435,7 +481,7 @@
+-        val dataSource = androidx.media3.datasource.ResolvingDataSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context, network)) { spec ->
++        val transport = if (attempt != null && !r.alternateHttp) attempt.observe(network) else network
++        val dataSource = androidx.media3.datasource.ResolvingDataSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context, transport)) { spec ->
+             val proxied = UdpProxy.rewrite(spec.uri.toString(), settings.udpProxy)
+             if (proxied != spec.uri.toString()) spec.withUri(android.net.Uri.parse(proxied))
+             else if (spec.uri.scheme != app.tiviate.data.stalker.StalkerLinks.SCHEME) spec
+@@ -435,7 +502,7 @@ class Media3Engine(
          val local = if (bufferable(r)) bufferedLocal?.takeIf { bufferedLink == r.url && liveBuffer?.alive == true } ?: run { startBuffer(r); return } else null
          val item = MediaItem.Builder()
              .setUri(local ?: r.url)
@@ -248,7 +276,7 @@
              .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
              .apply {
                  r.subtitle?.let { s ->
-@@ -453,7 +499,9 @@
+@@ -453,7 +520,9 @@ class Media3Engine(
          r.drm?.let { spec -> val manager = DrmSupport.sessionManager(spec, network); factory.setDrmSessionManagerProvider { manager } }
          // A kind of link this build has no player part for (rtsp://, Smooth Streaming): the error card, not a crash (report #132).
          val source = try {
@@ -259,8 +287,8 @@
                  androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSource).setAllowChunklessPreparation(false)
                      .setExtractorFactory(HlsIgnoringPlaylistCodecs).createMediaSource(item)
              } else factory.createMediaSource(item)
-@@ -491,6 +539,21 @@
-
+@@ -491,6 +560,21 @@ class Media3Engine(
+ 
      private fun handleError(error: PlaybackException) {
          val r = request ?: return
 +        val pending = startup
@@ -281,21 +309,29 @@
          when {
              audioDecoderFailed(error) && !softwareAudio && !settings.preferSoftwareAudio -> {
                  // GitHub #88 (Fire TV Stick 4K Max): MPEG Layer 2 sound that the box's decoder can't take. The same
-@@ -529,6 +592,11 @@
+@@ -529,6 +613,10 @@ class Media3Engine(
          }
          val status = httpStatus(error)
          val issue = PlaybackIssue.classify(status, error.errorCode)
-+        if (pending != null && !pending.alternate && !pending.refused && status == null && issue == PlaybackIssue.NO_CONNECTION) {
-+            request = r.copy(alternateHttp = true)
-+            startCurrent()
++        if (pending != null && !pending.refused && status == null && (issue == PlaybackIssue.NO_CONNECTION || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)) {
++            retryLive(r, pending.report())
 +            return
 +        }
          // The server doesn't know this link: the next form of it.
          val next = r.alternatives.firstOrNull()
          if (next != null && !r.played && StreamFallback.nextFormWorthTrying(issue)) {
-@@ -583,12 +651,15 @@
+@@ -545,7 +633,7 @@ class Media3Engine(
+         if (other != null && !r.played && StreamFallback.worthTrying(issue, r.triedOtherFormat)) {
+             // Logged here too: a report showed only the other form's failure, never why the channel's own link failed.
+             app.tiviate.data.EventLog.note("Player", "${app.tiviate.data.Logs.archiveForm(r.url)} failed (${status?.let { "HTTP $it" } ?: error.errorCodeName}); trying ${app.tiviate.data.Logs.archiveForm(other)}")
+-            request = r.copy(url = other, forcedMime = null, triedOtherFormat = true)
++            request = r.copy(url = other, forcedMime = null, triedOtherFormat = true, manifestMime = if (pending != null) null else r.manifestMime)
+             workingUrl[r.channelKey] = other // kept only if it plays (cleared below on a second failure)
+             startCurrent()
+             return
+@@ -583,12 +671,15 @@ class Media3Engine(
      }
-
+ 
      /** A resync changed the playing channel's link (e.g. a rotated token): later reconnects use it. */
 -    fun updateUrl(channelKey: String, url: String) {
 +    fun updateUrl(channelKey: String, raw: String) {
@@ -309,9 +345,9 @@
 +        request = r.copy(url = if (onFallback) StreamFallback.otherFormat(url) ?: url else url, originalUrl = url,
 +            headers = link.headers(r.headers), userAgent = link.userAgent(r.userAgent), forcedMime = null)
      }
-
+ 
      /** Leaves a pause and rejoins the live edge with a fresh connection. */
-@@ -682,6 +753,7 @@
+@@ -682,6 +773,7 @@ class Media3Engine(
          // Callers may arrive from a background coroutine (e.g. after a playlist sync): the player only runs on its own thread.
          if (Looper.myLooper() != player.applicationLooper) { main.post { stop() }; return }
          main.removeCallbacks(retryRunnable)
