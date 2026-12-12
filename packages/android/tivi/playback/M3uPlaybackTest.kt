@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class M3uPlaybackTest {
+    @Test fun directXtreamAndM3uLinksUseTheSameSafeParser() {
+        val direct = "https://tv.invalid/live/user/pass/123.ts"
+        assertEquals(direct, M3uPlayback.parse(direct).url)
+        val link = M3uPlayback.parse("$direct?ts={lutc}&sig=%7Blutc%7D&b=\${now}&c=\${now}&d={other}|!User-Agent=TV", 42)
+        assertEquals("$direct?ts=42&sig=%7Blutc%7D&b=42&c=42&d={other}", link.url)
+        assertEquals("TV", link.userAgent("default"))
+        for (suffix in listOf("=bad", "!=bad", "a/b=c", "prose", "x y=z")) {
+            val raw = "$direct|$suffix"
+            assertEquals(raw, M3uPlayback.parse(raw).url)
+        }
+    }
+
     @Test fun cachedLinksKeepSignaturesAndMoveOptionsToHeaders() {
         val raw = "https://tv.invalid/live/a.ts?sig=a%2Bb+c&v=1"
         val entry = M3uPlayback.parse("$raw|User-Agent=Test%20Player+TV&!Referer=https%3A%2F%2Ftv.invalid%2F&Origin=https%3A%2F%2Ftv.invalid")

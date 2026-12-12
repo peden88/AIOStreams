@@ -10,16 +10,30 @@ class M3uPlayback private constructor(val url: String, val options: Map<String, 
     fun userAgent(default: String): String = options["User-Agent"] ?: default
 
     companion object {
-        private val nowToken = Regex("""\{lutc}|\$\{(?:now|timestamp)}""")
-        private val option = Regex("""!?[\w-]+=.*""")
+        // Android ICU rejects the unescaped closing braces accepted by desktop Java.
+        // Live placeholders are fixed strings, so no regex needs to run at class load.
+        private fun expandTime(url: String, seconds: Long): String {
+            if ('{' !in url) return url
+            val value = seconds.toString()
+            return url.replace("{lutc}", value)
+                .replace("\${now}", value)
+                .replace("\${timestamp}", value)
+        }
+
+        private fun hasOptions(suffix: String): Boolean {
+            val key = suffix.substringBefore('=').removePrefix("!")
+            return '=' in suffix && key.isNotEmpty() && key.all {
+                it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_'
+            }
+        }
 
         fun parse(raw: String, seconds: Long = System.currentTimeMillis() / 1000): M3uPlayback {
             if (!raw.startsWith("http://", true) && !raw.startsWith("https://", true)) return M3uPlayback(raw, emptyMap())
             val suffix = raw.substringAfter('|', "").trim()
-            val split = option.matches(suffix)
+            val split = hasOptions(suffix)
             val url = if (split) raw.substringBefore('|').trimEnd() else raw
             return M3uPlayback(
-                if ('{' in url) nowToken.replace(url, seconds.toString()) else url,
+                expandTime(url, seconds),
                 if (split) options(suffix) else emptyMap(),
             )
         }

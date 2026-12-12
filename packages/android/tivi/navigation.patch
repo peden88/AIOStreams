@@ -1,0 +1,107 @@
+--- a/app/src/main/java/app/tiviate/ui/guide/GuideSideNav.kt
++++ b/app/src/main/java/app/tiviate/ui/guide/GuideSideNav.kt
+@@ -3,5 +3,4 @@
+ import kotlinx.coroutines.launch
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material.icons.rounded.Folder
+ import androidx.compose.material.icons.rounded.Person
+ import androidx.compose.material.icons.rounded.Bookmark
+@@ -17,9 +16,7 @@
+ import androidx.compose.material.icons.rounded.LiveTv
+ import androidx.compose.material.icons.rounded.Movie
+-import androidx.compose.material.icons.rounded.FiberManualRecord
+ import androidx.compose.material.icons.rounded.Search
+ import androidx.compose.material.icons.rounded.Settings
+ import androidx.compose.material.icons.rounded.SportsSoccer
+-import androidx.compose.material.icons.rounded.Radar
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.tv.material3.Icon
+@@ -31,5 +28,4 @@
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxHeight
+ import androidx.compose.foundation.layout.fillMaxWidth
+@@ -272,5 +268,5 @@
+                         Category.Recent, Category.AllRecent, Category.CatchUp -> Icons.Rounded.History
+                         is Category.Custom -> Icons.Rounded.Bookmark
+-                        is Category.Group -> Icons.Rounded.Folder
++                        is Category.Group -> null
+                     }
+                 }
+@@ -308,5 +304,5 @@
+                         horizontalArrangement = Arrangement.spacedBy(12.dp),
+                     ) {
+-                        Icon(icon, contentDescription = null, tint = if (isSelected) Tokens.Cyan else Tokens.TextSecondary, modifier = Modifier.size(20.dp))
++                        if (icon != null) Icon(icon, contentDescription = null, tint = if (isSelected) Tokens.Cyan else Tokens.TextSecondary, modifier = Modifier.size(20.dp))
+                         Text(
+                             label,
+@@ -346,13 +342,9 @@
+ private class RailEntryRow(val icon: ImageVector, val label: String, val tag: String, val onClick: () -> Unit, val selected: Boolean = false)
+
+-/**
+- * The side menu: the playlist (several of them: OK picks another, GitHub #70), Search, TV (this screen), Sports (with a
+- * guide or scores), Radar (with a guide, GitHub #77), Movies & Series, Recordings, and the profile and Settings at the bottom.
+- */
++/** Keep all available actions in a single centred D-pad sequence. */
+ @Composable
+ fun NavRail(
+-    onSearch: () -> Unit, onTv: () -> Unit, onSettings: () -> Unit, onLibrary: (() -> Unit)? = null, onRecordings: () -> Unit = {},
++    onSearch: () -> Unit, onTv: () -> Unit, onSettings: () -> Unit, onLibrary: (() -> Unit)? = null,
+     onSports: (() -> Unit)? = null,
+-    onRadar: (() -> Unit)? = null,
+     /** Several playlists: the active one's name, and OK to choose another. */
+     playlistName: String? = null, onPlaylists: (() -> Unit)? = null,
+@@ -364,18 +356,13 @@
+     onRight: () -> Unit = onTv,
+ ) {
+-    val top = buildList {
++    val all = buildList {
+         onPlaylists?.let { add(RailEntryRow(Icons.Rounded.PlaylistPlay, playlistName ?: t("Playlists"), "rail_playlists", it)) }
+         add(RailEntryRow(Icons.Rounded.Search, t("Search"), "rail_search", onSearch))
+         add(RailEntryRow(Icons.Rounded.LiveTv, "TV", "rail_tv", onTv, selected = here == RailItem.TV))
+         onSports?.let { add(RailEntryRow(Icons.Rounded.SportsSoccer, t("Sports"), "rail_sports", it)) }
+-        onRadar?.let { add(RailEntryRow(Icons.Rounded.Radar, t("Radar"), "rail_radar", it)) }
+         onLibrary?.let { add(RailEntryRow(Icons.Rounded.Movie, t("Movies & Series"), "rail_library", it, selected = here == RailItem.LIBRARY)) }
+-        add(RailEntryRow(Icons.Rounded.FiberManualRecord, t("Recordings"), "rail_recordings", onRecordings))
+-    }
+-    val bottom = buildList {
+         profileName?.let { add(RailEntryRow(Icons.Rounded.Person, it, "rail_profile", onProfile)) }
+         add(RailEntryRow(Icons.Rounded.Settings, t("Settings"), "rail_settings", onSettings))
+     }
+-    val all = top + bottom
+     // Up/Down stay inside the menu (the groups column beside it would otherwise be "closer"); entries come and go
+     // (Movies & Series shows once its titles are counted), so each one's neighbours are worked out here.
+@@ -405,10 +392,7 @@
+             .leftRight(onLeft = {}, onRight = onRight)
+             .testTag("guide_rail"),
+-        verticalArrangement = Arrangement.spacedBy(8.dp),
++        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+     ) {
+-        Text(t("Tiviate"), modifier = Modifier.padding(start = 14.dp, bottom = 20.dp), style = TextStyle(brush = Tokens.BrandGradient, fontSize = Tokens.TitleSize, fontWeight = FontWeight.Bold))
+-        top.forEach { Entry(it) }
+-        Spacer(Modifier.weight(1f))
+-        bottom.forEach { Entry(it) }
++        all.forEach { Entry(it) }
+     }
+ }
+--- a/app/src/main/java/app/tiviate/ui/guide/GuideScreen.kt
++++ b/app/src/main/java/app/tiviate/ui/guide/GuideScreen.kt
+@@ -464,7 +464,5 @@
+                     onSettings = { side = SideNav.GRID; nav.push(Screen.Settings) },
+                     onLibrary = if (libraryCount > 0 && !kids) ({ side = SideNav.GRID; GuideLaunch.menuOnLibrary = true; nav.push(Screen.Library) }) else null,
+-                    onRecordings = { side = SideNav.GRID; nav.push(Screen.Recordings) },
+                     onSports = if (settings.showSports && (hasGuide || settings.sportsScores)) ({ side = SideNav.GRID; nav.push(Screen.Sports) }) else null,
+-                    onRadar = if (hasGuide && !kids) ({ side = SideNav.GRID; nav.push(Screen.Radar) }) else null,
+                     playlistName = playlist?.name,
+                     onPlaylists = if (playlists.count { it.enabled } > 1) ({ pickingPlaylist = true }) else null,
+--- a/app/src/main/java/app/tiviate/ui/library/LibraryHome.kt
++++ b/app/src/main/java/app/tiviate/ui/library/LibraryHome.kt
+@@ -240,7 +240,5 @@
+             onSettings = { go(Screen.Settings) },
+             onLibrary = onClose,
+-            onRecordings = { go(Screen.Recordings) },
+             onSports = if (settings.showSports && (hasGuide || settings.sportsScores)) ({ go(Screen.Sports) }) else null,
+-            onRadar = if (hasGuide) ({ go(Screen.Radar) }) else null,
+             profileName = if (settings.profiles) profiles.firstOrNull { it.id == settings.activeProfileId }?.name ?: t("Profiles") else null,
+             onProfile = { graph.askProfile.value = true },
