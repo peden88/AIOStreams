@@ -292,6 +292,7 @@ class MainActivity : ComponentActivity() {
     private fun onMessage(type: String, message: JsonObject) {
         if(type=="player-load"){
             primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
+            if (primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(LiveDiagnosticSource::remember)
             if (BuildConfig.TIVI_NIGHTLY && primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(TiviReference::remember)
             if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
         }
@@ -443,6 +444,14 @@ class MainActivity : ComponentActivity() {
                 message["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 message["data"]?.jsonPrimitive?.contentOrNull,
             )
+            "live-network-diagnostics" -> {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    playback.stopMultiscreen()
+                    if (player.hasFile) player.handle("player-stop", buildJsonObject {})
+                    else playback.engine.stop()
+                    LiveNetworkActivity.open(this)
+                }
+            }
             "diagnostics" -> {
                 val web = message["web"]?.jsonPrimitive?.contentOrNull
                 val server = message["server"]?.jsonPrimitive?.contentOrNull

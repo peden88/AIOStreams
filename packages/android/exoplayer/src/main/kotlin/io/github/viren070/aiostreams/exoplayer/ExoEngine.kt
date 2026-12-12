@@ -90,7 +90,8 @@ import kotlinx.serialization.json.put
 class ExoEngine(private val context: Context) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
-    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+    private val liveTrace = LiveTransferTrace()
+    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setTransferListener(liveTrace)
     private val link = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setReadTimeoutMs(0)
     private val cache = StreamCache(context, http, link)
     private val data = DefaultDataSource.Factory(context, cache.factory)
@@ -475,6 +476,7 @@ class ExoEngine(private val context: Context) : Engine {
     }
 
     private fun open(request: LoadRequest) {
+        liveTrace.reset(if (request.live) io.github.viren070.aiostreams.playback.LiveNetworkTrace.current() else 0L)
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
         http.setDefaultRequestProperties(request.headers)
@@ -782,7 +784,10 @@ class ExoEngine(private val context: Context) : Engine {
 
         override fun onCues(cueGroup: CueGroup) = subtitles.onCues(cueGroup.cues)
 
-        override fun onRenderedFirstFrame() = subtitles.firstFrameShown()
+        override fun onRenderedFirstFrame() {
+            io.github.viren070.aiostreams.playback.LiveNetworkTrace.note(liveTrace.session, "Exo first rendered frame")
+            subtitles.firstFrameShown()
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -792,6 +797,7 @@ class ExoEngine(private val context: Context) : Engine {
             }
             url = null
             selector.tracksKnown = false
+            io.github.viren070.aiostreams.playback.LiveNetworkTrace.note(liveTrace.session, "Exo error: ${error.errorCodeName} · " + generateSequence(error as Throwable) { it.cause?.takeIf { cause -> cause !== it } }.take(6).joinToString(" / ") { it.javaClass.simpleName })
             AppLog.w(TAG, "playback failed (${error.errorCodeName})", error)
             state(PlayerState(idle = true))
             // mpv can't load a link that failed to either; anything else it may well play.

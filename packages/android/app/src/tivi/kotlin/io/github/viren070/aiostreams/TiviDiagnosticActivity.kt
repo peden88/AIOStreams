@@ -91,7 +91,10 @@ class TiviDiagnosticActivity : Activity() {
         startButtons += button("Tiviate") { launchNative() }
         startButtons += button("AIO Exo") { launchHost(false) }
         startButtons += button("AIO mpv") { launchHost(true) }
-        startButtons += button("Network") { probe() }
+        startButtons += button("Network") {
+            if (!active) LiveNetworkActivity.open(this, LiveDiagnosticSource.Source(selected.url, selected.headers,
+                if (selected === imported) "Tiviate imported source" else "Original AIOStreams guide"))
+        }
         stopButton = button("Stop") { stopTest("Stopped. Choose another test.") }
         setContentView(root)
         describe()
