@@ -1,0 +1,17 @@
+name: Tivi source update
+on:
+  push:
+    branches: [tivi]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.repository == 'peden88/AIOStreams' && github.actor != 'github-actions[bot]'
+    uses: peden88/AIOStreams/.github/workflows/tivi-android.yml@main
+    secrets:
+      PERFORMANCE_ANDROID_KEYSTORE_BASE64: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_BASE64 }}
+      PERFORMANCE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_PASSWORD }}
+      PERFORMANCE_ANDROID_KEY_ALIAS: ${{ secrets.PERFORMANCE_ANDROID_KEY_ALIAS }}
+      PERFORMANCE_ANDROID_KEY_PASSWORD: ${{ secrets.PERFORMANCE_ANDROID_KEY_PASSWORD }}

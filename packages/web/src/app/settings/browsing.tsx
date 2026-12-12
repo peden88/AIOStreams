@@ -19,6 +19,8 @@ import { Switch } from '@aiostreams/ui/switch';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
 import { libraryLabel } from '@/lib/format';
 import { currentHost } from '@/lib/hosts';
+import { appBridge } from '@/lib/hosts/shell/bridge';
+import { openLiveGuide } from '@/features/live-tv/open-guide';
 import {
   settings,
   useSetting,
@@ -64,6 +66,8 @@ function HomeCard() {
   const placement = premierePlacement(storedPlacement, legacyPremieres);
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
   const hasLiveTv = !!useLiveTvView().data;
+  const embedded = !!appBridge()?.tiviate;
+  const [nativeGuide, setNativeGuide] = useSetting(settings.interface.nativeLiveGuide);
 
   const featuredOptions = [
     option('resume', t`Continue watching`),
@@ -215,7 +219,29 @@ function HomeCard() {
           />
         </>
       )}
-      {hasLiveTv && (
+      {embedded && (
+        <>
+          <Switch
+            side="right"
+            label={t`Use Tiviate for Live TV`}
+            help={hasLiveTv
+              ? t`Tiviate uses a separate playlist on this device. Turn this off to open the AIOStreams guide by default. Home channel cards still use AIOStreams.`
+              : t`Add a playlist in Tiviate. The AIOStreams guide becomes available when your server provides channels.`}
+            value={nativeGuide || !hasLiveTv}
+            disabled={!hasLiveTv}
+            onValueChange={setNativeGuide}
+          />
+          {hasLiveTv && (
+            <Button
+              intent="gray-outline"
+              onClick={() => openLiveGuide(true, !nativeGuide)}
+            >
+              {nativeGuide ? t`Open AIOStreams guide` : t`Open Tiviate`}
+            </Button>
+          )}
+        </>
+      )}
+      {(hasLiveTv || embedded) && (
         <Select
           label={t`Live TV`}
           help={t`Hidden, channels also leave search and favourites.`}

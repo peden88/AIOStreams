@@ -1,10 +1,9 @@
 package io.github.viren070.aiostreams
 
-import android.app.Application
 import io.github.viren070.aiostreams.logs.AppLog
 import java.io.File
 
-class App : Application() {
+class App : DistributionApplication() {
     override fun onCreate() {
         super.onCreate()
         // Before anything else runs, services included.

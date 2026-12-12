@@ -39,6 +39,9 @@ require(listOf(combinedNightly, performanceNightly, tiviNightly).count { it } <=
 
 android {
     namespace = "io.github.viren070.aiostreams"
+    sourceSets.getByName("main").kotlin.srcDir(
+        if (tiviNightly) "src/tivi/kotlin" else "src/standard/kotlin"
+    )
 
     defaultConfig {
         applicationId = when {
@@ -119,6 +122,9 @@ androidComponents {
 }
 
 dependencies {
+    if (tiviNightly) {
+        implementation("app.tiviate.embedded:app:0.9.0-aio1")
+    }
     implementation(project(":bridge"))
     implementation(project(":logs"))
     implementation(project(":playback"))

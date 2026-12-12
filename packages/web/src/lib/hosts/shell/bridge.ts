@@ -31,6 +31,7 @@ export type VideoOutput = 'mpv' | 'system' | 'compatibility';
 
 /** `external` marks what the player in its own window sends. */
 export type ShellMessage =
+  | { type: 'tiviate-unavailable' }
   | {type:'multiscreen-state';request:string;status:'loading'|'ready'|'closed'|'failed'}
   | {
       type: 'youtube-resolved';
@@ -236,6 +237,8 @@ interface ShellBridge {
   pip?: boolean;
   /** The app can draw its video small over the page, with `player-frame`. */
   miniPlayer?: boolean;
+  /** The Tivi distribution can open the embedded Android guide. */
+  tiviate?: boolean;
   /** The app streams torrents with its own engine. */
   torrents?: boolean;
   /** The app streams usenet releases with its own engine. */

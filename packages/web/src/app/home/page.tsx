@@ -1,3 +1,4 @@
+import { openLiveGuide } from '@/features/live-tv/open-guide';
 import { SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
@@ -445,7 +446,7 @@ function LiveRow() {
           intent="gray-subtle"
           className="rounded-full"
           leftIcon={<BiTv />}
-          onClick={() => navigate(to.live())}
+          onClick={() => openLiveGuide(true)}
         >
           <Trans>All channels</Trans>
         </Button>

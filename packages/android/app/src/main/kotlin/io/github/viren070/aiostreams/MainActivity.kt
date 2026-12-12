@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
             hours24 = DateFormat.is24HourFormat(this),
             torrents = true,
             usenet = true,
+            tiviate = BuildConfig.TIVI_NIGHTLY,
         )
         bridge = AppBridge(web, app.origins, identity, ::onMessage)
         Engines.send = { json -> runOnUiThread { bridge.send(json) } }
@@ -265,6 +266,25 @@ class MainActivity : ComponentActivity() {
                 })
             }
         })
+    }
+
+    private var openingGuide = false
+
+    /** A fixed internal destination. No URL, provider login or session crosses the bridge. */
+    private fun openTiviate() {
+        if (!BuildConfig.TIVI_NIGHTLY || openingGuide || isFinishing) return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        openingGuide = true
+        playback.stopMultiscreen()
+        if (player.hasFile) player.handle("player-stop", buildJsonObject {})
+        pip.update(false, androidx.media3.common.VideoSize.UNKNOWN)
+        try {
+            startActivity(Intent().setClassName(this, "app.tiviate.TiviateActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } catch (_: ActivityNotFoundException) {
+            openingGuide = false
+            bridge.send(buildJsonObject { put("type", "tiviate-unavailable") })
+        }
     }
 
     private var primaryLive=false
@@ -346,6 +366,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 AppLog.i("page", pageText(message))
             }
+            "tiviate-open" -> openTiviate()
             "exit" -> moveTaskToBack(true)
             "splash-shown" -> removeSplash()
             "links-ready" -> {
@@ -730,6 +751,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        openingGuide = false
         if (started) {
             updater.onResume()
             // WebView visibility alone is not guaranteed to track activity resume.
@@ -741,7 +763,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (started) pip.onUserLeaveHint()
+        if (started && !openingGuide) pip.onUserLeaveHint()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =

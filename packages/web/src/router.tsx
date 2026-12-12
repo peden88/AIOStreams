@@ -18,6 +18,7 @@ import { HomePage } from './app/home/page';
 import { DiscoverIndex, DiscoverPage } from './app/discover/page';
 import { FavouritesPage } from './app/favourites/page';
 import { CalendarPage } from './app/calendar/page';
+import { StartTiviate } from './features/live-tv/open-guide';
 import { LiveTvPage } from './app/live-tv/page';
 import { SearchPage } from './app/search/page';
 import { ItemPage } from './app/item/page';
@@ -83,7 +84,7 @@ const liveRoute = createRoute({
     view: search.view == null ? undefined : String(search.view),
   }),
   staticData: {
-    page: ({ search }) => (
+    page: ({ search }) => search.view === 'tiviate' ? <StartTiviate /> : (
       <LiveTvPage group={search.group} view={search.view} />
     ),
   },

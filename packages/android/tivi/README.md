@@ -1,0 +1,45 @@
+# AIOStreams Tivi
+
+This fork distribution embeds [Tiviate 0.9.0](https://github.com/Amitk2108/tiviate/tree/594ab916ada79d17cce0952a1a7a64304b30dfb1) by Amit Kumar and contributors as an internal Android activity. It installs alongside Performance as `io.github.viren070.aiostreams.tivi`. Both use the fork's signing certificate. Their data, Android identities and update manifests are separate.
+
+## Pass 1 · Distribution
+
+The build lives in [Tivi Android](https://github.com/peden88/AIOStreams/actions/workflows/tivi-android.yml) on the default branch. A push to `tivi` calls the workflow directly. Successful Performance runs and a six-hour schedule also check for changes. The job merges `test/performance` into a temporary checkout, compiles both projects, checks the regression suites and verifies all three signed APKs. Only then can it fast-forward `tivi` and publish a versioned prerelease and the `android-tivi` update manifest. A conflict needs resolving on `tivi`. A concurrent edit stops publication. No step pushes back to Performance.
+
+## Pass 2 · Native Live TV
+
+Open **Live TV** or **All channels** to add a playlist to Tiviate once. The native player, guide, search, groups, reminders and recordings use Tiviate's own local data. Treat native playlists and profiles as device-wide, independent of the signed-in AIOStreams profile. Set up Tiviate's own parental controls on a shared device. No AIOStreams account credentials are passed to the native guide.
+
+Under **Settings → Browsing**, switch off **Use Tiviate for Live TV** to make the AIOStreams guide the default, or open the alternate guide once with the button below it. The AIOStreams guide requires a server lineup. Existing Home channel cards, server search, favourites and channel-specific links keep their original AIOStreams player, including its two-screen controls. The native player has its own controls. Finish Tiviate with Back or its exit option to return to the previous AIOStreams page.
+
+The build adapts only the pinned copy. It keeps a single launcher, removes the separate boot receiver, overlay permission, home-screen publisher and launcher icon picker, and disables the standalone updater and developer report relay. The host owns the updater. The integration includes the original GPLv3 licence, NOTICE and privacy document as assets. The AIOStreams source remains under AGPLv3. See both projects' licence files and the two corresponding source archives on every versioned Tivi release.
+
+## Reproducing the native integration
+
+Use a clean, disposable checkout in a sibling directory. The preparation script verifies its Git commit before editing it. Start at the AIOStreams repository root with Android SDK 36, Build Tools 35.0.0 and JDK 17.
+
+```bash
+pin=$(python3 packages/android/tivi/prepare.py --pin)
+git clone https://github.com/Amitk2108/tiviate.git ../guide
+git -C ../guide checkout --detach "$pin"
+python3 packages/android/tivi/prepare.py ../guide
+(cd ../guide && bash gradlew --no-daemon :core:publish :app:publish)
+```
+
+Switch to JDK 21 and follow the Android prerequisites from the fork's Tivi workflow, including the SDK, NDK, Rust targets and standalone web build. To assemble locally without the distribution key, run the following from the repository root.
+
+```bash
+repo="$(cd ../guide/embedded-repo && pwd)"
+cd packages/android
+./gradlew --no-configuration-cache :app:assembleRelease \
+  -Paiostreams.tiviNightly=true "-Paiostreams.tiviRepo=$repo"
+```
+
+## On-device acceptance
+
+- Install alongside Performance and check the Tivi label and update channel.
+- Open Live TV without a configured AIOStreams lineup. Back out of setup and re-enter it.
+- Add the playlist. Check the guide, programme details, channel changes, audio and fullscreen Back. Confirm exit releases the provider connection.
+- Start a docked AIOStreams channel, open Tiviate and check for duplicate audio or picture-in-picture.
+- With server channels available, open the original guide once. Change the default, restart, verify both choices and test existing two-screen playback.
+- Set Live TV as the start page. Exit the guide and check it stays closed. Return to VOD and verify resume.
