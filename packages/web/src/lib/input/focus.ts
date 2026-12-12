@@ -856,6 +856,21 @@ export function scrollStep(dir: 'up' | 'down'): void {
 export function focusOn(el: HTMLElement): void {
   // Script focus after a click hides the ring, which a remote or gamepad needs.
   el.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+  // Dedicated Android TV settings columns scroll independently, with no
+  // geometry search or queued glide reaching the surrounding page.
+  const settingsScroll = el.closest<HTMLElement>('[data-settings-scroll]');
+  if (settingsScroll) {
+    const row = el.closest('[data-ui=settings-card-item]') ?? el;
+    const view = settingsScroll.getBoundingClientRect();
+    const rect = row.getBoundingClientRect();
+    const target = rect.height > view.height - 24 ? el.getBoundingClientRect() : rect;
+    const top = target.top - view.top - 12;
+    const bottom = target.bottom - view.bottom + 12;
+    if (top < 0) settingsScroll.scrollTop += top;
+    else if (bottom > 0) settingsScroll.scrollTop += bottom;
+    recordFocusMove();
+    return;
+  }
   // A long TV settings form follows its control order, and the whole setting
   // (including the label and help) should come into view, not just its button.
   if (el.closest('[data-nav-linear]')) {

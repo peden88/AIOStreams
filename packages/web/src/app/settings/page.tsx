@@ -42,6 +42,11 @@ import { navigate, to } from '@/lib/paths';
 import { pageOpening } from '@/lib/page-open';
 import { canPlayWithWebGpu } from '@/lib/playback/player-choice';
 import { useLatest } from '@/hooks/use-latest';
+import { focusOn, useAction } from '@/lib/input';
+import { overlayOpen } from '@/lib/input/focus';
+import { settingsEntryMatches, settingsPaneCache, settingsStep } from '@/lib/input/settings-navigation';
+import { usePageShown } from '@/lib/page-shown';
+import { getMemory, subscribeResources } from '@/lib/performance/resources';
 import { BackButton } from '@/components/back-button';
 import { PageBody } from '@/components/shell/page';
 import { useSession } from '@/lib/jellyfin/session';
@@ -555,6 +560,262 @@ function NarrowSettings({
   );
 }
 
+/** Android TV: the category selection is local and cheap; the pane is a
+ * separate, interruptible render. A stale pane is never visible or focusable.
+ * Activity preserves recently visited state while cleaning up hidden effects. */
+function TvWideSettings({
+  all, active, query, words, whoseField, onQuery, onDonate,
+}: SettingsProps & { active: Section }) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const visible = usePageShown();
+  const level = React.useSyncExternalStore(subscribeResources, () => getMemory().level);
+  const limit = level === 'pressure' ? 1 : level === 'elevated' ? 2 : 3;
+  const [selected, setSelected] = React.useState(active.id);
+  const selectedRef = React.useRef(active.id);
+  const [panes, setPanes] = React.useState<{ shown: string; ids: string[] }>({ shown: '', ids: [] });
+  const pending = React.useRef<string | null>(null);
+  const lastPick = React.useRef(-Infinity);
+  const direction = React.useRef<-1 | 1>(1);
+  const settle = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scroll = React.useRef(new Map<string, number>());
+  const remembered = React.useRef(new Map<string, HTMLElement>());
+  const ids = React.useMemo(() => all.map(s => s.id), [all]);
+  const searching = query.trim().length > 0;
+  const shown = panes.shown;
+  const cache = settingsPaneCache(shown, panes.ids, ids, limit);
+
+  const tab = (id: string) => Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ui=settings-tab]') ?? [])
+    .find(el => el.dataset.name === id);
+  const activePanel = (id: string) => Array.from(root.current?.querySelectorAll<HTMLElement>('[data-settings-pane]') ?? [])
+    .find(el => el.dataset.name === id && !el.hidden && !el.closest('[inert]'));
+  const controls = (panel: HTMLElement) => Array.from(panel.querySelectorAll<HTMLElement>(
+    'button, a[href], input, select, textarea, [tabindex], [contenteditable]'
+  )).filter(el =>
+    !el.matches(':disabled, [aria-disabled=true], [data-disabled=true], input[type=hidden], [tabindex="-1"]:not([role=radio]), [contenteditable=false]') &&
+    !el.closest('[hidden], [inert], [aria-hidden=true], [data-nav=skip]') &&
+    el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+  );
+
+  const show = React.useCallback((id: string, urgent = false) => {
+    const update = () => setPanes(previous => ({
+      shown: id,
+      ids: settingsPaneCache(id, previous.ids, ids, limit),
+    }));
+    if (urgent) update();
+    else React.startTransition(update);
+  }, [ids, limit]);
+
+  const choose = (id: string, immediate = false) => {
+    const previous = selectedRef.current;
+    if (previous !== id) {
+      direction.current = ids.indexOf(id) < ids.indexOf(previous) ? -1 : 1;
+      selectedRef.current = id;
+      pending.current = null;
+      setSelected(id);
+    }
+    clearTimeout(settle.current);
+    const now = performance.now();
+    const rapid = now - lastPick.current < 140;
+    lastPick.current = now;
+    if (immediate || cache.includes(id) || !rapid) show(id, immediate || cache.includes(id));
+    else settle.current = setTimeout(() => {
+      if (selectedRef.current === id) show(id);
+    }, 90);
+  };
+
+  // External deep links and changes of available sections still select correctly.
+  React.useEffect(() => {
+    clearTimeout(settle.current);
+    pending.current = null;
+    selectedRef.current = active.id;
+    setSelected(active.id);
+    const frame = requestAnimationFrame(() => show(active.id));
+    return () => cancelAnimationFrame(frame);
+    // A memory budget change must not reset local navigation to the route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active.id]);
+  React.useEffect(() => () => clearTimeout(settle.current), []);
+  React.useEffect(() => {
+    if (!visible || searching || shown !== selected) return;
+    // Prepare one adjacent pane only when input is quiet; hidden Activity
+    // does not run its effects. Eviction is bounded by the current memory level.
+    if (limit <= 1) return;
+    const next = settingsStep(ids, selected, direction.current) ??
+      settingsStep(ids, selected, direction.current === 1 ? -1 : 1);
+    if (!next) return;
+    const timer = setTimeout(() => {
+      if (selectedRef.current !== selected) return;
+      React.startTransition(() => setPanes(previous => {
+        if (previous.shown !== selected || previous.ids.includes(next)) return previous;
+        return { ...previous, ids: settingsPaneCache(selected, [next, ...previous.ids], ids, limit) };
+      }));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [visible, searching, shown, selected, ids, limit]);
+  React.useEffect(() => {
+    setPanes(previous => {
+      const next = settingsPaneCache(previous.shown, previous.ids, ids, limit);
+      return next.length === previous.ids.length && next.every((id, i) => id === previous.ids[i])
+        ? previous : { ...previous, ids: next };
+    });
+    for (const [id, el] of remembered.current) {
+      if (!el.isConnected) remembered.current.delete(id);
+    }
+  }, [ids, limit, shown]);
+  React.useEffect(() => {
+    if (searching || !visible) {
+      pending.current = null;
+      clearTimeout(settle.current);
+    } else if (shown !== selectedRef.current) {
+      show(selectedRef.current);
+    }
+    // Only entering/leaving search or returning to the page needs this repair.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching, visible]);
+
+  const enter = (id: string) => {
+    if (searching) onQuery('');
+    choose(id, true);
+    pending.current = id;
+    const panel = activePanel(id);
+    if (!searching && panel && selectedRef.current === id) {
+      pending.current = null;
+      const items = controls(panel);
+      const saved = remembered.current.get(id);
+      focusOn(saved && items.includes(saved) ? saved : items[0] ?? panel);
+    }
+  };
+
+  React.useLayoutEffect(() => {
+    const panel = !searching && shown === selected ? activePanel(selected) : undefined;
+    if (!panel) return;
+    panel.scrollTop = scroll.current.get(selected) ?? 0;
+    const focused = document.activeElement instanceof HTMLElement
+      ? document.activeElement.closest<HTMLElement>('[data-ui=settings-tab]') : null;
+    if (!settingsEntryMatches(pending.current, selectedRef.current, shown, focused?.dataset.name)) {
+      if (pending.current && (!focused || focused.dataset.name !== pending.current)) pending.current = null;
+      return;
+    }
+    pending.current = null;
+    const items = controls(panel);
+    const saved = remembered.current.get(selected);
+    focusOn(saved && items.includes(saved) ? saved : items[0] ?? panel);
+    // Cache preparation must not reset the active pane's scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, selected, searching, visible]);
+
+  const move = (dir: 'up' | 'down' | 'left' | 'right' | 'back') => {
+    const from = document.activeElement;
+    if (!visible || overlayOpen() || !(from instanceof HTMLElement) || !root.current?.contains(from)) return false;
+    const category = from.closest<HTMLElement>('[data-ui=settings-tab]');
+    const rtl = getComputedStyle(root.current).direction === 'rtl';
+    const inward = rtl ? 'left' : 'right';
+    const outward = rtl ? 'right' : 'left';
+    if (category && !searching) {
+      if (dir === inward) { enter(category.dataset.name!); return true; }
+      if (dir === 'back') { pending.current = null; return false; }
+      if (dir === 'up' || dir === 'down') {
+        const next = settingsStep(ids, category.dataset.name!, dir === 'up' ? -1 : 1);
+        const target = next ? tab(next) : dir === 'down'
+          ? root.current.querySelector<HTMLElement>('[data-ui=settings-donate]')
+          : root.current.querySelector<HTMLElement>('[data-ui=settings-search]');
+        if (target) focusOn(target);
+        return true;
+      }
+      return false;
+    }
+    const panel = from.closest<HTMLElement>('[data-settings-pane]');
+    if (!panel || searching || panel.dataset.name !== selectedRef.current) return false;
+    if (dir === outward || dir === 'back') {
+      pending.current = null;
+      const target = tab(selectedRef.current);
+      if (target) focusOn(target);
+      return true;
+    }
+    if (dir === 'up' || dir === 'down') {
+      const items = controls(panel);
+      const next = from === panel ? items[dir === 'down' ? 0 : items.length - 1]
+        : settingsStep(items, from, dir === 'up' ? -1 : 1);
+      if (next) focusOn(next);
+      return true;
+    }
+    return false;
+  };
+  useAction('nav.up', () => move('up'));
+  useAction('nav.down', () => move('down'));
+  useAction('nav.left', () => move('left'));
+  useAction('nav.right', () => move('right'));
+  useAction('back', () => move('back'));
+
+  const current = all.find(s => s.id === selected) ?? active;
+  return (
+    <PageBody>
+      <h1 data-ui="page-title" className="text-3xl font-bold"><Trans>Settings</Trans></h1>
+      <div ref={root} data-ui="tv-settings" className="grid w-full grid-cols-[240px,minmax(0,1fr)] gap-6 overflow-hidden"
+        style={{ height: 'calc(100vh - 10rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))' }}>
+        <div className="flex min-h-0 flex-col gap-3">
+          {whoseField}
+          <SearchField value={query} onChange={onQuery} />
+          <div role="tablist" aria-orientation="vertical" data-ui="settings-tabs" data-settings-scroll
+            data-nav-enter="[role=tab][aria-selected=true]" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-1 [scrollbar-width:none]">
+            {grouped(all).map(([group, items]) => (
+              <Card key={group} data-ui="settings-tab-group" data-name={group} className="border border-white/10 bg-gray-950/70 p-2">
+                <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[--muted]">{groupLabel(group)}</p>
+                {items.map(s => (
+                  <button key={s.id} id={'tv-settings-tab-' + s.id} type="button" role="tab" aria-selected={!searching && selected === s.id}
+                    aria-controls={'tv-settings-pane-' + s.id} data-ui="settings-tab" data-name={s.id}
+                    data-state={!searching && selected === s.id ? 'active' : 'inactive'}
+                    data-nav-start={!searching && selected === s.id || undefined}
+                    tabIndex={selected === s.id ? 0 : -1}
+                    className="flex h-9 w-full items-center justify-start rounded-lg border-0 px-3 text-start text-base data-[state=active]:bg-[--subtle] data-[state=active]:text-white focus-visible:!bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[--ring]"
+                    onFocus={() => { if (!searching && selectedRef.current !== s.id) choose(s.id); }}
+                    onClick={() => enter(s.id)}>
+                    <s.icon className="me-3 shrink-0 text-xl" />{s.label}
+                  </button>
+                ))}
+              </Card>
+            ))}
+            <DonateButton onClick={onDonate} />
+          </div>
+        </div>
+        <div className="relative min-h-0 min-w-0">
+          {searching ? (
+            <div data-settings-scroll className="h-full overflow-y-auto overscroll-contain p-1">
+              {words.length ? <SearchResults all={all} words={words} /> : <LoadingSpinner />}
+            </div>
+          ) : shown !== selected && (
+            <div aria-busy="true" className="space-y-6 p-1">
+              <SettingsPageHeader title={current.label} description={current.description} icon={current.icon} />
+              <LoadingSpinner />
+            </div>
+          )}
+          {cache.map(id => {
+            const section = all.find(s => s.id === id);
+            if (!section) return null;
+            const on = visible && !searching && id === selected && id === shown;
+            return (
+              <div key={id} id={'tv-settings-pane-' + id} role="tabpanel" aria-labelledby={'tv-settings-tab-' + id}
+                data-ui="settings-panel" data-settings-pane data-settings-scroll data-name={id}
+                hidden={!on} inert={!on} tabIndex={-1}
+                className="absolute inset-0 space-y-6 overflow-y-auto overscroll-contain p-1 pb-8"
+                onScroll={event => { if (on) scroll.current.set(id, event.currentTarget.scrollTop); }}
+                onFocusCapture={event => {
+                  if (on && event.target instanceof HTMLElement && event.target !== event.currentTarget)
+                    remembered.current.set(id, event.target);
+                }}>
+                <React.Activity mode={on ? 'visible' : 'hidden'}>
+                  <SettingsPageHeader title={section.label} description={section.description} icon={section.icon} />
+                  <SectionContent section={section} />
+                </React.Activity>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </PageBody>
+  );
+}
+
 function WideSettings({
   all,
   active,
@@ -768,6 +1029,8 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
         <PageBody>
           <LoadingSpinner />
         </PageBody>
+      ) : wide && currentHost().name === 'android-app' && currentHost().tv ? (
+        <TvWideSettings key={target ?? whose.me} {...shared} active={picked ?? shown[0]} />
       ) : wide ? (
         <WideSettings {...shared} active={picked ?? shown[0]} />
       ) : (
