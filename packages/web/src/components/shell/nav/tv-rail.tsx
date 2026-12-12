@@ -118,12 +118,12 @@ export function TvRail({
       data-nav-exit="end"
       className={cn(
         'group/rail inset-y-0 start-0',
-        // Keep the docked rail's horizontal geometry and the existing slide
-        // animation. Only its compact, centred pill paints a background.
+        // Keep the rail anchored to the screen edge and retain its slide
+        // animation. Narrow the pill without shrinking its focusable buttons.
         autoHide
           ? cn(
               'fixed z-50 flex flex-col justify-center pointer-events-none transition-transform duration-200 ease-out motion-reduce:transition-none -translate-x-full rtl:translate-x-full focus-within:translate-x-0 rtl:focus-within:translate-x-0',
-              expand ? 'w-64' : open ? 'w-48' : 'w-20'
+              expand ? 'w-60' : open ? 'w-44' : 'w-16'
             )
           : cn(
               'absolute',
@@ -154,7 +154,7 @@ export function TvRail({
       {autoHide ? (
         <div
           data-ui="tv-rail-pill"
-          className="pointer-events-auto flex w-full max-h-[calc(100%-1rem)] flex-col gap-1 rounded-[2.5rem] bg-gradient-to-b from-zinc-800/95 via-black/90 to-black/95 px-3 py-2"
+          className="pointer-events-auto flex w-full max-h-[calc(100%-1rem)] flex-col gap-1 rounded-[2rem] bg-gradient-to-r from-black/70 to-black/20 px-1 py-2"
         >
           {utilities}
           {divider}
