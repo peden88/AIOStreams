@@ -4,8 +4,7 @@
 interface Job {
   key: string;
   priority: number;
-  work: () => Promise<unknown>;
-  signal: AbortSignal;
+  requests: Map<AbortSignal, { priority: number; work: () => Promise<unknown>; abort: () => void }>;
   finish: () => void;
 }
 
@@ -29,44 +28,73 @@ export class BackgroundQueue {
     work: () => Promise<unknown>
   ): Promise<void> {
     if (signal.aborted) return Promise.resolve();
-    for (const job of [...this.waiting]) if (job.signal.aborted) this.drop(job);
     const running = this.running.get(key);
     if (running) return running;
     const previous = this.queued.get(key);
     if (previous) {
       const job = this.waiting.find((j) => j.key === key);
-      if (job && !job.signal.aborted) {
-        job.priority = Math.min(job.priority, priority);
+      if (job) {
+        this.addRequest(job, priority, signal, work);
         return previous;
       }
-      if (job) this.drop(job);
     }
     let finish!: () => void;
     const promise = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    const job = { key, priority, signal, work, finish };
+    const job: Job = { key, priority, requests: new Map(), finish };
     this.waiting.push(job);
     this.queued.set(key, promise);
+    this.addRequest(job, priority, signal, work);
     this.waiting.sort((a, b) => a.priority - b.priority);
     while (this.waiting.length > this.capacity()) this.drop(this.waiting.at(-1)!);
     this.pump();
     return promise;
   }
 
+  private addRequest(job: Job, priority: number, signal: AbortSignal, work: () => Promise<unknown>) {
+    const existing = job.requests.get(signal);
+    if (existing) {
+      existing.priority = Math.min(existing.priority, priority);
+    } else {
+      const abort = () => {
+        job.requests.delete(signal);
+        if (!job.requests.size) this.drop(job);
+        else {
+          job.priority = Math.min(...[...job.requests.values()].map(r => r.priority));
+          this.waiting.sort((a, b) => a.priority - b.priority);
+        }
+      };
+      job.requests.set(signal, { priority, work, abort });
+      signal.addEventListener('abort', abort, { once: true });
+    }
+    job.priority = Math.min(...[...job.requests.values()].map(r => r.priority));
+    this.waiting.sort((a, b) => a.priority - b.priority);
+  }
+
+  private detach(job: Job) {
+    for (const [signal, request] of job.requests)
+      signal.removeEventListener('abort', request.abort);
+  }
+
   private drop(job: Job) {
-    this.waiting.splice(this.waiting.indexOf(job), 1);
+    const index = this.waiting.indexOf(job);
+    if (index < 0) return;
+    this.waiting.splice(index, 1);
     this.queued.delete(job.key);
+    this.detach(job);
+    job.requests.clear();
+    this.discarded++;
     job.finish();
   }
 
   stats() {
-    return { running: this.running.size, pending: this.waiting.length, completed: this.completed };
+    return { running: this.running.size, pending: this.waiting.length, completed: this.completed, discarded: this.discarded };
   }
   private completed = 0;
+  private discarded = 0;
 
   refresh() {
-    for (const job of [...this.waiting]) if (job.signal.aborted) this.drop(job);
     while (this.waiting.length > this.capacity()) this.drop(this.waiting.at(-1)!);
     this.pump();
   }
@@ -86,13 +114,17 @@ export class BackgroundQueue {
         const [job] = this.waiting.splice(at, 1);
         const promise = this.queued.get(job.key)!;
         this.queued.delete(job.key);
-        if (job.signal.aborted) {
-          job.finish();
-          continue;
-        }
+        this.detach(job);
         this.running.set(job.key, promise);
         void Promise.resolve()
-          .then(() => (job.signal.aborted ? undefined : job.work()))
+          .then(() => {
+            // A duplicate from a still-visible row survives cancellation by another row.
+            const chosen = [...job.requests.entries()]
+              .filter(([signal]) => !signal.aborted)
+              .sort((a, b) => a[1].priority - b[1].priority)[0];
+            job.requests.clear();
+            return chosen?.[1].work();
+          })
           .catch(() => undefined)
           .finally(() => {
             this.running.delete(job.key);

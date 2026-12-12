@@ -431,14 +431,14 @@ export function useSearch(
   return useQuery({
     queryKey: [...useKey(), 'search', types, term],
     meta: { cache: 'search' },
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       client.get<BaseItemDtoQueryResult>('/Items', {
         userId: user.Id,
         SearchTerm: term,
         Recursive: true,
         IncludeItemTypes: types,
         Limit: 48,
-      }),
+      }, signal),
     enabled: enabled && term.length >= 2,
     placeholderData: keepPreviousData,
   });
@@ -452,13 +452,13 @@ export function useSearchSuggestions(
   const { client, user } = useSession();
   return useQuery({
     queryKey: [...useKey(), 'search-suggestions', term, limit],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       client.get<SearchHintResult>('/Search/Hints', {
         userId: user.Id,
         SearchTerm: term,
         IncludeItemTypes: 'Movie,Series',
         Limit: limit,
-      }),
+      }, signal),
     enabled: enabled && term.length >= 2,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
@@ -725,13 +725,13 @@ function warmTitleArt(server: JellyfinClient, item: BaseItemDto, signal: AbortSi
   for (const url of [
     backdropUrl(server, item, { maxWidth: 1920 }),
     logoUrl(server, item, { maxWidth: 640 }),
-  ]) if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url));
+  ]) if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url, signal));
 }
 
 function warmEpisodes(server: JellyfinClient, items: BaseItemDto[], signal: AbortSignal) {
   for (const item of items.slice(0, 6)) {
     const url = landscapeUrl(server, item, { maxWidth: 320 });
-    if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url));
+    if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url, signal));
   }
 }
 

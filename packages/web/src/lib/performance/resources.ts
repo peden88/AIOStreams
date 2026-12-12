@@ -57,7 +57,7 @@ export function monitorResources() {
   };
   const request = () => {
     state();
-    if (!document.hidden && bridge) {
+    if (!paused && bridge) {
       if (last && Date.now() - last > 30_000) {
         level = 'unknown';
         sample = null;
@@ -72,6 +72,7 @@ export function monitorResources() {
   document.addEventListener('visibilitychange', request);
   // Measure only short bursts following real TV input; idle refresh rates aren't jank.
   let frame = 0, previous = 0, until = 0, frames = 0, slow = 0, good = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
   const tick = (now: number) => {
     if (!policy.adaptive || paused || now > until) { frame = 0; previous = 0; return; }
     if (previous) { frames++; if (now - previous > 34) slow++; }
@@ -87,6 +88,9 @@ export function monitorResources() {
   const input = (event: KeyboardEvent) => {
     if (!policy.adaptive || paused || !event.key.startsWith('Arrow')) return;
     until = performance.now() + 1500;
+    clearTimeout(idle);
+    // A brief navigation burst must not leave Adaptive throttled indefinitely.
+    idle = setTimeout(() => { busy = false; good = 0; update(); }, 5000);
     if (!frame) { frames = slow = previous = 0; frame = requestAnimationFrame(tick); }
   };
   document.addEventListener('keydown', input, true);
@@ -94,6 +98,7 @@ export function monitorResources() {
   request();
   return () => {
     clearInterval(timer);
+    clearTimeout(idle);
     cancelAnimationFrame(frame);
     document.removeEventListener('keydown', input, true);
     busy = false;

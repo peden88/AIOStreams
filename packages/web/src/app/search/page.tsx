@@ -21,6 +21,7 @@ import { TextInput } from '@aiostreams/ui/text-input';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useDebounce } from '@aiostreams/ui/hooks/debounce';
 import { currentHost, type Hearing } from '@/lib/hosts';
+import { usePageShown } from '@/lib/page-shown';
 import { useAction } from '@/lib/input';
 import { useSession } from '@/lib/jellyfin/session';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
@@ -73,18 +74,20 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
   // A link plays rather than searches, and isn't kept as a recent search.
   const link = React.useMemo(() => parseLink(typed), [typed]);
   const query = link ? '' : typed === chosen ? typed : debounced;
+  const shown = usePageShown();
+  const requestTerm = query === typed ? query : '';
   const [combine] = useSetting(settings.interface.combineSearch);
   // One search per kind, so neither fills the other's result limit.
-  const mixed = useSearch(query, 'Movie,Series', combine);
-  const movies = useSearch(query, 'Movie', !combine);
-  const shows = useSearch(query, 'Series', !combine);
-  const people = useSearch(query, 'Person');
+  const mixed = useSearch(requestTerm, 'Movie,Series', shown && combine);
+  const movies = useSearch(requestTerm, 'Movie', shown && !combine);
+  const shows = useSearch(requestTerm, 'Series', shown && !combine);
+  const people = useSearch(requestTerm, 'Person', shown);
   const live = useLiveTvShown();
-  const channels = useSearch(query, 'TvChannel', live);
+  const channels = useSearch(requestTerm, 'TvChannel', shown && live);
   // A server's own library also finds these, where catalogs list none.
   const { stock } = useServerInfo();
-  const collections = useSearch(query, 'BoxSet', stock);
-  const episodes = useSearch(query, 'Episode', stock);
+  const collections = useSearch(requestTerm, 'BoxSet', shown && stock);
+  const episodes = useSearch(requestTerm, 'Episode', shown && stock);
   const collectionItems = collections.isPlaceholderData
     ? []
     : (collections.data?.Items ?? []);
@@ -92,10 +95,11 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     ? []
     : (episodes.data?.Items ?? []);
   const suggesting = typed !== chosen && !link;
+  const hintTerm = useDebounce(typed, 200);
   const suggestions = useSearchSuggestions(
-    useDebounce(typed, 200),
+    hintTerm === typed ? hintTerm : '',
     SUGGESTIONS,
-    suggesting
+    shown && suggesting
   );
   const history = useSearchHistory(user.Id!);
   const [saved,updateSaved]=useSavedSearches();
@@ -120,12 +124,13 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
   }, [query, initialTerm]);
 
   const hints =
-    suggesting && typed.length >= 2
+    suggesting && hintTerm === typed && !suggestions.isPlaceholderData && typed.length >= 2
       ? (suggestions.data?.SearchHints ?? [])
       : [];
   useKeyboardCompletions(hints.map((h) => h.Name ?? '').filter(Boolean));
-  const searching = query.length >= 2;
+  const searching = requestTerm.length >= 2;
   // The kinds answer at different speeds, so a row never shows the last term.
+  const mixedItems = mixed.isPlaceholderData ? [] : (mixed.data?.Items ?? []);
   const movieItems = movies.isPlaceholderData ? [] : (movies.data?.Items ?? []);
   const showItems = shows.isPlaceholderData ? [] : (shows.data?.Items ?? []);
   const moviesLoading = movies.isLoading || movies.isPlaceholderData;
@@ -157,12 +162,12 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     ? []
     : (channels.data?.Items ?? []);
   const loading =
-    (combine ? mixed.isLoading : moviesLoading || showsLoading) ||
+    (combine ? mixed.isLoading || mixed.isPlaceholderData : moviesLoading || showsLoading) ||
     people.isLoading ||
     people.isPlaceholderData;
   const found =
     (combine
-      ? !!mixed.data?.Items?.length || !!named.length
+      ? !!mixedItems.length || !!named.length
       : !!movieItems.length || !!showItems.length || !!named.length) ||
     !!channelItems.length ||
     !!collectionItems.length ||
@@ -286,9 +291,9 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
             {peopleFirst && peopleRow}
             {combine ? (
               <MixedGrid
-                items={mixed.data?.Items ?? []}
+                items={mixedItems}
                 client={client}
-                loading={mixed.isLoading}
+                loading={mixed.isLoading || mixed.isPlaceholderData}
               />
             ) : (
               <>

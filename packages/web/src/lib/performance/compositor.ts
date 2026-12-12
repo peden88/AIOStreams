@@ -29,13 +29,14 @@ let frame = 0;
 function flush() {
   frame = 0;
   const pending = [...artwork];
-  const budget = Math.min(...pending.map((job) => job.budget));
-  let count = 0;
-  for (const job of pending) {
-    if (!job.priority() && count >= budget) continue;
-    artwork.delete(job);
-    count++;
-    job.work();
+  if (!pending.length) return;
+  // Promote cards which became focused after their artwork was queued.
+  const urgent = pending.filter(job => job.priority());
+  const ordinary = pending.filter(job => !urgent.includes(job));
+  const budget = Math.max(1, Math.min(...pending.map(job => job.budget)));
+  const batch = [...urgent, ...ordinary.slice(0, Math.max(0, budget - urgent.length))];
+  for (const job of batch) {
+    if (artwork.delete(job)) job.work();
   }
   if (artwork.size) frame = requestAnimationFrame(flush);
 }

@@ -11,6 +11,7 @@ import { currentWash } from '@/lib/artwork/background';
 import { pageOpening } from '@/lib/page-open';
 import { PageSearch, PageShown } from '@/lib/page-shown';
 import { PageScroll } from './page-scroll';
+import { tvResourcesActive, useLimits } from '@/lib/performance/resources';
 
 export type PageView = (match: {
   params: Record<string, string>;
@@ -48,7 +49,8 @@ const keyOf = (location: ParsedLocation) =>
 function settle(
   stack: Entry[],
   location: ParsedLocation,
-  router: AnyRouter
+  router: AnyRouter,
+  kept: number
 ): Entry[] {
   const match = router.matchRoutes(location).at(-1);
   const view = match?.staticData.page;
@@ -79,10 +81,15 @@ function settle(
         },
       ];
   }
-  const open = next.at(-1)!;
+  return trimStack(next, kept);
+}
+
+function trimStack(next: Entry[], kept: number): Entry[] {
+  const open = next.at(-1);
+  if (!open) return next;
   const home = next.filter((e) => e.pathname === '/' && e !== open).at(-1);
   next = next.filter(
-    (e) => e === open || e === home || e.index >= open.index - KEPT
+    (e) => e === open || e === home || e.index >= open.index - kept
   );
   for (const k of leftAt.keys())
     if (!next.some((e) => e.key === k)) leftAt.delete(k);
@@ -142,14 +149,20 @@ export function PageStack({
 }) {
   const router = useRouter();
   const location = useRouterState({ select: (s) => s.location });
+  const limits = useLimits();
+  const kept = tvResourcesActive() ? limits.retainedPages : KEPT;
   const [state, setState] = React.useState<{
     location?: ParsedLocation;
     stack: Entry[];
-  }>({ stack: [] });
+    kept: number;
+  }>({ stack: [], kept });
   let { stack } = state;
   if (state.location !== location) {
-    stack = settle(stack, location, router);
-    setState({ location, stack });
+    stack = settle(stack, location, router, kept);
+    setState({ location, stack, kept });
+  } else if (state.kept !== kept) {
+    if (kept < state.kept) stack = trimStack(stack, kept);
+    setState({ location, stack, kept });
   }
   React.useEffect(
     () =>

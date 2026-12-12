@@ -118,8 +118,9 @@ function lookUp(src: string): Lookup {
 }
 
 /** Best-effort background artwork warming; no extra fetch when already cached. */
-export async function preloadImage(src: string): Promise<void> {
+export async function preloadImage(src: string, signal?: AbortSignal): Promise<void> {
   if (
+    signal?.aborted ||
     !settings.cache.enabled.read() ||
     !settings.cache.categories.artwork.read() ||
     urls.has(src)
@@ -127,10 +128,21 @@ export async function preloadImage(src: string): Promise<void> {
     return;
   const lookup = lookUp(src);
   lookup.users++;
+  let abort: (() => void) | undefined;
   try {
-    await lookup.url;
+    if (signal) {
+      const cancelled = new Promise<void>(resolve => {
+        abort = () => resolve();
+        signal.addEventListener('abort', abort, { once: true });
+      });
+      await Promise.race([lookup.url, cancelled]);
+    } else await lookup.url;
   } finally {
-    lookup.users--;
+    if (abort) signal?.removeEventListener('abort', abort);
+    if (--lookup.users === 0 && lookups.get(src) === lookup) {
+      lookup.controller.abort();
+      lookups.delete(src);
+    }
   }
 }
 
