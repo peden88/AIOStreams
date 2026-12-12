@@ -169,7 +169,7 @@ class Controller {
   }
   private captureNow=()=>this.capture();
   private overrideKeys(){return [...this.registry].filter(([key,codec])=>codec.kind()!=='synced'&&!scoped(key,this.policy).startsWith('profile/')).map(([key])=>key).sort();}
-  private pending(){return Object.entries(this.doc.entries).filter(([key,entry])=>entry.writer===this.id&&!same(entry,this.acknowledged?.entries[key])).length;}
+  private pending(){return Object.entries(this.doc.entries).filter(([key,entry])=>entry.writer===this.id&&this.selected(key.slice(key.indexOf('/')+1))&&!same(entry,this.acknowledged?.entries[key])).length;}
   private selected(key: string) { return this.policy.categories.includes(category(key)!)&&!this.policy.overrides.includes(key); }
   snapshot(includeNative = true): Values {
     const values: Values = {};
@@ -225,7 +225,7 @@ class Controller {
     this.initialized = false;
     this.baseline = this.snapshot(false);
     storage.set(this.key + ':policy', this.policy);
-    notify({ policy: this.policy, status: this.policy.enabled ? 'waiting' : 'off' });
+    notify({ policy: this.policy, status: this.policy.enabled ? 'waiting' : 'off', pending:this.pending() });
     if (this.policy.enabled) this.wake();
   }
   private acknowledge(doc:SyncDocument){

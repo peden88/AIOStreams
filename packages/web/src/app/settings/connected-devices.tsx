@@ -1,4 +1,3 @@
-import React from 'react';
 import {t} from '@lingui/core/macro';
 import {Button} from '@aiostreams/ui/button';
 import {useSession} from '@/lib/jellyfin/session';

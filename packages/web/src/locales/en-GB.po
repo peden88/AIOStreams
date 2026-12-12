@@ -8996,3 +8996,151 @@ msgstr "Rolling windows include calendar metadata and up to 24 followed or pinne
 #: src/app/calendar/anime-release-agenda.tsx
 msgid "Some calendar entries could not be loaded."
 msgstr "Some calendar entries could not be loaded."
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Queue request sent"
+msgstr "Queue request sent"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Remembered"
+msgstr "Remembered"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Handoff not confirmed. Original playback was kept."
+msgstr "Handoff not confirmed. Original playback was kept."
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Forget remembered device"
+msgstr "Forget remembered device"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Remember this device"
+msgstr "Remember this device"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Transferring playback…"
+msgstr "Transferring playback…"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Continue on this device"
+msgstr "Continue on this device"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Increase playback speed"
+msgstr "Increase playback speed"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Playback statistics"
+msgstr "Playback statistics"
+
+#: src/app/settings/connected-devices.tsx
+msgid "Extended app remote controls"
+msgstr "Extended app remote controls"
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Search on the other device"
+msgstr "Search on the other device"
+
+#: src/app/settings/app-sync.tsx
+msgid "Pending local changes"
+msgstr "Pending local changes"
+
+#: src/app/settings/app-sync.tsx
+msgid "Individual device overrides"
+msgstr "Individual device overrides"
+
+#: src/app/settings/app-sync.tsx
+msgid "Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected."
+msgstr "Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected."
+
+#: src/app/settings/app-sync.tsx
+msgid "Filter setting names"
+msgstr "Filter setting names"
+
+#: src/app/settings/app-sync.tsx
+msgid "Search for additional settings by name."
+msgstr "Search for additional settings by name."
+
+#: src/app/settings/app-sync.tsx
+msgid "Copy settings from another device"
+msgstr "Copy settings from another device"
+
+#: src/app/settings/app-sync.tsx
+msgid "Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account."
+msgstr "Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account."
+
+#: src/app/settings/app-sync.tsx
+msgid "Device settings snapshot published"
+msgstr "Device settings snapshot published"
+
+#: src/app/settings/app-sync.tsx
+msgid "Device snapshot unavailable"
+msgstr "Device snapshot unavailable"
+
+#: src/app/settings/app-sync.tsx
+msgid "Publish this device's snapshot"
+msgstr "Publish this device's snapshot"
+
+#: src/app/settings/app-sync.tsx
+msgid "Source device"
+msgstr "Source device"
+
+#: src/app/settings/app-sync.tsx
+msgid "Preview device snapshot"
+msgstr "Preview device snapshot"
+
+#: src/app/settings/app-sync.tsx
+msgid "Select categories to restore"
+msgstr "Select categories to restore"
+
+#: src/app/settings/app-sync.tsx
+msgid "Changed settings"
+msgstr "Changed settings"
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Phone remote"
+msgstr "Phone remote"
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Control from your phone"
+msgstr "Control from your phone"
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Scan to open the existing web app. Sign in to the same profile, open device controls and select this device."
+msgstr "Scan to open the existing web app. Sign in to the same profile, open device controls and select this device."
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "On iPhone, use Safari's Share menu to add the web app to your Home Screen. This QR is a link, not a sign-in credential."
+msgstr "On iPhone, use Safari's Share menu to add the web app to your Home Screen. This QR is a link, not a sign-in credential."
+
+#: src/app/settings/connected-devices.tsx
+msgid "Playback handoff"
+msgstr "Playback handoff"
+
+#: src/app/settings/connected-devices.tsx
+msgid "Available devices"
+msgstr "Available devices"
+
+#: src/app/settings/connected-devices.tsx
+msgid "Only controllable sessions on your signed-in profile are shown. The server decides which sessions are online."
+msgstr "Only controllable sessions on your signed-in profile are shown. The server decides which sessions are online."
+
+#: src/app/settings/connected-devices.tsx
+msgid "No other device is ready."
+msgstr "No other device is ready."
+
+#: src/app/settings/connected-devices.tsx
+msgid "Idle"
+msgstr "Idle"
+
+#: src/app/settings/page.tsx
+msgid "Connected devices"
+msgstr "Connected devices"
+
+#: src/app/settings/page.tsx
+msgid "Remote control and playback transfer"
+msgstr "Remote control and playback transfer"
+
+#: src/components/media/item-menu.tsx
+msgid "Queue on another device"
+msgstr "Queue on another device"

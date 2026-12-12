@@ -6,6 +6,8 @@ const sources = [
   'app/settings/performance.tsx',
   'app/settings/page.tsx',
   'app/settings/app-sync.tsx',
+  'app/settings/connected-devices.tsx',
+  'features/remote/phone-remote-link.tsx',
   'app/settings/apps.tsx',
   'components/media/release-offset-dialog.tsx',
   'app/settings/browsing.tsx',

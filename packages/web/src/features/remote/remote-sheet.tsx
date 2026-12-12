@@ -53,6 +53,7 @@ interface Sheet {
 }
 
 const FOLLOWING_KEY = 'aiostreams-web-remote-following';
+const rememberedKey=(base:string,user:string)=>'aiostreams-remote-preferred:'+JSON.stringify([base,user]);
 
 const sheet = createLive<Sheet>({
   open: false,
@@ -91,6 +92,9 @@ export function RemoteSheet() {
   const {client,user}=useSession();
   const attempt=React.useRef(0);
   React.useEffect(()=>()=>{attempt.current++;},[client,user.Id]);
+  const preferredKey=rememberedKey(client.base,user.Id!);
+  const [preferred,setPreferred]=React.useState<string|null>(null);
+  React.useEffect(()=>{setPreferred(storage.get<string>(preferredKey)??null);},[preferredKey]);
   const [device, setDevice] = React.useState<string | null>(null);
   const [shown, setShown] = React.useState(opening);
   if (shown !== opening) {
@@ -99,6 +103,7 @@ export function RemoteSheet() {
   }
   const session = devices.data?.find((s) => s.Id === device && s.UserId===user.Id);
   const queueing=opening.queue;
+  const remember=(id:string|null)=>{if(id)storage.set(preferredKey,id);else storage.remove(preferredKey);setPreferred(id);};
 
   const pick = (target: SessionInfoDto) => {
     setDevice(target.Id!);
@@ -167,6 +172,8 @@ export function RemoteSheet() {
           {session && !queueing ? (
             <Remote
               session={session}
+              preferred={preferred===session.DeviceId}
+              onRemember={()=>remember(preferred===session.DeviceId?null:session.DeviceId??null)}
               starting={
                 !!following &&
                 following.id === session.Id &&
@@ -177,7 +184,7 @@ export function RemoteSheet() {
           ) : devices.isLoading ? (
             <LoadingSpinner />
           ) : (
-            <Devices devices={(devices.data??[]).filter(s=>s.UserId===user.Id&&(!opening.handoff||s.SupportsMediaControl&&!s.NowPlayingItem)&&(!queueing||!!s.NowPlayingItem&&s.SupportedCommands?.includes(QUEUE_REMOTE)))} onPick={pick} />
+            <Devices devices={(devices.data??[]).filter(s=>s.UserId===user.Id&&(!opening.handoff||s.SupportsMediaControl&&!s.NowPlayingItem)&&(!queueing||!!s.NowPlayingItem&&s.SupportedCommands?.includes(QUEUE_REMOTE))).sort((a,b)=>Number(b.DeviceId===preferred)-Number(a.DeviceId===preferred))} onPick={pick} preferred={preferred}/>
           )}
         </div>
       </Drawer>
@@ -191,9 +198,10 @@ export function RemoteSheet() {
 
 function Devices({
   devices,
-  onPick,
+  onPick,preferred,
 }: {
   devices: SessionInfoDto[];
+  preferred:string|null;
   onPick(device: SessionInfoDto): void;
 }) {
   const { user } = useSession();
@@ -228,7 +236,7 @@ function Devices({
               <LuCast className="size-5 flex-none text-[--muted]" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">
-                  {device.DeviceName}
+                  {device.DeviceName}{device.DeviceId===preferred?' · '+t`Remembered`:''}
                 </span>
                 <span className="block truncate text-xs text-[--muted]">
                   {detail}
@@ -253,17 +261,19 @@ function usePosition(session: SessionInfoDto, durationMs: number) {
     const timer = setInterval(() => tick((n) => n + 1), 1_000);
     return () => clearInterval(timer);
   }, [paused]);
-  const moved = paused ? 0 : Math.max(0, Date.now() - at);
+  const moved = paused ? 0 : Math.min(15_000,Math.max(0, Date.now() - at));
   return Math.min(reported + moved, durationMs || Infinity);
 }
 
 function Remote({
   session,
   starting,
-  onDevices,
+  onDevices,preferred,onRemember,
 }: {
   session: SessionInfoDto;
   starting: boolean;
+  preferred:boolean;
+  onRemember():void;
   onDevices(): void;
 }) {
   const { client,user } = useSession();
@@ -289,7 +299,7 @@ function Remote({
       .catch(() => toast.error(t`The other device could not be reached`));
 
   const pull=async()=>{
-    if(pulling||!item?.Id||!handoffEnabled||playbackNow()||session.UserId!==user.Id||session.PlayState?.IsPaused!==false)return;
+    if(pulling||!item?.Id||!handoffEnabled||playbackNow()||session.UserId!==user.Id||session.PlayState?.IsPaused!==false||!['Movie','Episode'].includes(item.Type??''))return;
     const token=++pullToken.current,start=Date.now(),startMs=position,itemId=item.Id;
     setPulling(true);
     try{
@@ -307,7 +317,7 @@ function Remote({
         const old=sessions.find(s=>s.Id===id&&s.UserId===user.Id);
         if(old?.NowPlayingItem?.Id!==itemId||old.PlayState?.IsPaused!==false)throw Error();
         const sample=handoffSample(here,itemId,start);
-        if(confirmedHandoff(prior,sample,startMs)&&pullToken.current===token){await control.playstate(id,'Stop');toast.success(t`Playback transferred`);closeRemote();return;}
+        if(confirmedHandoff(prior,sample,startMs)&&pullToken.current===token&&sheet.get().open&&settings.experimental.deviceHandoff.read()){await control.playstate(id,'Stop');toast.success(t`Playback transferred`);closeRemote();return;}
         if(!sample)prior=undefined;else if(!prior||sample.at>prior.at)prior=sample;
       }
       if(pullToken.current===token)toast.error(t`Handoff not confirmed. Original playback was kept.`);
@@ -324,6 +334,7 @@ function Remote({
             <Trans>Nothing is playing there.</Trans>
           )}
         </p>
+        {session.DeviceId&&<Button intent="gray-outline" onClick={onRemember}>{preferred?t`Forget remembered device`:t`Remember this device`}</Button>}
         {commands.includes(EXTENDED_REMOTE)&&<ExtendedControls session={session} playing={false}/>}
         <Button
           intent="gray-outline"
@@ -464,7 +475,8 @@ function Remote({
           onValueChange={(v) => setTrack('subtitle', v)}
         />
       )}
-      {handoffEnabled&&session.UserId===user.Id&&session.PlayState?.IsPaused===false&&!playbackNow()&&<Button intent="gray-outline" disabled={pulling} onClick={()=>void pull()}>{pulling?t`Transferring playback…`:t`Continue on this device`}</Button>}
+      {handoffEnabled&&['Movie','Episode'].includes(item.Type??'')&&session.UserId===user.Id&&session.PlayState?.IsPaused===false&&!playbackNow()&&<Button intent="gray-outline" disabled={pulling} onClick={()=>void pull()}>{pulling?t`Transferring playback…`:t`Continue on this device`}</Button>}
+      {session.DeviceId&&<Button intent="gray-outline" onClick={onRemember}>{preferred?t`Forget remembered device`:t`Remember this device`}</Button>}
       {commands.includes(EXTENDED_REMOTE)&&<ExtendedControls session={session} playing/>}
       <Button
         intent="gray-subtle"

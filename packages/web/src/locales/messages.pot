@@ -8995,3 +8995,151 @@ msgstr ""
 #: src/app/calendar/anime-release-agenda.tsx
 msgid "Some calendar entries could not be loaded."
 msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Queue request sent"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Remembered"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Handoff not confirmed. Original playback was kept."
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Forget remembered device"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Remember this device"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Transferring playback…"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Continue on this device"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Increase playback speed"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Playback statistics"
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "Extended app remote controls"
+msgstr ""
+
+#: src/features/remote/remote-sheet.tsx
+msgid "Search on the other device"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Pending local changes"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Individual device overrides"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Filter setting names"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Search for additional settings by name."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Copy settings from another device"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account."
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Device settings snapshot published"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Device snapshot unavailable"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Publish this device's snapshot"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Source device"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Preview device snapshot"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Select categories to restore"
+msgstr ""
+
+#: src/app/settings/app-sync.tsx
+msgid "Changed settings"
+msgstr ""
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Phone remote"
+msgstr ""
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Control from your phone"
+msgstr ""
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Scan to open the existing web app. Sign in to the same profile, open device controls and select this device."
+msgstr ""
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "On iPhone, use Safari's Share menu to add the web app to your Home Screen. This QR is a link, not a sign-in credential."
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "Playback handoff"
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "Available devices"
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "Only controllable sessions on your signed-in profile are shown. The server decides which sessions are online."
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "No other device is ready."
+msgstr ""
+
+#: src/app/settings/connected-devices.tsx
+msgid "Idle"
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "Connected devices"
+msgstr ""
+
+#: src/app/settings/page.tsx
+msgid "Remote control and playback transfer"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Queue on another device"
+msgstr ""

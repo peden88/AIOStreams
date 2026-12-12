@@ -8,7 +8,7 @@ import { copyToClipboard } from '@aiostreams/ui/utils/clipboard';
 import { toast } from 'sonner';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 import { CATEGORIES, useAppSync, setAppSyncPolicy, runAppSync, exportAppSettings, inspectAppSettings, importAppSettings, rollbackAppSettings, publishDeviceBackup, readDeviceBackup, type Category } from '@/lib/settings/app-sync';
-import { MAX_DOCUMENT, type Values } from '@/lib/settings/app-sync-model';
+import { MAX_DOCUMENT } from '@/lib/settings/app-sync-model';
 
 const labels = (): Record<Category, string> => ({
   appearance: t`Interface and appearance`,
