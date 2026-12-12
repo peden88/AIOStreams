@@ -80,8 +80,8 @@ export function NavEntry({
       aria-current={item.isCurrent ? 'page' : undefined}
       className={cn(
         'flex h-12 flex-none items-center gap-4 overflow-hidden whitespace-nowrap rounded-full px-3.5 font-medium focus-visible:text-white',
-        // A shadow, as an ending background or opacity fade flashes its start for a frame in a TV's web view.
-        'focus-visible:shadow-[inset_0_0_0_999px_rgb(255_255_255/0.2)]',
+        // Inset so the theme's focus ring is not clipped by compact rails.
+        'focus-visible:shadow-[inset_0_0_0_3px_var(--ring)]',
         item.isCurrent ? 'bg-white/10 text-white' : 'text-gray-400',
         className
       )}

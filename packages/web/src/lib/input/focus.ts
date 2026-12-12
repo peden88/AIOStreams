@@ -993,6 +993,16 @@ function moveInternal(dir: Direction): boolean {
     }
   }
   if (!near) {
+    // The auto-hidden rail is physically offscreen, so geometry cannot find it.
+    // Enter it only at the page's start edge, after normal neighbours are exhausted.
+    const rail = root.querySelector<HTMLElement>('[data-nav-auto-hide]');
+    if (rail && !rail.contains(from) && dir === navSide(rail.dataset.navBack)) {
+      const target = enterAt(rail) ?? [...rail.querySelectorAll<HTMLElement>('[data-ui=nav-item]')].find(el => el.dataset.name === 'home' && canFocus(el));
+      if (target) {
+        moveTo(target, dir);
+        return true;
+      }
+    }
     // Out of such a box with nowhere it came from, the page's start.
     const start = out ? first(root) : null;
     if (!start || exit!.contains(start)) return false;

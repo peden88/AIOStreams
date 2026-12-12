@@ -826,6 +826,10 @@ msgstr "Audio types"
 msgid "Audio: {label}"
 msgstr "Audio: {label}"
 
+#: src/app/settings/interface.tsx
+msgid "Auto-hide"
+msgstr "Auto-hide"
+
 #: src/app/settings/playback.tsx
 msgid "Auto-play the first version"
 msgstr "Auto-play the first version"

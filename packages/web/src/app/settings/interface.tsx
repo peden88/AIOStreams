@@ -124,8 +124,9 @@ function NavigationCard() {
             { value: 'docked', label: t`Docked` },
             { value: 'floating', label: t`Floating` },
             { value: 'corner', label: t`Corner button` },
+            ...(tv ? [{ value: 'auto-hide', label: t`Auto-hide` }] : []),
           ]}
-          value={railShape}
+          value={!tv && railShape === 'auto-hide' ? 'docked' : railShape}
           onValueChange={(value) => setRailShape(value as RailShape)}
         />
       )}

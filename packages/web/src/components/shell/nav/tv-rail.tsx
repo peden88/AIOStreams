@@ -1,28 +1,25 @@
 import React from 'react';
-import { t } from '@lingui/core/macro';
 import type { SidebarItem } from '@aiostreams/ui/shared/sidebar';
 import { cn } from '@aiostreams/ui/core/styling';
-import { BrandLogo } from '@/components/brand-logo';
 import { GlassSurface } from '@/components/shell/glass-surface';
 import type { RailNames } from '@/lib/settings';
 import { currentHost } from '@/lib/hosts';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { ENTER_CURRENT, NavEntry, select } from './common';
-import { YouIcon } from './account';
 
 /** A TV's navigation down the side, with optional names. */
 export function TvRail({
   items,
   footerItems,
-  you,
   names,
   floating = false,
+  autoHide = false,
 }: {
   items: SidebarItem[];
   footerItems: SidebarItem[];
-  you: SidebarItem;
   names: RailNames;
   floating?: boolean;
+  autoHide?: boolean;
 }) {
   // The installed TV app's docked rail has fixed utility slots and a centred
   // group of user-selected pages. Other hosts and compact floating/corner
@@ -58,16 +55,7 @@ export function TvRail({
       />
     );
   };
-  const account = (
-    <NavEntry
-      aria-label={you.name}
-      item={{ id: 'account', name: t`You` }}
-      icon={<YouIcon />}
-      onClick={select(you)}
-      labelClassName={label}
-      className={cn('w-full', reach)}
-    />
-  );
+  const utilities = footerItems.map(entry);
   const divider = <div className="mx-3 my-1 h-px flex-none bg-white/10" />;
   const shade = expand && (
     <div className="pointer-events-none fixed inset-y-0 start-0 -z-10 w-[36rem] bg-gradient-to-r from-black via-black/85 to-transparent rtl:bg-gradient-to-l opacity-0 transition-opacity duration-200 will-change-[opacity] group-focus-within/rail:opacity-100" />
@@ -76,7 +64,8 @@ export function TvRail({
     return (
       <nav
         data-ui="tv-rail"
-        data-shape="floating"
+        data-shape={autoHide ? 'auto-hide' : 'floating'}
+        data-nav-auto-hide={autoHide || undefined}
         data-nav-enter={ENTER_CURRENT}
         data-nav-back="start"
         // Open, it covers the page's first column.
@@ -86,7 +75,10 @@ export function TvRail({
         {shade}
         <GlassSurface
           className={cn(
-            'flex flex-col gap-1 rounded-[1.875rem] p-1.5 transition-[width] duration-200',
+            'flex flex-col gap-1 rounded-[1.875rem] p-1.5 duration-200 motion-reduce:transition-none',
+            autoHide
+              ? 'max-h-[calc(100%-1rem)] overflow-y-auto transition-[transform,width] -translate-x-[calc(100%+1.5rem)] rtl:translate-x-[calc(100%+1.5rem)] group-focus-within/rail:translate-x-0 rtl:group-focus-within/rail:translate-x-0'
+              : 'transition-[width]',
             open
               ? 'w-56'
               : cn(
@@ -95,18 +87,13 @@ export function TvRail({
                 )
           )}
         >
-          {account}
+          {utilities}
           {divider}
           {items.map(entry)}
-          {divider}
-          {footerItems.map(entry)}
         </GlassSurface>
       </nav>
     );
   }
-  const logo = (
-    <BrandLogo className={cn('mx-3.5 w-6 flex-none object-contain', centered ? 'h-6' : 'mb-6 h-8')} />
-  );
   const glyph = (
     item: Pick<SidebarItem, 'id' | 'isCurrent'>,
     icon: React.ReactNode
@@ -149,12 +136,10 @@ export function TvRail({
         >
           <RailSections
             centered={centered}
-            logo={logo}
-            account={glyph({ id: 'account' }, <YouIcon />)}
+            utility={footerItems.map(item => glyph(item, item.iconType && <item.iconType />))}
             divider={divider}
             mainRef={closedMain}
             main={items.map(item => glyph(item, item.iconType && <item.iconType />))}
-            footer={footerItems.map(item => glyph(item, item.iconType && <item.iconType />))}
             mirror
           />
         </div>
@@ -169,11 +154,9 @@ export function TvRail({
       >
         <RailSections
           centered={centered}
-          logo={logo}
-          account={account}
+          utility={utilities}
           divider={divider}
           main={items.map(entry)}
-          footer={footerItems.map(entry)}
           onScroll={syncMain}
         />
       </div>
@@ -187,14 +170,12 @@ export function TvRail({
  * with the utility buttons. Extremely short viewports can scroll just that
  * group; the collapsed glyphs follow the same scroll position. */
 function RailSections({
-  centered, logo, account, divider, main, footer, mainRef, onScroll, mirror,
+  centered, utility, divider, main, mainRef, onScroll, mirror,
 }: {
   centered: boolean;
-  logo: React.ReactNode;
-  account: React.ReactNode;
+  utility: React.ReactNode;
   divider: React.ReactNode;
   main: React.ReactNode;
-  footer: React.ReactNode;
   mainRef?: React.Ref<HTMLDivElement>;
   onScroll?: React.UIEventHandler<HTMLDivElement>;
   mirror?: boolean;
@@ -202,19 +183,16 @@ function RailSections({
   if (!centered) {
     return (
       <>
-        {logo}
-        {account}
+        {utility}
         {divider}
         {main}
-        <div className="mt-auto flex flex-col gap-1">{footer}</div>
       </>
     );
   }
   return (
     <>
       <div data-ui="tv-rail-top" className="flex min-h-[var(--rail-anchor-space)] flex-1 basis-0 flex-col gap-1 [&>*:last-child]:h-9">
-        {logo}
-        {account}
+        {utility}
       </div>
       <div
         ref={mainRef}
@@ -227,9 +205,7 @@ function RailSections({
       >
         {main}
       </div>
-      <div data-ui="tv-rail-bottom" className="flex min-h-[var(--rail-anchor-space)] flex-1 basis-0 flex-col justify-end gap-1">
-        {footer}
-      </div>
+      <div aria-hidden data-ui="tv-rail-bottom" className="flex min-h-[var(--rail-anchor-space)] flex-1 basis-0" />
     </>
   );
 }

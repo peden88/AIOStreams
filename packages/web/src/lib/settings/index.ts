@@ -111,7 +111,7 @@ export type TvNavigation = (typeof TV_NAVIGATIONS)[number];
 export const DESKTOP_NAVIGATIONS = ['sidebar', 'top'] as const;
 export type DesktopNavigation = (typeof DESKTOP_NAVIGATIONS)[number];
 
-export const RAIL_SHAPES = ['docked', 'floating', 'corner'] as const;
+export const RAIL_SHAPES = ['docked', 'floating', 'corner', 'auto-hide'] as const;
 export type RailShape = (typeof RAIL_SHAPES)[number];
 
 export const RAIL_NAMES = ['auto', 'always', 'never'] as const;

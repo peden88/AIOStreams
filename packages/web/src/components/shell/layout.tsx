@@ -190,7 +190,8 @@ export function WebLayout() {
       ? touchNavigation
       : desktopNavigation;
   const top = nav === 'tv-top' || nav === 'top';
-  const shape = nav === 'rail' || nav === 'tv-rail' ? railShape : undefined;
+  const shape =
+    nav === 'tv-rail' ? railShape : nav === 'rail' ? (railShape === 'auto-hide' ? 'docked' : railShape) : undefined;
   const side = nav === 'sidebar' || shape === 'docked';
   const named =
     nav === 'tv-rail' ? railNames === 'always' : railNames !== 'never';
@@ -334,7 +335,6 @@ export function WebLayout() {
                   <TvRail
                     items={items}
                     footerItems={[settingsItem]}
-                    you={you}
                     names={railNames}
                   />
                 ) : (
@@ -348,7 +348,7 @@ export function WebLayout() {
                 )}
               </AppLayoutSidebar>
             )}
-            {shape === 'floating' &&
+            {(shape === 'floating' || shape === 'auto-hide') &&
               (nav === 'rail' ? (
                 <TouchRail
                   items={items}
@@ -361,9 +361,9 @@ export function WebLayout() {
                 <TvRail
                   items={items}
                   footerItems={[settingsItem]}
-                  you={you}
                   names={railNames}
                   floating
+                  autoHide={shape === 'auto-hide'}
                 />
               ))}
             <AppLayout>
