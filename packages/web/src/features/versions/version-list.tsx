@@ -1,3 +1,4 @@
+import { useAction, useDialogStart } from '@/lib/input';
 import { versionCarouselStart, versionCarouselIndex, versionCarouselStep } from '@/lib/performance/version-carousel';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { plural, t } from '@lingui/core/macro';
@@ -51,7 +52,7 @@ import {
 } from '@/lib/playback/sources';
 import { usePlay } from '@/features/player/use-play';
 import { currentHost } from '@/lib/hosts';
-import { focusOn, keyboardFocus, tab, tabList, useAction, useDialogStart } from '@/lib/input';
+import { focusOn, keyboardFocus, tab, tabList } from '@/lib/input';
 import { clock } from '@/lib/format';
 import { cn } from '@aiostreams/ui/core/styling';
 import { backdropUrl, landscapeUrl } from '@/lib/artwork/urls';
