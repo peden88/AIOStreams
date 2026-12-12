@@ -155,6 +155,7 @@ export function useUpNextPrompt({
   segments,
   onBack,
   onExhausted,
+  finish,
   group,
   playlist,
 }: {
@@ -164,6 +165,7 @@ export function useUpNextPrompt({
   segments: MediaSegmentDto[] | null | undefined;
   onBack: () => void;
   onExhausted: () => void;
+  finish: () => void;
   /** Moves a watch party on instead, for everyone. */
   group?: {
     queued: PartyNeighbours | undefined;
@@ -258,12 +260,14 @@ export function useUpNextPrompt({
     active.current = true;
     return () => { active.current = false; pending.current = null; };
   }, []);
+  const past = useLatest(pastPrompt);
   const playOne = React.useCallback(
     (key: string, target: BaseItemDto | null, playlist?: string, automatic = false): Promise<boolean> => {
       if (!target?.Id || !active.current) return Promise.resolve(false);
       if (leaving.current) return Promise.resolve(true);
       if (group) {
         if ((automatic || key === 'next') && !continuationEligible(target)) return Promise.resolve(false);
+        if (key === 'next' && past.current) finish();
         if (key === 'next' || key === 'previous') group.step(key);
         else group.play(target, playlist);
         return Promise.resolve(true);
@@ -273,6 +277,10 @@ export function useUpNextPrompt({
       // A deliberate manual choice can supersede a speculative automatic one.
       if (existing && (automatic || (!existing.automatic && existing.key === key)))
         return existing.promise;
+      const leave = () => {
+        leaving.current = true;
+        if (key === 'next' && past.current) finish();
+      };
       const go = (sourceId: string) =>
         moveOn({
           itemId: target.Id!,
@@ -286,7 +294,7 @@ export function useUpNextPrompt({
         if (!current()) return true;
         const local = downloaded(target);
         if (local?.source?.Id) {
-          leaving.current = true;
+          leave();
           go(local.source.Id);
           return true;
         }
@@ -304,7 +312,7 @@ export function useUpNextPrompt({
           if (!current()) return true;
           const decision = continuationDecision(playableSources(info), source.aiostreams?.bingeGroup, fallbackFirst);
           if (decision.kind === 'play') {
-            leaving.current = true;
+            leave();
             go(decision.source.Id!);
             return true;
           }
@@ -314,7 +322,7 @@ export function useUpNextPrompt({
             if (!automatic) toast.error(t`Could not find versions of that episode`);
             return false;
           }
-          leaving.current = true;
+          leave();
           listVersionsFromPlayer(versionsPath(target, playlist));
           return true;
         } catch {
@@ -336,7 +344,7 @@ export function useUpNextPrompt({
       pending.current = { key, automatic, promise };
       return promise;
     },
-    [queryClient, infoOptions, source, fallbackFirst, group, downloaded]
+    [queryClient, infoOptions, source, fallbackFirst, group, downloaded, past, finish]
   );
   React.useEffect(() => dismissNotice, []);
   const playNext = React.useCallback(
