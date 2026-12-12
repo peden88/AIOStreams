@@ -8939,3 +8939,51 @@ msgstr ""
 #: src/app/settings/last-playback.tsx
 msgid "Buffered"
 msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Create up to six shelves from favourites, pins, followed shows, watch statuses, personal lists or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Browse matching catalogue filters in batches of eight, or expand to up to 32 catalogues. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Include more catalogues"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Filter titles"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Show more titles"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Selected month"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Next 7 days"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Next 30 days"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Past 7 days"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Premieres only"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Refresh followed schedules"
+msgstr ""
+
+#: src/lib/performance/library-v425.ts
+msgid "Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules."
+msgstr ""

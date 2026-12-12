@@ -964,12 +964,12 @@ export function useSimilar(itemId: string, enabled: boolean, genres=false) {
   return useQuery({
     queryKey: [...useKey(), 'similar', itemId, genres],
     meta: { cache: 'titles' },
-    queryFn: () =>
+    queryFn: ({signal}) =>
       client.get<BaseItemDtoQueryResult>(`/Items/${itemId}/Similar`, {
         userId: user.Id,
         Fields:genres?'Genres,ProviderIds':undefined,
         Limit: 20,
-      }),
+      }, signal),
     enabled,
     staleTime: 30 * 60_000,
   });

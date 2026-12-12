@@ -6,12 +6,12 @@ import { useKey, useSimilar } from '@/lib/jellyfin/queries';
 import { useOwnHistory } from '@/lib/jellyfin/history';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { usePersonalLists, useListItems, useRecommendationFeedback, useExcludedGenres } from '@/lib/performance/use-personal-library';
+import { usePersonalLists, useListItems, useRecommendationFeedback, useExcludedGenres, useLibraryStatuses, useFollowedSeries } from '@/lib/performance/use-personal-library';
 import { genreExcluded,type PersonalList } from '@/lib/performance/personal-library';
 import { useNear } from '@/hooks/use-in-view';
 import { usePageShown } from '@/lib/page-shown';
 import { useSmartRows } from '@/lib/performance/use-smart-rows';
-import { smartRowItems, recommendationSeeds, recommendationItems, SMART_SAMPLE_LIMIT, type SmartRow } from '@/lib/performance/personalisation';
+import { smartRowItems, diverseRecommendationSeeds, recommendationItems, SMART_SAMPLE_LIMIT, type SmartRow } from '@/lib/performance/personalisation';
 import { settings, useSetting } from '@/lib/settings';
 import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
 import { itemSubtitle, progressOf } from '@/lib/format';
@@ -49,11 +49,19 @@ function SmartShelf({row}: {row: SmartRow}) {
   const [ref, near] = useNear<HTMLElement>('400px', false);
   const pinned = row.source === 'pinned';
   const favourite = row.source === 'favourites';
-  const parent = favourite || pinned ? undefined : row.source.slice(row.source.indexOf(':') + 1);
+  const [lists] = usePersonalLists();
+  const [statuses] = useLibraryStatuses();
+  const [following] = useFollowedSeries();
+  const local = row.source === 'followed' || row.source.startsWith('list:') || row.source.startsWith('status:');
+  const localTitles = row.source === 'followed' ? following : row.source.startsWith('status:')
+    ? statuses.filter(s => s.status === row.source.slice(7))
+    : lists.find(l => l.id === row.source.slice(5))?.items ?? [];
+  const localResult = useListItems(local ? localTitles.slice(0,SMART_SAMPLE_LIMIT) : [], near && shown && local);
+  const parent = favourite || pinned || local ? undefined : row.source.slice(row.source.indexOf(':') + 1);
   // One small result set per shelf. Rows with the same source share the same cache.
   const query = useQuery({
     queryKey: [...useKey(), 'smart-row-source', row.source],
-    enabled: near && shown && !pinned,
+    enabled: near && shown && !pinned && !local,
     staleTime: 5 * 60_000,
     meta: { cache: 'home' },
     queryFn: ({signal}) => client.get<BaseItemDtoQueryResult>('/Items', {
@@ -74,10 +82,10 @@ function SmartShelf({row}: {row: SmartRow}) {
     }, signal),
   });
   const details = new Map((pinDetails.data?.Items ?? []).map(i => [i.Id,i]));
-  const source = pinned ? pins.slice(0,SMART_SAMPLE_LIMIT).map(p => details.get(p.Id) ?? p)
+  const source = local ? localResult.items : pinned ? pins.slice(0,SMART_SAMPLE_LIMIT).map(p => details.get(p.Id) ?? p)
     : (query.data?.Items ?? []).slice(0,SMART_SAMPLE_LIMIT).filter(item => !favourite || item.UserData?.IsFavorite === true);
   const items = smartRowItems(source,row,hidden,Date.now());
-  const loading = !near || (pinned ? ids.length > 0 && pinDetails.isLoading : query.isLoading);
+  const loading = !near || (local ? localTitles.length > 0 && localResult.isLoading : pinned ? ids.length > 0 && pinDetails.isLoading : query.isLoading);
   return <TitleRow id={'smart:' + row.id} title={row.name} items={items} loading={loading} waiting={!near} rowRef={ref}/>;
 }
 
@@ -98,19 +106,20 @@ function RecommendationShelf({known}: {known: BaseItemDto[]}) {
   const history = useOwnHistory(active);
   // The own-history fallback can return an unfiltered catalog on some servers.
   // Require explicit watched state and a real play date before using an entry.
-  const watched = (history.data?.pages[0]?.items ?? [])
+  const watched = (history.data?.pages.slice(0,4).flatMap(page => page.items) ?? []).slice(0,200)
     .filter(entry => entry.played && (entry.lastPlayedAt ?? 0) > 0)
     .map(entry => entry.item);
   const [feedback] = useRecommendationFeedback();
   const [excludedGenres] = useExcludedGenres();
   const less = feedback.filter(f=>f.direction==='less');
   const more = feedback.filter(f=>f.direction==='more').slice().reverse();
-  const excluded = [...hidden,...less];
-  const seeds = recommendationSeeds([...more,...watched],excluded);
+  const [statuses] = useLibraryStatuses();
+  const excluded = [...hidden,...less,...statuses.filter(s=>s.status==='dropped')];
+  const seeds = diverseRecommendationSeeds(more,watched,excluded);
   const first = useSimilar(seeds[0]?.Id ?? '',active && !!seeds[0]?.Id,true);
   const second = useSimilar(seeds[1]?.Id ?? '',active && !!seeds[1]?.Id,true);
   const items = recommendationItems([first.data?.Items ?? [],second.data?.Items ?? []].map(rows=>rows.filter(i=>!genreExcluded(i,excludedGenres))),
-    [...known,...watched],excluded,Date.now());
+    [...known,...watched,...statuses.filter(s=>s.status==='completed'||s.status==='watching')],excluded,Date.now());
   const loading = !near || history.isLoading || (!!seeds[0] && first.isLoading) || (!!seeds[1] && second.isLoading);
   return <TitleRow id="personal-recommendations" title={t`Recommended for you`} items={items} loading={loading} waiting={!near} rowRef={ref}/>;
 }

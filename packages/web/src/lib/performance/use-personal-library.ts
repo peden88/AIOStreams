@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/lib/jellyfin/session';
 import { useKey } from '@/lib/jellyfin/queries';
+import { usePageShown } from '@/lib/page-shown';
 import type { BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { storage } from '@/lib/storage';
 import { libraryKey, readPersonalLists, readSavedSearches, readFeedback, readFollowedSeries, readLibraryStatuses, readExcludedGenres, readCatalogLayouts, type LibraryTitle } from './personal-library';
@@ -39,15 +40,29 @@ export const useRecommendationFeedback=()=>useSection('feedback',readFeedback);
  * that ignore Ids. Saved order is preserved and stale metadata is not invented. */
 export function useListItems(titles:readonly LibraryTitle[], enabled:boolean){
   const {client,user}=useSession();
+  const shown=usePageShown();
   const ids=titles.map(t=>t.Id);
   const result=useQuery({
     queryKey:[...useKey(),'personal-list-items',ids],
-    enabled:enabled&&ids.length>0,
+    enabled:enabled&&shown&&ids.length>0,
     staleTime:5*60_000,
     meta:{cache:'home'},
-    queryFn:({signal})=>client.get<BaseItemDtoQueryResult>('/Items',{
-      userId:user.Id,Ids:ids.join(','),IncludeItemTypes:'Movie,Series',Fields:'ProviderIds,Genres,SortName',Limit:ids.length
-    },signal),
+    queryFn:async({signal})=>{
+      const items: NonNullable<BaseItemDtoQueryResult['Items']> = [];
+      let failed=0;
+      for(let i=0;i<ids.length;i+=50){
+        if(signal.aborted)throw new Error('cancelled');
+        const batch=ids.slice(i,i+50);
+        try{
+          const result=await client.get<BaseItemDtoQueryResult>('/Items',{
+            userId:user.Id,Ids:batch.join(','),IncludeItemTypes:'Movie,Series',Fields:'ProviderIds,Genres,SortName,DateCreated',Limit:batch.length
+          },signal);
+          items.push(...(result.Items??[]).filter(item=>!!item.Id&&batch.includes(item.Id)));
+        }catch(error){if(signal.aborted)throw error;failed++;}
+      }
+      if(failed)throw new Error('Personal list lookup incomplete');
+      return {Items:items};
+    },
   });
   const found=new Map((result.data?.Items??[]).map(item=>[item.Id,item]));
   return {...result,items:titles.flatMap(t=>{const item=found.get(t.Id);return item&&item.Type===t.Type?[item]:[];})};

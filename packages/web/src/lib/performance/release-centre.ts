@@ -86,9 +86,22 @@ export function recordReleaseCheck(previous:StoredReleaseCheck|undefined,result:
 export function automaticReleaseCandidates(items:readonly BaseItemDto[],followed:readonly string[],checks:Record<string,StoredReleaseCheck>,now:number){
   const eligible=items.filter(i=>!!i.Id&&(!checks[i.Id]||now-checks[i.Id].at>=RELEASE_AUTO_INTERVAL)&&
     (checks[i.Id]?.english!=='reported'||checks[i.Id]?.status!=='available'));
-  const all=releaseCheckCandidates(eligible,followed,now,6);
-  return all.sort((a,b)=>(checks[a.Id!]?.at??0)-(checks[b.Id!]?.at??0)).slice(0,3);
+  // Rotate across all eligible releases, not only the six newest.
+  const ordered=[...eligible].sort((a,b)=>(checks[a.Id!]?.at??0)-(checks[b.Id!]?.at??0));
+  const ids=new Set(followed),seen=new Set<string>();
+  return ordered.filter(i=>{const at=Date.parse(i.PremiereDate??'');if(i.Type!=='Episode'||!i.Id||seen.has(i.Id)||!i.SeriesId||!ids.has(i.SeriesId)||i.UserData?.Played===true||!Number.isFinite(at)||at>now||at<now-7*86400000)return false;seen.add(i.Id);return true;}).slice(0,3);
 }
 export function seasonCompletion(episodes:readonly BaseItemDto[],season:number,days:number,now:number){
   return completionSummary({},episodes.filter(e=>e.ParentIndexNumber===season),days,now);
+}
+
+export type ReleaseWindow='month'|'next-week'|'next-month'|'recent';
+export function inReleaseWindow(item:BaseItemDto,window:ReleaseWindow,month:Date,now:number){
+  const at=Date.parse(item.PremiereDate??'');
+  if(!Number.isFinite(at))return false;
+  if(window==='next-week')return at>=now&&at<=now+7*86400000;
+  if(window==='next-month')return at>=now&&at<=now+30*86400000;
+  if(window==='recent')return at<=now&&at>=now-7*86400000;
+  const date=new Date(at);
+  return date.getFullYear()===month.getFullYear()&&date.getMonth()===month.getMonth();
 }

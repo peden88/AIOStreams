@@ -11,10 +11,14 @@ import { useSession } from '@/lib/jellyfin/session';
 import { usePageShown } from '@/lib/page-shown';
 import type { BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { useSmartRows } from '@/lib/performance/use-smart-rows';
+import { usePersonalLists } from '@/lib/performance/use-personal-library';
+import { LIBRARY_STATUSES } from '@/lib/performance/personal-library';
+import { statusLabel } from '@/lib/performance/library-labels';
 import { MAX_SMART_ROWS, SMART_LIMITS, type SmartRow } from '@/lib/performance/personalisation';
 
 export function SmartRowsSettings() {
   const { rows, update } = useSmartRows();
+  const [lists] = usePersonalLists();
   const views = useViews();
   const { client, user } = useSession();
   const shown = usePageShown();
@@ -28,6 +32,9 @@ export function SmartRowsSettings() {
   const sources = [
     { value: 'favourites', label: t`Favourites` },
     { value: 'pinned', label: t`Pinned Shows` },
+    { value: 'followed', label: t`Following releases` },
+    ...LIBRARY_STATUSES.map(status => ({value:'status:'+status,label:statusLabel(status)})),
+    ...lists.map(list=>({value:'list:'+list.id,label:list.name})),
     ...(views.data?.Items ?? []).filter(v => v.Id && !needsGenre(v)).map(v => ({value: 'view:' + v.Id, label: v.Name ?? ''})),
     ...(collections.data?.Items ?? []).filter(v => v.Type === 'BoxSet' && v.Id).map(v => ({value: 'collection:' + v.Id, label: v.Name ?? ''})),
   ];
@@ -39,7 +46,7 @@ export function SmartRowsSettings() {
     const next = [...current]; next.splice(to, 0, ...next.splice(from, 1)); return next;
   });
   return <div data-ui="smart-row-settings" className="space-y-3">
-    <p className="text-sm text-[--muted]">{t`Create up to six shelves from favourites, pins or a catalog. Filters and sorting apply to the first 50 titles with available metadata.`}</p>
+    <p className="text-sm text-[--muted]">{t`Create up to six shelves from favourites, pins, followed shows, watch statuses, personal lists or a catalog. Filters and sorting apply to the first 50 titles with available metadata.`}</p>
     {rows.map((row, index) => <SmartRowEditor key={row.id} row={row}
       sources={sources.some(s => s.value === row.source) ? sources : [...sources, {value: row.source, label: t`Unavailable source`}]}
       change={patch => change(row.id, patch)} remove={() => update(current => current.filter(r => r.id !== row.id))}

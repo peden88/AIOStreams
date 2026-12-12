@@ -3,6 +3,8 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Button } from '@aiostreams/ui/button';
 import { TextInput } from '@aiostreams/ui/text-input';
+import { Select } from '@aiostreams/ui/select';
+import { filterLibrary, type LibrarySort } from '@/lib/performance/library-v425';
 import { useSession } from '@/lib/jellyfin/session';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { useResume, useNextUp } from '@/lib/jellyfin/queries';
@@ -29,10 +31,12 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
   const [editing,setEditing]=React.useState(false);
   const [confirm,setConfirm]=React.useState(false);
   const [checked,setChecked]=React.useState<string[]>([]);
+  const [search,setSearch]=React.useState('');
+  const [sort,setSort]=React.useState<LibrarySort>('source');
   const [filter,setFilter]=React.useState<'all'|'movies'|'shows'|'unwatched'|'watched'>('all');
   const active=lists.find(l=>l.id===selected);
   const result=useListItems(section==='pins'?pins.flatMap(p=>libraryTitle(p)??[]):section==='statuses'?statuses.filter(s=>s.status===status):section==='followed'?following:active?.items??[],section==='pins'||section==='statuses'||section==='followed'||(section==='lists'&&!!active));
-  const select=(id?:string)=>{setSelected(id);setEditing(false);setConfirm(false);setChecked([]);setName('');setFilter('all');setDestination('');};
+  const select=(id?:string)=>{setSelected(id);setEditing(false);setConfirm(false);setChecked([]);setName('');setFilter('all');setDestination('');setSearch('');setSort('source');};
   const patch=(fn:(list:PersonalList)=>PersonalList)=>update(old=>old.map(l=>l.id===selected?fn(l):l));
   const create=()=>{
     if(!name.trim()||lists.length>=MAX_LISTS)return;
@@ -40,7 +44,8 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
     update(old=>[...old,{id,name:name.trim(),home:false,items:[]}]);
     select(id);
   };
-  const filterItems=(items:BaseItemDto[])=>items.filter(i=>filter==='all'||(filter==='movies'&&i.Type==='Movie')||(filter==='shows'&&i.Type==='Series')||(filter==='unwatched'&&i.UserData?.Played===false)||(filter==='watched'&&i.UserData?.Played===true));
+  const filterItems=(items:BaseItemDto[])=>filterLibrary(items,filter,search,sort);
+  const controls=<div className="flex flex-wrap gap-2"><TextInput value={search} onValueChange={setSearch} placeholder={t`Filter titles`}/><Select label={t`Row sorting`} value={sort} options={[{value:'source',label:t`Source order`},{value:'name',label:t`Name`},{value:'release',label:t`Release date`},{value:'rating',label:t`Rating`}]} onValueChange={v=>setSort(v as LibrarySort)}/></div>;
   const sections=[{id:'lists',label:t`Personal lists`},{id:'pins',label:t`Pinned shows`},{id:'continue',label:t`Continue watching`},{id:'feedback',label:t`Recommendation feedback`},{id:'statuses',label:t`Watch status`},{id:'followed',label:t`Following releases`}];
   return <section className="space-y-4">
     <div className="flex flex-wrap gap-2">
@@ -50,14 +55,15 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
       <Button size="sm" intent="gray-outline" onClick={()=>navigate(to.search())}><Trans>Saved searches</Trans></Button>
     </div>
     {section==='continue'&&<ContinueLibrary/>}
-    {section==='followed'&&<MixedGrid client={client} items={result.items} loading={following.length>0&&result.isLoading}/>}
+    {section!=='lists'&&result.isError&&<p className="text-[--muted]"><Trans>Could not load list titles. Your saved list is unchanged.</Trans></p>}
+    {section==='followed'&&<>{controls}<MixedGrid client={client} items={filterItems(result.items)} loading={following.length>0&&result.isLoading}/></>}
     {section==='statuses'&&<>
       <p className="text-sm text-[--muted]"><Trans>Personal watch status is set by you and does not change server watch history.</Trans></p>
       <div className="flex flex-wrap gap-2">{LIBRARY_STATUSES.map(s=><Button key={s} size="sm" intent={status===s?'white':'gray-outline'} onClick={()=>setStatus(s)}>{statusLabel(s)} ({statuses.filter(i=>i.status===s).length})</Button>)}</div>
-      <MixedGrid client={client} items={result.items} loading={result.isLoading&&statuses.some(s=>s.status===status)}/>
+      {controls}<MixedGrid client={client} items={filterItems(result.items)} loading={result.isLoading&&statuses.some(s=>s.status===status)}/>
       {statuses.filter(s=>s.status===status).map(s=><div key={s.Id} className="flex items-center justify-between gap-2"><span>{s.Name??s.Id}</span><Button size="sm" intent="gray-outline" onClick={()=>changeStatus(old=>setLibraryStatus(old,s))}><Trans>Clear watch status</Trans></Button></div>)}
     </>}
-    {section==='pins'&&<MixedGrid client={client} items={result.items} loading={pins.length>0&&result.isLoading}/>}
+    {section==='pins'&&<>{controls}<MixedGrid client={client} items={filterItems(result.items)} loading={pins.length>0&&result.isLoading}/></>}
     {section==='feedback'&&<div className="space-y-2">
       <h3 className="font-semibold"><Trans>Excluded recommendation genres</Trans></h3>
       {excluded.map(g=><Button key={g} size="sm" intent="gray-outline" onClick={()=>changeExcluded(old=>old.filter(x=>x!==g))}>{g} ×</Button>)}
@@ -105,6 +111,7 @@ export function PersonalLibrary({favourites}:{favourites:BaseItemDto[]}){
         </div>
         {result.isError&&<p className="text-[--muted]"><Trans>Could not load list titles. Your saved list is unchanged.</Trans></p>}
         {result.isSuccess&&result.items.length<active.items.length&&<p className="text-[--muted]"><Trans>Some saved titles could not be loaded. Manage list to remove them.</Trans></p>}
+        {controls}
         <MixedGrid client={client} items={filterItems(result.items)} loading={active.items.length>0&&result.isLoading}/>
         {!active.items.length&&<p className="text-[--muted]"><Trans>This list is empty.</Trans></p>}
       </>}

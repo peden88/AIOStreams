@@ -20,8 +20,9 @@ export function parseSmartRows(value: unknown): SmartRow[] {
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' ||
       !/^[a-zA-Z0-9-]{1,80}$/.test(raw.id) || seen.has(raw.id) ||
       typeof raw.name !== 'string' || !raw.name.trim() ||
-      typeof raw.source !== 'string' || !(raw.source === 'favourites' || raw.source === 'pinned' ||
-      /^(view|collection):.{1,250}$/.test(raw.source))) continue;
+      typeof raw.source !== 'string' || !(raw.source === 'favourites' || raw.source === 'pinned' || raw.source === 'followed' ||
+      /^status:(planned|watching|completed|on-hold|dropped)$/.test(raw.source) ||
+      /^(view|collection|list):.{1,250}$/.test(raw.source))) continue;
     seen.add(raw.id);
     out.push({ id: raw.id, name: raw.name.trim().slice(0, 80), source: raw.source,
       filter: SMART_FILTERS.includes(raw.filter) ? raw.filter : 'all',
@@ -81,4 +82,24 @@ export function recommendationItems(lists: readonly (readonly BaseItemDto[])[], 
     }
   }
   return out;
+}
+
+/** Explicit feedback takes precedence; then diversify by title type instead of
+ * picking two episodes from the same recent binge. The request budget stays at two. */
+export function diverseRecommendationSeeds(preferred: readonly BaseItemDto[], history: readonly BaseItemDto[], hidden: readonly BaseItemDto[]) {
+  const explicit = recommendationSeeds(preferred, hidden);
+  const candidates = recommendationSeeds([...history], hidden);
+  const all: BaseItemDto[] = [];
+  for (const raw of history.slice(0, 200)) {
+    const title = hiddenIdentity(raw);
+    if (title && !isHiddenTitle(title, hidden) && !all.some(other => same(other, title))) all.push(title);
+  }
+  const seeds = [...explicit];
+  if (!seeds.length && candidates[0]) seeds.push(candidates[0]);
+  if (seeds.length < 2) {
+    const eligible = all.filter(title => !seeds.some(other => same(other, title)));
+    const next = eligible.find(title => title.Type !== seeds[0]?.Type) ?? eligible[0];
+    if (next) seeds.push(next);
+  }
+  return seeds;
 }

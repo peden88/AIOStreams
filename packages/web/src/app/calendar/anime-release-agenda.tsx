@@ -16,7 +16,7 @@ import { useReleaseOffsets,loadReleaseSchedules,releaseKey } from '@/lib/jellyfi
 import { findOffset,adjustEpisode } from '@/lib/jellyfin/release-offsets';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
 import { usePageShown } from '@/lib/page-shown';
-import { animeClassification, releaseCheckCandidates, summarizeReleaseSources, releaseLabelKind, type SourceCheck, type AnimeFacts, type StoredReleaseCheck, readReleaseChecks, recordReleaseCheck, releaseChecksKey, automaticReleaseCandidates, seasonCompletion, RELEASE_AUTO_INTERVAL } from '@/lib/performance/release-centre';
+import { animeClassification, releaseCheckCandidates, summarizeReleaseSources, releaseLabelKind, type SourceCheck, type AnimeFacts, type StoredReleaseCheck, readReleaseChecks, recordReleaseCheck, releaseChecksKey, automaticReleaseCandidates, seasonCompletion, RELEASE_AUTO_INTERVAL, inReleaseWindow, type ReleaseWindow } from '@/lib/performance/release-centre';
 import { episodeCode, itemTitle, airDay, dateFormat } from '@/lib/format';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import { Artwork } from '@/components/media/cards';
@@ -53,23 +53,28 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   const [windowFilter,setWindowFilter]=React.useState<WindowFilter>('all');
   const [followed,setFollowed]=React.useState(false);
   const [english,setEnglish]=React.useState(false);
+  const [range,setRange]=React.useState<ReleaseWindow>('month');
+  const [unwatched,setUnwatched]=React.useState(false);
+  const [premieres,setPremieres]=React.useState(false);
+  const [limit,setLimit]=React.useState(40);
   const [checks,setChecks]=React.useState<Record<string,StoredReleaseCheck>>(()=>readReleaseChecks(storage.get<unknown>(checkKey),Date.now()));
   const [busy,setBusy]=React.useState(false);
   const [now,setNow]=React.useState(Date.now);
   const running=React.useRef(false);
   const generation=React.useRef(0);
   React.useEffect(()=>{if(!shown){generation.current++;running.current=false;setBusy(false);return;}const timer=setInterval(()=>setNow(Date.now()),30_000);return()=>{clearInterval(timer);generation.current++;running.current=false;};},[shown]);
+  const scheduled=[...new Map([...following,...pins.flatMap(p=>p.Id?[{Id:p.Id,Type:'Series' as const,Name:p.Name??undefined}]:[])].map(s=>[s.Id,s])).values()].slice(0,24);
   const schedules=useQuery({
-    queryKey:[...useKey(),'followed-release-schedules',following.map(f=>f.Id),...releaseKey(offsets)],
-    enabled:shown&&following.length>0,staleTime:15*60_000,retry:false,
-    queryFn:()=>loadReleaseSchedules(query,client,user.Id!,following.map(series=>({series,days:findOffset(offsets,series.Id)?.days??0})))
+    queryKey:[...useKey(),'followed-release-schedules',scheduled.map(f=>f.Id),...releaseKey(offsets)],
+    enabled:shown&&scheduled.length>0,staleTime:15*60_000,retry:false,
+    queryFn:()=>loadReleaseSchedules(query,client,user.Id!,scheduled.map(series=>({series,days:findOffset(offsets,series.Id)?.days??0})))
   });
   const combined=React.useMemo(()=>{
     const found=new Map(items.filter(i=>!!i.Id).map(i=>[i.Id!,i]));
     for(const s of schedules.data??[])for(const e of s.episodes){if(e.Id&&!found.has(e.Id))found.set(e.Id,adjustEpisode(e,s.offset.days));}
     return [...found.values()];
   },[items,schedules.data]);
-  const monthItems=React.useMemo(()=>combined.filter(i=>i.Type==='Episode'&&!!i.Id&&!!i.PremiereDate&&Number.isFinite(Date.parse(i.PremiereDate))&&airDay(i.PremiereDate).getMonth()===from.getMonth()&&airDay(i.PremiereDate).getFullYear()===from.getFullYear()),[combined,from.getMonth(),from.getFullYear()]);
+  const monthItems=React.useMemo(()=>combined.filter(i=>i.Type==='Episode'&&!!i.Id&&!!i.PremiereDate&&Number.isFinite(Date.parse(i.PremiereDate))&&(range==='month'?airDay(i.PremiereDate).getMonth()===from.getMonth()&&airDay(i.PremiereDate).getFullYear()===from.getFullYear():inReleaseWindow(i,range,from,now))),[combined,from.getMonth(),from.getFullYear(),range,now]);
   // A bounded parent lookup, never an indexer request. Missing parents remain unknown.
   const ids=[...new Set(monthItems.flatMap(i=>i.SeriesId?[i.SeriesId]:[]))].sort().slice(0,100);
   const parents=useQuery({
@@ -87,7 +92,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
     const date=Date.parse(i.PremiereDate??'');
     return (filter==='all'||kind===filter)&&(!followed||!!i.SeriesId&&followIds.includes(i.SeriesId))&&
       (windowFilter==='all'||(windowFilter==='released'?date<=now:date>now))&&
-      (!english||fresh(i.Id!)?.english==='reported');
+      (!english||fresh(i.Id!)?.english==='reported')&&(!unwatched||i.UserData?.Played!==true)&&(!premieres||i.IndexNumber===1&&(i.ParentIndexNumber??0)>0);
   }).sort((a,b)=>Date.parse(a.PremiereDate??'')-Date.parse(b.PremiereDate??''));
   const check=async (selected:BaseItemDto[],notify=false)=>{
     if(running.current||!shown||!releasePageVisible())return;
@@ -100,7 +105,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         if(!item.Id||Date.parse(item.PremiereDate??'')>Date.now()||item.UserData?.Played===true)continue;
         let result:SourceCheck;
         try{
-          const data=await query.fetchQuery({...infoOptions(item.Id,undefined,{full:true}),retry:false,staleTime:CHECK_TTL});
+          const data=await query.fetchQuery({...infoOptions(item.Id,undefined,{full:true}),retry:false,staleTime:notify?CHECK_TTL:0});
           result=summarizeReleaseSources(data.MediaSources??[],Date.now(),!!data.ErrorCode);
         }catch{result=summarizeReleaseSources([],Date.now(),true);}
         if(token!==generation.current)break;
@@ -132,7 +137,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   const kinds:{id:Filter;label:string}[]=[{id:'all',label:t`All series`},{id:'anime',label:t`Anime`},{id:'other',label:t`TV shows`},{id:'unknown',label:t`Unclassified`}];
   const windows:{id:WindowFilter;label:string}[]=[{id:'all',label:t`All dates`},{id:'released',label:t`Released`},{id:'upcoming',label:t`Upcoming`}];
   const counts={available:0,waiting:0,upcoming:0};
-  for(const i of rows){if(fresh(i.Id!)?.status==='available')counts.available++;else if(Date.parse(i.PremiereDate??'')>now)counts.upcoming++;else if(i.UserData?.Played!==true)counts.waiting++;}
+  for(const i of rows){if(i.UserData?.Played===true)continue;if(fresh(i.Id!)?.status==='available')counts.available++;else if(Date.parse(i.PremiereDate??'')>now)counts.upcoming++;else if(i.UserData?.Played!==true)counts.waiting++;}
   const statusLabel=(i:BaseItemDto,result?:SourceCheck)=>{
     if(i.UserData?.Played===true)return t`Watched`;
     if(result?.status==='available')return t`Sources found`;
@@ -147,6 +152,8 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
       {kinds.map(k=><Button key={k.id} size="sm" intent={filter===k.id?'white':'gray-outline'} onClick={()=>setFilter(k.id)}>{k.label}</Button>)}
       <Button size="sm" intent={followed?'white':'gray-outline'} onClick={()=>setFollowed(!followed)}><Trans>Followed and pinned shows</Trans></Button>
     </div>
+    <div className="flex flex-wrap gap-2">{([{id:'month',label:t`Selected month`},{id:'next-week',label:t`Next 7 days`},{id:'next-month',label:t`Next 30 days`},{id:'recent',label:t`Past 7 days`}] as const).map(w=><Button key={w.id} size="sm" intent={range===w.id?'white':'gray-outline'} onClick={()=>{setRange(w.id);setLimit(40);}}>{w.label}</Button>)}<Button size="sm" intent={unwatched?'white':'gray-outline'} onClick={()=>setUnwatched(!unwatched)}>{t`Unwatched only`}</Button><Button size="sm" intent={premieres?'white':'gray-outline'} onClick={()=>setPremieres(!premieres)}>{t`Premieres only`}</Button><Button size="sm" intent="gray-outline" disabled={schedules.isFetching||!shown||!scheduled.length} onClick={()=>void schedules.refetch()}>{t`Refresh followed schedules`}</Button></div>
+    {range!=='month'&&<p className="text-xs text-[--muted]">{t`Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules.`}</p>}
     <div className="flex flex-wrap gap-2">
       {windows.map(w=><Button key={w.id} size="sm" intent={windowFilter===w.id?'white':'gray-outline'} onClick={()=>setWindowFilter(w.id)}>{w.label}</Button>)}
       <Button size="sm" intent={english?'white':'gray-outline'} onClick={()=>setEnglish(!english)}><Trans>English audio reported</Trans></Button>
@@ -167,7 +174,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
     {parents.isError&&<p className="text-sm text-[--muted]"><Trans>Some series metadata could not be loaded.</Trans></p>}
     {loading||parents.isLoading?<p className="text-[--muted]"><Trans>Loading releases…</Trans></p>:!rows.length?<p className="text-[--muted]"><Trans>No releases match these filters.</Trans></p>:null}
     <div className="space-y-2">
-      {rows.map(item=>{
+      {rows.slice(0,limit).map(item=>{
         const result=fresh(item.Id!);
         const date=airDay(item.PremiereDate!);
         const offset=(findOffset(offsets,parentMap.get(item.SeriesId??'')??item.SeriesId??'')?.days??0);
@@ -192,5 +199,6 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
         </div>;
       })}
     </div>
+    {rows.length>limit&&<Button size="sm" onClick={()=>setLimit(n=>n+40)}>{t`Show more titles`}</Button>}
   </section>;
 }

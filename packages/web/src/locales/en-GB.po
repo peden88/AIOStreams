@@ -8940,3 +8940,51 @@ msgstr "Latest stream engine metrics"
 #: src/app/settings/last-playback.tsx
 msgid "Buffered"
 msgstr "Buffered"
+
+#: src/lib/performance/library-v425.ts
+msgid "Create up to six shelves from favourites, pins, followed shows, watch statuses, personal lists or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+msgstr "Create up to six shelves from favourites, pins, followed shows, watch statuses, personal lists or a catalog. Filters and sorting apply to the first 50 titles with available metadata."
+
+#: src/lib/performance/library-v425.ts
+msgid "Browse matching catalogue filters in batches of eight, or expand to up to 32 catalogues. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+msgstr "Browse matching catalogue filters in batches of eight, or expand to up to 32 catalogues. Each catalogue contributes up to 20 results. Filters can also represent services or languages."
+
+#: src/lib/performance/library-v425.ts
+msgid "Include more catalogues"
+msgstr "Include more catalogues"
+
+#: src/lib/performance/library-v425.ts
+msgid "Filter titles"
+msgstr "Filter titles"
+
+#: src/lib/performance/library-v425.ts
+msgid "Show more titles"
+msgstr "Show more titles"
+
+#: src/lib/performance/library-v425.ts
+msgid "Selected month"
+msgstr "Selected month"
+
+#: src/lib/performance/library-v425.ts
+msgid "Next 7 days"
+msgstr "Next 7 days"
+
+#: src/lib/performance/library-v425.ts
+msgid "Next 30 days"
+msgstr "Next 30 days"
+
+#: src/lib/performance/library-v425.ts
+msgid "Past 7 days"
+msgstr "Past 7 days"
+
+#: src/lib/performance/library-v425.ts
+msgid "Premieres only"
+msgstr "Premieres only"
+
+#: src/lib/performance/library-v425.ts
+msgid "Refresh followed schedules"
+msgstr "Refresh followed schedules"
+
+#: src/lib/performance/library-v425.ts
+msgid "Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules."
+msgstr "Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules."
