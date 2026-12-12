@@ -8868,3 +8868,75 @@ msgstr "Left video: {name}"
 #: src/features/player/multiscreen-panes.tsx
 msgid "Right video: {name}"
 msgstr "Right video: {name}"
+
+#: src/app/settings/last-playback.tsx
+msgid "Overview"
+msgstr "Overview"
+
+#: src/app/settings/last-playback.tsx
+msgid "Playback event log"
+msgstr "Playback event log"
+
+#: src/app/settings/last-playback.tsx
+msgid "Playback samples"
+msgstr "Playback samples"
+
+#: src/app/settings/last-playback.tsx
+msgid "Technical samples"
+msgstr "Technical samples"
+
+#: src/app/settings/last-playback.tsx
+msgid "Last playback report"
+msgstr "Last playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "Keep a local report of the most recent title, with playback events and available engine metrics. Stream addresses and credentials are not recorded."
+msgstr "Keep a local report of the most recent title, with playback events and available engine metrics. Stream addresses and credentials are not recorded."
+
+#: src/app/settings/last-playback.tsx
+msgid "Record last playback report"
+msgstr "Record last playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "No playback report recorded yet."
+msgstr "No playback report recorded yet."
+
+#: src/app/settings/last-playback.tsx
+msgid "Unknown title"
+msgstr "Unknown title"
+
+#: src/app/settings/last-playback.tsx
+msgid "Hide playback report"
+msgstr "Hide playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "View playback report"
+msgstr "View playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "Export playback report"
+msgstr "Export playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "Clear playback report"
+msgstr "Clear playback report"
+
+#: src/app/settings/last-playback.tsx
+msgid "Stream attempts"
+msgstr "Stream attempts"
+
+#: src/app/settings/last-playback.tsx
+msgid "Latest player metrics"
+msgstr "Latest player metrics"
+
+#: src/app/settings/last-playback.tsx
+msgid "Not reported by this engine."
+msgstr "Not reported by this engine."
+
+#: src/app/settings/last-playback.tsx
+msgid "Latest stream engine metrics"
+msgstr "Latest stream engine metrics"
+
+#: src/app/settings/last-playback.tsx
+msgid "Buffered"
+msgstr "Buffered"

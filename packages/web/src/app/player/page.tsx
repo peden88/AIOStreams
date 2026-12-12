@@ -46,6 +46,7 @@ import {
 } from '@/lib/playback/start';
 import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
+import { reportKey } from '@/lib/playback/playback-report';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
 import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
@@ -494,10 +495,14 @@ function useNextLiveVersion(
 ) {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
+  const active = React.useRef(true);
+  React.useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   return async (): Promise<boolean> => {
+    const session = playbackNow();
     const info = await queryClient
-      .fetchQuery(infoOptions(item.Id!))
+      .fetchQuery({ ...infoOptions(item.Id!), staleTime: 0, retry: false })
       .catch(() => undefined);
+    if (!active.current || playbackNow() !== session) return false;
     const versions = playableSources(info);
     const index = versions.findIndex((v) => v.Id === source.Id) + 1;
     const next = versions[index];
@@ -515,11 +520,15 @@ function useNextVersion(
 ) {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
+  const active = React.useRef(true);
+  React.useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   return async (startMs: number): Promise<boolean> => {
     noteFailed(item.Id!, source);
+    const session = playbackNow();
     const info = await queryClient
-      .fetchQuery(infoOptions(item.Id!))
+      .fetchQuery({ ...infoOptions(item.Id!), staleTime: 0, retry: false })
       .catch(() => undefined);
+    if (!active.current || playbackNow() !== session) return false;
     const next = nextVersions(item.Id!, playableSources(info), source)[0];
     if (!next) return false;
     appLog('info', `failover: version ${source.Id} failed`);
@@ -991,6 +1000,7 @@ function Player({
   const own = usePlayer(engines, {
     client,
     item,
+    reportKey: docked ? undefined : reportKey(client.base, user.Id!),
     url: local?.local
       ? local.local.video
       : (youTube ?? engine?.url ?? directUrl(client, item.Id!, source)),

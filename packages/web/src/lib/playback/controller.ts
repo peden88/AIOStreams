@@ -186,6 +186,8 @@ export interface PlayerOptions {
   client: JellyfinClient;
   item: BaseItemDto;
   source: SourceInfo;
+  /** Present only for real title playback, never trailers or secondary previews. */
+  reportKey?: string;
   url: string;
   headers?: Record<string, string>;
   startMs: number;

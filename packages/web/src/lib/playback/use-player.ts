@@ -21,6 +21,8 @@ import { streamRows } from '@/lib/streams';
 import { useLatest } from '@/hooks/use-latest';
 import type { Chapter } from './chapters';
 import { useFailover } from './failover';
+import { usePlaybackReport } from './use-playback-report';
+import { errorCategory } from './playback-report';
 import { useLiveRecovery } from './live-recovery';
 import {
   initialState,
@@ -175,6 +177,7 @@ export function usePlayer(
   const [statsRows] = React.useState(() =>
     createLive<StatsRow[] | undefined>(undefined)
   );
+  const report = usePlaybackReport(opts, state, playhead, engine, statsPage, statsRows.get);
   const [retry, setRetry] = React.useState<PlayerController['retry']>();
   const [lift] = React.useState(() => createLive(0));
   const [shownLift] = React.useState(() => createLive(0));
@@ -239,6 +242,7 @@ export function usePlayer(
 
   // Reopening keeps the last picture and the controls up, unlike a restart.
   const reopen = () => {
+    report('live-reconnect');
     setRetry(undefined);
     patch({ error: null, waiting: true });
     engine.load({ ...latestFile.current(0), paused: false });
@@ -247,7 +251,11 @@ export function usePlayer(
   const recovery = useLiveRecovery(liveSource, url, state, {
     reopen,
     failed: async (error, retry) => {
-      if (await latest.current.onLiveFailed?.()) return;
+      if (latest.current.onLiveFailed) {
+        report('version-failover');
+        if (await latest.current.onLiveFailed()) return;
+        report('failover-exhausted');
+      }
       patch({
         waiting: false,
         error:
@@ -319,6 +327,7 @@ export function usePlayer(
   const failover = useFailover(!liveSource, startMs, state, {
     positionMs: () => playhead.positionMs,
     load: (at) => {
+      report('retry');
       restart();
       engine.load(latestFile.current(at));
     },
@@ -336,7 +345,15 @@ export function usePlayer(
       patch({ error: null });
       setRetry(undefined);
     },
-    next: (at) => latest.current.onFailover?.(at) ?? Promise.resolve(false),
+    next: async (at) => {
+      if (!latest.current.onFailover) return false;
+      report('version-failover');
+      try {
+        const moved = await latest.current.onFailover(at);
+        if (!moved) report('failover-exhausted');
+        return moved;
+      } catch { report('failover-exhausted'); return false; }
+    },
   });
 
   handle.current = (event) => {
@@ -363,9 +380,12 @@ export function usePlayer(
       case 'ended': {
         if (recovery) return recovery.dropped('ended');
         const at = playhead.positionMs;
-        if (live.current.durationMs - at <= EARLY_END_MS)
+        if (live.current.durationMs - at <= EARLY_END_MS) {
+          report('ended');
           return latest.current.onEnded();
+        }
         const resumeAt = clock(at);
+        report('error', 'early-end');
         return failover.failed(
           t({
             comment: 'Follows "Playback failed:"',
@@ -378,6 +398,7 @@ export function usePlayer(
         );
       }
       case 'failed': {
+        report('error', errorCategory(event.error));
         if (recovery && event.unsupported && !recovery.played)
           return recovery.unsupported(event.error);
         // Another engine's offer comes first for a source that never played here.
@@ -386,7 +407,8 @@ export function usePlayer(
         return failover.failed(event.error, event.retry);
       }
       case 'unplayable': {
-        if (!chain[engineAt.current + 1]) return patch({ error: event.reason });
+        if (!chain[engineAt.current + 1]) return failover.failed(event.reason);
+        report('engine-fallback', errorCategory(event.reason));
         appLog(
           'info',
           `player: the next engine plays this version: ${event.reason}`
@@ -407,8 +429,10 @@ export function usePlayer(
         return;
       }
       case 'advanced':
+        report('advanced');
         return latest.current.onAdvance?.(event.next);
       case 'closed':
+        report('closed');
         return latest.current.onClosed?.();
       case 'subtitle-text':
         return subtitleText.set(event.text);

@@ -453,7 +453,15 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     get stats() {
       return playsWithExoPlayer()
         ? exoPlayerStats
-        : { pages: statsPages(), draw: showOverlay };
+        : { pages: statsPages(), draw: showOverlay, capture: shell.platform === 'android' && !external ? async () => {
+            const m = await ask({type:'player-stats'}, 'player-stats', {timeoutMs:5000});
+            const rows = [{label:'Engine',value:'mpv'}];
+            for (const key of ['frame-drop-count','decoder-frame-drop-count','vo-delayed-frame-count','estimated-vf-fps','container-fps','video-bitrate','audio-bitrate','demuxer-cache-duration','cache-speed','width','height','video-codec','audio-codec','hwdec-current','video-params/gamma','audio-params/channel-count','audio-params/samplerate']) {
+              const value=m.stats[key];
+              if (typeof value==='number'||typeof value==='string') rows.push({label:key,value:String(value)});
+            }
+            return rows;
+          } : undefined };
     },
     picksTracks: true,
     ownSubtitles: true,

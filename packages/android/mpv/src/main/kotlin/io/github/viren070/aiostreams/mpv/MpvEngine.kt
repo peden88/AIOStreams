@@ -416,6 +416,8 @@ class MpvEngine(private val context: Context) : Engine {
     override fun stats(): JsonObject = buildJsonObject {
         put("engine", "mpv")
         for (name in STATS) property(name)?.toLongOrNull()?.let { put(name, it) }
+        for (name in STATS_NUMERIC) property(name)?.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { put(name, it) }
+        for (name in STATS_TEXT) property(name)?.take(120)?.let { put(name, it) }
     }
 
     private val surface = object : SurfaceHolder.Callback {
@@ -751,6 +753,8 @@ class MpvEngine(private val context: Context) : Engine {
         private val VERSIONS = listOf("mpv-version", "ffmpeg-version")
 
         private val STATS = listOf("frame-drop-count", "decoder-frame-drop-count", "vo-delayed-frame-count")
+        private val STATS_NUMERIC = listOf("estimated-vf-fps", "container-fps", "video-bitrate", "audio-bitrate", "demuxer-cache-duration", "cache-speed", "width", "height", "audio-params/channel-count", "audio-params/samplerate")
+        private val STATS_TEXT = listOf("video-codec", "audio-codec", "hwdec-current", "video-params/gamma")
         private const val TAG = "mpv"
         private const val VO = "gpu-next"
         private const val DROP_CHECK_S = 5L
