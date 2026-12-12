@@ -9,13 +9,13 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    providers.gradleProperty("aiostreams.tiviRepo").orNull?.let { repo ->
-        repositories.exclusiveContent {
-            forRepository { maven { url = uri(repo) } }
-            filter { includeGroup("app.tiviate.embedded") }
-        }
-    }
     repositories {
+        providers.gradleProperty("aiostreams.tiviRepo").orNull?.let { repo ->
+            exclusiveContent {
+                forRepository { maven { url = uri(repo) } }
+                filter { includeGroup("app.tiviate.embedded") }
+            }
+        }
         google()
         mavenCentral()
     }
