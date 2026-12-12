@@ -41,6 +41,7 @@ export function TvRail({
   const reach =
     expand &&
     !floating &&
+    !autoHide &&
     'pointer-events-auto w-14 group-focus-within/rail:w-full';
   const entry = (item: SidebarItem) => {
     const Icon = item.iconType;
@@ -57,15 +58,14 @@ export function TvRail({
   };
   const utilities = footerItems.map(entry);
   const divider = <div className="mx-3 my-1 h-px flex-none bg-white/10" />;
-  const shade = expand && (
+  const shade = expand && !autoHide && (
     <div className="pointer-events-none fixed inset-y-0 start-0 -z-10 w-[36rem] bg-gradient-to-r from-black via-black/85 to-transparent rtl:bg-gradient-to-l opacity-0 transition-opacity duration-200 will-change-[opacity] group-focus-within/rail:opacity-100" />
   );
   if (floating) {
     return (
       <nav
         data-ui="tv-rail"
-        data-shape={autoHide ? 'auto-hide' : 'floating'}
-        data-nav-auto-hide={autoHide || undefined}
+        data-shape="floating"
         data-nav-enter={ENTER_CURRENT}
         data-nav-back="start"
         // Open, it covers the page's first column.
@@ -75,10 +75,7 @@ export function TvRail({
         {shade}
         <GlassSurface
           className={cn(
-            'flex flex-col gap-1 rounded-[1.875rem] p-1.5 duration-200 motion-reduce:transition-none',
-            autoHide
-              ? 'max-h-[calc(100%-1rem)] overflow-y-auto transition-[transform,width] -translate-x-[calc(100%+1.5rem)] rtl:translate-x-[calc(100%+1.5rem)] group-focus-within/rail:translate-x-0 rtl:group-focus-within/rail:translate-x-0'
-              : 'transition-[width]',
+            'flex flex-col gap-1 rounded-[1.875rem] p-1.5 transition-[width] duration-200 motion-reduce:transition-none',
             open
               ? 'w-56'
               : cn(
@@ -111,6 +108,8 @@ export function TvRail({
   return (
     <nav
       data-ui="tv-rail"
+      data-shape={autoHide ? 'auto-hide' : undefined}
+      data-nav-auto-hide={autoHide || undefined}
       data-centered={centered || undefined}
       style={centered ? { '--rail-item-count': Math.max(1, items.length) } as React.CSSProperties : undefined}
       data-nav-enter={ENTER_CURRENT}
@@ -118,14 +117,22 @@ export function TvRail({
       // Open, it covers the page beside it, which can leave nothing in line.
       data-nav-exit="end"
       className={cn(
-        'group/rail absolute inset-y-0 start-0',
-        expand
-          ? 'pointer-events-none w-64 focus-within:pointer-events-auto'
-          : 'w-full'
+        'group/rail inset-y-0 start-0',
+        // Use the docked rail's actual widths and vertical layout, but overlay the
+        // page and slide the entire rail away without reserving its column.
+        autoHide
+          ? cn(
+              'fixed z-50 bg-[--background] transition-transform duration-200 ease-out motion-reduce:transition-none -translate-x-full rtl:translate-x-full focus-within:translate-x-0 rtl:focus-within:translate-x-0',
+              expand ? 'w-64' : open ? 'w-48' : 'w-20'
+            )
+          : cn(
+              'absolute',
+              expand ? 'pointer-events-none w-64 focus-within:pointer-events-auto' : 'w-full'
+            )
       )}
     >
       {shade}
-      {expand && (
+      {expand && !autoHide && (
         // The open panel fades in over these, as a changing width lays the page out every frame.
         <div
           aria-hidden
@@ -148,7 +155,7 @@ export function TvRail({
         className={cn(
           'flex h-full flex-col px-3',
           centered ? 'py-2' : 'gap-1 py-8',
-          expand &&
+          expand && !autoHide &&
             'opacity-0 transition-opacity duration-200 will-change-[opacity] [clip-path:inset(0_calc(100%-5rem)_0_0)] group-focus-within/rail:opacity-100 group-focus-within/rail:[clip-path:none]'
         )}
       >

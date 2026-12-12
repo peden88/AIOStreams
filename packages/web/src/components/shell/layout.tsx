@@ -297,6 +297,8 @@ export function WebLayout() {
     // In place of the sidebar's gutter, which pages leave to it.
     (nav === 'bar' || top || shape === 'corner') &&
       'lg:ps-[calc(2.5rem+env(safe-area-inset-left))]',
+    // Auto-hide has no reserved sidebar, but text and external card rings still need a safe edge gutter.
+    shape === 'auto-hide' && 'ps-[calc(2.5rem+env(safe-area-inset-left))]',
     shape === 'floating' &&
       'lg:ps-[calc(var(--side-bar)+env(safe-area-inset-left))]'
   );
@@ -362,7 +364,7 @@ export function WebLayout() {
                   items={items}
                   footerItems={[settingsItem]}
                   names={railNames}
-                  floating
+                  floating={shape === 'floating'}
                   autoHide={shape === 'auto-hide'}
                 />
               ))}
