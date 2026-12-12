@@ -22,8 +22,8 @@ export function TvRail({
   autoHide?: boolean;
 }) {
   // The installed TV app's docked rail has fixed utility slots and a centred
-  // group of user-selected pages. Other hosts and compact floating/corner
-  // navigation retain their original presentation.
+  // group of user-selected pages. Auto-hide reuses its horizontal geometry
+  // and adaptive item heights, with a compact pill instead of a full column.
   const centered = !floating && supportsVisualPolish(currentHost().name);
   const closedMain = React.useRef<HTMLDivElement>(null);
   const syncMain: React.UIEventHandler<HTMLDivElement> = event => {
@@ -118,11 +118,11 @@ export function TvRail({
       data-nav-exit="end"
       className={cn(
         'group/rail inset-y-0 start-0',
-        // Use the docked rail's actual widths and vertical layout, but overlay the
-        // page and slide the entire rail away without reserving its column.
+        // Keep the docked rail's horizontal geometry and the existing slide
+        // animation. Only its compact, centred pill paints a background.
         autoHide
           ? cn(
-              'fixed z-50 bg-[--background] transition-transform duration-200 ease-out motion-reduce:transition-none -translate-x-full rtl:translate-x-full focus-within:translate-x-0 rtl:focus-within:translate-x-0',
+              'fixed z-50 flex flex-col justify-center pointer-events-none transition-transform duration-200 ease-out motion-reduce:transition-none -translate-x-full rtl:translate-x-full focus-within:translate-x-0 rtl:focus-within:translate-x-0',
               expand ? 'w-64' : open ? 'w-48' : 'w-20'
             )
           : cn(
@@ -151,22 +151,38 @@ export function TvRail({
           />
         </div>
       )}
-      <div
-        className={cn(
-          'flex h-full flex-col px-3',
-          centered ? 'py-2' : 'gap-1 py-8',
-          expand && !autoHide &&
-            'opacity-0 transition-opacity duration-200 will-change-[opacity] [clip-path:inset(0_calc(100%-5rem)_0_0)] group-focus-within/rail:opacity-100 group-focus-within/rail:[clip-path:none]'
-        )}
-      >
-        <RailSections
-          centered={centered}
-          utility={utilities}
-          divider={divider}
-          main={items.map(entry)}
-          onScroll={syncMain}
-        />
-      </div>
+      {autoHide ? (
+        <div
+          data-ui="tv-rail-pill"
+          className="pointer-events-auto flex w-full max-h-[calc(100%-1rem)] flex-col gap-1 rounded-[2.5rem] bg-gradient-to-b from-zinc-800/95 via-black/90 to-black/95 px-3 py-2"
+        >
+          {utilities}
+          {divider}
+          <div
+            data-ui="tv-rail-main"
+            className="flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {items.map(entry)}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'flex h-full flex-col px-3',
+            centered ? 'py-2' : 'gap-1 py-8',
+            expand &&
+              'opacity-0 transition-opacity duration-200 will-change-[opacity] [clip-path:inset(0_calc(100%-5rem)_0_0)] group-focus-within/rail:opacity-100 group-focus-within/rail:[clip-path:none]'
+          )}
+        >
+          <RailSections
+            centered={centered}
+            utility={utilities}
+            divider={divider}
+            main={items.map(entry)}
+            onScroll={syncMain}
+          />
+        </div>
+      )}
     </nav>
   );
 }
