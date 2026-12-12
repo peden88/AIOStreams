@@ -163,6 +163,7 @@ export type ShellMessage =
       channel: 'stable' | 'nightly' | null;
       combinedNightly?: boolean;
       performanceNightly?: boolean;
+      tiviNightly?: boolean;
       automaticAllowed?: boolean;
       version: string | null;
       error: string | null;

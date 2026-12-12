@@ -31,7 +31,7 @@ export function UpdatePrompt() {
   const version = ready?.version;
   const automatic =
     !!ready?.automaticAllowed &&
-    (ready.performanceNightly
+    (ready.performanceNightly || ready.tiviNightly
       ? performanceAutoInstall
       : !!ready.combinedNightly && autoInstall);
   const [asking, setAsking] = React.useState<string | null>(null);

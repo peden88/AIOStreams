@@ -51,18 +51,22 @@ function UpdatesCard() {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      {update?.combinedNightly || update?.performanceNightly ? (
+      {update?.combinedNightly || update?.performanceNightly || update?.tiviNightly ? (
         <>
           <SettingsRow
             label={t`Channel`}
             help={
-              update.performanceNightly
-                ? t`This installation only receives Performance updates.`
-                : t`This installation only receives updates from the combined nightly feed.`
+              update.tiviNightly
+                ? t`This installation only receives Tivi updates.`
+                : update.performanceNightly
+                  ? t`This installation only receives Performance updates.`
+                  : t`This installation only receives updates from the combined nightly feed.`
             }
           >
             <span>
-              {update.performanceNightly ? (
+              {update.tiviNightly ? (
+                <Trans>Tivi</Trans>
+              ) : update.performanceNightly ? (
                 <Trans>Performance</Trans>
               ) : (
                 <Trans>Combined Nightly</Trans>
@@ -74,10 +78,12 @@ function UpdatesCard() {
             label={t`Automatically install updates`}
             help={t`Install when the app is idle and not playing. Android may still ask for approval.`}
             value={
-              update.performanceNightly ? performanceAutoInstall : autoInstall
+              update.performanceNightly || update.tiviNightly
+                ? performanceAutoInstall
+                : autoInstall
             }
             onValueChange={
-              update.performanceNightly
+              update.performanceNightly || update.tiviNightly
                 ? setPerformanceAutoInstall
                 : setAutoInstall
             }

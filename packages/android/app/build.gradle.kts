@@ -33,13 +33,16 @@ val combinedNightly = providers.gradleProperty("aiostreams.combinedNightly")
 
 val performanceNightly = providers.gradleProperty("aiostreams.performanceNightly")
     .map(String::toBoolean).getOrElse(false)
-require(!(combinedNightly && performanceNightly)) { "Choose exactly one isolated distribution" }
+val tiviNightly = providers.gradleProperty("aiostreams.tiviNightly")
+    .map(String::toBoolean).getOrElse(false)
+require(listOf(combinedNightly, performanceNightly, tiviNightly).count { it } <= 1) { "Choose exactly one isolated distribution" }
 
 android {
     namespace = "io.github.viren070.aiostreams"
 
     defaultConfig {
         applicationId = when {
+            tiviNightly -> "io.github.viren070.aiostreams.tivi"
             performanceNightly -> "io.github.viren070.aiostreams.performance"
             combinedNightly -> "io.github.viren070.aiostreams.combinednightly"
             else -> "io.github.viren070.aiostreams"
@@ -51,11 +54,13 @@ android {
         versionCode = providers.gradleProperty("aiostreams.versionCode").map(String::toInt).getOrElse(1)
         buildConfigField("String", "WEB_URL", "\"\"")
         val feed = providers.gradleProperty("aiostreams.updateFeed")
-            .getOrElse(if (combinedNightly || performanceNightly) "https://github.com/peden88/AIOStreams/releases/download" else "https://github.com/Viren070/AIOStreams/releases/download")
+            .getOrElse(if (combinedNightly || performanceNightly || tiviNightly) "https://github.com/peden88/AIOStreams/releases/download" else "https://github.com/Viren070/AIOStreams/releases/download")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         buildConfigField("boolean", "COMBINED_NIGHTLY", combinedNightly.toString())
         buildConfigField("boolean", "PERFORMANCE_NIGHTLY", performanceNightly.toString())
+        buildConfigField("boolean", "TIVI_NIGHTLY", tiviNightly.toString())
         resValue("string", "app_name", when {
+            tiviNightly -> "AIOStreams Tivi"
             performanceNightly -> "AIOStreams Performance"
             combinedNightly -> "AIOStreams Combined Nightly"
             else -> "AIOStreams"

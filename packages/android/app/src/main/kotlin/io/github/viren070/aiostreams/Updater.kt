@@ -46,7 +46,7 @@ class Updater(
     private val main = Handler(Looper.getMainLooper())
     private val client = OkHttpClient()
     private val folder = File(activity.cacheDir, "updates")
-    private val isolated = BuildConfig.COMBINED_NIGHTLY || BuildConfig.PERFORMANCE_NIGHTLY
+    private val isolated = BuildConfig.COMBINED_NIGHTLY || BuildConfig.PERFORMANCE_NIGHTLY || BuildConfig.TIVI_NIGHTLY
     private val installed = if (isolated || "-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
     private var channel = installed
     private var ready: Ready? = null
@@ -137,6 +137,7 @@ class Updater(
         report("checking")
         try {
             val feedTag = when {
+                BuildConfig.TIVI_NIGHTLY -> "android-tivi"
                 BuildConfig.PERFORMANCE_NIGHTLY -> "android-performance"
                 BuildConfig.COMBINED_NIGHTLY -> "android-combined-nightly"
                 channel == "nightly" -> "android-nightly"
@@ -154,10 +155,14 @@ class Updater(
             val name = apk["name"]!!.jsonPrimitive.content
             val apkFeed = if (isolated) {
                 val tag = update["releaseTag"]!!.jsonPrimitive.content
-                val prefix = if (BuildConfig.PERFORMANCE_NIGHTLY) "performance" else "combined-nightly"
+                val prefix = when {
+                    BuildConfig.TIVI_NIGHTLY -> "tivi"
+                    BuildConfig.PERFORMANCE_NIGHTLY -> "performance"
+                    else -> "combined-nightly"
+                }
                 require(Regex("$prefix-[0-9]+").matches(tag)) { "Invalid isolated release tag" }
                 require(name == "aiostreams-$prefix-$abi.apk") { "Invalid isolated APK name" }
-                if (BuildConfig.PERFORMANCE_NIGHTLY) {
+                if (BuildConfig.PERFORMANCE_NIGHTLY || BuildConfig.TIVI_NIGHTLY) {
                     require(update["package"]?.jsonPrimitive?.contentOrNull == activity.packageName) { "Wrong update package" }
                 }
                 "${BuildConfig.UPDATE_FEED}/$tag"
@@ -243,6 +248,7 @@ class Updater(
             put("error", error)
             if (isolated) {
                 put("combinedNightly", BuildConfig.COMBINED_NIGHTLY)
+                put("tiviNightly", BuildConfig.TIVI_NIGHTLY)
                 put("performanceNightly", BuildConfig.PERFORMANCE_NIGHTLY)
                 put("automaticAllowed", !automaticBlocked && canInstall())
             }
