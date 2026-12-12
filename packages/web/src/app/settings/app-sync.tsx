@@ -7,7 +7,7 @@ import { Select } from '@aiostreams/ui/select';
 import { copyToClipboard } from '@aiostreams/ui/utils/clipboard';
 import { toast } from 'sonner';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
-import { CATEGORIES, useAppSync, setAppSyncPolicy, runAppSync, exportAppSettings, inspectAppSettings, importAppSettings, rollbackAppSettings, type Category } from '@/lib/settings/app-sync';
+import { CATEGORIES, useAppSync, setAppSyncPolicy, runAppSync, exportAppSettings, inspectAppSettings, importAppSettings, rollbackAppSettings, publishDeviceBackup, readDeviceBackup, type Category } from '@/lib/settings/app-sync';
 import { MAX_DOCUMENT, type Values } from '@/lib/settings/app-sync-model';
 
 const labels = (): Record<Category, string> => ({
@@ -25,10 +25,15 @@ const button = 'w-full rounded-full sm:w-auto';
 export function AppSyncSection() {
   const state = useAppSync();
   const [raw, setRaw] = React.useState('');
-  const [preview, setPreview] = React.useState<{ values: Values; replace: Values; skipped: number } | null>(null);
+  const [preview, setPreview] = React.useState<ReturnType<typeof inspectAppSettings>>(undefined);
+  const [selected,setSelected]=React.useState<Category[]>([...CATEGORIES]);
+  const [overrideSearch,setOverrideSearch]=React.useState('');
+  const [cloneBusy,setCloneBusy]=React.useState(false);
+  const [cloneDevice,setCloneDevice]=React.useState('');
   const [confirm, setConfirm] = React.useState<'publish' | 'restore' | 'rollback' | null>(null);
   const file = React.useRef<HTMLInputElement>(null);
-  const busy = state.status === 'syncing';
+  const busy = state.status === 'syncing'||cloneBusy;
+  const selectedValues=preview?Object.fromEntries(Object.entries(preview.values).filter(([key])=>selected.includes(preview.categories[key]))):{};
   const status = {
     off: t`Automatic sync is off`,
     waiting: t`Waiting to synchronise`,
@@ -42,8 +47,8 @@ export function AppSyncSection() {
     try {
       const result = inspectAppSettings(text);
       if (!result || !Object.keys(result.values).length) throw Error();
-      setPreview(result);
-    } catch { setPreview(null); toast.error(t`Invalid or unsupported settings backup`); }
+      setPreview(result);setSelected([...CATEGORIES]);
+    } catch { setPreview(undefined); toast.error(t`Invalid or unsupported settings backup`); }
   }
   function backup() {
     try { return exportAppSettings(); }
@@ -74,6 +79,7 @@ export function AppSyncSection() {
       <SettingsRow label={t`Status`} help={status}>
         <Button intent="gray-outline" className={button} disabled={!state.policy.enabled || busy} onClick={() => void runAppSync()}><Trans>Sync now</Trans></Button>
       </SettingsRow>
+      <SettingsRow label={t`Pending local changes`}>{state.pending}</SettingsRow>
       {state.last !== undefined && <SettingsRow label={t`Last successful sync`}>{new Date(state.last).toLocaleString()}</SettingsRow>}
       <SettingsRow label={actions.publish} help={t`Use the current device as the source for the selected settings.`}>
         <Button intent="gray-outline" className={button} disabled={!state.policy.enabled || busy} onClick={() => setConfirm('publish')}><Trans>Upload</Trans></Button>
@@ -96,12 +102,22 @@ export function AppSyncSection() {
       {CATEGORIES.map(category => <Switch key={category} side="right" label={labels()[category]} value={state.policy.categories.includes(category)}
         onValueChange={enabled => { setConfirm(null); setAppSyncPolicy({ categories: enabled ? [...state.policy.categories, category] : state.policy.categories.filter(c => c !== category) }); }} />)}
     </SettingsCard>
+    <SettingsCard name="app-sync-overrides" title={t`Individual device overrides`} description={t`Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected.`}>
+      <input className="w-full rounded-lg bg-white/5 p-2" value={overrideSearch} onChange={e=>setOverrideSearch(e.target.value)} placeholder={t`Filter setting names`}/>
+      {state.overrideKeys.filter(k=>k.toLowerCase().includes(overrideSearch.toLowerCase())).slice(0,overrideSearch?100:20).map(key=><Switch key={key} side="right" label={key.replace(/^aiostreams-/,'').replaceAll('-',' ')} value={state.policy.overrides.includes(key)} onValueChange={on=>setAppSyncPolicy({overrides:on?[...state.policy.overrides,key]:state.policy.overrides.filter(k=>k!==key)})}/>)}
+      <p className="text-xs text-[--muted]">{t`Search for additional settings by name.`} · {state.policy.overrides.length}</p>
+    </SettingsCard>
     <SettingsCard name="app-sync-devices" title={t`Linked devices`} description={t`Devices are listed after they synchronise. Forgetting a device disables its app sync when it next connects; it does not sign it out.`}>
       {!Object.values(state.devices).some(device => !device.removed) && <p className="text-sm text-[--muted]"><Trans>No linked devices yet</Trans></p>}
       {Object.entries(state.devices).filter(([, device]) => !device.removed).map(([id, device]) =>
         <SettingsRow key={id} label={device.name} help={new Date(device.seen).toLocaleString()}>
           {id === state.self ? <Trans>This device</Trans> : <Button intent="gray-outline" className={button} disabled={!state.policy.enabled || busy} onClick={() => void runAppSync('forget', id)}><Trans>Forget device</Trans></Button>}
         </SettingsRow>)}
+    </SettingsCard>
+    <SettingsCard name="app-sync-clone" title={t`Copy settings from another device`} description={t`Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account.`}>
+      <Button intent="gray-outline" disabled={busy||!state.policy.enabled} onClick={()=>{setCloneBusy(true);void Promise.resolve(publishDeviceBackup()).then(ok=>ok?toast.success(t`Device settings snapshot published`):toast.error(t`Device snapshot unavailable`)).catch(()=>toast.error(t`Device snapshot unavailable`)).finally(()=>setCloneBusy(false));}}>{t`Publish this device's snapshot`}</Button>
+      <Select label={t`Source device`} value={cloneDevice} options={Object.entries(state.devices).filter(([id,d])=>id!==state.self&&!d.removed).map(([id,d])=>({value:id,label:d.name}))} onValueChange={setCloneDevice}/>
+      <Button intent="gray-outline" disabled={busy||!cloneDevice||!state.policy.enabled} onClick={()=>{setCloneBusy(true);void Promise.resolve(readDeviceBackup(cloneDevice)).then(text=>{if(!text){toast.error(t`Device snapshot unavailable`);return;}setRaw(text);inspect(text);}).catch(()=>toast.error(t`Device snapshot unavailable`)).finally(()=>setCloneBusy(false));}}>{t`Preview device snapshot`}</Button>
     </SettingsCard>
     <SettingsCard name="app-sync-backup" title={t`Settings backup`} description={t`Portable JSON backups exclude authentication, VPN credentials and device-specific outputs. Only import a backup you trust.`}>
       <SettingsRow label={t`Export settings`}>
@@ -126,18 +142,19 @@ export function AppSyncSection() {
       </SettingsRow>
       <div className="space-y-2">
         <label className="block text-sm font-semibold" htmlFor="app-sync-json"><Trans>Paste settings JSON</Trans></label>
-        <textarea id="app-sync-json" className="min-h-24 w-full rounded-lg bg-black/30 p-2 text-sm" value={raw} onChange={event => { setRaw(event.target.value); setPreview(null); }} maxLength={MAX_DOCUMENT} />
+        <textarea id="app-sync-json" className="min-h-24 w-full rounded-lg bg-black/30 p-2 text-sm" value={raw} onChange={event => { setRaw(event.target.value); setPreview(undefined); }} maxLength={MAX_DOCUMENT} />
         <Button intent="gray-outline" disabled={!raw.trim()} onClick={() => inspect(raw)}><Trans>Preview import</Trans></Button>
       </div>
+      {preview&&<div className="space-y-2"><p className="font-semibold">{t`Select categories to restore`}</p>{CATEGORIES.filter(cat=>Object.values(preview.categories).includes(cat)).map(cat=><Switch key={cat} side="right" label={labels()[cat]} value={selected.includes(cat)} onValueChange={on=>setSelected(old=>on?[...old,cat]:old.filter(c=>c!==cat))}/>)}<p className="text-sm text-[--muted]">{t`Changed settings`}: {preview.changed.filter(k=>selected.includes(preview.categories[k])).length}</p><div className="max-h-40 overflow-auto text-xs text-[--muted]">{preview.changed.filter(k=>selected.includes(preview.categories[k])).map(k=><p key={k}>{k}</p>)}</div></div>}
       {preview && <SettingsRow label={t`Import preview`} help={<>{t`Compatible settings`}: {Object.keys(preview.values).length}. {t`Skipped`}: {preview.skipped}. {t`Replace also resets omitted settings to their defaults.`}</>}>
         <div className="flex flex-wrap gap-2">
-          <Button intent="gray-outline" onClick={() => setPreview(null)}><Trans>Cancel</Trans></Button>
-          <Button intent="white" onClick={() => {
-            if (importAppSettings(preview.values)) { toast.success(t`Settings imported`); setPreview(null); setRaw(''); }
+          <Button intent="gray-outline" onClick={() => setPreview(undefined)}><Trans>Cancel</Trans></Button>
+          <Button intent="white" disabled={busy||!Object.keys(selectedValues).length} onClick={() => {
+            if (importAppSettings(selectedValues)) { toast.success(t`Settings imported`); setPreview(undefined); setRaw(''); }
             else toast.error(t`Restore is unavailable during playback`);
           }}><Trans>Merge settings</Trans></Button>
-          <Button intent="gray-outline" onClick={() => {
-            if (importAppSettings(preview.replace)) { toast.success(t`Settings imported`); setPreview(null); setRaw(''); }
+          <Button intent="gray-outline" disabled={busy||selected.length!==CATEGORIES.length} onClick={() => {
+            if (importAppSettings(preview.replace)) { toast.success(t`Settings imported`); setPreview(undefined); setRaw(''); }
             else toast.error(t`Restore is unavailable during playback`);
           }}><Trans>Replace settings</Trans></Button>
         </div>

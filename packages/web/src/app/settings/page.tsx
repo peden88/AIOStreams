@@ -70,6 +70,7 @@ import { AccountSection } from './account';
 import { AppSection, DesktopSection, AndroidSection } from './apps';
 import { AboutSection } from './about';
 import { AppSyncSection } from './app-sync';
+import { ConnectedDevicesSection } from './connected-devices';
 import { appSyncAvailable } from '@/lib/settings/app-sync';
 
 type Group = 'watching' | 'look' | 'app';
@@ -178,6 +179,7 @@ function sections(): Section[] {
       group: 'app' as const,
       Content: AccountSection,
     },
+    ...(appSyncAvailable() ? [{id:'connected-devices',label:t`Connected devices`,description:t`Remote control and playback transfer`,icon:LuSmartphone,group:'app' as const,Content:ConnectedDevicesSection}] : []),
     ...(appSyncAvailable() ? [{
       id: 'app-sync',
       label: t`App Sync & Backup`,

@@ -36,6 +36,7 @@ import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
 import { useViewingStats,usePlaybackQualityStats } from '@/lib/playback/use-viewing-stats';
 import { openRemote } from '@/features/remote/remote-sheet';
+import { PhoneRemoteLink } from '@/features/remote/phone-remote-link';
 import { useMultiscreen } from './multiscreen';
 import { MultiscreenPanes } from './multiscreen-panes';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
@@ -900,7 +901,8 @@ export function PlayerControls({
           </>
         )}
         {app&&!player.external&&((handoff&&!live&&steps!=='trailer'&&state.started&&!!item.Id)||connectedRemote||multi.pending)&&<div className="flex justify-end gap-2 pb-1">
-          {handoff&&!live&&steps!=='trailer'&&state.started&&item.Id&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>{const owner=transferOwner.current;openRemote({play:{item,startMs:player.playhead.positionMs},handoff:{position:()=>player.playhead.positionMs,valid:()=>!!owner&&transferOwner.current===owner&&settings.experimental.deviceHandoff.read(),confirmed:()=>{if(owner&&transferOwner.current===owner)(onStop??onBack)();}}});}}>{t`Continue on another device`}</button>}
+          {handoff&&!live&&steps!=='trailer'&&state.started&&item.Id&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>{const owner=transferOwner.current;openRemote({play:{item,startMs:player.playhead.positionMs,version:source?.Id??undefined},handoff:{position:()=>player.playhead.positionMs,valid:()=>!!owner&&transferOwner.current===owner&&settings.experimental.deviceHandoff.read(),confirmed:()=>{if(owner&&transferOwner.current===owner)(onStop??onBack)();}}});}}>{t`Continue on another device`}</button>}
+          {connectedRemote&&!live&&steps!=='trailer'&&<PhoneRemoteLink compact/>}
           {connectedRemote&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>openRemote()}>{t`Device controls`}</button>}
           {multi.pending&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={multi.stop}>{t`Cancel second channel`}</button>}
         </div>}

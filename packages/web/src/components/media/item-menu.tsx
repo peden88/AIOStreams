@@ -109,6 +109,7 @@ function PlayEntries({ item }: { item: BaseItemDto }) {
           <BiCast /> <Trans>Play on another device</Trans>
         </ContextMenuItem>
       )}
+      {!!devices.data?.some(d=>d.NowPlayingItem&&d.SupportedCommands?.includes('AIOStreamsQueue'))&&<ContextMenuItem data-name="queue-on" onSelect={()=>openRemote({queue:{item,soon:true}})}><BiCast/> <Trans>Queue on another device</Trans></ContextMenuItem>}
     </>
   );
 }

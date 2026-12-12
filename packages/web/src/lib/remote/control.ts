@@ -41,14 +41,17 @@ export function useRemoteControl() {
     play: (
       sessionId: string,
       item: BaseItemDto,
-      opts: { startMs: number; version?: string }
+      opts: { startMs: number; version?: string; audio?:number; subtitle?:number }
     ) =>
       post(`/Sessions/${sessionId}/Playing`, undefined, {
         playCommand: 'PlayNow',
         itemIds: item.Id,
         startPositionTicks: ticks(opts.startMs),
         mediaSourceId: opts.version,
+        audioStreamIndex:opts.audio,subtitleStreamIndex:opts.subtitle,
       }),
+    queue: (sessionId:string,item:BaseItemDto,soon:boolean)=>post(`/Sessions/${sessionId}/Playing`,undefined,{playCommand:soon?'PlayNext':'PlayLast',itemIds:item.Id}),
+    command:(sessionId:string,name:string,args:Record<string,string>={})=>post(`/Sessions/${sessionId}/Command`,{Name:name,Arguments:args}),
     playstate: (sessionId: string, command: RemotePlaystate, seekMs?: number) =>
       post(
         `/Sessions/${sessionId}/Playing/${command}`,

@@ -15,6 +15,7 @@ import { trackForIndex, type TrackKind } from '@/lib/remote/tracks';
 import { useSession } from '@/lib/jellyfin/session';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import { useLatest } from '@/hooks/use-latest';
+import { holdQueueCapability } from '@/lib/remote/capabilities';
 import { useVersionPicker } from '@/features/versions/version-picker';
 
 /** Opens a title, or plays one as Play would here. */
@@ -68,6 +69,8 @@ export function useRemotePlayer(
   queue?: (itemIds: string[], soon: boolean) => void
 ) {
   const open = useOpenRemote({ replace: true });
+  const queued=!!queue;
+  React.useEffect(()=>{if(!queued)return;const release=holdQueueCapability();window.dispatchEvent(new Event('aiostreams-remote-capabilities'));return()=>{release();window.dispatchEvent(new Event('aiostreams-remote-capabilities'));};},[queued]);
   const setTrack = useLatest((kind: TrackKind, index: number) => {
     const tracks =
       kind === 'audio' ? player.audioTracks : player.subtitleTracks;
@@ -80,7 +83,10 @@ export function useRemotePlayer(
     else if (command.kind === 'track')
       setTrack.current(command.type, command.index);
     else if (command.kind === 'play') open(command);
-    else if (command.kind === 'queue') queue?.(command.itemIds, command.soon);
+    else if (command.kind === 'queue') {
+      if(!queue)return false;
+      queue(command.itemIds.slice(0,20),command.soon);
+    }
     return true;
   });
   const { loaded } = player.state;

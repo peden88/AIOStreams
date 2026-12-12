@@ -4,12 +4,12 @@
 type Row=Record<string,unknown>;
 const obj=(x:unknown):x is Row=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
-export const COLLECTIONS=['personalLists','seriesTracks','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','pinnedShows','releaseOffsets'] as const;
+export const COLLECTIONS=['personalLists','seriesTracks','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','pinnedShows','releaseOffsets','smartRows'] as const;
 type Key=typeof COLLECTIONS[number];
 function identity(key:Key,value:unknown):string|undefined{
  if(key==='savedSearches'||key==='excludedGenres')return typeof value==='string'?value.toLowerCase():undefined;
  if(!obj(value))return;
- const id=key==='seriesTracks'?value.seriesId:key==='releaseOffsets'&&obj(value.series)?value.series.Id:key==='personalLists'||key==='catalogLayouts'?value.id:value.Id;
+ const id=key==='seriesTracks'?value.seriesId:key==='releaseOffsets'&&obj(value.series)?value.series.Id:key==='personalLists'||key==='catalogLayouts'||key==='smartRows'?value.id:value.Id;
  return typeof id==='string'&&id.length>0?id:undefined;
 }
 function choose(base:unknown,local:unknown,remote:unknown,localWins:boolean):unknown{
@@ -44,6 +44,6 @@ export function mergeCollection(key:string,base:string,local:string,remote:strin
     }
     return out;
   };
-  return JSON.stringify(mergeArray(b,l,r,v=>identity(k,v),localWins,k==='personalLists'||k==='seriesTracks'?mergeRow:undefined));
+  return JSON.stringify(mergeArray(b,l,r,v=>identity(k,v),localWins,k==='personalLists'||k==='seriesTracks'||k==='smartRows'?mergeRow:undefined));
  }catch{return undefined;}
 }

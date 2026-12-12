@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { parseSmartRows } from '@/lib/performance/personalisation';
+import { smartRowsKey } from '@/lib/performance/use-smart-rows';
 import { COLLECTIONS,mergeCollection } from './collection-merge';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
@@ -18,10 +20,10 @@ const PROFILE_DIRTY_EVENT = 'aiostreams-app-sync-profile-dirty';
 export const CATEGORIES = ['appearance', 'controls', 'personalisation', 'playback', 'performance', 'cache', 'streaming', 'updates'] as const;
 export type Category = typeof CATEGORIES[number];
 type Mode = 'all' | 'type';
-type Policy = { enabled: boolean; mode: Mode; categories: Category[] };
-type State = { policy: Policy; status: 'off' | 'waiting' | 'syncing' | 'ready' | 'empty' | 'offline' | 'paused'; last?: number; devices: Record<string, Device>; history: number; self: string };
-const defaults = (): Policy => ({ enabled: false, mode: 'all', categories: ['appearance', 'controls', 'personalisation', 'playback'] });
-const initial = (): State => ({ policy: defaults(), status: 'off', devices: {}, history: 0, self: '' });
+type Policy = { enabled: boolean; mode: Mode; categories: Category[]; overrides: string[] };
+type State = { policy: Policy; status: 'off' | 'waiting' | 'syncing' | 'ready' | 'empty' | 'offline' | 'paused'; last?: number; devices: Record<string, Device>; history: number; self: string; overrideKeys: string[]; pending: number };
+const defaults = (): Policy => ({ enabled: false, mode: 'all', categories: ['appearance', 'controls', 'personalisation', 'playback'], overrides: [] });
+const initial = (): State => ({ policy: defaults(), status: 'off', devices: {}, history: 0, self: '', overrideKeys: [], pending: 0 });
 let state = initial();
 let active: Controller | undefined;
 const listeners = new Set<() => void>();
@@ -35,7 +37,7 @@ export function appSyncAvailable() {
 function category(key: string): Category | undefined {
   if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
-  if (['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts'].includes(key)) return 'personalisation';
+  if (['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','smartRows'].includes(key)) return 'personalisation';
   // Explicitly exclude secrets, external commands/URLs, telemetry consent, and hardware identifiers.
   if (/wireguard|vpn|network|audio-device|player-link|player-choice|mini-corner|usage-stats|user-agent/i.test(key)) return;
   if (/^(pinnedShows|releaseOffsets)$/.test(key) || /home-rows|recommendations|pinned-sort/i.test(key)) return 'personalisation';
@@ -66,6 +68,7 @@ function codecs(client: JellyfinClient, userId: string): Map<string, PortableSet
       },
     });
   };
+  extra('smartRows', smartRowsKey(client.base,userId), parseSmartRows);
   extra('seriesTracks', seriesTracksKey(client.base, userId), readSeriesTracks);
   extra('personalLists', libraryKey(client.base,userId,'lists'), readPersonalLists);
   extra('libraryStatuses', libraryKey(client.base,userId,'statuses'), readLibraryStatuses);
@@ -83,7 +86,8 @@ function codecs(client: JellyfinClient, userId: string): Map<string, PortableSet
 function readPolicy(key: string): Policy {
   const raw = storage.get<Partial<Policy>>(key);
   return { enabled: raw?.enabled === true, mode: raw?.mode === 'type' ? 'type' : 'all',
-    categories: Array.isArray(raw?.categories) ? CATEGORIES.filter(c => raw.categories!.includes(c)) : defaults().categories };
+    categories: Array.isArray(raw?.categories) ? CATEGORIES.filter(c => raw.categories!.includes(c)) : defaults().categories,
+    overrides: Array.isArray(raw?.overrides) ? [...new Set(raw.overrides.filter(k=>typeof k==='string'&&k.length<=180))].slice(0,300) : [] };
 }
 function alias(): string {
   const key = 'aiostreams-app-sync-alias';
@@ -96,7 +100,7 @@ function alias(): string {
 function group() { const host = currentHost(); return host.tv ? 'tv' : host.name === 'desktop' ? 'desktop' : 'mobile'; }
 function playing() { return document.documentElement.classList.contains('playing') || !!document.querySelector('[data-ui="player-controls"]'); }
 function scoped(key: string, policy: Policy) {
-  return (key === 'pinnedShows' || key === 'releaseOffsets' || key === 'seriesTracks' || ['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts'].includes(key) ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
+  return (key === 'pinnedShows' || key === 'releaseOffsets' || key === 'seriesTracks' || ['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','smartRows'].includes(key) ? 'profile' : policy.mode === 'all' ? 'all' : group()) + '/' + key;
 }
 class Controller {
   private readonly key: string;
@@ -121,6 +125,7 @@ class Controller {
     this.key = ID + ':' + JSON.stringify([client.base, userId]);
     this.registry = codecs(client, userId);
     this.policy = readPolicy(this.key + ':policy');
+    this.policy.overrides=this.policy.overrides.filter(k=>this.overrideKeys().includes(k));
     try { this.doc = decodeDocument(storage.get<string>(this.key + ':document')); }
     catch { this.doc = emptyDocument(); }
     try {const raw=storage.get<string>(this.key+':acknowledged');if(raw)this.acknowledged=decodeDocument(raw);}catch{}
@@ -130,7 +135,7 @@ class Controller {
     this.baseline = this.snapshot(false);
   }
   start() {
-    notify({ policy: this.policy, status: this.policy.enabled ? 'waiting' : 'off', self: this.id, devices: this.doc.devices, last: this.last, history: this.history.length });
+    notify({ policy: this.policy, status: this.policy.enabled ? 'waiting' : 'off', self: this.id, devices: this.doc.devices, last: this.last, history: this.history.length, overrideKeys:this.overrideKeys(), pending:this.pending() });
     this.unsubscribe = onSettingsChange(this.changed);
     window.addEventListener(PROFILE_DIRTY_EVENT, this.changed);
     // Previously linked devices can continue changing settings while offline.
@@ -143,6 +148,7 @@ class Controller {
         this.initialized = true;
       }
     }
+    window.addEventListener('pagehide', this.captureNow);
     window.addEventListener('online', this.wake);
     window.addEventListener('focus', this.wake);
     document.addEventListener('visibilitychange', this.wake);
@@ -156,11 +162,15 @@ class Controller {
     window.removeEventListener(PROFILE_DIRTY_EVENT, this.changed);
     clearTimeout(this.timer);
     clearInterval(this.interval);
+    window.removeEventListener('pagehide', this.captureNow);
     window.removeEventListener('online', this.wake);
     window.removeEventListener('focus', this.wake);
     document.removeEventListener('visibilitychange', this.wake);
   }
-  private selected(key: string) { return this.policy.categories.includes(category(key)!); }
+  private captureNow=()=>this.capture();
+  private overrideKeys(){return [...this.registry].filter(([key,codec])=>codec.kind()!=='synced'&&!scoped(key,this.policy).startsWith('profile/')).map(([key])=>key).sort();}
+  private pending(){return Object.entries(this.doc.entries).filter(([key,entry])=>entry.writer===this.id&&!same(entry,this.acknowledged?.entries[key])).length;}
+  private selected(key: string) { return this.policy.categories.includes(category(key)!)&&!this.policy.overrides.includes(key); }
   snapshot(includeNative = true): Values {
     const values: Values = {};
     for (const [key, codec] of this.registry) {
@@ -191,7 +201,7 @@ class Controller {
       }
     } catch { notify({status:'offline'}); return; }
     if (dirty) {
-      try { encodeDocument(next); this.doc = next; this.persist(); this.baseline = now; }
+      try { encodeDocument(next); this.doc = next; this.persist(); this.baseline = now; notify({pending:this.pending()}); }
       catch { notify({ status: 'offline' }); return; }
     }
   }
@@ -210,6 +220,7 @@ class Controller {
     const previous = this.policy;
     if (patch.enabled && !previous.enabled) this.allowRelink = true;
     this.policy = { ...previous, ...patch };
+    this.policy.overrides=[...new Set(this.policy.overrides)].filter(k=>this.overrideKeys().includes(k)).slice(0,300);
     this.revision++;
     this.initialized = false;
     this.baseline = this.snapshot(false);
@@ -220,6 +231,7 @@ class Controller {
   private acknowledge(doc:SyncDocument){
     storage.set(this.key+':acknowledged',encodeDocument(doc));
     this.acknowledged=doc;
+    notify({pending:this.pending()});
   }
   private reconcile(remote:SyncDocument,local:SyncDocument,base:SyncDocument|undefined){
     const merged=mergeDocuments(remote,local);
@@ -321,7 +333,8 @@ class Controller {
         this.acknowledge(verified);
         this.persist();
         if (!same(mergeDocuments(verified, this.doc), verified)) {
-          notify({ status: 'waiting', devices: this.doc.devices }); return;
+          notify({ status: 'waiting', devices: this.doc.devices, pending:this.pending() });
+          clearTimeout(this.timer);this.timer=setTimeout(this.wake,5000);return;
         }
       } else {
         this.acknowledge(remote);
@@ -332,7 +345,7 @@ class Controller {
       if (!valid()) return;
       this.last = Date.now();
       storage.set(this.key + ':last', this.last);
-      notify({ status: 'ready', devices: this.doc.devices, last: this.last });
+      notify({ status: 'ready', devices: this.doc.devices, last: this.last, pending:this.pending() });
     } catch { if (valid()) notify({ status: 'offline' }); }
     finally { this.running = false; if (!this.closed && this.revision !== revision) this.wake(); }
   }
@@ -349,13 +362,29 @@ class Controller {
       if (Object.hasOwn(source, key)) continue;
       try { const raw = codec.defaultRaw(); if (codec.valid(raw)) replace[key] = raw; } catch {}
     }
-    return { values, replace, skipped };
+    const current=this.snapshot();
+    const changed=Object.keys(values).filter(key=>current[key]!==values[key]);
+    return { values, replace, skipped, changed, categories:Object.fromEntries(Object.keys(values).map(key=>[key,category(key)])) as Record<string,Category> };
   }
   restoreValues(values: Values) {
-    if (playing() || this.closed) return false;
+    if (playing() || this.closed || this.running) return false;
     this.apply(values);
     this.changed();
     return true;
+  }
+  async publishDeviceBackup(){
+    if(this.closed||playing()||!this.policy.enabled||this.running||this.doc.devices[this.id]?.removed)return false;
+    const id=ID+'-device-'+this.id;
+    const raw=encodeBackup(this.snapshot(false));
+    await this.client.post('/DisplayPreferences/'+id,{Id:id,Client:id,CustomPrefs:{backup:raw}},{client:id,userId:this.userId});
+    return !this.closed;
+  }
+  async readDeviceBackup(device:string){
+    if(this.closed||!this.policy.enabled||!this.doc.devices[device]||this.doc.devices[device].removed||! /^[a-f0-9]{32}$/.test(device))return undefined;
+    const id=ID+'-device-'+device;
+    const response=await this.client.get<{CustomPrefs?:Record<string,unknown>}>('/DisplayPreferences/'+id,{client:id,userId:this.userId});
+    if(this.closed||typeof response.CustomPrefs?.backup!=='string')return undefined;
+    return response.CustomPrefs.backup;
   }
   rollback() {
     const last = this.history[0];
@@ -376,3 +405,6 @@ export const exportAppSettings = () => active ? encodeBackup(active.snapshot()) 
 export const inspectAppSettings = (raw: string) => active?.inspect(raw);
 export const importAppSettings = (values: Values) => active?.restoreValues(values) ?? false;
 export const rollbackAppSettings = () => active?.rollback() ?? false;
+
+export const publishDeviceBackup = () => active?.publishDeviceBackup();
+export const readDeviceBackup = (device:string) => active?.readDeviceBackup(device);
