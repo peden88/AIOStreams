@@ -8436,3 +8436,11 @@ msgstr "Catalog lookahead, artwork, rendering and prefetching"
 #: src/components/media/item-menu.tsx
 msgid "Queue on another device"
 msgstr "Queue on another device"
+
+#: src/app/settings/apps.tsx
+msgid "Live network diagnostics"
+msgstr "Live network diagnostics"
+
+#: src/app/settings/apps.tsx
+msgid "Attempt a live channel, stop playback, then open this tool within five minutes."
+msgstr "Attempt a live channel, stop playback, then open this tool within five minutes."

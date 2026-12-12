@@ -9179,3 +9179,11 @@ msgstr ""
 #: src/components/media/item-menu.tsx
 msgid "Queue on another device"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Live network diagnostics"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Attempt a live channel, stop playback, then open this tool within five minutes."
+msgstr ""
