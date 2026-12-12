@@ -1,0 +1,367 @@
+--- a/app/src/main/java/app/tiviate/data/sync/HttpClients.kt
++++ b/app/src/main/java/app/tiviate/data/sync/HttpClients.kt
+@@ -14,7 +14,7 @@
+ object HttpClients {
+
+     val defaultUserAgent: String =
+-        "${app.tiviate.APP_NAME}/${BuildConfig.VERSION_NAME} (Linux; Android ${Build.VERSION.RELEASE}) ExoPlayerLib/1.11.1"
++        "${app.tiviate.APP_NAME}/${BuildConfig.VERSION_NAME.substringBefore(' ')} (Linux; Android ${Build.VERSION.RELEASE}) ExoPlayerLib/1.11.1"
+
+     /**
+      * One shared client (one connection pool) for playlists, guides, logos and streams.
+--- a/core/src/main/kotlin/app/tiviate/core/m3u/M3uParser.kt
++++ b/core/src/main/kotlin/app/tiviate/core/m3u/M3uParser.kt
+@@ -19,6 +19,7 @@
+         onEntry: (M3uEntry) -> Unit,
+     ): M3uStats {
+         var pending: Pending? = null
++        val vlcBefore = mutableListOf<String>()
+         val kodiBefore = HashMap<String, String>() // #KODIPROP lines before the next #EXTINF
+         var entries = 0
+         var skipped = 0
+@@ -38,7 +39,12 @@
+                 line.startsWith("#EXTM3U") -> parseHeader(line.removePrefix("#EXTM3U")).let { header = it.attrs; onHeader(it) }
+                 line.startsWith("#EXTINF:") -> {
+                     if (pending != null) skipped++
+-                    pending = parseExtinf(line.removePrefix("#EXTINF:")).also { it.kodi.putAll(kodiBefore); kodiBefore.clear() }
++                    pending = parseExtinf(line.removePrefix("#EXTINF:")).also { entry ->
++                        entry.kodi.putAll(kodiBefore)
++                        kodiBefore.clear()
++                        vlcBefore.forEach { applyVlcOpt(entry, it) }
++                        vlcBefore.clear()
++                    }
+                 }
+                 // Kodi properties (DRM, manifest type) come just before or just after #EXTINF.
+                 line.startsWith("#KODIPROP:") -> {
+@@ -47,13 +53,20 @@
+                     if (eq > 0) (pending?.kodi ?: kodiBefore)[prop.substring(0, eq).trim().lowercase()] = prop.substring(eq + 1).trim()
+                 }
+                 line.startsWith("#EXTGRP:") -> pending?.extGroup = line.removePrefix("#EXTGRP:").trim().ifEmpty { null }
+-                line.startsWith("#EXTVLCOPT:") -> pending?.let { applyVlcOpt(it, line.removePrefix("#EXTVLCOPT:")) }
++                line.startsWith("#EXTVLCOPT:") || line.startsWith("#EXTVLCOPT--") -> {
++                    val opt = line.removePrefix("#EXTVLCOPT").removePrefix(":").removePrefix("--")
++                    if (pending != null) applyVlcOpt(pending, opt) else if (vlcBefore.size < 16) vlcBefore += opt
++                }
+                 line.startsWith("#") -> Unit // Other directives (#KODIPROP, #EXTHTTP…) are not used yet.
+                 // A line without #EXTINF counts only if it is a link: an HTML error page or other text served
+                 // instead of the playlist must not turn into "channels".
+                 pending == null && !BARE_URL.matches(line) -> skipped++
+                 else -> {
+-                    onEntry((pending ?: Pending.forBareUrl(line).also { it.kodi.putAll(kodiBefore) }).toEntry(line, header))
++                    onEntry((pending ?: Pending.forBareUrl(line).also { entry ->
++                        entry.kodi.putAll(kodiBefore)
++                        vlcBefore.forEach { applyVlcOpt(entry, it) }
++                    }).toEntry(line, header))
++                    vlcBefore.clear()
+                     kodiBefore.clear()
+                     entries++
+                     pending = null
+@@ -178,6 +191,8 @@
+                 else -> fromHeader("catchup") ?: fromHeader("catchup-type") ?: "auto".takeIf { source == null && (days ?: 0) > 0 }
+             }
+             val name = title.ifEmpty { tvgName ?: nameFromUrl(url) }
++            val options = kodi.filterKeys { it.substringAfterLast('.') in setOf("common_headers", "manifest_headers", "stream_headers") }
++                .values.flatMap { M3uPlayback.options(it).entries }.associate { it.toPair() }
+             return M3uEntry(
+                 name = name,
+                 url = url,
+@@ -189,8 +204,10 @@
+                 catchup = type,
+                 catchupSource = source,
+                 catchupDays = days,
+-                userAgent = userAgent ?: attr("user-agent") ?: attr("http-user-agent"),
+-                referrer = referrer ?: attr("http-referrer") ?: attr("referrer"),
++                userAgent = options["User-Agent"] ?: userAgent ?: attr("user-agent") ?: attr("http-user-agent")
++                    ?: fromHeader("user-agent") ?: fromHeader("http-user-agent"),
++                referrer = options["Referer"] ?: referrer ?: attr("http-referrer") ?: attr("referrer")
++                    ?: attr("http-referer") ?: attr("referer") ?: fromHeader("http-referrer") ?: fromHeader("http-referer"),
+                 attrs = attrs,
+                 drmScheme = drm().first,
+                 drmLicense = drm().second,
+--- a/app/src/main/java/app/tiviate/data/sync/PlaylistSyncer.kt
++++ b/app/src/main/java/app/tiviate/data/sync/PlaylistSyncer.kt
+@@ -62,7 +62,7 @@
+             if (skipHiddenGroups()) writer.skipGroups = db.organise().hiddenGroupNames(playlist.id).toHashSet()
+             val result = when (playlist.type) {
+                 PlaylistType.M3U_URL -> http.getOrThrow(requireNotNull(playlist.url), playlist.userAgent, "Playlist").use {
+-                    syncM3u(it.body.byteStream(), writer, keepOneNumber)
++                    syncM3u(it.body.byteStream(), writer, keepOneNumber, it.request.url)
+                 }
+                 PlaylistType.M3U_FILE -> openLocal(requireNotNull(playlist.url)).use { syncM3u(it, writer, keepOneNumber) }
+                 PlaylistType.XTREAM -> syncXtream(playlist, writer)
+@@ -91,7 +91,7 @@
+         }
+     }
+
+-    private fun syncM3u(input: InputStream, writer: ChannelWriter, keepOneNumber: Boolean): PlaylistSyncResult {
++    private fun syncM3u(input: InputStream, writer: ChannelWriter, keepOneNumber: Boolean, base: okhttp3.HttpUrl? = null): PlaylistSyncResult {
+         val keys = StableKeyAssigner()
+         var epgUrl: String? = null
+         // With the setting on, a channel listed several times (multi-source) keeps one number — its
+@@ -112,7 +112,10 @@
+                     name = e.name,
+                     groupName = e.groupTitle,
+                     logoUrl = e.tvgLogo,
+-                    streamUrl = e.url,
++                    streamUrl = if (base == null || "://" in e.url.substringBefore('?').substringBefore('|')) e.url else {
++                        val relative = e.url.substringBefore('|')
++                        base.resolve(relative)?.toString()?.plus(e.url.removePrefix(relative)) ?: e.url
++                    },
+                     tvgId = e.tvgId,
+                     tvgName = e.tvgName,
+                     userAgent = e.userAgent,
+--- a/app/src/main/java/app/tiviate/player/Media3Engine.kt
++++ b/app/src/main/java/app/tiviate/player/Media3Engine.kt
+@@ -1,6 +1,7 @@
+ package app.tiviate.player
+
+ import android.content.Context
++import app.tiviate.core.m3u.M3uPlayback
+ import android.os.Handler
+ import android.os.Looper
+ import android.os.SystemClock
+@@ -75,6 +76,7 @@
+         /** Links still to try while nothing has played yet. */
+         val alternatives: List<String> = emptyList(),
+         val subtitle: ExternalSubtitle? = null,
++        val alternateHttp: Boolean = false,
+     )
+
+     /** Channels that only played in the other format: later tunes go straight to it (this run of the app). */
+@@ -85,6 +87,10 @@
+     override val state: StateFlow<PlaybackState> = _state
+
+     private var request: Request? = null
++    private var startup: LiveStartup? = null
++    private val liveHttp by lazy {
++        http.newBuilder().dispatcher(okhttp3.Dispatcher()).connectionPool(okhttp3.ConnectionPool()).build()
++    }
+
+     /** Sound against picture, µs (+ = sound later); read by the audio sink on the playback thread. */
+     @Volatile private var audioOffsetUs: Long = settings.audioOffsetMs * 1_000L
+@@ -168,6 +174,7 @@
+     )
+
+     internal fun gaveUp(issue: PlaybackIssue, detail: String?) {
++        startup = null
+         handingOver = true // set before stop(): its idle event must not hide the spinner
+         player.stop() // a stalled stream still holds the account's connection
+         when {
+@@ -178,9 +185,33 @@
+
+     /** The error card for [issue]. */
+     fun showIssue(issue: PlaybackIssue, detail: String?) {
++        startup = null
+         handingOver = false
+         _state.update {
+             it.copy(isBuffering = false, isPlaying = false, issue = issue, issueDetail = detail, error = issue.title, notice = null, retrying = 0)
++        }
++    }
++
++    /** Give a stalled first tune one serial attempt with the host player's HTTP stack. */
++    private fun checkStartup(now: Long) {
++        val pending = startup ?: return
++        val r = request ?: return
++        if (r.played || handingOver || pausedAtMs != null) return
++        val elapsed = now - pending.startedMs
++        if (elapsed < 3_000) return
++        val tracks = !player.currentTracks.isEmpty
++        val detail = pending.status + if (tracks) " · ${player.totalBufferedDuration} ms buffered" else ""
++        _state.update { it.copy(notice = detail) }
++        // Leave actual HTTP refusals, busy accounts and errors to the provider-specific retry policy.
++        if (pending.refused || elapsed < 12_000 || player.playbackState != Player.STATE_BUFFERING) return
++        if (tracks && player.totalBufferedDuration > 0) return
++        startup = null
++        if (!pending.alternate) {
++            request = r.copy(alternateHttp = true)
++            player.stop()
++            startCurrent()
++        } else {
++            gaveUp(PlaybackIssue.NO_CONNECTION, "$detail · no playable data")
+         }
+     }
+
+@@ -188,7 +219,9 @@
+         override fun run() {
+             val p = player
+             if (request != null && pausedAtMs == null) {
+-                reconnector.onSample(SystemClock.elapsedRealtime(), p.isPlaying, p.playbackState == Player.STATE_BUFFERING, p.currentPosition)
++                val now = SystemClock.elapsedRealtime()
++                checkStartup(now)
++                reconnector.onSample(now, p.isPlaying, p.playbackState == Player.STATE_BUFFERING, p.currentPosition)
+             }
+             main.postDelayed(this, 1_000)
+         }
+@@ -208,6 +241,7 @@
+
+         override fun onIsPlayingChanged(isPlaying: Boolean) {
+             if (isPlaying) {
++                startup = null
+                 reconnector.onPlaying()
+                 request?.let {
+                     if (!it.played) {
+@@ -385,9 +419,11 @@
+         alternatives: List<String>, subtitle: ExternalSubtitle?, quick: Boolean,
+     ) {
+         main.removeCallbacks(retryRunnable)
++        val link = M3uPlayback.parse(url)
+         request = Request(
+-            workingUrl[channelKey]?.takeIf { StreamFallback.otherFormat(it) == url } ?: url, headers, userAgent, channelKey,
+-            originalUrl = url, startAtMs = startAtMs, drm = drm, manifestMime = manifestMime, alternatives = alternatives, subtitle = subtitle,
++            workingUrl[channelKey]?.takeIf { StreamFallback.otherFormat(it) == link.url } ?: link.url,
++            link.headers(headers), link.userAgent(userAgent), channelKey,
++            originalUrl = link.url, startAtMs = startAtMs, drm = drm, manifestMime = manifestMime, alternatives = alternatives, subtitle = subtitle,
+         )
+         reconnector.reset()
+         reconnector.quick = quick
+@@ -418,10 +454,20 @@
+         startCount++
+         main.removeCallbacks(retryRunnable)
+         reconnector.onStarted()
+-        // A player-side client: same pool as the app's, plus the catch-up end tag (see SealCatchupInterceptor).
+-        val network = OkHttpDataSource.Factory(http.newBuilder().addInterceptor(SealCatchupInterceptor()).build())
+-            .setUserAgent(r.userAgent)
+-            .setDefaultRequestProperties(r.headers)
++        val declared = r.forcedMime ?: r.manifestMime ?: StreamType.mimeFromUrl(r.url)
++        val initialLive = !r.played && !r.channelKey.startsWith("vod:") && !isFilm() && r.drm == null &&
++            !bufferable(r) && (r.url.startsWith("https://", true) || r.url.startsWith("http://", true))
++        val attempt = if (initialLive) LiveStartup(SystemClock.elapsedRealtime(), declared, r.forcedMime == null, r.alternateHttp) else null
++        startup = attempt
++        val network = if (r.alternateHttp && !isFilm() && r.drm == null) {
++            androidx.media3.datasource.DefaultHttpDataSource.Factory()
++                .setAllowCrossProtocolRedirects(true).setUserAgent(r.userAgent).setDefaultRequestProperties(r.headers)
++        } else {
++            val client = (if (attempt == null) http else liveHttp).newBuilder()
++                .addInterceptor(SealCatchupInterceptor())
++            if (attempt != null) client.addInterceptor(attempt)
++            OkHttpDataSource.Factory(client.build()).setUserAgent(r.userAgent).setDefaultRequestProperties(r.headers)
++        }
+         // Links go over the network; recordings (file://) and picked files (content://) are read locally.
+         // Stalker portal channels are stored as stalker:// links: each connect (and reconnect) asks the portal for a fresh one.
+         val dataSource = androidx.media3.datasource.ResolvingDataSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context, network)) { spec ->
+@@ -435,7 +481,7 @@
+         val local = if (bufferable(r)) bufferedLocal?.takeIf { bufferedLink == r.url && liveBuffer?.alive == true } ?: run { startBuffer(r); return } else null
+         val item = MediaItem.Builder()
+             .setUri(local ?: r.url)
+-            .setMimeType(if (local != null) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else r.forcedMime ?: r.manifestMime ?: StreamType.mimeFromUrl(r.url))
++            .setMimeType(if (local != null) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else declared)
+             .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
+             .apply {
+                 r.subtitle?.let { s ->
+@@ -453,7 +499,9 @@
+         r.drm?.let { spec -> val manager = DrmSupport.sessionManager(spec, network); factory.setDrmSessionManagerProvider { manager } }
+         // A kind of link this build has no player part for (rtsp://, Smooth Streaming): the error card, not a crash (report #132).
+         val source = try {
+-            if (hlsReadStream == r.url && r.drm == null && item.localConfiguration?.mimeType == androidx.media3.common.MimeTypes.APPLICATION_M3U8) {
++            if (local == null && r.forcedMime == MimeTypes.VIDEO_MP2T) {
++                androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSource, EXTRACTORS).createMediaSource(item)
++            } else if (hlsReadStream == r.url && r.drm == null && item.localConfiguration?.mimeType == androidx.media3.common.MimeTypes.APPLICATION_M3U8) {
+                 androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSource).setAllowChunklessPreparation(false)
+                     .setExtractorFactory(HlsIgnoringPlaylistCodecs).createMediaSource(item)
+             } else factory.createMediaSource(item)
+@@ -491,6 +539,21 @@
+
+     private fun handleError(error: PlaybackException) {
+         val r = request ?: return
++        val pending = startup
++        startup = null
++        if (pending != null) {
++            val causes = generateSequence<Throwable>(error) { it.cause }
++            val corrected = causes.filterIsInstance<LiveStartup.ChangeType>().firstOrNull()
++            if (corrected != null && r.forcedMime == null) {
++                request = r.copy(forcedMime = corrected.mime)
++                startCurrent()
++                return
++            }
++            if (causes.any { it is LiveStartup.WebPage }) {
++                gaveUp(PlaybackIssue.CHANNEL_UNAVAILABLE, pending.status)
++                return
++            }
++        }
+         when {
+             audioDecoderFailed(error) && !softwareAudio && !settings.preferSoftwareAudio -> {
+                 // GitHub #88 (Fire TV Stick 4K Max): MPEG Layer 2 sound that the box's decoder can't take. The same
+@@ -529,6 +592,11 @@
+         }
+         val status = httpStatus(error)
+         val issue = PlaybackIssue.classify(status, error.errorCode)
++        if (pending != null && !pending.alternate && !pending.refused && status == null && issue == PlaybackIssue.NO_CONNECTION) {
++            request = r.copy(alternateHttp = true)
++            startCurrent()
++            return
++        }
+         // The server doesn't know this link: the next form of it.
+         val next = r.alternatives.firstOrNull()
+         if (next != null && !r.played && StreamFallback.nextFormWorthTrying(issue)) {
+@@ -583,12 +651,15 @@
+     }
+
+     /** A resync changed the playing channel's link (e.g. a rotated token): later reconnects use it. */
+-    fun updateUrl(channelKey: String, url: String) {
++    fun updateUrl(channelKey: String, raw: String) {
++        val link = M3uPlayback.parse(raw)
++        val url = link.url
+         val r = request ?: return
+         if (r.channelKey != channelKey || r.originalUrl == url) return
+         // Playing on the other format: follow the new link in that same format.
+         val onFallback = r.url != r.originalUrl
+-        request = r.copy(url = if (onFallback) StreamFallback.otherFormat(url) ?: url else url, originalUrl = url, forcedMime = null)
++        request = r.copy(url = if (onFallback) StreamFallback.otherFormat(url) ?: url else url, originalUrl = url,
++            headers = link.headers(r.headers), userAgent = link.userAgent(r.userAgent), forcedMime = null)
+     }
+
+     /** Leaves a pause and rejoins the live edge with a fresh connection. */
+@@ -682,6 +753,7 @@
+         // Callers may arrive from a background coroutine (e.g. after a playlist sync): the player only runs on its own thread.
+         if (Looper.myLooper() != player.applicationLooper) { main.post { stop() }; return }
+         main.removeCallbacks(retryRunnable)
++        startup = null
+         request = null
+         pausedAtMs = null
+         handingOver = false
+--- a/app/src/main/java/app/tiviate/ui/guide/GuideScreen.kt
++++ b/app/src/main/java/app/tiviate/ui/guide/GuideScreen.kt
+@@ -521,8 +521,16 @@
+                         androidx.compose.material.icons.Icons.Rounded.PlayCircle, contentDescription = null,
+                         tint = Tokens.TextSecondary, modifier = Modifier.size(56.dp),
+                     )
+-                    playback.issue != null -> Text(t(playback.issue!!.title), modifier = Modifier.padding(16.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+-                    playback.isBuffering -> app.tiviate.ui.components.Spinner(32.dp)
++                    playback.issue != null -> Text(
++                        listOfNotNull(t(playback.issue!!.title), playback.issueDetail).joinToString("\n"),
++                        modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis,
++                        style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize),
++                    )
++                    playback.isBuffering -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                        app.tiviate.ui.components.Spinner(32.dp)
++                        playback.notice?.let { Text(t(it), modifier = Modifier.padding(8.dp).background(Tokens.Scrim).padding(4.dp),
++                            maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize)) }
++                    }
+                 }
+             }
+             val focusedChannel = withTick(tick) { if (listView) listChannel else channelAt(state.row) }
+--- a/app/src/main/java/app/tiviate/ui/player/MultiViewScreen.kt
++++ b/app/src/main/java/app/tiviate/ui/player/MultiViewScreen.kt
+@@ -385,8 +385,9 @@
+ /** A light player for one tile: at most 720p, FFmpeg sound for AC3/DTS, starts at once. */
+ @OptIn(UnstableApi::class)
+ private fun tilePlayer(context: Context, http: OkHttpClient, userAgent: String, channel: ChannelEntity): ExoPlayer {
+-    val network = OkHttpDataSource.Factory(http).setUserAgent(userAgent)
+-        .setDefaultRequestProperties(buildMap { channel.referrer?.let { put("Referer", it) } })
++    val link = app.tiviate.core.m3u.M3uPlayback.parse(channel.streamUrl)
++    val network = OkHttpDataSource.Factory(http).setUserAgent(link.userAgent(userAgent))
++        .setDefaultRequestProperties(link.headers(buildMap { channel.referrer?.let { put("Referer", it) } }))
+     val selector = DefaultTrackSelector(context).apply { setParameters(buildUponParameters().setMaxVideoSize(1280, 720)) }
+     val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, network))
+     app.tiviate.player.DrmSupport.of(channel)?.let { spec -> val manager = app.tiviate.player.DrmSupport.sessionManager(spec, network); sources.setDrmSessionManagerProvider { manager } }
+@@ -395,8 +396,8 @@
+         .setTrackSelector(selector)
+         .build()
+         .apply {
+-            val mime = app.tiviate.player.DrmSupport.mime(channel.manifestType) ?: StreamType.mimeFromUrl(channel.streamUrl)
+-            setMediaItem(MediaItem.Builder().setUri(channel.streamUrl).setMimeType(mime).build())
++            val mime = app.tiviate.player.DrmSupport.mime(channel.manifestType) ?: StreamType.mimeFromUrl(link.url)
++            setMediaItem(MediaItem.Builder().setUri(link.url).setMimeType(mime).build())
+             volume = 0f
+             playWhenReady = true
+             prepare()

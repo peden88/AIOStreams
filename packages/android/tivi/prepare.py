@@ -141,3 +141,19 @@ replace(src / "player/BackgroundPlayback.kt", 'packageManager.getLaunchIntentFor
 # Keep the upstream licence and attribution in the installed APK.
 for filename in ("LICENSE", "NOTICE", "PRIVACY.md"):
     shutil.copyfile(root / filename, main / "assets" / ("tiviate-" + filename))
+
+# The pinned repository mixes CRLF and LF files. Normalise only the files touched
+# by this patch, leaving upstream's original archive and the host player intact.
+playback = Path(__file__).resolve().parent / "playback"
+patch = playback / "embedded.patch"
+for line in patch.read_text().splitlines():
+    if line.startswith("--- a/"):
+        target = root / line.removeprefix("--- a/")
+        target.write_text(target.read_text())
+git("apply", str(patch))
+shutil.copyfile(playback / "LiveStartup.kt", src / "player/LiveStartup.kt")
+for tree, filename in [("main", "M3uPlayback.kt"), ("test", "M3uPlaybackTest.kt")]:
+    shutil.copyfile(playback / filename, root / "core/src" / tree / "kotlin/app/tiviate/core/m3u" / filename)
+# The release job publishes :core and :app. Check stream handling before publishing.
+with core.open("a") as output:
+    output.write('\ntasks.named("publish") { dependsOn("test") }\n')

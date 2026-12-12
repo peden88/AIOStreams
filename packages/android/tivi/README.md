@@ -14,6 +14,14 @@ Under **Settings → Browsing**, switch off **Use Tiviate for Live TV** to make 
 
 The build adapts only the pinned copy. It keeps a single launcher, removes the separate boot receiver, overlay permission, home-screen publisher and launcher icon picker, and disables the standalone updater and developer report relay. The host owns the updater. The integration includes the original GPLv3 licence, NOTICE and privacy document as assets. The AIOStreams source remains under AGPLv3. See both projects' licence files and the two corresponding source archives on every versioned Tivi release.
 
+## M3U playback
+
+After upgrading, select **Settings → Playlists → Update now** inside Tiviate to re-read relative links and playlist directives. Existing channel URLs with inline user-agent, referrer and origin options are also handled when opening the channel. The player keeps the device playlist and credentials in place.
+
+For regular live HTTP playback, the first response is checked for HLS, DASH, MPEG-TS or a web page. A mismatched format can reopen the same address once using the detected media type. After three seconds the preview and full-screen player show a short status. A stalled tune with no playable data can retry through Android's HTTP client. The status excludes stream addresses and request headers.
+
+The integration under `playback/` applies only to the pinned source in the disposable checkout. Publishing the core module also runs its tests. For a device check, refresh an M3U list, tune from the preview, switch to full screen, change channel while buffering, then exit to AIOStreams. Confirm a provider refusal is reported and a subsequent working channel plays without a stale status.
+
 ## Reproducing the native integration
 
 Use a clean, disposable checkout in a sibling directory. The preparation script verifies its Git commit before editing it. Start at the AIOStreams repository root with Android SDK 36, Build Tools 35.0.0 and JDK 17.
