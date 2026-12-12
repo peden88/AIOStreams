@@ -141,7 +141,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
   const kinds:{id:Filter;label:string}[]=[{id:'all',label:t`All series`},{id:'anime',label:t`Anime`},{id:'other',label:t`TV shows`},{id:'unknown',label:t`Unclassified`}];
   const windows:{id:WindowFilter;label:string}[]=[{id:'all',label:t`All dates`},{id:'released',label:t`Released`},{id:'upcoming',label:t`Upcoming`}];
   const counts={available:0,waiting:0,upcoming:0};
-  for(const i of rows){if(i.UserData?.Played===true)continue;if(fresh(i.Id!)?.status==='available')counts.available++;else if(Date.parse(i.PremiereDate??'')>now)counts.upcoming++;else if(i.UserData?.Played!==true)counts.waiting++;}
+  for(const i of rows){if(i.UserData?.Played===true)continue;if(fresh(i.Id!)?.status==='available')counts.available++;else if(Date.parse(i.PremiereDate??'')>now)counts.upcoming++;else counts.waiting++;}
   const statusLabel=(i:BaseItemDto,result?:SourceCheck)=>{
     if(i.UserData?.Played===true)return t`Watched`;
     if(result?.status==='available')return t`Sources found`;
