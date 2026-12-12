@@ -40,7 +40,7 @@ export function CrossCatalogDiscovery({views,kind}:{views:BaseItemDto[];kind:str
  for(const f of filters.data?.found??[]){const k=keyOf(f.name);const g=grouped.get(k)??{name:f.name,catalogs:new Set<string>()};g.catalogs.add(f.catalog);grouped.set(k,g);}
  const matches=(filters.data?.found??[]).filter(f=>keyOf(f.name)===selected);
  const unique=matches.filter((f,i)=>matches.findIndex(x=>x.catalog===f.catalog)===i);
- const results=useQuery({queryKey:[...key,'cross-catalog-items',kind,unique.map(f=>[f.catalog,f.id])],enabled:shown&&!!selected&&unique.length>0,staleTime:5*60_000,retry:false,
+ const results=useQuery({queryKey:[...key,'cross-catalog-items-v425',kind,unique.map(f=>[f.catalog,f.id])],enabled:shown&&!!selected&&unique.length>0,staleTime:5*60_000,retry:false,
  queryFn:async({signal})=>{
    const lists:BaseItemDto[][]=[];let failed=0;
    for(const f of unique){if(signal.aborted)throw Error('cancelled');try{
@@ -54,7 +54,7 @@ export function CrossCatalogDiscovery({views,kind}:{views:BaseItemDto[];kind:str
  return <section className="space-y-3 rounded-xl border border-white/10 p-3">
   <h2 className="font-semibold"><Trans>Across catalogues</Trans></h2>
   <p className="text-sm text-[--muted]"><Trans>Browse matching catalogue filters in batches of eight, or expand to up to 32 catalogues. Each catalogue contributes up to 20 results. Filters can also represent services or languages.</Trans></p>
-  <div className="flex flex-wrap gap-2"><Button size="sm" disabled={page===0} onClick={()=>move(page-1)}><Trans>Previous catalogues</Trans></Button><Button size="sm" disabled={start+scope*BATCH>=all.length} onClick={()=>move(page+scope)}><Trans>Next catalogues</Trans></Button><span className="text-sm text-[--muted]">{catalogs.map(v=>v.Name).join(' · ')}</span></div>
+  <div className="flex flex-wrap gap-2"><Button size="sm" disabled={page===0} onClick={()=>move(Math.max(0,Math.floor(start/BATCH)-1))}><Trans>Previous catalogues</Trans></Button><Button size="sm" disabled={start+scope*BATCH>=all.length} onClick={()=>move(page+scope)}><Trans>Next catalogues</Trans></Button><span className="text-sm text-[--muted]">{catalogs.map(v=>v.Name).join(' · ')}</span></div>
   <div className="flex flex-wrap gap-2"><Button size="sm" intent="gray-outline" disabled={scope>=4||start+scope*BATCH>=all.length||filters.isFetching} onClick={()=>{setScope(s=>s+1);setLimit(40);}}><Trans>Include more catalogues</Trans></Button><span className="text-sm text-[--muted]">{catalogs.length} / {all.length}</span></div>
   {filters.isLoading&&<p><Trans>Loading catalogue filters…</Trans></p>}
   {!!filters.data?.failed&&<p className="text-sm text-[--muted]"><Trans>Some catalogues could not be loaded.</Trans></p>}

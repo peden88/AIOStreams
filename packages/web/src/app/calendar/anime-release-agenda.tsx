@@ -10,7 +10,7 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@aiostreams/ui/button';
 import { useSession } from '@/lib/jellyfin/session';
-import { useKey } from '@/lib/jellyfin/queries';
+import { useKey, useCalendar } from '@/lib/jellyfin/queries';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import { useReleaseOffsets,loadReleaseSchedules,releaseKey } from '@/lib/jellyfin/use-release-offsets';
 import { findOffset,adjustEpisode } from '@/lib/jellyfin/release-offsets';
@@ -69,11 +69,15 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
     enabled:shown&&scheduled.length>0,staleTime:15*60_000,retry:false,
     queryFn:()=>loadReleaseSchedules(query,client,user.Id!,scheduled.map(series=>({series,days:findOffset(offsets,series.Id)?.days??0})))
   });
+  const day=new Date(now);day.setHours(0,0,0,0);
+  const rollingFrom=new Date(day);if(range==='recent')rollingFrom.setDate(rollingFrom.getDate()-7);
+  const rollingTo=new Date(day);rollingTo.setDate(rollingTo.getDate()+(range==='next-month'?31:range==='next-week'?8:1));
+  const rolling=useCalendar(rollingFrom,rollingTo,shown&&range!=='month');
   const combined=React.useMemo(()=>{
-    const found=new Map(items.filter(i=>!!i.Id).map(i=>[i.Id!,i]));
+    const found=new Map([...items,...(range==='month'?[]:rolling.data?.Items??[])].filter(i=>!!i.Id).map(i=>[i.Id!,i]));
     for(const s of schedules.data??[])for(const e of s.episodes){if(e.Id&&!found.has(e.Id))found.set(e.Id,adjustEpisode(e,s.offset.days));}
     return [...found.values()];
-  },[items,schedules.data]);
+  },[items,schedules.data,range,rolling.data]);
   const monthItems=React.useMemo(()=>combined.filter(i=>i.Type==='Episode'&&!!i.Id&&!!i.PremiereDate&&Number.isFinite(Date.parse(i.PremiereDate))&&(range==='month'?airDay(i.PremiereDate).getMonth()===from.getMonth()&&airDay(i.PremiereDate).getFullYear()===from.getFullYear():inReleaseWindow(i,range,from,now))),[combined,from.getMonth(),from.getFullYear(),range,now]);
   // A bounded parent lookup, never an indexer request. Missing parents remain unknown.
   const ids=[...new Set(monthItems.flatMap(i=>i.SeriesId?[i.SeriesId]:[]))].sort().slice(0,100);
@@ -153,7 +157,7 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
       <Button size="sm" intent={followed?'white':'gray-outline'} onClick={()=>setFollowed(!followed)}><Trans>Followed and pinned shows</Trans></Button>
     </div>
     <div className="flex flex-wrap gap-2">{([{id:'month',label:t`Selected month`},{id:'next-week',label:t`Next 7 days`},{id:'next-month',label:t`Next 30 days`},{id:'recent',label:t`Past 7 days`}] as const).map(w=><Button key={w.id} size="sm" intent={range===w.id?'white':'gray-outline'} onClick={()=>{setRange(w.id);setLimit(40);}}>{w.label}</Button>)}<Button size="sm" intent={unwatched?'white':'gray-outline'} onClick={()=>setUnwatched(!unwatched)}>{t`Unwatched only`}</Button><Button size="sm" intent={premieres?'white':'gray-outline'} onClick={()=>setPremieres(!premieres)}>{t`Premieres only`}</Button><Button size="sm" intent="gray-outline" disabled={schedules.isFetching||!shown||!scheduled.length} onClick={()=>void schedules.refetch()}>{t`Refresh followed schedules`}</Button></div>
-    {range!=='month'&&<p className="text-xs text-[--muted]">{t`Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules.`}</p>}
+    {range!=='month'&&<p className="text-xs text-[--muted]">{t`Rolling windows include calendar metadata and up to 24 followed or pinned schedules.`}</p>}
     <div className="flex flex-wrap gap-2">
       {windows.map(w=><Button key={w.id} size="sm" intent={windowFilter===w.id?'white':'gray-outline'} onClick={()=>setWindowFilter(w.id)}>{w.label}</Button>)}
       <Button size="sm" intent={english?'white':'gray-outline'} onClick={()=>setEnglish(!english)}><Trans>English audio reported</Trans></Button>
@@ -171,8 +175,9 @@ function AgendaBody({items,loading,from}:{items:BaseItemDto[];loading:boolean;fr
       {[{label:t`Sources found`,value:counts.available},{label:t`Unwatched · not confirmed`,value:counts.waiting},{label:t`Upcoming`,value:counts.upcoming}].map(s=><div key={s.label} className="rounded-lg bg-white/5 p-3"><p className="text-xl font-semibold tabular-nums">{s.value}</p><p className="text-xs text-[--muted]">{s.label}</p></div>)}
     </div>
     <p className="text-sm text-[--muted]"><Trans>Checks search for versions without starting playback. English audio is shown only when reported in track metadata. Unknown anime metadata can be found under Unclassified.</Trans></p>
+    {range!=='month'&&rolling.isError&&<p className="text-sm text-[--muted]">{t`Some calendar entries could not be loaded.`}</p>}
     {parents.isError&&<p className="text-sm text-[--muted]"><Trans>Some series metadata could not be loaded.</Trans></p>}
-    {loading||parents.isLoading?<p className="text-[--muted]"><Trans>Loading releases…</Trans></p>:!rows.length?<p className="text-[--muted]"><Trans>No releases match these filters.</Trans></p>:null}
+    {loading||parents.isLoading||(range!=='month'&&rolling.isLoading)?<p className="text-[--muted]"><Trans>Loading releases…</Trans></p>:!rows.length?<p className="text-[--muted]"><Trans>No releases match these filters.</Trans></p>:null}
     <div className="space-y-2">
       {rows.slice(0,limit).map(item=>{
         const result=fresh(item.Id!);

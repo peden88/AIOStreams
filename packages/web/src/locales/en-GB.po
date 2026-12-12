@@ -8988,3 +8988,11 @@ msgstr "Refresh followed schedules"
 #: src/lib/performance/library-v425.ts
 msgid "Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules."
 msgstr "Rolling windows use loaded calendar entries and up to 24 followed or pinned schedules."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Rolling windows include calendar metadata and up to 24 followed or pinned schedules."
+msgstr "Rolling windows include calendar metadata and up to 24 followed or pinned schedules."
+
+#: src/app/calendar/anime-release-agenda.tsx
+msgid "Some calendar entries could not be loaded."
+msgstr "Some calendar entries could not be loaded."
