@@ -21,7 +21,7 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { clock, itemSubtitle, itemTitle, ticksToMs } from '@/lib/format';
 import { landscapeUrl, posterUrl } from '@/lib/artwork/urls';
 import { useRestoreFocus } from '@/lib/input';
-import { EXTENDED_REMOTE,QUEUE_REMOTE,type ExtendedAction } from '@/lib/remote/extended';
+import { EXTENDED_REMOTE,QUEUE_REMOTE,supportsRemoteCommand,type ExtendedAction } from '@/lib/remote/extended';
 import { TextInput } from '@aiostreams/ui/text-input';
 import { playbackNow } from '@/lib/playback/session';
 import { sendRemote } from '@/lib/remote/commands';
@@ -108,7 +108,7 @@ export function RemoteSheet() {
   const pick = (target: SessionInfoDto) => {
     setDevice(target.Id!);
     if(target.UserId!==user.Id||!target.Id)return;
-    if(queueing){if(!target.NowPlayingItem||!target.SupportedCommands?.includes(QUEUE_REMOTE))return;void control.queue(target.Id,queueing.item,queueing.soon).then(()=>{toast.success(t`Queue request sent`);closeRemote();},()=>toast.error(t`The other device could not be reached`));return;}
+    if(queueing){if(!target.NowPlayingItem||!supportsRemoteCommand(target.SupportedCommands,QUEUE_REMOTE))return;void control.queue(target.Id,queueing.item,queueing.soon).then(()=>{toast.success(t`Queue request sent`);closeRemote();},()=>toast.error(t`The other device could not be reached`));return;}
     const play = opening.play;
     if (!play) return;
     const handoff=opening.handoff;
@@ -184,7 +184,7 @@ export function RemoteSheet() {
           ) : devices.isLoading ? (
             <LoadingSpinner />
           ) : (
-            <Devices devices={(devices.data??[]).filter(s=>s.UserId===user.Id&&(!opening.handoff||s.SupportsMediaControl&&!s.NowPlayingItem)&&(!queueing||!!s.NowPlayingItem&&s.SupportedCommands?.includes(QUEUE_REMOTE))).sort((a,b)=>Number(b.DeviceId===preferred)-Number(a.DeviceId===preferred))} onPick={pick} preferred={preferred}/>
+            <Devices devices={(devices.data??[]).filter(s=>s.UserId===user.Id&&(!opening.handoff||s.SupportsMediaControl&&!s.NowPlayingItem)&&(!queueing||!!s.NowPlayingItem&&supportsRemoteCommand(s.SupportedCommands,QUEUE_REMOTE))).sort((a,b)=>Number(b.DeviceId===preferred)-Number(a.DeviceId===preferred))} onPick={pick} preferred={preferred}/>
           )}
         </div>
       </Drawer>
@@ -335,7 +335,7 @@ function Remote({
           )}
         </p>
         {session.DeviceId&&<Button intent="gray-outline" onClick={onRemember}>{preferred?t`Forget remembered device`:t`Remember this device`}</Button>}
-        {commands.includes(EXTENDED_REMOTE)&&<ExtendedControls session={session} playing={false}/>}
+        {supportsRemoteCommand(commands,EXTENDED_REMOTE)&&<ExtendedControls session={session} playing={false}/>}
         <Button
           intent="gray-outline"
           className="w-full rounded-full"
@@ -477,7 +477,7 @@ function Remote({
       )}
       {handoffEnabled&&['Movie','Episode'].includes(item.Type??'')&&session.UserId===user.Id&&session.PlayState?.IsPaused===false&&!playbackNow()&&<Button intent="gray-outline" disabled={pulling} onClick={()=>void pull()}>{pulling?t`Transferring playback…`:t`Continue on this device`}</Button>}
       {session.DeviceId&&<Button intent="gray-outline" onClick={onRemember}>{preferred?t`Forget remembered device`:t`Remember this device`}</Button>}
-      {commands.includes(EXTENDED_REMOTE)&&<ExtendedControls session={session} playing/>}
+      {supportsRemoteCommand(commands,EXTENDED_REMOTE)&&<ExtendedControls session={session} playing/>}
       <Button
         intent="gray-subtle"
         className="w-full rounded-full"

@@ -2,6 +2,11 @@
  * The relay supplies ControllingUserId; never trust a sender-supplied user argument. */
 export const EXTENDED_REMOTE='AIOStreamsRemoteV426';
 export const QUEUE_REMOTE='AIOStreamsQueue';
+/** SDK GeneralCommandType is a closed union, but the existing relay carries
+ * arbitrary string capability names. Widen only at this wire-format boundary. */
+export function supportsRemoteCommand(commands:readonly string[]|null|undefined,command:string):boolean {
+  return commands?.includes(command) ?? false;
+}
 export const REMOTE_ACTIONS=['nav.up','nav.down','nav.left','nav.right','nav.select','nav.menu','back','home','search','player.volumeUp','player.volumeDown','player.mute','player.skipSegment','player.subtitlesEarlier','player.subtitlesLater','player.speedUp','player.stats'] as const;
 export type ExtendedAction=typeof REMOTE_ACTIONS[number];
 export type ExtendedRemote={kind:'action';action:ExtendedAction}|{kind:'search';text:string};

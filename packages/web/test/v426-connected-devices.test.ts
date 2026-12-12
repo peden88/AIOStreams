@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseExtendedRemote,EXTENDED_REMOTE,REMOTE_ACTIONS} from '../src/lib/remote/extended.ts';
+import {parseExtendedRemote,EXTENDED_REMOTE,QUEUE_REMOTE,REMOTE_ACTIONS,supportsRemoteCommand} from '../src/lib/remote/extended.ts';
 import {webRemoteAddress} from '../src/lib/remote/web-address.ts';
 import {mergeCollection} from '../src/lib/settings/collection-merge.ts';
 import {readFileSync} from 'node:fs';
@@ -33,4 +33,15 @@ test('app-only scope retains existing preferences and session APIs',()=>{
  assert.match(sync,/\/DisplayPreferences\//);
  assert.match(read('features/remote/remote-sheet.tsx'),/confirmedHandoff\(prior,sample,startMs\)/);
  assert.match(read('features/remote/server-events.ts'),/parseExtendedRemote\(message\.MessageType,message\.Data,user\.Id!/);
+});
+
+test('capability detection accepts standard and extension command strings without unsafe casts',()=>{
+ const standard=['DisplayContent','SetAudioStreamIndex'] as const;
+ assert.equal(supportsRemoteCommand(standard,'DisplayContent'),true);
+ assert.equal(supportsRemoteCommand(standard,EXTENDED_REMOTE),false);
+ assert.equal(supportsRemoteCommand([...standard,EXTENDED_REMOTE,QUEUE_REMOTE],EXTENDED_REMOTE),true);
+ assert.equal(supportsRemoteCommand([QUEUE_REMOTE],QUEUE_REMOTE),true);
+ assert.equal(supportsRemoteCommand(undefined,QUEUE_REMOTE),false);
+ assert.equal(supportsRemoteCommand(null,QUEUE_REMOTE),false);
+ assert.equal(supportsRemoteCommand(['aiostreamsqueue'],QUEUE_REMOTE),false);
 });

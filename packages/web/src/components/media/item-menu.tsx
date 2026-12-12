@@ -41,6 +41,7 @@ import {
 import { useRemoteDevices } from '@/lib/jellyfin/history';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import { openRemote } from '@/features/remote/remote-sheet';
+import { supportsRemoteCommand, QUEUE_REMOTE } from '@/lib/remote/extended';
 import { openRandom } from './random-pick';
 import { openReleaseOffset } from './release-offset-dialog';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -109,7 +110,7 @@ function PlayEntries({ item }: { item: BaseItemDto }) {
           <BiCast /> <Trans>Play on another device</Trans>
         </ContextMenuItem>
       )}
-      {!!devices.data?.some(d=>d.NowPlayingItem&&d.SupportedCommands?.includes('AIOStreamsQueue'))&&<ContextMenuItem data-name="queue-on" onSelect={()=>openRemote({queue:{item,soon:true}})}><BiCast/> <Trans>Queue on another device</Trans></ContextMenuItem>}
+      {!!devices.data?.some(d=>d.NowPlayingItem&&supportsRemoteCommand(d.SupportedCommands,QUEUE_REMOTE))&&<ContextMenuItem data-name="queue-on" onSelect={()=>openRemote({queue:{item,soon:true}})}><BiCast/> <Trans>Queue on another device</Trans></ContextMenuItem>}
     </>
   );
 }
