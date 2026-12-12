@@ -154,6 +154,19 @@ for patch in (playback / "embedded.patch", playback.parent / "navigation.patch")
 shutil.copyfile(playback / "LiveStartup.kt", src / "player/LiveStartup.kt")
 for tree, filename in [("main", "M3uPlayback.kt"), ("test", "M3uPlaybackTest.kt")]:
     shutil.copyfile(playback / filename, root / "core/src" / tree / "kotlin/app/tiviate/core/m3u" / filename)
+# Diagnostic activity is host-only; register it through the embedded manifest.
+diagnostic = ET.SubElement(application, "activity")
+diagnostic.set(android+"name", "io.github.viren070.aiostreams.TiviDiagnosticActivity")
+diagnostic.set(android+"exported", "false")
+diagnostic.set(android+"theme", "@android:style/Theme.Material.NoActionBar.Fullscreen")
+ET.indent(tree)
+tree.write(manifest, encoding="utf-8", xml_declaration=True)
+shutil.copyfile(playback / "TiviDiagnosticBridge.kt", src / "player/TiviDiagnosticBridge.kt")
+replace(src / "player/PlayerController.kt", "    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }", "    fun diagnoseLive(activity: android.app.Activity, channel: ChannelEntity, playlistUserAgent: String?) {\n        if (!foreground || DrmSupport.of(channel) != null) return\n        if (needsPin(channel) { diagnoseLive(activity, channel, playlistUserAgent) }) return\n        val link = app.tiviate.core.m3u.M3uPlayback.parse(channel.streamUrl)\n        if (!link.url.startsWith(\"http://\", true) && !link.url.startsWith(\"https://\", true)) return\n        val agent = link.userAgent(userAgent(channel, playlistUserAgent))\n        val requestHeaders = link.headers(headers(channel)).toMutableMap()\n        if (agent.isNotBlank() && agent != HttpClients.defaultUserAgent) requestHeaders[\"User-Agent\"] = agent\n        stop()\n        TiviDiagnosticBridge.open(activity, TiviDiagnosticInput(link.url, requestHeaders, settings, http))\n    }\n\n    private fun headers(channel: ChannelEntity) = buildMap { channel.referrer?.let { put(\"Referer\", it) } }")
+replace(src / "ui/guide/GuideViewModel.kt", "    fun tune(channel: ChannelEntity) = graph.player.tune(channel, playlistOf(channel)?.userAgent)", "    fun tune(channel: ChannelEntity) = graph.player.tune(channel, playlistOf(channel)?.userAgent)\n\n    fun diagnoseLive(activity: android.app.Activity, channel: ChannelEntity) =\n        graph.player.diagnoseLive(activity, channel, playlistOf(channel)?.userAgent)")
+replace(src / "ui/guide/GuideScreen.kt", "            onProgrammes = t.channel?.let { c -> { tabsFocused = false; openList(c) } },", "            onProgrammes = t.channel?.let { c -> { tabsFocused = false; openList(c) } },\n            onDiagnostic = if (activity != null && !kids) t.channel?.let { c -> { vm.diagnoseLive(activity, c) } } else null,")
+replace(src / "ui/organise/ContextSheet.kt", "    onProgrammes: (() -> Unit)? = null,", "    onProgrammes: (() -> Unit)? = null,\n    onDiagnostic: (() -> Unit)? = null,")
+replace(src / "ui/organise/ContextSheet.kt", "            if (onProgrammes != null) add(SheetItem.Row(\"sheet_programmes\", t(\"Programmes\")) { onClose(); onProgrammes() })", "            if (onProgrammes != null) add(SheetItem.Row(\"sheet_programmes\", t(\"Programmes\")) { onClose(); onProgrammes() })\n            if (onDiagnostic != null && !kids && app.tiviate.player.DrmSupport.of(ch) == null &&\n                (ch.streamUrl.startsWith(\"http://\", true) || ch.streamUrl.startsWith(\"https://\", true)))\n                add(SheetItem.Row(\"sheet_diagnostic\", \"Compare live playback engines\") { onClose(); onDiagnostic() })")
 # The release job publishes :core and :app. Check stream handling before publishing.
 with core.open("a") as output:
     output.write('\ntasks.named("publish") { dependsOn("test") }\n')

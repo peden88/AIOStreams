@@ -291,6 +291,7 @@ class MainActivity : ComponentActivity() {
     private fun onMessage(type: String, message: JsonObject) {
         if(type=="player-load"){
             primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
+            if (BuildConfig.TIVI_NIGHTLY && primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(TiviReference::remember)
             if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
         }
         if(type=="now-playing"&&message["item"] !is JsonObject&&playback.changingPrimary)return

@@ -51,3 +51,9 @@ cd packages/android
 - Start a docked AIOStreams channel, open Tiviate and check for duplicate audio or picture-in-picture.
 - With server channels available, open the original guide once. Change the default, restart, verify both choices and test existing two-screen playback.
 - Set Live TV as the start page. Exit the guide and check it stays closed. Return to VOD and verify resume.
+
+## Live playback comparison (experimental)
+
+In the original AIOStreams guide, play one live channel and stop playback. Within five minutes, open Tiviate, highlight the **same channel**, long-press OK and choose **Compare live playback engines**. This is an isolated diagnostic activity, not a replacement of the regular Tiviate player. It uses the imported URL with its effective headers, or the most recent original-guide live load request (choose Switch source; the user must verify it is the same channel). The reference is process-local and expires after five minutes. No credentials or complete URLs appear on the diagnostic screen or in the handoff Intent.
+
+Run **AIO Exo**, **Tiviate**, and optionally **AIO mpv** with each source. Stop one test before starting another. **Network** opens a bounded standalone GET and reports DNS/address family, TCP/TLS, HTTP response, redirects and first payload bytes, then closes; it does not fetch HLS child segments. The probe is not the engine's own HTTP transaction. Compare exact URL/origin/header equality (not values). Back returns to the guide. The test is HTTP(S) live only, excludes DRM and kids profiles, and respects Tiviate's PIN. Normal playback and VOD are unchanged.
