@@ -78,7 +78,7 @@ prepare)
   original=$(git rev-parse HEAD)
   git config user.name "github-actions[bot]"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git fetch --no-tags origin refs/heads/test/all-prs
+  git fetch --no-tags https://github.com/Viren070/AIOStreams.git refs/heads/main
   upstream=$(git rev-parse FETCH_HEAD)
   current_manifest
   rollback="${ROLLBACK_TAG:-}"
@@ -101,9 +101,9 @@ prepare)
   else
     # Merge in a temporary local checkout. Nothing is pushed until all checks pass.
     if ! git merge-base --is-ancestor "$upstream" HEAD; then
-      git merge --no-ff --no-edit "$upstream" || die "Combined branch merge conflict. The Performance branch and feed are unchanged."
+      git merge --no-ff --no-edit "$upstream" || die "Upstream main merge conflict. The Performance branch and feed are unchanged."
     fi
-    summary "Combined source test/all-prs: $upstream"
+    summary "Upstream Viren070/AIOStreams main: $upstream"
     sha=$(git rev-parse HEAD)
   fi
   # Ensure the distribution-specific build/updater identity survived every merge.
@@ -131,7 +131,7 @@ prepare)
   output version "$version"
   output code "$code"
   output rollback "${rollback:+true}"
-  summary "Candidate: $sha; combined: $upstream; version: $version; version code: $code"
+  summary "Candidate: $sha; upstream: $upstream; version: $version; version code: $code"
   ;;
 build)
   cd "$work/packages/android"

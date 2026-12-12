@@ -3,10 +3,7 @@ name: Performance Android
 on:
   workflow_call:
   schedule:
-    - cron: '37 * * * *'
-  workflow_run:
-    workflows: ['Combined Nightly Android']
-    types: [completed]
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       validate_only:
@@ -40,7 +37,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'peden88/AIOStreams' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: github.repository == 'peden88/AIOStreams'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -60,7 +57,7 @@ jobs:
           path: source
           fetch-depth: 0
           persist-credentials: false
-      - name: Merge test/all-prs into Performance candidate
+      - name: Merge upstream main into Performance candidate
         id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
