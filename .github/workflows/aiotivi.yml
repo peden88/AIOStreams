@@ -29,12 +29,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+          cache-read-only: false
       - name: Set build number
         id: code
         run: echo "version=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
       - name: Test and assemble native release
         working-directory: packages/aiotivi
-        run: gradle --no-daemon --max-workers=2 -PbuildNumber=${{ steps.code.outputs.version }} testDebugUnitTest assembleRelease lintRelease
+        shell: bash
+        env:
+          CODE: ${{ steps.code.outputs.version }}
+        run: |
+          set -euo pipefail
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 -PbuildNumber="$CODE" testDebugUnitTest assembleRelease lintRelease 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if [[ "$attempt" -eq 3 ]] || ! grep -Eq 'Received status code (429|502|503|504) from server' "$log"; then
+              exit "$status"
+            fi
+            echo "::warning::Dependency repository temporarily unavailable; retrying Gradle after backoff (attempt $attempt of 3)."
+            sleep "$((45 * attempt))"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: aiotivi-unsigned
