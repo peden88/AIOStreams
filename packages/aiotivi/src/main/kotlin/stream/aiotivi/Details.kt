@@ -165,8 +165,12 @@ import kotlinx.coroutines.*
                 }
                 if (!expanded) item {
                     key(season) {
-                        val first = episodes.indexOfFirst { it.id == card.id }.coerceAtLeast(0)
-                        LazyRow(state = rememberLazyListState(first), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(card.id, season, episodes.isNotEmpty()) {
+                            val first = episodes.indexOfFirst { it.id == card.id }
+                            if (first > 0) listState.scrollToItem(first)
+                        }
+                        LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(episodes, key = { _, ep -> ep.id }) { index, ep ->
                                 EpisodeCard(ep, episodeWidth) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
