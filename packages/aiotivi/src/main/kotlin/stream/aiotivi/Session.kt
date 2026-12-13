@@ -66,9 +66,12 @@ fun Exception.explain() = when (this) {
 class Session(app: Application) : AndroidViewModel(app) {
     private val vault = Vault(app)
     private val preferences = app.getSharedPreferences("native-library", 0)
-    var askProfile by mutableStateOf(preferences.getBoolean("askProfile", true))
-        private set
-    fun setAskProfile(value: Boolean) { askProfile=value; preferences.edit().putBoolean("askProfile",value).apply() }
+    private var askProfileState by mutableStateOf(preferences.getBoolean("askProfile", true))
+    val askProfile: Boolean get() = askProfileState
+    fun setAskProfile(value: Boolean) {
+        askProfileState = value
+        preferences.edit().putBoolean("askProfile", value).apply()
+    }
     var checkingSession by mutableStateOf(true)
         private set
     private var job: Job? = null
