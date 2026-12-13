@@ -1,6 +1,8 @@
 package stream.aiotivi
 
 import android.view.KeyEvent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,7 +15,20 @@ class RemoteTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     private fun waitText(value: String) {
-        ui.waitUntil(15000) { ui.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            ui.waitUntil(15000) { ui.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+        } catch (error: Throwable) {
+            val labels = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .flatMap { it.config[SemanticsProperties.Text] }
+            throw AssertionError("Waiting for $value, found $labels", error)
+        }
+    }
+
+    private fun activate(label: String) {
+        val button = hasText(label) and isEnabled() and hasClickAction()
+        ui.waitUntil(10000) { ui.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitForIdle()
     }
     private fun press(code: Int) {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code)
@@ -55,12 +70,12 @@ class RemoteTest {
             inputs[0].performTextReplacement("http://127.0.0.1:${server.port}/jellyfin")
             inputs[1].performTextReplacement("owner")
             inputs[2].performTextReplacement("local")
-            ui.onNodeWithText("Sign in").performClick()
+            activate("Sign in")
             waitText("Alex")
-            ui.onNodeWithText("Alex").performClick()
+            activate("Alex")
             waitText("Movies")
             waitText("Movie 2")
-            ui.onNodeWithText("Search").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            ui.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
             expectFocus("Search")
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             expectFocus("Movie 1")
@@ -72,7 +87,7 @@ class RemoteTest {
             press(KeyEvent.KEYCODE_BACK)
             waitText("Movies")
             expectFocus("Movie 2")
-            ui.onNodeWithText("Sign out").performClick()
+            activate("Sign out")
             waitText("Sign in")
         }
     }

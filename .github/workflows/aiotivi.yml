@@ -71,9 +71,15 @@ jobs:
           disable-animations: true
           script: |
             adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation 1
+            adb shell settings put system user_rotation 0
+            adb shell wm size 1920x1080
+            adb shell wm density 320
             adb shell settings put secure show_ime_with_hard_keyboard 0
             gradle -p packages/aiotivi --no-daemon --max-workers=2 connectedDebugAndroidTest
+      - name: Report the failing screen from the fixture test
+        if: failure()
+        run: |
+          find packages/aiotivi/build/outputs/androidTest-results -name 'TEST-*.xml' -exec head -c 5000 {} \; || true
   publish:
     needs: [build, remote]
     runs-on: ubuntu-latest
