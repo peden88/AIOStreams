@@ -23,10 +23,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Ink = Color(0xFF080D15)
-val Mint = Color(0xFF6CF1C8)
+val Ink = Color(0xFF0D1921)
+val Mint = Color(0xFF18C8FF)
 val Muted = Color(0xFFB8C6D6)
-val Panel = Color(0xFF172230)
+val Panel = Color(0xFF25333D)
 val Warning = Color(0xFFFFBE93)
 
 class MainActivity : ComponentActivity() {
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
     val source = remember { MutableInteractionSource() }
     val active by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(20.dp)
-    val bg = when { active -> Mint; selected -> Color(0xFF254D48); else -> Panel }
+    val bg = when { active -> Mint; selected -> Color(0xFF244957); else -> Panel }
     Box(modifier.clip(shape).background(bg).clickable(
         enabled = enabled, interactionSource = source, indication = null, onClick = onClick
     ).padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
