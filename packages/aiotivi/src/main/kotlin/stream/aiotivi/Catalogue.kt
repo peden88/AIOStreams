@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -25,111 +28,198 @@ import kotlinx.coroutines.*
 
 @Composable fun Catalogue(session: Session, browser: Browser) {
     var detail by remember { mutableStateOf<Media?>(null) }
-    var search by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf("Home") }
+    var menu by remember { mutableStateOf(false) }
     var term by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Media>>(emptyList()) }
     var restore by remember { mutableStateOf<Pair<String,String>?>(null) }
+    var last by remember { mutableStateOf<Pair<String,String>?>(null) }
+    var focusCycle by remember { mutableIntStateOf(0) }
     val states = rememberSaveableStateHolder()
+    val p = browser.settings
+    val docked = p.flag("dockedRail",false)
+    fun closeMenu() { menu=false; restore=last; focusCycle++ }
+    fun navigate(to: String) {
+        if (to != page) { page=to; last=null; restore=null } else restore=last
+        menu=false
+        focusCycle++
+    }
     val open: (String, Media) -> Unit = { row, card ->
         restore = row to card.id
+        last = restore
         detail = card
     }
-    BackHandler(detail != null || search) {
-        if (detail != null) detail = null else { search = false; restore = null }
+    BackHandler {
+        when {
+            detail != null -> { detail=null; focusCycle++ }
+            menu -> closeMenu()
+            page != "Home" -> navigate("Home")
+            else -> menu=true
+        }
     }
     val target = detail
-    when {
-        target != null -> Details(browser, target) { detail = null }
-        search -> states.SaveableStateProvider("search") {
-            Search(browser, term, { term = it }, results, { results = it },
-                restore, { restore = null }, open) { search = false; restore = null }
+    if (target != null) {
+        Details(browser, target) { detail = null; focusCycle++ }
+        return
+    }
+    Box(Modifier.fillMaxSize().background(Ink)) {
+        Row(Modifier.fillMaxSize()) {
+            if (docked) Rail(p,page,menu,{ closeMenu() },{ navigate(it) })
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                when(page) {
+                    "Settings" -> NativeSettings(session,browser) { navigate("Home") }
+                    "Search" -> states.SaveableStateProvider("search") {
+                        Search(browser,term,{term=it},results,{results=it},restore,{restore=null},
+                            open,{navigate("Home")},{menu=true},p)
+                    }
+                    "Live TV" -> Box(Modifier.fillMaxSize().padding(36.dp),contentAlignment=Alignment.Center) {
+                        Column(verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text("Live TV",fontSize=28.sp,fontWeight=FontWeight.Bold)
+                            Text("Native Live TV playback has not yet been ported.",color=Muted)
+                            val back = remember { FocusRequester() }
+                            Action("Navigation",Modifier.focusRequester(back)) { menu=true }
+                            LaunchedEffect(focusCycle) { if(!menu) back.requestFocus() }
+                        }
+                    }
+                    else -> states.SaveableStateProvider(page) {
+                        Home(session,browser,page,restore,{restore=null},open,{menu=true},
+                            {last=it},menu,focusCycle)
+                    }
+                }
+            }
         }
-        else -> states.SaveableStateProvider("home") {
-            Home(session, browser, restore, { restore = null }, open) { search = true }
+        if(menu && !docked) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.12f)))
+            Rail(p,page,true,{closeMenu()},{navigate(it)},Modifier.align(Alignment.CenterStart))
         }
     }
 }
 
-@Composable private fun Home(session: Session, browser: Browser, restore: Pair<String,String>?,
-                             restored: () -> Unit, open: (String,Media) -> Unit, search: () -> Unit) {
-    val top = remember { FocusRequester() }
+@Composable private fun Rail(p: NativePreferences, page: String, active: Boolean, close: () -> Unit,
+                             navigate: (String) -> Unit, modifier: Modifier = Modifier) {
+    val entries = listOf("Home") + p.navigation.filterNot { it in p.hidden } + "Settings"
+    val symbols = mapOf("Home" to "⌂","Search" to "⌕","Live TV" to "▣","Discover" to "◇",
+        "Activity" to "◷","Library" to "♥","Settings" to "⚙")
+    val entry = remember(page) { FocusRequester() }
+    val chosen = page.takeIf { it in entries } ?: "Home"
+    val labels = p.flag("navLabels",false)
+    Column(modifier.width(if(labels) 154.dp else 54.dp).fillMaxHeight().padding(vertical=18.dp),
+        verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+        Column(Modifier.clip(RoundedCornerShape(topEnd=30.dp,bottomEnd=30.dp))
+            .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=.70f),Color.Black.copy(alpha=.20f))))
+            .padding(horizontal=4.dp,vertical=8.dp)
+            .onPreviewKeyEvent {
+                if(it.key==Key.DirectionRight && it.type==KeyEventType.KeyDown) { close(); true } else false
+            },verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            // Settings stays at the top of the original rail.
+            (listOf("Settings")+entries.filterNot { it=="Settings" }).forEach { name ->
+                var focused by remember(name) { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().height(40.dp)
+                    .then(if(name==chosen) Modifier.focusRequester(entry) else Modifier)
+                    .semantics { contentDescription=name }
+                    .onFocusChanged { focused=it.isFocused }
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(2.dp,if(focused) Mint else Color.Transparent,RoundedCornerShape(22.dp))
+                    .background(if(name==page) Panel.copy(alpha=.8f) else Color.Transparent)
+                    .clickable { navigate(name) }.padding(horizontal=7.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text(symbols[name].orEmpty(),Modifier.width(28.dp),fontSize=23.sp,color=if(focused) Mint else Color.White,
+                        textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    if(labels) Text(name,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    LaunchedEffect(active,page) { if(active) { withFrameNanos {}; entry.requestFocus() } }
+}
+
+@Composable private fun Home(session: Session, browser: Browser, page: String, restore: Pair<String,String>?,
+                             restored: () -> Unit, open: (String,Media) -> Unit, onMenu: () -> Unit,
+                             onFocus: (Pair<String,String>) -> Unit, menuOpen: Boolean, focusCycle: Int) {
     val input = LocalInputModeManager.current
     val vertical = key(browser.generation) { rememberLazyListState() }
-    var pending by remember(browser.generation) { mutableStateOf<Pair<String,String>?>(null) }
-    val visible = browser.rows.filter { it.items.isNotEmpty() || it.error.isNotEmpty() || it.offset != null || it.loading }
+    var pending by remember(browser.generation,page) { mutableStateOf<Pair<String,String>?>(null) }
+    var initialDone by remember(browser.generation,page,focusCycle) { mutableStateOf(false) }
+    val p = browser.settings
+    val fav = browser.favourites
+    LaunchedEffect(page,fav) { if(page=="Library" && fav.offset==0 && fav.items.isEmpty()) browser.load(fav) }
+    val rows = when(page) {
+        "Library" -> listOf(fav)+browser.rows.filter { it.shelf != RESUME && it.shelf != NEXT && it.shelf != PINNED }
+        "Discover" -> browser.rows.filter { it.shelf != RESUME && it.shelf != NEXT && it.shelf != PINNED }
+        "Activity" -> browser.rows.filter { it.shelf == RESUME || it.shelf == NEXT || it.shelf == PINNED }
+        else -> browser.rows.filter {
+            when(it.shelf) {
+                RESUME -> p.flag("resumeRow",true)
+                NEXT -> p.flag("nextRow",true)
+                PINNED -> p.flag("pinnedRow",true)
+                else -> true
+            }
+        }
+    }
+    val visible = rows.filter { it.items.isNotEmpty() || it.error.isNotEmpty() || it.offset != null || it.loading }
+    fun cards(row: RowState) = if(page=="Library" && p.flag("hideWatched",false)) row.items.filterNot { it.played } else row.items
     val destination = pending ?: restore
-    // The hero separates the toolbar from the virtualised rows. Scroll the
-    // owning row into composition before handing focus to its selected card.
-    LaunchedEffect(destination, visible) {
+    LaunchedEffect(menuOpen,focusCycle,visible.map { it.items.size },restore) {
+        if(!menuOpen && !initialDone) {
+            input.requestInputMode(InputMode.Keyboard)
+            val row=visible.firstOrNull { cards(it).isNotEmpty() }
+            if(row!=null) {
+                if(restore==null || visible.none { it.shelf.id==restore.first && cards(it).any { c -> c.id==restore.second } })
+                    pending=row.shelf.id to cards(row).first().id
+                initialDone=true
+            }
+        }
+    }
+    LaunchedEffect(destination,visible) {
         val index = visible.indexOfFirst { it.shelf.id == destination?.first }
         if (index >= 0) {
             val absolute = index + if (browser.libraryError.isEmpty()) 0 else 1
             if (vertical.layoutInfo.visibleItemsInfo.none { it.index == absolute }) vertical.scrollToItem(absolute)
         }
     }
-    val account = requireNotNull(browser.api.account)
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 10.dp)
-            .onPreviewKeyEvent { event ->
-                val row = visible.firstOrNull { it.items.isNotEmpty() }
-                if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown || row == null) false
-                else {
-                    val card = row.items.find { it.id == browser.selected?.id } ?: row.items.first()
-                    pending = row.shelf.id to card.id
-                    true
-                }
-            }.focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Brand()
-            Text("HOME", fontSize = 11.sp, letterSpacing = 1.sp, color = Muted)
-            Spacer(Modifier.weight(1f))
-            Action("Search", Modifier.focusRequester(top), onClick = search)
-            Action("Refresh") { browser.refresh() }
-            Action(account.user.name + "  ·  Profiles", Modifier.widthIn(max = 210.dp), enabled = !session.busy) { session.profiles() }
-            Action("Sign out", enabled = !session.busy) { session.logout() }
-        }
-        if (session.error.isNotEmpty() || session.busy) Box(Modifier.padding(horizontal = 32.dp)) { Prompt(session) }
+    Column(Modifier.fillMaxSize().padding(top=12.dp)) {
+        if (session.error.isNotEmpty() || session.busy) Box(Modifier.padding(horizontal=32.dp)) { Prompt(session) }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val hero = maxHeight * 0.48f
+            val hero = maxHeight * .52f
             val rowHeight = maxHeight - hero
             Column {
-                Hero(browser.preview, browser.selected, Modifier.height(hero))
+                Hero(browser.preview,browser.selected,Modifier.height(hero),p.flag("heroArt",true))
                 key(browser.generation) {
-                    LazyColumn(Modifier.fillMaxSize(), state = vertical) {
+                    LazyColumn(Modifier.fillMaxSize().clipToBounds(),state=vertical) {
                         if (browser.libraryError.isNotEmpty()) item {
-                            Text(browser.libraryError + "  Select Refresh to retry.", Modifier.padding(horizontal = 32.dp), color = Warning)
-                        }
-                        items(visible, key = { it.shelf.id }) { row ->
-                            LaunchedEffect(row) { browser.near(row) }
-                            when {
-                                row.items.isNotEmpty() -> {
-                                    Strip(row.shelf, row.items, destination, { pending = null; restored() }, { index, media ->
-                                        browser.focus(media)
-                                        if (index >= row.items.size - 6 && row.error.isEmpty()) browser.load(row)
-                                    }, open, row.error, { browser.load(row) }, rowHeight)
-                                }
-                                row.error.isNotEmpty() -> Row(Modifier.padding(horizontal = 32.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Action("Retry " + row.shelf.name) { browser.load(row) }
-                                    Text(row.error, Modifier.padding(start = 12.dp), color = Warning)
-                                }
-                                else -> Column(Modifier.height(rowHeight).padding(start = 32.dp)) {
-                                    Label(row.shelf.name)
-                                    LinearProgressIndicator(Modifier.width(120.dp), color = Mint)
-                                }
+                            Row(Modifier.padding(32.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                Text(browser.libraryError,color=Warning)
+                                Action("Refresh") { browser.refresh() }
                             }
                         }
-                        if (visible.isEmpty() && !browser.loading && browser.libraryError.isEmpty()) item {
-                            Text("No titles available for this profile.", Modifier.padding(32.dp), color = Muted)
+                        items(visible,key={it.shelf.id}) { row ->
+                            LaunchedEffect(row,p.lookahead) { browser.near(row) }
+                            val shown=cards(row)
+                            when {
+                                shown.isNotEmpty() -> Strip(row.shelf,shown,destination,{pending=null; restored()},{index,media ->
+                                    browser.focus(media)
+                                    onFocus(row.shelf.id to media.id)
+                                    if(index>=shown.size-6 && row.error.isEmpty() && row.shelf!=PINNED) browser.load(row)
+                                },open,row.error,{browser.load(row)},rowHeight,p,onMenu)
+                                row.error.isNotEmpty() -> Row(Modifier.padding(32.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Action("Retry "+row.shelf.name) { browser.load(row) }
+                                    Text(row.error,Modifier.padding(start=12.dp),color=Warning)
+                                }
+                                row.loading || row.items.isEmpty() -> Column(Modifier.height(rowHeight).padding(start=32.dp)) {
+                                    Label(row.shelf.name)
+                                    if(row.loading || row.offset!=null) LinearProgressIndicator(Modifier.width(120.dp),color=Mint)
+                                    else Text("No titles",color=Muted)
+                                }
+                                else -> Box(Modifier.padding(32.dp)) { Text("No unwatched titles in "+row.shelf.name,color=Muted) }
+                            }
+                        }
+                        if(visible.isEmpty() && !browser.loading && browser.libraryError.isEmpty()) item {
+                            Action("No titles · Open navigation",Modifier.padding(32.dp),onClick=onMenu)
                         }
                     }
                 }
             }
         }
-    }
-    LaunchedEffect(browser.generation) {
-        input.requestInputMode(InputMode.Keyboard)
-        if (restore == null) top.requestFocus()
     }
 }
 
@@ -146,10 +236,10 @@ import kotlinx.coroutines.*
     }
 }
 
-@Composable private fun Hero(data: Media?, card: Media?, modifier: Modifier) {
+@Composable private fun Hero(data: Media?, card: Media?, modifier: Modifier, showArt: Boolean = true) {
     Box(modifier.fillMaxWidth().background(Ink)) {
         val image = data?.backdrop ?: card?.backdrop
-        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (showArt && image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Ink, .38f to Ink.copy(alpha = .96f), .70f to Ink.copy(alpha = .35f), 1f to Color.Transparent
         )).background(Brush.verticalGradient(0f to Ink.copy(alpha = .26f), .55f to Color.Transparent, 1f to Ink)))
@@ -175,11 +265,12 @@ import kotlinx.coroutines.*
 
 @Composable private fun Strip(shelf: Shelf, cards: List<Media>, restore: Pair<String,String>?,
                               restored: () -> Unit, focused: (Int,Media) -> Unit, open: (String,Media) -> Unit,
-                              error: String = "", retry: () -> Unit = {}, rowHeight: androidx.compose.ui.unit.Dp = 0.dp) {
+                              error: String = "", retry: () -> Unit = {}, rowHeight: androidx.compose.ui.unit.Dp = 0.dp,
+                              prefs: NativePreferences? = null, onMenu: () -> Unit = {}) {
     val landscape = shelf == RESUME || shelf == NEXT || shelf == PINNED
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = rowHeight)) {
-        val width = if (landscape) ((maxWidth - 76.dp) / 3).coerceAtLeast(160.dp)
-            else ((maxWidth - 112.dp) / 8).coerceAtLeast(90.dp)
+        val count = if(landscape) prefs?.landscape ?: 3 else prefs?.posters ?: 8
+        val width = ((maxWidth - 60.dp - (8*(count-1)).dp) / count).coerceAtLeast(56.dp)
         val artHeight = if (landscape) width * .5625f else width * 1.48f
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(bottom = 12.dp)) {
             Box(Modifier.padding(start = 34.dp)) { Label(shelf.name) }
@@ -191,7 +282,7 @@ import kotlinx.coroutines.*
                     if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == index }) state.scrollToItem(index)
                 }
             }
-            LazyRow(state = state, contentPadding = PaddingValues(horizontal = 30.dp, vertical = 4.dp),
+            LazyRow(modifier=Modifier.padding(horizontal=30.dp).clipToBounds(),state = state, contentPadding = PaddingValues(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(cards, key = { _, media -> media.id }) { i, media ->
                     val requester = remember { FocusRequester() }
@@ -200,6 +291,8 @@ import kotlinx.coroutines.*
                     Column(Modifier.width(width).focusRequester(requester).onFocusChanged {
                         active = it.isFocused
                         if (active) focused(i, media)
+                    }.onPreviewKeyEvent { event ->
+                        if(i==0 && event.key==Key.DirectionLeft && event.type==KeyEventType.KeyDown) {onMenu();true} else false
                     }.clickable { open(shelf.id, media) }) {
                         Box(Modifier.fillMaxWidth().height(artHeight)
                             .border(2.dp, if (active) Mint else Color.Transparent, shape)
@@ -226,13 +319,13 @@ import kotlinx.coroutines.*
                                     .clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = .72f))
                                     .padding(horizontal = 7.dp, vertical = 4.dp), fontSize = 11.sp, color = Color.White)
                             }
-                            if (media.progress > 0f) Box(Modifier.align(Alignment.BottomStart).height(4.dp)
+                            if (media.progress > 0f && prefs?.flag("progress",true)!=false) Box(Modifier.align(Alignment.BottomStart).height(4.dp)
                                 .fillMaxWidth(media.progress).background(Mint))
-                            if (media.played && !landscape) Text("✓", Modifier.align(Alignment.TopEnd).padding(5.dp)
+                            if (media.played && !landscape && prefs?.flag("watched",true)!=false) Text("✓", Modifier.align(Alignment.TopEnd).padding(5.dp)
                                 .clip(RoundedCornerShape(20.dp)).background(Mint).padding(horizontal = 6.dp, vertical = 2.dp),
                                 color = Ink, fontSize = 12.sp)
                         }
-                        if (!landscape) Text(media.name, Modifier.padding(horizontal = 3.dp), color = Color.White,
+                        if (!landscape && prefs?.flag("posterNames",true)!=false) Text(media.name, Modifier.padding(horizontal = 3.dp), color = Color.White,
                             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     LaunchedEffect(target) {
@@ -251,7 +344,7 @@ import kotlinx.coroutines.*
 
 @Composable private fun Search(browser: Browser, term: String, edit: (String) -> Unit, results: List<Media>,
                                 set: (List<Media>) -> Unit, restore: Pair<String,String>?, restored: () -> Unit,
-                                open: (String, Media) -> Unit, back: () -> Unit) {
+                                open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences) {
     val field = remember { FocusRequester() }
     var message by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { if (restore == null) field.requestFocus() }
@@ -272,12 +365,13 @@ import kotlinx.coroutines.*
         Row(Modifier.padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Action("Home", onClick = back)
+            Action("Navigation", onClick = onMenu)
             Field("Movies and series", term, modifier = Modifier.weight(1f).focusRequester(field), edit = edit)
         }
         if (message.isNotEmpty()) Text(message, Modifier.padding(32.dp), color = Muted)
         if (results.isNotEmpty()) {
-            Hero(browser.preview, browser.selected, Modifier.weight(1f))
-            Strip(Shelf("search", "Results"), results, restore, restored, { _, card -> browser.focus(card) }, open)
+            Hero(browser.preview, browser.selected, Modifier.weight(1f),prefs.flag("heroArt",true))
+            Strip(Shelf("search", "Results"), results, restore, restored, { _, card -> browser.focus(card) }, open,prefs=prefs,onMenu=onMenu)
         }
     }
 }
