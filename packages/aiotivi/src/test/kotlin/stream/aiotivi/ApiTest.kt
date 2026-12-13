@@ -114,4 +114,14 @@ class ApiTest {
         assertTrue(item.played)
         assertEquals("100", takeRequest().requestUrl!!.queryParameter("StartIndex"))
     }
+    @Test fun favouritesAreProfileScopedAndPaginated() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"film","Name":"Film","Type":"Movie"}],"TotalRecordCount":23}"""))
+        val page = api.shelf(FAVOURITES,20)
+        assertEquals(21,page.next)
+        assertEquals("film",page.cards.single().id)
+        val req=takeRequest().requestUrl!!
+        assertEquals("user1",req.queryParameter("userId"))
+        assertEquals("IsFavorite",req.queryParameter("Filters"))
+        assertEquals("20",req.queryParameter("StartIndex"))
+    }
 }
