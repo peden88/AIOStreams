@@ -4,6 +4,7 @@ on:
     branches: [tivi-native]
     paths:
       - 'packages/aiotivi/**'
+      - '.github/workflows/aiotivi.yml'
 permissions:
   contents: read
 concurrency:
@@ -40,8 +41,41 @@ jobs:
           path: packages/aiotivi/build/outputs/apk/release/*-unsigned.apk
           if-no-files-found: error
           retention-days: 1
+  remote:
+    if: github.repository == 'peden88/AIOStreams' && github.ref == 'refs/heads/tivi-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise native login, D-pad and Back
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            adb shell settings put secure show_ime_with_hard_keyboard 0
+            gradle -p packages/aiotivi --no-daemon --max-workers=2 connectedDebugAndroidTest
   publish:
-    needs: build
+    needs: [build, remote]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -74,7 +108,8 @@ jobs:
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep -F "name='io.github.viren070.aiostreams.native' versionCode='$CODE'" badging.txt
           grep -F "application-label:'AIOtivi'" badging.txt
-          grep -F 'leanback-launchable-activity:' badging.txt
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -F 'android.intent.category.LEANBACK_LAUNCHER' manifest.txt
           sha256sum "$apk" > SHA256SUMS
       - name: Publish standalone alpha
         env:

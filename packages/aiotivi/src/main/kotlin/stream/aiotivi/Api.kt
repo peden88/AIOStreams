@@ -1,0 +1,191 @@
+package stream.aiotivi
+
+import kotlinx.coroutines.*
+import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+class Problem(val hint: String, val status: Int = 0) : IOException(hint)
+data class Profile(val id: String, val name: String, val needs: String = "")
+class Account(val base: String, val token: String, val user: Profile)
+data class Shelf(val id: String, val name: String, val types: String = "")
+data class Media(
+    val id: String, val name: String, val type: String, val overview: String,
+    val info: String, val poster: String?, val backdrop: String?, val progress: Float,
+    val series: String, val season: String, val episodeLabel: String
+) {
+    val titleId get() = series.ifBlank { id }
+}
+data class Batch(val cards: List<Media>, val next: Int? = null)
+
+fun address(input: String, localTest: Boolean = false): String {
+    val text = input.trim()
+    val url = (if ("://" in text) text else "https://$text").toHttpUrlOrNull()
+        ?: throw Problem("Enter your AIOStreams server address.")
+    if (!url.isHttps && !(localTest && url.host == "127.0.0.1"))
+        throw Problem("Use the HTTPS address of your AIOStreams server.")
+    if (url.username.isNotEmpty() || url.password.isNotEmpty() || url.query != null ||
+        url.fragment != null || url.encodedPath.contains("/stremio/"))
+        throw Problem("Use the server address without sign-in details or a manifest.")
+    val path = url.encodedPath.trimEnd('/').removeSuffix("/index.html").removeSuffix("/web")
+    return url.newBuilder().encodedPath(path.ifBlank { "/jellyfin" }).build().toString().trimEnd('/')
+}
+
+private fun JSONObject.str(k: String) = if (isNull(k)) "" else optString(k)
+private fun JSONObject.profile(needs: String = "") =
+    Profile(getString("Id"), str("Name").ifBlank { "Viewer" }, needs)
+private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }
+private fun JSONObject.items() = getJSONArray("Items").objects()
+private fun String.segment() = HttpUrl.Builder().scheme("https").host("local")
+    .addPathSegment(this).build().encodedPath.removePrefix("/")
+
+class Api(val base: String, private val deviceId: String, val account: Account? = null) {
+    companion object {
+        private val network = OkHttpClient.Builder().followRedirects(false)
+            .connectTimeout(10, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
+        private val json = "application/json; charset=utf-8".toMediaType()
+    }
+    init { require(account == null || base == account.base) }
+
+    private fun url(path: String, args: Map<String,String>): String {
+        val b = requireNotNull((base + path).toHttpUrlOrNull()).newBuilder()
+        args.forEach { (k, v) -> b.addQueryParameter(k, v) }
+        return b.build().toString()
+    }
+
+    private suspend fun request(path: String, args: Map<String,String> = emptyMap(), body: JSONObject? = null): String {
+        val auth = """MediaBrowser Client="AIOtivi", Device="Android TV", DeviceId="$deviceId", Version="${BuildConfig.VERSION_NAME}"""" +
+            (account?.let { """, Token="${it.token}"""" } ?: "")
+        val builder = Request.Builder().url(url(path, args)).header("Authorization", auth)
+            .header("X-AIOStreams-Client", "AIOtivi").header("X-AIOStreams-Platform", "android")
+        if (body != null) builder.post(body.toString().toRequestBody(json))
+        return suspendCancellableCoroutine { cont ->
+            val call = network.newCall(builder.build())
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { cont.resumeWithException(e) }
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val result = response.use {
+                            if (!it.isSuccessful) throw Problem(when (it.code) {
+                                401 -> "Check your sign-in, password or PIN."
+                                403 -> "Access denied. Check your profile permissions."
+                                404 -> "Check the server address or feature availability."
+                                429 -> "Too many attempts. Wait a moment before retrying."
+                                else -> "The server returned HTTP ${it.code}."
+                            }, it.code)
+                            it.body?.string().orEmpty()
+                        }
+                        cont.resume(result)
+                    } catch (e: IOException) { cont.resumeWithException(e) }
+                }
+            })
+        }
+    }
+
+    private suspend fun post(path: String, body: JSONObject) = JSONObject(request(path, body = body))
+    private fun authenticated(raw: JSONObject) = Account(base, raw.getString("AccessToken"),
+        raw.getJSONObject("User").profile()).also {
+        if (it.token.isBlank() || it.user.id.isBlank()) throw Problem("Sign-in returned an incomplete session.")
+    }
+    suspend fun login(name: String, password: String) = authenticated(post("/Users/AuthenticateByName",
+        JSONObject().put("Username", name.trim()).put("Pw", password)))
+    suspend fun beginPair() = post("/QuickConnect/Initiate", JSONObject())
+    suspend fun poll(secret: String): Account? {
+        val status = JSONObject(request("/QuickConnect/Connect", mapOf("secret" to secret)))
+        if (!status.optBoolean("Authenticated")) return null
+        return authenticated(post("/Users/AuthenticateWithQuickConnect", JSONObject().put("Secret", secret)))
+    }
+    suspend fun me() = JSONObject(request("/Users/Me")).profile()
+    suspend fun profiles(): List<Profile> = try {
+        JSONArray(request("/AIOStreams/Users")).objects().map {
+            it.getJSONObject("user").profile(it.str("needs"))
+        }
+    } catch (e: Problem) {
+        if (e.status != 404) throw e
+        emptyList()
+    }
+    suspend fun select(id: String, password: String): Account {
+        val body = JSONObject().put("UserId", id)
+        if (password.isNotEmpty()) body.put("Pw", password)
+        val selected = authenticated(post("/AIOStreams/Token", body))
+        if (selected.user.id != id) throw Problem("Profile changed. Please sign in again.")
+        return selected
+    }
+    suspend fun logout() { request("/Sessions/Logout", body = JSONObject()) }
+
+    private suspend fun get(path: String, vararg params: Pair<String,String>) =
+        JSONObject(request(path, mapOf("userId" to requireNotNull(account).user.id, *params)))
+    suspend fun libraries() = get("/UserViews").items().mapNotNull {
+        val types = when (it.str("CollectionType")) {
+            "movies" -> "Movie"
+            "tvshows" -> "Series"
+            "boxsets" -> "BoxSet"
+            "mixed", "" -> "Movie,Series"
+            else -> return@mapNotNull null
+        }
+        Shelf(it.getString("Id"), it.getString("Name"), types)
+    }.distinctBy { it.id }
+
+    private fun image(id: String, kind: String, tag: String, width: Int): String? {
+        if (id.isEmpty() || tag.isEmpty()) return null
+        return url("/Items/${id.segment()}/Images/$kind",
+            mapOf("tag" to tag, "maxWidth" to width.toString(), "quality" to "88"))
+    }
+    private fun media(o: JSONObject): Media? {
+        val id = o.str("Id").ifEmpty { return null }
+        val type = o.str("Type")
+        if (type == "TvChannel" || type == "LiveTvProgram") return null
+        val series = if (type == "Episode") o.str("SeriesId") else ""
+        val tags = o.optJSONObject("ImageTags")
+        val poster = image(series, "Primary", o.str("SeriesPrimaryImageTag"), 320)
+            ?: image(id, "Primary", tags?.str("Primary").orEmpty(), 320)
+        val backdrop = image(id, "Backdrop/0", o.optJSONArray("BackdropImageTags")?.optString(0).orEmpty(), 1280)
+            ?: image(o.str("ParentBackdropItemId"), "Backdrop/0",
+                o.optJSONArray("ParentBackdropImageTags")?.optString(0).orEmpty(), 1280)
+            ?: image(id, "Thumb", tags?.str("Thumb").orEmpty(), 960)
+        val name = o.str("Name")
+        val ep = if (type == "Episode") listOf(o.str("ParentIndexNumber").let { if (it.isEmpty()) "" else "S$it" },
+            o.str("IndexNumber").let { if (it.isEmpty()) "" else "E$it" }, name).filter(String::isNotBlank).joinToString(" ") else ""
+        val info = listOf(o.str("ProductionYear"), o.str("OfficialRating"),
+            o.optJSONArray("Genres")?.optString(0).orEmpty(), o.str("CommunityRating").take(4).let {
+                if (it.isEmpty()) "" else "★ $it"
+            }).filter(String::isNotBlank).joinToString("   ·   ")
+        val pct = o.optJSONObject("UserData")?.optDouble("PlayedPercentage", 0.0) ?: 0.0
+        return Media(id, o.str("SeriesName").ifEmpty { name }.ifEmpty { "Untitled" }, type, o.str("Overview"),
+            info, poster, backdrop, if (pct.isFinite()) (pct / 100).toFloat().coerceIn(0f, 1f) else 0f,
+            series, o.str("SeasonId"), ep)
+    }
+    private fun batch(obj: JSONObject, offset: Int = 0, pageable: Boolean = false): Batch {
+        val rows = obj.items()
+        val end = offset + rows.size
+        val more = pageable && rows.isNotEmpty() && end < obj.optInt("TotalRecordCount", end)
+        return Batch(rows.mapNotNull(::media).distinctBy { it.id }, if (more) end else null)
+    }
+    suspend fun shelf(row: Shelf, offset: Int = 0): Batch = when (row) {
+        RESUME -> batch(get("/UserItems/Resume", "Limit" to "24", "MediaTypes" to "Video", "Fields" to "ProviderIds"))
+        NEXT -> batch(get("/Shows/NextUp", "Limit" to "24", "EnableResumable" to "false", "Fields" to "ProviderIds"))
+        else -> batch(get("/Items", "ParentId" to row.id, "IncludeItemTypes" to row.types,
+            "StartIndex" to offset.toString(), "Limit" to "20", "Recursive" to "true",
+            "EnableTotalRecordCount" to "true"), offset, true)
+    }
+    suspend fun detail(id: String) = get("/Items", "Ids" to id,
+        "Fields" to "Overview,Genres,ProviderIds,Studios,Taglines").items()
+        .firstOrNull { it.str("Id") == id }?.let(::media)
+    suspend fun search(text: String) = batch(get("/Items", "SearchTerm" to text, "Recursive" to "true",
+        "IncludeItemTypes" to "Movie,Series", "Limit" to "40", "Fields" to "Overview")).cards
+    suspend fun seasons(show: String) = get("/Shows/${show.segment()}/Seasons").items()
+        .map { Shelf(it.getString("Id"), it.str("Name").ifBlank { "Season" }) }
+    suspend fun episodes(show: String, season: String) = batch(get("/Shows/${show.segment()}/Episodes",
+        "SeasonId" to season, "Fields" to "Overview", "Limit" to "100")).cards
+}
+
+val RESUME = Shelf("!resume", "Continue watching")
+val NEXT = Shelf("!next", "Up next")
