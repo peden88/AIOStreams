@@ -70,7 +70,7 @@ import kotlinx.coroutines.*
                     "Settings" -> NativeSettings(session,browser) { navigate("Home") }
                     "Search" -> states.SaveableStateProvider("search") {
                         Search(browser,term,{term=it},results,{results=it},restore,{restore=null},
-                            open,{navigate("Home")},{menu=true},p)
+                            open,{navigate("Home")},{menu=true},p,focusCycle,menu)
                     }
                     "Live TV" -> Box(Modifier.fillMaxSize().padding(36.dp),contentAlignment=Alignment.Center) {
                         Column(verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -344,10 +344,10 @@ import kotlinx.coroutines.*
 
 @Composable private fun Search(browser: Browser, term: String, edit: (String) -> Unit, results: List<Media>,
                                 set: (List<Media>) -> Unit, restore: Pair<String,String>?, restored: () -> Unit,
-                                open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences) {
+                                open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences, focusCycle: Int, menuOpen: Boolean) {
     val field = remember { FocusRequester() }
     var message by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { if (restore == null) field.requestFocus() }
+    LaunchedEffect(focusCycle,menuOpen) { if (!menuOpen && restore == null) field.requestFocus() }
     LaunchedEffect(term) {
         if (term.isBlank()) { set(emptyList()); message = ""; return@LaunchedEffect }
         if (restore != null) return@LaunchedEffect
