@@ -334,7 +334,7 @@ export function shrinkArtwork(
   height: number,
   box: Element,
   ahead = false
-): { promise: Promise<Shrunk>; cancel: () => void } {
+): { promise: Promise<Shrunk>; promote: () => void; cancel: () => void } {
   let job!: Pending;
   const promise = new Promise<Shrunk>((resolve) => {
     job = {
@@ -359,6 +359,11 @@ export function shrinkArtwork(
   }
   return {
     promise,
+    promote: () => {
+      if (!job.ahead || job.cancelled || running.has(job.id)) return;
+      job.ahead = false;
+      pump();
+    },
     cancel: () => {
       job.cancelled = true;
       const at = queue.indexOf(job);

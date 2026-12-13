@@ -68,24 +68,30 @@ const providerNames: Record<string, string> = {
   anidb: 'anidb', simkl: 'simkl', trakt: 'trakt',
 };
 
-function providerIds(item: BaseItemDto | undefined): Map<string, string> {
+// API results and saved snapshots replace their provider dictionary on change.
+// Reuse normalised IDs across the pair comparisons in pins and Home shelves.
+const normalised = new WeakMap<object, ReadonlyMap<string, string>>();
+const anime = new Set(['mal', 'anilist', 'kitsu', 'anidb']);
+function providerIds(providers: NonNullable<BaseItemDto['ProviderIds']>) {
+  const cached = normalised.get(providers);
+  if (cached) return cached;
   const ids = new Map<string, string>();
-  for (const [name, value] of Object.entries(item?.ProviderIds ?? {})) {
+  for (const [name, value] of Object.entries(providers)) {
     const key = providerNames[name.toLowerCase()];
-    const id = value?.trim().toLowerCase();
+    const id = typeof value === 'string' ? value.trim().toLowerCase() : undefined;
     if (key && id) ids.set(key, id);
   }
+  normalised.set(providers, ids);
   return ids;
 }
 
 /** Never match on title text, and reject conflicting explicit provider IDs.
  * For example, two anthology entries may share an IMDb ID but not a MAL ID. */
 export function sameProviders(a: BaseItemDto | undefined, b: BaseItemDto | undefined) {
-  const first = providerIds(a);
-  const second = providerIds(b);
-  const anime = new Set(['mal', 'anilist', 'kitsu', 'anidb']);
-  const animeA = [...first.keys()].some(key => anime.has(key));
-  const animeB = [...second.keys()].some(key => anime.has(key));
+  if (!a?.ProviderIds || !b?.ProviderIds ||
+      typeof a.ProviderIds !== 'object' || typeof b.ProviderIds !== 'object') return false;
+  const first = providerIds(a.ProviderIds);
+  const second = providerIds(b.ProviderIds);
   let match = false;
   let animeMatch = false;
   let matches = 0;
@@ -99,7 +105,8 @@ export function sameProviders(a: BaseItemDto | undefined, b: BaseItemDto | undef
   }
   // Anime season-specific IDs can share a franchise IMDb ID. Distinct anime
   // namespaces need an additional corroborating ID; a title alone never matches.
-  if (a?.Type === 'Series' && b?.Type === 'Series' && animeA && animeB && !animeMatch && matches < 2)
+  if (match && !animeMatch && matches < 2 && a.Type === 'Series' && b.Type === 'Series' &&
+      [...first.keys()].some(key => anime.has(key)) && [...second.keys()].some(key => anime.has(key)))
     return false;
   return match;
 }

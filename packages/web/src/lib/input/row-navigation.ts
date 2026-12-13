@@ -1,5 +1,9 @@
 import type { Direction } from './focus';
 
+/** Android TV anchors use data-href to avoid WebView link observers. */
+export const addressOf = (el: Element) =>
+  el.getAttribute('href') ?? el.getAttribute('data-href');
+
 /** Data refreshes can change card content without changing navigation order. */
 export function rowOrderChanged<T>(before: readonly T[], after: readonly T[]): boolean {
   return before.length !== after.length || before.some((key, index) => key !== after[index]);

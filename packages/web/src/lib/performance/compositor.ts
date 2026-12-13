@@ -28,17 +28,23 @@ const artwork = new Set<Artwork>();
 let frame = 0;
 function flush() {
   frame = 0;
-  const pending = [...artwork];
-  if (!pending.length) return;
-  // Promote cards which became focused after their artwork was queued.
-  const urgent = pending.filter(job => job.priority());
-  const ordinary = pending.filter(job => !urgent.includes(job));
-  const budget = Math.max(1, Math.min(...pending.map(job => job.budget)));
-  const batch = [...urgent, ...ordinary.slice(0, Math.max(0, budget - urgent.length))];
-  for (const job of batch) {
+  if (!artwork.size) return;
+  // Promotion can change between frames. Only keep ordinary jobs that can
+  // fit this frame, even when a large shelf arrives at once.
+  const urgent: Artwork[] = [];
+  const ordinary: Artwork[] = [];
+  let budget = Infinity;
+  for (const job of artwork) {
+    budget = Math.min(budget, Math.max(1, job.budget));
+    if (job.priority()) urgent.push(job);
+    else if (ordinary.length < budget) ordinary.push(job);
+  }
+  for (const job of urgent) if (artwork.delete(job)) job.work();
+  for (let i = 0; i < ordinary.length && i + urgent.length < budget; i++) {
+    const job = ordinary[i];
     if (artwork.delete(job)) job.work();
   }
-  if (artwork.size) frame = requestAnimationFrame(flush);
+  if (artwork.size && !frame) frame = requestAnimationFrame(flush);
 }
 
 /** Publish resolved images in small bursts, with the focused card first. */

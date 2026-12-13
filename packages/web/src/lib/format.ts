@@ -168,6 +168,15 @@ export const isUnaired = (item: BaseItemDto) =>
 export const pickable = (item: BaseItemDto) =>
   !unavailableKind(item) && !airsLater(item);
 
+export function upToIndex(episodes: BaseItemDto[]): number {
+  const resume = episodes.findIndex(
+    (e) => !e.UserData?.Played && !!progressOf(e)
+  );
+  if (resume >= 0) return resume;
+  const next = episodes.findIndex((e) => !e.UserData?.Played && pickable(e));
+  return Math.max(0, next);
+}
+
 export function unavailableLabel(item: BaseItemDto): string | null {
   const kind = unavailableKind(item);
   return kind === 'unaired' ? t`Unaired` : kind && t`Missing`;

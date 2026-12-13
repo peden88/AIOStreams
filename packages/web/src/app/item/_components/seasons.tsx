@@ -18,7 +18,7 @@ import {
   useAdjacentSeasons,
 } from '@/lib/jellyfin/queries';
 import { posterUrl } from '@/lib/artwork/urls';
-import { isUnaired } from '@/lib/format';
+import { isUnaired, upToIndex } from '@/lib/format';
 import { navigate, to } from '@/lib/paths';
 import { settings, useSetting } from '@/lib/settings';
 import { MediaRow } from '@/components/media/media-row';
@@ -26,7 +26,6 @@ import {
   EpisodeCard,
   EpisodeList,
   EpisodeListSkeleton,
-  upToIndex,
 } from '@/components/media/episodes';
 import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
@@ -89,7 +88,10 @@ export function Seasons({
   useAdjacentSeasons(series.Id!, list, seasonId);
   const items = episodes.data?.Items ?? [];
   const loading = seasons.isLoading || episodes.isLoading;
-  React.useEffect(() => { if (seasonId && episodes.data) recordRendered('episodes', episodes.dataUpdatedAt); }, [seasonId, episodes.data, episodes.isFetching]);
+  React.useEffect(() => {
+    if (shown && seasonId && episodes.data && !episodes.isPlaceholderData)
+      recordRendered('episodes', episodes.dataUpdatedAt);
+  }, [shown, seasonId, episodes.data, episodes.dataUpdatedAt, episodes.isPlaceholderData]);
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
   const ownPosters = list.some(
