@@ -12,11 +12,12 @@ Use your HTTPS AIOStreams server host or the full Jellyfin API base including an
 2. Check Continue watching, Up next and catalogue order. Hold Down and reverse quickly. Move right past the twentieth card and check pagination on a longer shelf.
 3. Select a movie before the preview finishes. Press Back and check focus. Search for a series and inspect a later season. Check the episode synopsis with Left and Right.
 4. Switch profiles and restart. Check that the previous profile’s shelves and artwork do not appear in the next profile. Disconnect the network and try Refresh, then reconnect and retry.
-5. Compare cold launch, repeated Home scrolling and selection to the existing TiVi build on the same device and network.
+5. Pin and unpin a series; restart, confirm pins persist, and switch profiles to confirm isolation. Verify three landscape cards, season art, watched indicators, and the all-episodes layout.
+6. Compare cold launch, repeated Home scrolling and selection to the existing TiVi build on the same device and network.
 
 ## Scope
 
-This first preview is read-only for media. It shows up to 40 search hits and the first 100 episodes per season. Playback, embedded Tiviate Live TV, custom rows, CSS, settings sync and the in-app updater are still on the existing apps. No server deployment is needed.
+This first preview is read-only for media. It shows up to 40 search hits and loads episodes in pages of up to 100, with carousel and all-episodes views. Home uses landscape viewing and pinned rows, series-level deduplication, and poster catalogue rows. Title pages display logo, season/episode art, cast and watched metadata when exposed by the server. Pin shows from the title page; pins are stored locally per server/profile (not synced with TiVi or Performance). Pinned cards do not yet expose release countdown or ready counts. Playback, embedded Tiviate Live TV, other custom rows, CSS, settings sync and the in-app updater are still on the existing apps. No server deployment is needed.
 
 ## Development
 
