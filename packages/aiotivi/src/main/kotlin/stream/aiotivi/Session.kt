@@ -152,7 +152,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         }
         picking = emptyList()
         home?.close()
-        home = Browser(api)
+        home = Browser(api, getApplication<Application>().getSharedPreferences("native-library", 0))
     }
     fun choose(user: Profile, secret: String) = runTask {
         enter(requireNotNull(proof).select(user.id, secret), false)
