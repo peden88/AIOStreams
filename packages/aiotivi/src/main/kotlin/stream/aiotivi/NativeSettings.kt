@@ -70,6 +70,7 @@ private val sections = listOf(
     var query by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
     val pane = remember { FocusRequester() }
+    var requestedPane by remember { mutableStateOf<String?>(null) }
     val sectionsShown = sections.filter { query.isBlank() || (it.name+" "+it.description).contains(query,true) }
     Row(Modifier.fillMaxSize().background(Ink).padding(horizontal = 32.dp, vertical = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -89,7 +90,8 @@ private val sections = listOf(
                             if (it.isFocused) section=entry.name
                         }.onPreviewKeyEvent {
                             if (it.key==Key.DirectionRight && it.type==KeyEventType.KeyDown) {
-                                if (section==entry.name) runCatching { pane.requestFocus() }
+                                section=entry.name
+                                requestedPane=entry.name
                                 true
                             } else false
                         }.border(1.dp,if(focused) Mint else Color.Transparent,RoundedCornerShape(7.dp))
@@ -183,4 +185,11 @@ private val sections = listOf(
         }
     }
     LaunchedEffect(Unit) { first.requestFocus() }
+    LaunchedEffect(section,requestedPane) {
+        if(requestedPane==section) {
+            withFrameNanos {}
+            pane.requestFocus()
+            requestedPane=null
+        }
+    }
 }
