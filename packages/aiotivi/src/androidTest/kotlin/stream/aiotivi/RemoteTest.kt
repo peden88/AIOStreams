@@ -25,7 +25,9 @@ class RemoteTest {
     }
 
     private fun activate(label: String) {
-        val button = hasText(label) and isEnabled() and hasClickAction()
+        // Editable settings search also exposes OnClick and matches its entered text.
+        // Select a real action, not the text field containing the same label.
+        val button = hasText(label) and isEnabled() and hasClickAction() and !hasSetTextAction()
         ui.waitUntil(10000) { ui.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
         ui.waitForIdle()
@@ -102,10 +104,11 @@ class RemoteTest {
             press(KeyEvent.KEYCODE_BACK)
             ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithContentDescription("Settings").performClick()
+            waitText("Search settings")
             ui.onNode(hasSetTextAction()).performTextReplacement("Account")
             activate("Account")
             activate("Change server / Sign out")
-            waitText("Sign in")
+            ui.waitUntil(10000) { ui.onAllNodes(hasText("Sign in") and isEnabled() and hasClickAction() and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }
