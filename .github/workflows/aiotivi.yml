@@ -91,6 +91,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: aiotivi-unsigned
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Sign and check AIOtivi identity
         env:
           KS: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_BASE64 }}
@@ -102,21 +106,46 @@ jobs:
           set -euo pipefail
           umask 077
           key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
+          cert=$(mktemp)
+          trap 'rm -f "$key" "$cert"' EXIT
+          fail() { echo "::error::$*"; exit 1; }
           printf %s "$KS" | base64 --decode > "$key"
           unset KS
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            sdkmanager 'build-tools;35.0.0'
+          fi
+          shopt -s nullglob
+          inputs=(./*-unsigned.apk)
+          [[ ${#inputs[@]} -eq 1 ]] || fail 'Expected exactly one unsigned APK'
           apk=AIOtivi-$CODE.apk
-          "$tools/apksigner" sign --ks "$key" --ks-pass env:KP --ks-key-alias "$KA" --key-pass env:AP --out "$apk" ./*-unsigned.apk
-          expected=$(keytool -exportcert -keystore "$key" -storepass:env KP -alias "$KA" | sha256sum | cut -d' ' -f1)
-          "$tools/apksigner" verify --print-certs "$apk" > signer.txt
-          grep -Fqx "Signer #1 certificate SHA-256 digest: $expected" signer.txt
+          echo 'Aligning and signing native APK'
+          "$tools/zipalign" -f -P 16 4 "${inputs[0]}" aligned.apk
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:KP --ks-key-alias "$KA" --key-pass env:AP --out "$apk" aligned.apk
+          echo 'Verifying APK signature and certificate identity'
+          keytool -exportcert -keystore "$key" -storepass:env KP -alias "$KA" -file "$cert"
+          expected=$(sha256sum "$cert" | cut -d' ' -f1)
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
+          actual=$(awk -F ': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}' signer.txt | tr -d '\r:' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || fail 'Expected exactly one SHA-256 signer fingerprint'
+          [[ "$actual" == "$expected" ]] || fail 'APK certificate differs from configured release key'
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          echo 'Verifying package, version, label and TV launcher'
           "$tools/aapt" dump badging "$apk" > badging.txt
-          grep -F "name='io.github.viren070.aiostreams.native' versionCode='$CODE'" badging.txt
-          grep -F "application-label:'AIOtivi'" badging.txt
+          grep -F "name='io.github.viren070.aiostreams.native'" badging.txt || fail 'Unexpected application ID'
+          grep -F "versionCode='$CODE'" badging.txt || fail 'Unexpected version code'
+          grep -Fx "application-label:'AIOtivi'" badging.txt || fail 'Unexpected application label'
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
-          grep -F 'android.intent.category.LEANBACK_LAUNCHER' manifest.txt
+          grep -F 'android.intent.category.LEANBACK_LAUNCHER' manifest.txt || fail 'TV launcher declaration missing'
           sha256sum "$apk" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aiotivi-signed-${{ needs.build.outputs.version }}
+          path: |
+            AIOtivi-*.apk
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish standalone alpha
         env:
           GH_TOKEN: ${{ github.token }}
