@@ -75,9 +75,10 @@ class RemoteTest {
             activate("Alex")
             waitText("Movies")
             waitText("Movie 2")
-            ui.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
-            expectFocus("Search")
-            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            expectFocus("Movie 1")
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
             expectFocus("Movie 1")
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             expectFocus("Movie 2")
@@ -87,7 +88,23 @@ class RemoteTest {
             press(KeyEvent.KEYCODE_BACK)
             waitText("Movies")
             expectFocus("Movie 2")
-            activate("Sign out")
+            press(KeyEvent.KEYCODE_BACK)
+            ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription("Settings").performClick()
+            waitText("Search settings")
+            ui.onNode(hasSetTextAction()).performTextReplacement("Account")
+            activate("Account")
+            waitText("Switch profile")
+            activate("Switch profile")
+            waitText("Who’s watching?")
+            press(KeyEvent.KEYCODE_BACK)
+            waitText("Movies")
+            press(KeyEvent.KEYCODE_BACK)
+            ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("Settings").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription("Settings").performClick()
+            ui.onNode(hasSetTextAction()).performTextReplacement("Account")
+            activate("Account")
+            activate("Change server / Sign out")
             waitText("Sign in")
         }
     }
