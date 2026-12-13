@@ -53,6 +53,7 @@ import { ItemMenu } from '@/components/media/item-menu';
 import { PeopleRow } from '@/components/media/people';
 
 const SUGGESTIONS = 5;
+const SEARCH_AFTER_MS = 1000;
 
 function nameWords(text: string): string[] {
   return (
@@ -67,13 +68,17 @@ function nameWords(text: string): string[] {
 export function SearchPage({ initialTerm }: { initialTerm: string }) {
   const { client, user } = useSession();
   const [term, setTerm] = React.useState(initialTerm);
-  // A term picked rather than typed, which searches at once and suggests nothing.
+  // A term picked rather than typed, which suggests nothing.
   const [chosen, setChosen] = React.useState(initialTerm);
+  const [searched, setSearched] = React.useState(initialTerm);
   const typed = term.trim();
-  const debounced = useDebounce(typed, 400);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSearched(typed), SEARCH_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
   // A link plays rather than searches, and isn't kept as a recent search.
   const link = React.useMemo(() => parseLink(typed), [typed]);
-  const query = link ? '' : typed === chosen ? typed : debounced;
+  const query = link || !typed ? '' : searched;
   const shown = usePageShown();
   const requestTerm = query === typed ? query : '';
   const [combine] = useSetting(settings.interface.combineSearch);
@@ -110,6 +115,7 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     const next = picked.trim();
     setTerm(next);
     setChosen(next);
+    setSearched(next);
     history.add(next);
   };
   const voice = useVoice(choose, setTerm);
