@@ -15,11 +15,15 @@ import kotlin.coroutines.resumeWithException
 class Problem(val hint: String, val status: Int = 0) : IOException(hint)
 data class Profile(val id: String, val name: String, val needs: String = "")
 class Account(val base: String, val token: String, val user: Profile)
-data class Shelf(val id: String, val name: String, val types: String = "")
+data class Shelf(val id: String, val name: String, val types: String = "", val poster: String? = null)
+data class Person(val name: String, val role: String, val image: String?)
 data class Media(
     val id: String, val name: String, val type: String, val overview: String,
     val info: String, val poster: String?, val backdrop: String?, val progress: Float,
-    val series: String, val season: String, val episodeLabel: String
+    val series: String, val season: String, val episodeLabel: String,
+    val logo: String? = null, val thumbnail: String? = null, val episodeName: String = "",
+    val genres: List<String> = emptyList(), val played: Boolean = false, val airDate: String = "",
+    val minutes: Long = 0, val people: List<Person> = emptyList(), val status: String = ""
 ) {
     val titleId get() = series.ifBlank { id }
 }
@@ -158,10 +162,23 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             o.optJSONArray("Genres")?.optString(0).orEmpty(), o.str("CommunityRating").take(4).let {
                 if (it.isEmpty()) "" else "★ $it"
             }).filter(String::isNotBlank).joinToString("   ·   ")
-        val pct = o.optJSONObject("UserData")?.optDouble("PlayedPercentage", 0.0) ?: 0.0
+        val user = o.optJSONObject("UserData")
+        val pct = user?.optDouble("PlayedPercentage", 0.0) ?: 0.0
+        val logo = image(id, "Logo", tags?.str("Logo").orEmpty(), 640)
+            ?: image(o.str("ParentLogoItemId"), "Logo", o.str("ParentLogoImageTag"), 640)
+        val thumbnail = image(id, "Primary", tags?.str("Primary").orEmpty(), 640)
+            ?: image(id, "Thumb", tags?.str("Thumb").orEmpty(), 640)
+        val genres = o.optJSONArray("Genres")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter(String::isNotBlank) }.orEmpty()
+        val people = o.optJSONArray("People")?.objects()?.take(24)?.mapNotNull { p ->
+            val personName = p.str("Name").ifBlank { return@mapNotNull null }
+            Person(personName, p.str("Role").ifBlank { p.str("Type") },
+                image(p.str("Id"), "Primary", p.str("PrimaryImageTag"), 160))
+        }.orEmpty()
         return Media(id, o.str("SeriesName").ifEmpty { name }.ifEmpty { "Untitled" }, type, o.str("Overview"),
             info, poster, backdrop, if (pct.isFinite()) (pct / 100).toFloat().coerceIn(0f, 1f) else 0f,
-            series, o.str("SeasonId"), ep)
+            series, o.str("SeasonId"), ep, logo, thumbnail, name, genres,
+            user?.optBoolean("Played") == true, o.str("PremiereDate").take(10),
+            (o.optLong("RunTimeTicks") / 600_000_000L).coerceAtLeast(0), people, o.str("Status"))
     }
     private fun batch(obj: JSONObject, offset: Int = 0, pageable: Boolean = false): Batch {
         val rows = obj.items()
@@ -170,22 +187,26 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
         return Batch(rows.mapNotNull(::media).distinctBy { it.id }, if (more) end else null)
     }
     suspend fun shelf(row: Shelf, offset: Int = 0): Batch = when (row) {
-        RESUME -> batch(get("/UserItems/Resume", "Limit" to "24", "MediaTypes" to "Video", "Fields" to "ProviderIds"))
-        NEXT -> batch(get("/Shows/NextUp", "Limit" to "24", "EnableResumable" to "false", "Fields" to "ProviderIds"))
+        RESUME -> batch(get("/UserItems/Resume", "Limit" to "24", "MediaTypes" to "Video", "Fields" to "Overview,Genres,ProviderIds")).let { it.copy(cards = it.cards.distinctBy(Media::titleId)) }
+        NEXT -> batch(get("/Shows/NextUp", "Limit" to "24", "EnableResumable" to "false", "Fields" to "Overview,Genres,ProviderIds")).let { it.copy(cards = it.cards.distinctBy(Media::titleId)) }
         else -> batch(get("/Items", "ParentId" to row.id, "IncludeItemTypes" to row.types,
             "StartIndex" to offset.toString(), "Limit" to "20", "Recursive" to "true",
             "EnableTotalRecordCount" to "true"), offset, true)
     }
     suspend fun detail(id: String) = get("/Items", "Ids" to id,
-        "Fields" to "Overview,Genres,ProviderIds,Studios,Taglines").items()
+        "Fields" to "Overview,Genres,ProviderIds,Studios,Taglines,People").items()
         .firstOrNull { it.str("Id") == id }?.let(::media)
     suspend fun search(text: String) = batch(get("/Items", "SearchTerm" to text, "Recursive" to "true",
         "IncludeItemTypes" to "Movie,Series", "Limit" to "40", "Fields" to "Overview")).cards
     suspend fun seasons(show: String) = get("/Shows/${show.segment()}/Seasons").items()
-        .map { Shelf(it.getString("Id"), it.str("Name").ifBlank { "Season" }) }
-    suspend fun episodes(show: String, season: String) = batch(get("/Shows/${show.segment()}/Episodes",
-        "SeasonId" to season, "Fields" to "Overview", "Limit" to "100")).cards
+        .map { Shelf(it.getString("Id"), it.str("Name").ifBlank { "Season" }, poster =
+            image(it.str("Id"), "Primary", it.optJSONObject("ImageTags")?.str("Primary").orEmpty(), 320)) }
+    suspend fun episodePage(show: String, season: String, offset: Int = 0) = batch(get("/Shows/${show.segment()}/Episodes",
+        "SeasonId" to season, "Fields" to "Overview,Genres", "StartIndex" to offset.toString(),
+        "Limit" to "100", "EnableTotalRecordCount" to "true"), offset, true)
+    suspend fun episodes(show: String, season: String) = episodePage(show, season).cards
 }
 
 val RESUME = Shelf("!resume", "Continue watching")
 val NEXT = Shelf("!next", "Up next")
+val PINNED = Shelf("!pinned", "Pinned Shows")
