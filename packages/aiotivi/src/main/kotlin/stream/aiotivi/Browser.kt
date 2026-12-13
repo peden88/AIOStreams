@@ -1,6 +1,9 @@
 package stream.aiotivi
 
 import androidx.compose.runtime.*
+import android.content.SharedPreferences
+import org.json.JSONArray
+import java.security.MessageDigest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -18,7 +21,58 @@ fun mergePage(before: List<Media>, next: Batch): Batch {
 }
 
 /** All state belongs to one profile. Catalogue work never occupies the detail slots. */
-class Browser(val api: Api) {
+class Browser(val api: Api, private val preferences: SharedPreferences? = null) {
+    private val pinKey = "pins-" + MessageDigest.getInstance("SHA-256")
+        .digest((api.base + "\n" + api.account?.user?.id.orEmpty()).toByteArray()).joinToString("") { "%02x".format(it) }
+    private var pinIds by mutableStateOf(runCatching {
+        val a = JSONArray(preferences?.getString(pinKey, "[]") ?: "[]")
+        (0 until a.length()).map { a.getString(it) }.distinct().take(100)
+    }.getOrDefault(emptyList()))
+    private var pinJob: Job? = null
+    fun isPinned(media: Media) = media.titleId in pinIds
+    fun togglePin(media: Media) {
+        val id = media.titleId
+        val removing = id in pinIds
+        if (!removing && pinIds.size >= 100) return
+        pinIds = if (removing) pinIds - id else pinIds + id
+        preferences?.edit()?.putString(pinKey, JSONArray(pinIds).toString())?.apply()
+        if (!removing) details[id] = media
+        refreshPins()
+    }
+    private fun refreshPins() {
+        pinJob?.cancel()
+        val existing = rows.firstOrNull { it.shelf == PINNED }
+        if (pinIds.isEmpty()) {
+            rows = rows.filterNot { it.shelf == PINNED }
+            return
+        }
+        val row = existing ?: RowState(PINNED).also {
+            it.offset = null
+            rows = rows.take(2) + it + rows.drop(2)
+        }
+        val ids = pinIds
+        val known = (row.items + details.values).associateBy { it.titleId }
+        row.items = ids.mapNotNull { known[it] }
+        row.error = ""
+        row.loading = true
+        pinJob = scope.launch {
+            val found = mutableListOf<Media>()
+            var failed = false
+            try {
+                for (id in ids) {
+                    val media = known[id] ?: try {
+                        slots.withPermit { withContext(Dispatchers.IO) { api.detail(id) } }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { failed = true; null }
+                    if (media != null) found.add(media) else failed = true
+                }
+                if (isActive) {
+                    row.items = found
+                    row.error = if (failed) "Some pinned shows could not be loaded." else ""
+                }
+            } finally { if (isActive) row.loading = false }
+        }
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val slots = Semaphore(3)
     private val details = object : LinkedHashMap<String, Media>(64, 0.75f, true) {
@@ -43,19 +97,21 @@ class Browser(val api: Api) {
         details.clear()
         rows = listOf(RowState(RESUME), RowState(NEXT))
         rows.forEach { load(it) }
+        refreshPins()
         libraryError = ""
         loading = true
         listing = scope.launch {
             try {
                 val libraries = withContext(Dispatchers.IO) { api.libraries() }
                 rows = rows + libraries.map(::RowState)
-                rows.drop(2).take(3).forEach { load(it) }
+                rows.filter { it.shelf != RESUME && it.shelf != NEXT && it.shelf != PINNED }.take(3).forEach { load(it) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { libraryError = e.explain() }
             finally { if (isActive) loading = false }
         }
     }
     fun load(row: RowState) {
+        if (row.shelf == PINNED) { refreshPins(); return }
         val offset = row.offset ?: return
         if (row.loading) return
         row.error = ""
