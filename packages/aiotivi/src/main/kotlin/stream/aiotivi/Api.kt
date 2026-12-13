@@ -188,6 +188,9 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
     }
     suspend fun shelf(row: Shelf, offset: Int = 0): Batch = when (row) {
         RESUME -> batch(get("/UserItems/Resume", "Limit" to "24", "MediaTypes" to "Video", "Fields" to "Overview,Genres,ProviderIds")).let { it.copy(cards = it.cards.distinctBy(Media::titleId)) }
+        FAVOURITES -> batch(get("/Items", "Filters" to "IsFavorite", "IncludeItemTypes" to "Movie,Series,BoxSet",
+            "Recursive" to "true", "StartIndex" to offset.toString(), "Limit" to "20",
+            "EnableTotalRecordCount" to "true", "Fields" to "Overview,Genres,ProviderIds"), offset, true)
         NEXT -> batch(get("/Shows/NextUp", "Limit" to "24", "EnableResumable" to "false", "Fields" to "Overview,Genres,ProviderIds")).let { it.copy(cards = it.cards.distinctBy(Media::titleId)) }
         else -> batch(get("/Items", "ParentId" to row.id, "IncludeItemTypes" to row.types,
             "StartIndex" to offset.toString(), "Limit" to "20", "Recursive" to "true",
@@ -210,3 +213,4 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
 val RESUME = Shelf("!resume", "Continue watching")
 val NEXT = Shelf("!next", "Up next")
 val PINNED = Shelf("!pinned", "Pinned Shows")
+val FAVOURITES = Shelf("!favourites", "Favourites")
