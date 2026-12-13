@@ -1,11 +1,9 @@
 package stream.aiotivi
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,11 +25,28 @@ import kotlinx.coroutines.*
     var seasons by remember { mutableStateOf<List<Shelf>>(emptyList()) }
     var season by remember { mutableStateOf(card.season) }
     var episodes by remember { mutableStateOf<List<Media>>(emptyList()) }
-    var picked by remember { mutableStateOf<Media?>(null) }
+    var next by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableIntStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf("") }
+    var episodeProblem by remember { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
+    var pageRetry by remember { mutableIntStateOf(0) }
     var waiting by remember { mutableStateOf(true) }
+    var fetching by remember { mutableStateOf(false) }
     val show = card.type == "Series" || card.series.isNotEmpty()
+    fun selectSeason(id: String) {
+        if (season == id) return
+        season = id
+        episodes = emptyList()
+        next = null
+        offset = 0
+        episodeProblem = ""
+    }
+    fun more() {
+        val page = next ?: return
+        if (!fetching && page != offset) offset = page
+    }
     LaunchedEffect(Unit) { initial.requestFocus() }
     LaunchedEffect(retry) {
         problem = ""
@@ -45,65 +60,183 @@ import kotlinx.coroutines.*
         if (show) try {
             val list = withContext(Dispatchers.IO) { browser.api.seasons(card.titleId) }
             seasons = list
-            if (list.none { it.id == season }) season = list.firstOrNull()?.id.orEmpty()
+            if (list.none { it.id == season }) selectSeason(list.firstOrNull()?.id.orEmpty())
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { problem = e.explain() }
     }
-    var fetching by remember { mutableStateOf(false) }
-    LaunchedEffect(retry, season) {
-        picked = null
-        episodes = emptyList()
+    LaunchedEffect(season, offset, pageRetry) {
         val id = season
-        if (id.isEmpty()) return@LaunchedEffect
+        if (id.isEmpty() || !show) return@LaunchedEffect
         fetching = true
+        episodeProblem = ""
         try {
-            episodes = withContext(Dispatchers.IO) { browser.api.episodes(card.titleId, id) }
+            val page = withContext(Dispatchers.IO) { browser.api.episodePage(card.titleId, id, offset) }
+            val result = mergePage(if (offset == 0) emptyList() else episodes, page)
+            episodes = result.cards
+            next = result.next
         } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { problem = e.explain() }
+        catch (e: Exception) { episodeProblem = e.explain() }
         finally { fetching = false }
     }
-    Box(Modifier.fillMaxSize()) {
-        val picture = title.backdrop ?: card.backdrop ?: title.poster
-        if (picture != null) AsyncImage(picture, null, Modifier.fillMaxHeight().fillMaxWidth(.60f)
-            .align(Alignment.CenterEnd), contentScale = ContentScale.Crop)
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
-            .4f to Ink, 1f to Ink.copy(alpha = .22f))).background(
-            Brush.verticalGradient(0f to Color.Transparent, .92f to Ink)))
-        Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Action("Back", Modifier.focusRequester(initial), onClick = back)
-                Text("AIOtivi    /    Browsing preview", color = Mint, fontSize = 13.sp)
-                if (waiting || fetching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            }
-            Text(title.name, fontWeight = FontWeight.Bold, fontSize = 30.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(picked?.episodeLabel?.ifBlank { null } ?: title.info.ifBlank { title.type },
-                color = Mint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(picked?.overview?.ifBlank { null } ?: title.overview.ifBlank { card.overview },
-                Modifier.fillMaxWidth(.68f).weight(1f).verticalScroll(rememberScrollState()),
-                fontSize = 15.sp, lineHeight = 21.sp, color = Muted)
-            if (problem.isNotBlank()) Action("Retry  ·  $problem") { retry++ }
-            if (seasons.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(seasons, key = { it.id }) { s ->
-                    Action(s.name, selected = s.id == season) { season = s.id; picked = null }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
+        val headerHeight = maxHeight * .88f
+        val posterWidth = (maxWidth * .18f).coerceAtMost(190.dp)
+        val episodeWidth = ((maxWidth - 78.dp) / 3).coerceAtLeast(160.dp)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
+            item {
+                Box(Modifier.fillMaxWidth().heightIn(min = headerHeight)) {
+                    val picture = title.backdrop ?: card.backdrop
+                    if (picture != null) AsyncImage(picture, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                        0f to Ink.copy(alpha = .92f), .45f to Ink.copy(alpha = .62f), 1f to Color.Transparent
+                    )).background(Brush.verticalGradient(
+                        0f to Ink.copy(alpha = .38f), .42f to Color.Transparent, 1f to Ink)))
+                    Column(Modifier.fillMaxWidth().heightIn(min = headerHeight).padding(horizontal = 34.dp, vertical = 16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Action("Back", Modifier.focusRequester(initial), onClick = back)
+                            if (waiting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Mint)
+                        }
+                        Spacer(Modifier.weight(1f, fill = false))
+                        Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                            Box(Modifier.width(posterWidth).aspectRatio(.67f).clip(RoundedCornerShape(8.dp)).background(Panel)) {
+                                val poster = title.poster ?: card.poster
+                                if (poster != null) AsyncImage(poster, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                else Text(title.name, Modifier.align(Alignment.Center).padding(8.dp), fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                TitleLogo(title, Modifier.fillMaxWidth(.66f), fontSize = 29)
+                                Text(listOf(title.info, title.status).filter(String::isNotBlank).joinToString("   ·   ").ifBlank { title.type },
+                                    color = Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (title.genres.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    title.genres.take(4).forEach { genre ->
+                                        Text(genre, Modifier.border(1.dp, Muted.copy(alpha = .65f), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                }
+                                Text(title.overview.ifBlank { card.overview }, Modifier.fillMaxWidth(.92f),
+                                    fontSize = 14.sp, lineHeight = 20.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (show) Action(if (browser.isPinned(title)) "Unpin show" else "Pin show",
+                                        enabled = !waiting && title.id == card.titleId, selected = browser.isPinned(title)) { browser.togglePin(title) }
+                                    if (title.played) Text("✓ Watched", color = Mint, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (problem.isNotBlank()) Action("Retry  ·  $problem") { retry++ }
+                    }
                 }
             }
-            if (episodes.isNotEmpty()) key(season) {
-                val first = episodes.indexOfFirst { it.id == card.id }.coerceAtLeast(0)
-                LazyRow(state = rememberLazyListState(first), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    items(episodes, key = { it.id }) { episode ->
+            if (show) {
+                item {
+                    Text("Episodes", Modifier.padding(start = 34.dp, bottom = 12.dp),
+                        fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+                    if (seasons.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 32.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(seasons, key = { it.id }) { entry ->
+                            var focused by remember { mutableStateOf(false) }
+                            Column(Modifier.width(86.dp).onFocusChanged { focused = it.isFocused }.clickable { selectSeason(entry.id) }) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(.72f)
+                                    .border(2.dp, if (focused) Mint else Color.Transparent, RoundedCornerShape(7.dp))
+                                    .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
+                                    val art = entry.poster ?: title.poster
+                                    if (art != null) AsyncImage(art, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                    else Text(entry.name, Modifier.align(Alignment.Center).padding(4.dp), fontSize = 12.sp)
+                                }
+                                Text(entry.name, Modifier.padding(top = 3.dp), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Box(Modifier.padding(top = 4.dp).height(2.dp).width(20.dp)
+                                    .background(if (season == entry.id) Mint else Color.Transparent))
+                            }
+                        }
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val seasonName = seasons.firstOrNull { it.id == season }?.name.orEmpty()
+                        Text(listOf(seasonName, if (episodes.isNotEmpty()) "${episodes.size}${if (next != null) "+" else ""} episodes" else "").filter(String::isNotBlank).joinToString(" · "),
+                            fontSize = 13.sp, color = Muted)
+                        Spacer(Modifier.weight(1f))
+                        if (fetching) CircularProgressIndicator(Modifier.padding(end = 12.dp).size(18.dp), color = Mint, strokeWidth = 2.dp)
+                        Action(if (expanded) "Carousel" else "All episodes", enabled = episodes.isNotEmpty()) { expanded = !expanded }
+                    }
+                }
+                if (!expanded) item {
+                    key(season) {
+                        val first = episodes.indexOfFirst { it.id == card.id }.coerceAtLeast(0)
+                        LazyRow(state = rememberLazyListState(first), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(episodes, key = { _, ep -> ep.id }) { index, ep ->
+                                EpisodeCard(ep, episodeWidth) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
+                            }
+                            if (next != null && !fetching) item { Action("More episodes") { more() } }
+                        }
+                    }
+                } else {
+                    items(episodes.chunked(3), key = { it.first().id }) { group ->
+                        Row(Modifier.padding(horizontal = 32.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            group.forEach { ep ->
+                                EpisodeCard(ep, episodeWidth) {
+                                    if (episodes.indexOf(ep) >= episodes.size - 4 && episodeProblem.isEmpty()) more()
+                                }
+                            }
+                        }
+                    }
+                    if (next != null && !fetching) item { Box(Modifier.padding(start = 34.dp)) { Action("More episodes") { more() } } }
+                }
+                if (episodeProblem.isNotEmpty()) item {
+                    Box(Modifier.padding(start = 34.dp)) { Action("Retry episodes · $episodeProblem") { pageRetry++ } }
+                }
+            }
+            if (title.people.isNotEmpty()) item {
+                Text("Cast", Modifier.padding(start = 34.dp, top = 24.dp, bottom = 12.dp),
+                    fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+                LazyRow(contentPadding = PaddingValues(horizontal = 34.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(title.people) { person ->
                         var focused by remember { mutableStateOf(false) }
-                        Box(Modifier.width(170.dp).height(68.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (focused) Mint else Panel)
-                            .onFocusChanged { focused = it.isFocused; if (focused) picked = episode }
-                            .clickable { picked = episode }.padding(10.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(episode.episodeLabel.ifBlank { episode.name }, fontSize = 13.sp, lineHeight = 17.sp,
-                                color = if (focused) Ink else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.width(84.dp).onFocusChanged { focused = it.isFocused }.focusable(),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(72.dp).border(2.dp, if (focused) Mint else Color.Transparent, CircleShape)
+                                .padding(3.dp).clip(CircleShape).background(Panel)) {
+                                if (person.image != null) AsyncImage(person.image, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                else Text(person.name.take(1), Modifier.align(Alignment.Center), fontSize = 24.sp)
+                            }
+                            Text(person.name, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (person.role.isNotBlank()) Text(person.role, fontSize = 10.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
-            Text("Playback is not included in this alpha.", color = Muted, fontSize = 12.sp)
+            item { Text("Browsing alpha · Playback not yet available", Modifier.padding(start = 34.dp, top = 20.dp),
+                fontSize = 12.sp, color = Muted) }
         }
+    }
+}
+
+@Composable private fun EpisodeCard(episode: Media, width: androidx.compose.ui.unit.Dp, focused: () -> Unit) {
+    var active by remember { mutableStateOf(false) }
+    Column(Modifier.width(width).onFocusChanged {
+        active = it.isFocused
+        if (active) focused()
+    }.focusable(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            .border(2.dp, if (active) Mint else Color.Transparent, RoundedCornerShape(7.dp))
+            .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
+            val art = episode.thumbnail ?: episode.backdrop
+            if (art != null) AsyncImage(art, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            else Text(episode.episodeName.ifBlank { episode.name }, Modifier.align(Alignment.Center).padding(8.dp), maxLines = 3)
+            if (episode.played) Text("✓", Modifier.align(Alignment.TopEnd).padding(6.dp)
+                .clip(CircleShape).background(Mint).padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 12.sp, color = Ink)
+            if (episode.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(episode.progress).height(4.dp).background(Mint))
+        }
+        Text(episode.episodeLabel.ifBlank { episode.episodeName.ifBlank { episode.name } },
+            Modifier.padding(horizontal = 3.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(listOf(episode.airDate, episode.minutes.takeIf { it > 0 }?.let { "${it}m" }.orEmpty()).filter(String::isNotBlank).joinToString(" · "),
+            Modifier.padding(horizontal = 3.dp), fontSize = 11.sp, color = Muted, maxLines = 1)
+        Text(episode.overview, Modifier.padding(horizontal = 3.dp), fontSize = 12.sp,
+            lineHeight = 16.sp, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Muted)
     }
 }
