@@ -13,6 +13,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,9 +53,32 @@ import kotlinx.coroutines.*
 @Composable private fun Home(session: Session, browser: Browser, restore: Pair<String,String>?,
                              restored: () -> Unit, open: (String,Media) -> Unit, search: () -> Unit) {
     val top = remember { FocusRequester() }
+    val input = LocalInputModeManager.current
+    val vertical = key(browser.generation) { rememberLazyListState() }
+    var pending by remember(browser.generation) { mutableStateOf<Pair<String,String>?>(null) }
+    val visible = browser.rows.filter { it.items.isNotEmpty() || it.error.isNotEmpty() || it.offset != null }
+    val destination = pending ?: restore
+    // The hero separates the toolbar from the virtualised rows. Scroll the
+    // owning row into composition before handing focus to its selected card.
+    LaunchedEffect(destination, visible) {
+        val index = visible.indexOfFirst { it.shelf.id == destination?.first }
+        if (index >= 0) {
+            val absolute = index + if (browser.libraryError.isEmpty()) 0 else 1
+            if (vertical.layoutInfo.visibleItemsInfo.none { it.index == absolute }) vertical.scrollToItem(absolute)
+        }
+    }
     val account = requireNotNull(browser.api.account)
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 10.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 30.dp, vertical = 10.dp)
+            .onPreviewKeyEvent { event ->
+                val row = visible.firstOrNull { it.items.isNotEmpty() }
+                if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown || row == null) false
+                else {
+                    val card = row.items.find { it.id == browser.selected?.id } ?: row.items.first()
+                    pending = row.shelf.id to card.id
+                    true
+                }
+            }.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Brand()
             Text("  /   HOME", fontSize = 12.sp, letterSpacing = 2.sp, color = Mint)
@@ -68,8 +94,7 @@ import kotlinx.coroutines.*
             Column {
                 Hero(browser.preview, browser.selected, Modifier.height(hero))
                 key(browser.generation) {
-                    val visible = browser.rows.filter { it.items.isNotEmpty() || it.error.isNotEmpty() || it.offset != null }
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), state = vertical, contentPadding = PaddingValues(bottom = 32.dp)) {
                         if (browser.libraryError.isNotEmpty()) item {
                             Text(browser.libraryError + "  Select Refresh to retry.", Modifier.padding(horizontal = 32.dp), color = Warning)
                         }
@@ -77,7 +102,7 @@ import kotlinx.coroutines.*
                             LaunchedEffect(row) { browser.near(row) }
                             when {
                                 row.items.isNotEmpty() -> {
-                                    Strip(row.shelf, row.items, restore, restored, { index, media ->
+                                    Strip(row.shelf, row.items, destination, { pending = null; restored() }, { index, media ->
                                         browser.focus(media)
                                         if (index >= row.items.size - 6 && row.error.isEmpty()) browser.load(row)
                                     }, open, row.error, { browser.load(row) })
@@ -101,7 +126,10 @@ import kotlinx.coroutines.*
             }
         }
     }
-    LaunchedEffect(browser.generation) { if (restore == null) top.requestFocus() }
+    LaunchedEffect(browser.generation) {
+        input.requestInputMode(InputMode.Keyboard)
+        if (restore == null) top.requestFocus()
+    }
 }
 
 @Composable private fun Hero(data: Media?, card: Media?, modifier: Modifier) {

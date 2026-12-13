@@ -20,6 +20,14 @@ class RemoteTest {
         ui.waitForIdle()
     }
 
+    private fun expectFocus(text: String) {
+        try {
+            ui.waitUntil(5000) { ui.onAllNodes(isFocused() and hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        } catch (error: Throwable) {
+            throw AssertionError("Expected focus on $text. Got " + ui.onAllNodes(isFocused()).printToString(), error)
+        }
+    }
+
     @Test fun signInBrowseRestoreAndLogout() {
         MockWebServer().use { server ->
             server.dispatcher = object : Dispatcher() {
@@ -53,15 +61,17 @@ class RemoteTest {
             waitText("Movies")
             waitText("Movie 2")
             ui.onNodeWithText("Search").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+            expectFocus("Search")
             press(KeyEvent.KEYCODE_DPAD_DOWN)
+            expectFocus("Movie 1")
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            val focused = ui.onNode(isFocused()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
-            check(focused.startsWith("Movie "))
+            expectFocus("Movie 2")
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitText("Back")
+            waitText("Synopsis 2")
             press(KeyEvent.KEYCODE_BACK)
             waitText("Movies")
-            ui.waitUntil(10000) { ui.onAllNodes(isFocused() and hasText(focused)).fetchSemanticsNodes().isNotEmpty() }
+            expectFocus("Movie 2")
             ui.onNodeWithText("Sign out").performClick()
             waitText("Sign in")
         }
