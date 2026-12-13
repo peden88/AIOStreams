@@ -65,6 +65,12 @@ fun Exception.explain() = when (this) {
 
 class Session(app: Application) : AndroidViewModel(app) {
     private val vault = Vault(app)
+    private val preferences = app.getSharedPreferences("native-library", 0)
+    var askProfile by mutableStateOf(preferences.getBoolean("askProfile", true))
+        private set
+    fun setAskProfile(value: Boolean) { askProfile=value; preferences.edit().putBoolean("askProfile",value).apply() }
+    var checkingSession by mutableStateOf(true)
+        private set
     private var job: Job? = null
     var busy by mutableStateOf(false)
         private set
@@ -104,27 +110,29 @@ class Session(app: Application) : AndroidViewModel(app) {
     }
 
     fun restore() = runTask {
+        checkingSession = true
         restoreFailed = false
         try {
             val a = withContext(Dispatchers.IO) { vault.read() } ?: return@runTask
             server = a.base
             val u = Api(a.base, vault.device, a).me()
             if (u.id != a.user.id) throw Problem("Please sign in again.", 401)
-            enter(Account(a.base, a.token, u), checkProfiles = true, restored = true)
+            enter(Account(a.base, a.token, u), checkProfiles = askProfile, restored = true)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             if (e is Problem && e.status == 401) withContext(Dispatchers.IO) { vault.save(null) }
             else restoreFailed = true
             throw e
-        }
+        } finally { checkingSession = false }
     }
     private fun anon(host: String): Api {
         server = address(host, BuildConfig.DEBUG)
         return Api(server, vault.device)
     }
     fun login(host: String, name: String, password: String) = runTask {
+        if (name.isBlank()) throw Problem("Enter your username, alias or UUID.")
         val a = anon(host).login(name, password)
-        enter(a, '/' !in name && !a.user.name.equals(name.trim(), true))
+        enter(a, checkProfiles = askProfile)
     }
     fun pair(host: String) = runTask {
         val api = anon(host)
@@ -134,7 +142,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         repeat(90) {
             delay(2500)
             val a = api.poll(secret)
-            if (a != null) { enter(a, false); return@runTask }
+            if (a != null) { enter(a, checkProfiles = askProfile); return@runTask }
         }
         throw Problem("The code expired. Request another code.")
     }
@@ -152,17 +160,24 @@ class Session(app: Application) : AndroidViewModel(app) {
         }
         picking = emptyList()
         home?.close()
-        home = Browser(api, getApplication<Application>().getSharedPreferences("native-library", 0))
+        home = Browser(api, preferences)
     }
     fun choose(user: Profile, secret: String) = runTask {
-        enter(requireNotNull(proof).select(user.id, secret), false)
+        val current = requireNotNull(proof)
+        if (current.account?.user?.id == user.id && user.needs.isEmpty()) {
+            if (home != null) { picking=emptyList(); return@runTask }
+            enter(requireNotNull(current.account), false)
+        } else enter(current.select(user.id, secret), false)
     }
     fun profiles() = runTask {
         val available = requireNotNull(proof).profiles()
         if (available.isEmpty()) throw Problem("This server has no other profiles.")
-        home?.close()
-        home = null
         picking = available
+    }
+    fun cancelProfiles() {
+        if (busy) return
+        if (home != null) { picking=emptyList(); error="" }
+        else logout()
     }
     fun logout() {
         val previous = proof
@@ -171,6 +186,7 @@ class Session(app: Application) : AndroidViewModel(app) {
         home = null
         picking = emptyList()
         restoreFailed = false
+        checkingSession = false
         runTask {
             withContext(NonCancellable + Dispatchers.IO) { vault.save(null) }
             if (previous != null) viewModelScope.launch { runCatching { previous.logout() } }
