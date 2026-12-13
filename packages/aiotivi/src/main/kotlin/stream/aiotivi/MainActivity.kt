@@ -10,6 +10,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,8 +44,14 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Ink) {
                     val home = session.home
                     when {
-                        home != null -> key(home) { Catalogue(session, home) }
+                        session.checkingSession -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+                            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                                CircularProgressIndicator(Modifier.size(28.dp),color=Mint,strokeWidth=3.dp)
+                                Text("Restoring session",color=Muted)
+                            }
+                        }
                         session.picking.isNotEmpty() -> Picker(session)
+                        home != null -> key(home) { Catalogue(session, home) }
                         else -> Login(session)
                     }
                 }
@@ -106,7 +115,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun Login(session: Session) {
-    var host by remember { mutableStateOf(session.server) }
+    var host by remember(session.server) { mutableStateOf(session.server) }
     var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val initial = remember { FocusRequester() }
@@ -126,18 +135,16 @@ class MainActivity : ComponentActivity() {
             Action("Forget session") { session.logout() }
             LaunchedEffect(Unit) { initial.requestFocus() }
         }
-        else -> Gate("Your library,\non TV.", "Use your AIOStreams server address. Sign in below or use Quick Connect. This preview supports browsing only.") {
-            Field("Server · https://host/jellyfin", host) { host = it }
+        else -> Gate("Sign in", "Connect to your AIOStreams server using your account credentials or Quick Connect.") {
+            Field("Server · https://host/jellyfin", host, modifier=Modifier.focusRequester(initial)) { host = it }
             Field("UUID, alias or username", name) { name = it }
             Field("Password or PIN", password, true) { password = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Action("Sign in", enabled = !session.busy) { session.login(host, name, password) }
-                Action("Quick Connect", Modifier.focusRequester(initial), enabled = !session.busy) { session.pair(host) }
+                Action("Quick Connect", enabled = !session.busy) { session.pair(host) }
             }
             Prompt(session)
-            LaunchedEffect(session.busy) {
-                if (!session.busy && session.error.isEmpty()) initial.requestFocus()
-            }
+            LaunchedEffect(Unit) { initial.requestFocus() }
         }
     }
 }
@@ -145,30 +152,64 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Picker(session: Session) {
     var chosen by remember { mutableStateOf<Profile?>(null) }
     var secret by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val target = chosen
-    fun back() { secret = ""; chosen = null }
-    BackHandler(enabled = target != null) { if (!session.busy) back() }
-    Gate("Who’s watching?", "Choose your AIOStreams profile to open its library.") {
-        if (target == null) {
-            session.picking.forEachIndexed { index, profile ->
-                Action(profile.name, Modifier.fillMaxWidth().then(
-                    if (index == 0) Modifier.focusRequester(focus) else Modifier), enabled = !session.busy) {
-                    if (profile.needs.isEmpty()) session.choose(profile, "") else chosen = profile
-                }
-            }
-            Action("Sign out", enabled = !session.busy) { session.logout() }
-        } else {
-            Text(target.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Field(when (target.needs) {
-                "password-pin" -> "Password/PIN separated by /"
-                "password" -> "Password"
-                else -> "PIN"
-            }, secret, true, Modifier.focusRequester(focus)) { secret = it }
-            Action("Open profile", enabled = !session.busy) { session.choose(target, secret) }
-            Action("Back", enabled = !session.busy) { back() }
-        }
-        Prompt(session)
-        LaunchedEffect(target, session.busy) { if (!session.busy) focus.requestFocus() }
+    fun back() {
+        if(target != null) { secret=""; pin=""; chosen=null }
+        else session.cancelProfiles()
     }
+    BackHandler { if(!session.busy) back() }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Ink,Color(0xFF101D26),Ink))),
+        contentAlignment=Alignment.Center) {
+        if(target==null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=36.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(22.dp)) {
+                Text("Who’s watching?",fontSize=34.sp,fontWeight=FontWeight.Bold)
+                LazyRow(contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),
+                    horizontalArrangement=Arrangement.spacedBy(22.dp)) {
+                    itemsIndexed(session.picking,key={_,p->p.id}) { index, profile ->
+                        var active by remember { mutableStateOf(false) }
+                        val shape=RoundedCornerShape(13.dp)
+                        Column(Modifier.width(116.dp)
+                            .then(if(index==0) Modifier.focusRequester(focus) else Modifier)
+                            .onFocusChanged { active=it.isFocused }
+                            .clickable(enabled=!session.busy) {
+                                if(profile.needs.isEmpty()) session.choose(profile,"") else chosen=profile
+                            },horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(108.dp).border(3.dp,if(active) Mint else Color.Transparent,shape)
+                                .padding(5.dp).clip(shape).background(Panel),contentAlignment=Alignment.Center) {
+                                Text(profile.name.take(1).uppercase(),fontSize=45.sp,fontWeight=FontWeight.Bold,color=Color.White)
+                                if(profile.needs.isNotEmpty()) Text("•",Modifier.align(Alignment.BottomEnd).padding(6.dp),color=Mint,fontSize=19.sp)
+                            }
+                            Text(profile.name,fontSize=16.sp,fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,
+                                maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if(session.home!=null) Action("Back",enabled=!session.busy) { session.cancelProfiles() }
+                    Action("Sign out",enabled=!session.busy) { session.logout() }
+                }
+                Box(Modifier.widthIn(max=450.dp)) { Prompt(session) }
+            }
+        } else {
+            Column(Modifier.widthIn(max=430.dp).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(target.name,fontSize=30.sp,fontWeight=FontWeight.Bold)
+                Text("Unlock profile",color=Muted)
+                val both=target.needs=="password-pin"
+                Field(if(both || target.needs=="password") "Password" else "PIN",secret,true,Modifier.focusRequester(focus)) { secret=it }
+                if(both) Field("PIN",pin,true) { pin=it }
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Action("Open profile",enabled=!session.busy && secret.isNotBlank() && (!both || pin.isNotBlank())) {
+                        session.choose(target,if(both) secret+"/"+pin else secret)
+                    }
+                    Action("Back",enabled=!session.busy) { back() }
+                }
+                Prompt(session)
+            }
+        }
+    }
+    LaunchedEffect(target) { withFrameNanos {}; focus.requestFocus() }
 }
