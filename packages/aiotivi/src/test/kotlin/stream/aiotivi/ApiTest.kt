@@ -80,4 +80,38 @@ class ApiTest {
         assertEquals("film", url.queryParameter("Ids"))
         assertEquals(1, requestCount)
     }
+
+    @Test fun viewingRowsKeepOneEpisodePerSeriesInServerOrder() = runApi { api ->
+        val first = """{"Id":"e2","Type":"Episode","Name":"Second","SeriesName":"Series","SeriesId":"s","UserData":{"PlayedPercentage":45}}"""
+        val duplicate = """{"Id":"e1","Type":"Episode","Name":"First","SeriesName":"Series","SeriesId":"s"}"""
+        val other = """{"Id":"m","Type":"Movie","Name":"Movie"}"""
+        enqueue(MockResponse().setBody("""{"Items":[$first,$duplicate,$other]}"""))
+        val cards = api.shelf(RESUME).cards
+        assertEquals(listOf("e2", "m"), cards.map { it.id })
+        assertEquals(.45f, cards.first().progress, .001f)
+    }
+
+    @Test fun detailsRetainLogoGenresAndCast() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"s","Name":"Series","Type":"Series","ImageTags":{"Logo":"logo","Primary":"poster"},"Genres":["Drama","Fantasy"],"Status":"Ended","People":[{"Id":"p","Name":"Actor","Role":"Character","PrimaryImageTag":"face"}]}]}"""))
+        val item = api.detail("s")!!
+        assertTrue(item.logo!!.contains("/Items/s/Images/Logo"))
+        assertEquals(listOf("Drama","Fantasy"), item.genres)
+        assertEquals("Ended", item.status)
+        assertEquals("Character", item.people.single().role)
+        assertTrue(item.people.single().image!!.contains("/Items/p/Images/Primary"))
+    }
+
+    @Test fun episodePagesRetainOwnArtworkAndWatchedState() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"e","Type":"Episode","Name":"Pilot","SeriesName":"Series","SeriesId":"s","SeriesPrimaryImageTag":"poster","ImageTags":{"Primary":"still"},"PremiereDate":"2026-01-01T00:00:00Z","RunTimeTicks":14400000000,"UserData":{"Played":true}}],"TotalRecordCount":102}"""))
+        val page = api.episodePage("s", "season", 100)
+        assertEquals(101, page.next)
+        val item = page.cards.single()
+        assertTrue(item.poster!!.contains("/Items/s/Images/Primary"))
+        assertTrue(item.thumbnail!!.contains("/Items/e/Images/Primary"))
+        assertEquals("Pilot", item.episodeName)
+        assertEquals("2026-01-01", item.airDate)
+        assertEquals(24L, item.minutes)
+        assertTrue(item.played)
+        assertEquals("100", takeRequest().requestUrl!!.queryParameter("StartIndex"))
+    }
 }
