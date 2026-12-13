@@ -1,6 +1,7 @@
 import React from 'react';
 import { currentHost } from '@/lib/hosts';
 import { glideShift } from '@/lib/input/glide';
+import { readOnce, ScrollDirection } from '@/lib/performance/viewport';
 
 /**
  * The element a page scrolls inside, where it is not the window. Content it
@@ -32,6 +33,8 @@ export interface Sighting {
   isIntersecting: boolean;
   boundingClientRect: DOMRectReadOnly;
   rootBounds: DOMRectReadOnly | null;
+  /** The actual TV viewport without lookahead margins. */
+  viewport?: DOMRectReadOnly | null;
 }
 
 type Watch = (entry: Sighting) => void;
@@ -39,6 +42,7 @@ type Watch = (entry: Sighting) => void;
 interface Pool {
   root: Element | null;
   rootMargin: string;
+  reverse?: { margin: string; direction: ScrollDirection };
   watches: Map<Element, Watch>;
   observer?: IntersectionObserver;
   /** Whether each target was in sight when last measured, on TVs. */
@@ -93,8 +97,9 @@ function measureSoon(pools: Iterable<Pool> = measured) {
         y: scrollY,
         box: new DOMRect(0, 0, innerWidth, innerHeight),
       };
+      const viewport = readOnce((root: Element | null) => readViewport(root, screen));
       for (const pool of due)
-        if (measured.has(pool)) measure(pool, screen, changes);
+        if (measured.has(pool)) measure(pool, viewport(pool.root), changes);
       due.clear();
       for (const [onEntry, entry] of changes) onEntry(entry);
     })
@@ -133,14 +138,7 @@ function listen() {
 }
 
 /** The root's box grown by a CSS-style margin, whose percentages are of the root's size. */
-function rootBounds(
-  root: Element | null,
-  margin: string,
-  screen: DOMRect
-): DOMRect | null {
-  if (root && (!root.isConnected || root.checkVisibility?.() === false))
-    return null;
-  const box = root ? root.getBoundingClientRect() : screen;
+function rootBounds(box: DOMRect, margin: string): DOMRect {
   const [top, right = top, bottom = top, left = right] = margin
     .trim()
     .split(/\s+/)
@@ -164,18 +162,34 @@ interface Screen {
   box: DOMRect;
 }
 
-/** Collects what changed, so every box is read before callbacks write to the page. */
-function measure(pool: Pool, screen: Screen, changes: Change[]) {
-  const { root } = pool;
-  const bounds = rootBounds(root, pool.rootMargin, screen.box);
-  const x = root ? root.scrollLeft : 0;
-  const y = root ? root.scrollTop : screen.y;
-  // Rows scroll sideways inside the page, so the screen's targets skip only up and down.
+/** Share layout and animation reads across visibility, mounting and prefetch.
+ * Callbacks only run once every root has been measured. */
+function readViewport(root: Element | null, screen: Screen) {
+  const box = root
+    ? root.isConnected && root.checkVisibility?.() !== false ? root.getBoundingClientRect() : null
+    : screen.box;
+  const glide = box && glideShift(root ?? document.documentElement);
+  const read = readOnce((el: Element) => {
+    if (!el.isConnected || el.closest('[inert]')) return null;
+    const rect = el.getBoundingClientRect();
+    if (!glide || !(glide.shift[0] || glide.shift[1]) || !glide.layer.contains(el)) return rect;
+    return new DOMRect(
+      rect.x - glide.shift[0], rect.y - glide.shift[1], rect.width, rect.height
+    );
+  });
+  return { box, read, x: root?.scrollLeft ?? 0, y: root?.scrollTop ?? screen.y };
+}
+
+function measure(pool: Pool, view: ReturnType<typeof readViewport>, changes: Change[]) {
+  const { root, reverse } = pool;
+  const { x, y, box: viewport } = view;
+  const margin = reverse?.direction.read(y) ? reverse.margin : pool.rootMargin;
+  const bounds = viewport && rootBounds(viewport, margin);
+  // Keep cached Y coordinates relative to the viewport, since the expanded
+  // bounds change sides on a reversal even without a layout change.
+  const above = bounds && viewport ? viewport.top - bounds.top : 0;
   const farX = root && bounds ? bounds.width * FAR_SCREENS : Infinity;
-  const farY =
-    (root && bounds ? bounds.height : screen.box.height) * FAR_SCREENS;
-  // Kept boxes move with scrolls only, so a glide under way is taken out.
-  const glide = glideShift(root ?? document.documentElement);
+  const farY = (root && bounds ? bounds.height : viewport?.height ?? 0) * FAR_SCREENS;
   for (const [el, onEntry] of pool.watches) {
     const last = pool.boxes.get(el);
     if (bounds && last?.layout === layout && !pool.seen.get(el)) {
@@ -184,38 +198,25 @@ function measure(pool: Pool, screen: Screen, changes: Change[]) {
       if (
         last.left - dx > bounds.width + farX ||
         last.right - dx < -farX ||
-        last.top - dy > bounds.height + farY ||
-        last.bottom - dy < -farY
+        last.top - dy + above > bounds.height + farY ||
+        last.bottom - dy + above < -farY
       )
         continue;
     }
     // A kept page is inert, and its boxes still read as on screen.
-    const shown = !!bounds && el.isConnected && !el.closest('[inert]');
-    let box = shown ? el.getBoundingClientRect() : new DOMRect();
-    if (
-      shown &&
-      glide &&
-      (glide.shift[0] || glide.shift[1]) &&
-      glide.layer.contains(el)
-    )
-      box = new DOMRect(
-        box.x - glide.shift[0],
-        box.y - glide.shift[1],
-        box.width,
-        box.height
-      );
-    if (shown)
+    const box = bounds && view.read(el);
+    if (box && bounds)
       pool.boxes.set(el, {
         left: box.left - bounds.left,
-        top: box.top - bounds.top,
+        top: box.top - bounds.top - above,
         right: box.right - bounds.left,
-        bottom: box.bottom - bounds.top,
+        bottom: box.bottom - bounds.top - above,
         x,
         y,
         layout,
       });
     const isIntersecting =
-      shown &&
+      !!box && !!bounds &&
       box.right >= bounds.left &&
       box.left <= bounds.right &&
       box.bottom >= bounds.top &&
@@ -227,8 +228,9 @@ function measure(pool: Pool, screen: Screen, changes: Change[]) {
       {
         target: el,
         isIntersecting,
-        boundingClientRect: box,
+        boundingClientRect: box ?? new DOMRect(),
         rootBounds: bounds,
+        viewport,
       },
     ]);
   }
@@ -246,24 +248,28 @@ export function watch(
   el: Element,
   root: Element | null,
   rootMargin: string,
-  onEntry: Watch
+  onEntry: Watch,
+  reverseMargin?: string
 ): () => void {
   const tv = !!currentHost().tv;
   let byMargin = pools.get(root);
   if (!byMargin) pools.set(root, (byMargin = new Map()));
-  let pool = byMargin.get(rootMargin);
+  const key = tv && reverseMargin ? rootMargin + '|' + reverseMargin : rootMargin;
+  let pool = byMargin.get(key);
   if (!pool) {
     const watches = new Map<Element, Watch>();
     pool = { root, rootMargin, watches, seen: new Map(), boxes: new Map() };
-    if (tv) measured.add(pool);
-    else
+    if (tv) {
+      if (reverseMargin) pool.reverse = { margin: reverseMargin, direction: new ScrollDirection() };
+      measured.add(pool);
+    } else
       pool.observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) watches.get(entry.target)?.(entry);
         },
         { root, rootMargin }
       );
-    byMargin.set(rootMargin, pool);
+    byMargin.set(key, pool);
   }
   const { observer, watches, seen, boxes } = pool;
   const owner = pool;
@@ -282,7 +288,7 @@ export function watch(
     if (watches.size) return;
     observer?.disconnect();
     measured.delete(owner);
-    byMargin.delete(rootMargin);
+    byMargin.delete(key);
     if (!byMargin.size) pools.delete(root);
   };
 }

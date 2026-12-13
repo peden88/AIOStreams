@@ -1,27 +1,56 @@
 # AIOStreams Performance (fork distribution)
 
-This branch is based exclusively on peden88/AIOStreams test/all-prs. It has no
+The `test/performance` branch tracks `Viren070/AIOStreams` main. It has no
 FixtureLine dependency. The independent app ID is
-`io.github.viren070.aiostreams.performance`; the build flag is
+`io.github.viren070.aiostreams.performance`. The build flag is
 `-Paiostreams.performanceNightly=true`. Never reuse the Combined Nightly signing
 key or install an unsigned validation APK over a signed APK.
 
 ## TV settings
 
-Settings → Performance contains Quality, Balanced (default), Performance and
-Custom profiles. The settings are device-local. Catalog lookahead is approximate
+Settings → Performance contains Quality, Balanced, Performance, Ultra, Adaptive performance
+and Custom profiles. The settings are device-local. Catalog lookahead is approximate
 because rows vary in height. Background tasks are bounded independently of
-foreground requests; moving focus cancels queued speculation, not a request
-already shared with a foreground consumer. Distant rows retain query data and
+foreground requests. Moving focus cancels unneeded queued work. Requests shared
+with a foreground consumer continue. Distant rows retain query data and
 measured geometry. Turning virtualisation off retains visited rows. Focus
 prefetch never fetches stream versions. Adjacent season counts are per direction.
 
+## V4.28 Android TV browsing audit
+
+| Area | What changed | What to check on the TV |
+| --- | --- | --- |
+| Vertical scrolling | Home can scroll inside a panel while the window stays still. Each scroller now determines its own lookahead direction and shares measurements within a frame. | Hold Down, reverse to Up and move Right immediately. Look for blanks or focus moving to a different row. |
+| Horizontal scrolling | Focus moves reuse the card list. Loading rows defer their listeners and scroll restoration until cards arrive. Saved positions have a 512-row limit. | Scroll deep into a long row, open a title, press Back, then leave and revisit the row. Check the selected card and horizontal position. |
+| Profile data | Cards share one snapshot and sync listener per profile for pinned shows, release offsets and smart rows. Hidden pages pause periodic shelf refreshes. | Pin or unpin on another device, change profiles and return. Check both badges and release dates. |
+| Artwork and requests | The queue indexes duplicate requests and maintains priority order. Visible cards can promote pending artwork. Cards share a size observer. | Scroll across uncached artwork and stop on a card. Check that the focused image resolves and the queue drains. |
+| Title readiness | Selecting a title starts its metadata immediately. A known season can load alongside the season list. Episode artwork targets up to six thumbnails near the opening episode. | Open a movie immediately after focus, then a partially watched series well into a long season. Check the synopsis, selected season and episode images. |
+
+### Comparing settings on a Google TV Streamer 4K
+
+1. Keep the same profile, catalogue, server and network. Take a 60-second
+   capture in Settings → Performance with your current settings. Repeat the
+   same route with warm caches. Compare cold and warm runs separately.
+2. Try **Adaptive performance** first, keeping the rendering mode fixed. Compare
+   **Adaptive compositor** separately. Test Ultra only if memory stays healthy
+   and the extra lookahead helps when opening titles.
+3. Compare `slowFrameShare` and the p95 values for `focusToFrame`,
+   `titleToFrame` and `episodesToFrame`. Check sample counts and failures.
+   Title timing now waits for full details. Older captures could count a
+   placeholder as a completed title, so compare presets on the same build.
+4. If scrolling is smooth but title times remain high, compare the separate
+   title, season and episode request times before increasing concurrency.
+   A slow server response and slow rendering need different fixes.
+
+The update preserves existing performance settings. These checks require
+the physical TV. Local queue and storage tests measure CPU work in isolation.
+
 ## Release configuration
 
-The Performance Android workflow on main merges only test/all-prs into a temporary
-candidate from test/performance. Tests, typechecks, standalone assembly, Android
+The Performance Android workflow on the fork's main branch checks for upstream
+main changes against `test/performance`. Tests, typechecks, standalone assembly, Android
 assembly, APK identity, ABI and certificate verification must pass before the
-branch or update feed advances. Conflicts fail closed. Versioned prereleases are
+update feed advances. Conflicts fail closed. Versioned prereleases are
 retained for existing downloads. The rolling release android-performance carries
 only update.json, pointing to versioned APK assets. GitHub Actions scheduling can
 be delayed. Automatic installation requires Android's install-apps permission

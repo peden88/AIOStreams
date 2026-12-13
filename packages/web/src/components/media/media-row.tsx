@@ -83,8 +83,8 @@ const CARD_IN = Array.from(
   (_, i) => (el: HTMLElement | null) => {
     if (
       !el ||
-      !onScreen(el) ||
-      (currentHost().tv && settings.performance.effects.read() !== 'full')
+      (currentHost().tv && settings.performance.effects.read() !== 'full') ||
+      !onScreen(el)
     )
       return;
     el.animate(
@@ -272,6 +272,17 @@ function useMarkOutOfView(
 }
 
 const savedScroll = new Map<string, number>();
+const MAX_SAVED_ROWS = 512;
+function rememberScroll(key: string, left: number) {
+  if (savedScroll.get(key) === left) return;
+  savedScroll.delete(key);
+  if (!left) return;
+  savedScroll.set(key, left);
+  if (savedScroll.size > MAX_SAVED_ROWS) {
+    const oldest = savedScroll.keys().next().value;
+    if (oldest !== undefined) savedScroll.delete(oldest);
+  }
+}
 
 /** The room after a focused card in a TV row; a card's padding leaves the room before. */
 const ROOM = 16;
@@ -285,6 +296,7 @@ const anchored = () => !!keyboardFocus();
  * it, and an animated transform eases the jump on the compositor.
  */
 function NativeRow({
+  dormant,
   restoreKey,
   gap,
   start,
@@ -293,6 +305,7 @@ function NativeRow({
   count,
   children,
 }: {
+  dormant: boolean;
   restoreKey: string | undefined;
   gap: RowGap;
   start: number;
@@ -301,7 +314,7 @@ function NativeRow({
   onView?: (first: number, last: number) => void;
   /** How many cards, so new ones are watched too. */
   count: number;
-  children: React.ReactNode;
+  children: React.ReactElement<{ children?: React.ReactNode }>[];
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const content = React.useRef<HTMLDivElement>(null);
@@ -309,12 +322,13 @@ function NativeRow({
   const [compactRows] = useSetting(settings.performance.compactRows);
   const compact = !!currentHost().tv && compactRows && count > WINDOWED;
   const [pitch, setPitch] = React.useState(0);
-  const slides = React.Children.toArray(children);
+  // MediaRow already supplies a flat array of keyed slides.
+  const slides = children;
   // The slide's padding is the inter-card spacing. Only compact provably uniform rows;
   // CSS with a different gap or variable widths keeps the original placeholder layout.
-  const runs = compact && pitch > 0 ? spacerRuns(slides.map((slide) =>
-    !React.isValidElement<{ children?: React.ReactNode }>(slide) || !!slide.props.children
-  )) : null;
+  const runs = compact && pitch > 0
+    ? spacerRuns(slides.map(slide => !!slide.props.children))
+    : null;
   const revision = runs?.map((run) => run.drawn ? run.start : 's' + run.count).join(',') ?? '';
   const rendered = runs ? runs.map((run) => run.drawn ? slides[run.start] : (
     <div key={'spacer-' + run.start} data-row-spacer aria-hidden="true"
@@ -344,7 +358,7 @@ function NativeRow({
   }, [compact, count, revision, gap]);
   React.useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || dormant) return;
     const saved = restoreKey ? savedScroll.get(restoreKey) : undefined;
     const card = content.current?.querySelector<HTMLElement>(`[data-row-index="${start}"]`) ?? content.current?.children[start];
     if (saved !== undefined) el.scrollLeft = saved;
@@ -353,13 +367,13 @@ function NativeRow({
         el,
         startOf(content.current, el) + startOf(card, content.current)
       );
-    // Once, as the carousel reads its start once.
+    // Restore when the real cards arrive. Skeletons have no scroll position.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [dormant]);
   React.useEffect(() => {
     const el = ref.current;
     const row = content.current;
-    if (!el || !row) return;
+    if (!el || !row || dormant) return;
     const follow = (e: FocusEvent) => {
       const card =
         e.target instanceof Element
@@ -388,16 +402,20 @@ function NativeRow({
     };
     el.addEventListener('focusin', follow);
     return () => el.removeEventListener('focusin', follow);
-  }, []);
+  }, [dormant]);
   React.useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || dormant) return;
     const check = () => {
-      if (restoreKey) savedScroll.set(restoreKey, el.scrollLeft);
+      if (restoreKey) rememberScroll(restoreKey, el.scrollLeft);
       const range = el.scrollWidth - el.clientWidth;
       if (onEnd && (range <= 1 || scrolled(el) / range > 0.7)) onEnd();
       const row = content.current;
-      const [first, second] = row?.querySelectorAll<HTMLElement>(':scope > [data-ui=media-row-item]') ?? [];
+      // At most one leading spacer. Avoid scanning the whole row per frame.
+      const head = row?.firstElementChild;
+      const first = head?.hasAttribute('data-row-spacer') ? head.nextElementSibling : head;
+      const sibling = first?.nextElementSibling;
+      const second = sibling?.hasAttribute('data-row-spacer') ? sibling.nextElementSibling : sibling;
       if (
         !onView ||
         !row ||
@@ -427,8 +445,8 @@ function NativeRow({
       cancelAnimationFrame(frame);
       el.removeEventListener('scroll', listener);
     };
-  }, [restoreKey, onEnd, onView, count, revision, gap]);
-  useMarkOutOfView(content, count, ref, undefined, !!currentHost().tv, revision);
+  }, [dormant, restoreKey, onEnd, onView, count, revision, gap]);
+  useMarkOutOfView(content, count, ref, undefined, !!currentHost().tv && !dormant, revision);
   return (
     <div
       ref={ref}
@@ -449,7 +467,7 @@ function NativeRow({
             ref={i === 0 ? layer : undefined}
             data-glide-layer
             // Kept as layers, since one made as a glide starts draws nothing for a frame.
-            className="will-change-transform"
+            className={dormant ? undefined : 'will-change-transform'}
           >
             {inside}
           </div>
@@ -615,6 +633,7 @@ export function MediaRow({
         <>
           {head}
           <NativeRow
+            dormant={!!currentHost().tv && !!loading}
             restoreKey={restoreKey}
             gap={gap}
             start={start}

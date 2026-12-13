@@ -431,8 +431,9 @@ function LiveRow() {
       .filter((c) => !seen.has(c.Id!) && !!seen.add(c.Id!))
       .slice(0, ROW_PAGE);
   }, [favourites.data, recent.data]);
-  const schedules = useSchedules([channels.map((c) => c.Id!)]);
-  const now = useNow();
+  const visible = usePageShown() && enabled && channels.length > 0;
+  const schedules = useSchedules([channels.map((c) => c.Id!)], { enabled: visible });
+  const now = useNow(30_000, visible);
   if (!enabled) return null;
   return (
     <MediaRow
@@ -465,7 +466,7 @@ function LiveRow() {
   );
 }
 
-function LibraryRow({ view, first }: { view: BaseItemDto; first: boolean }) {
+const LibraryRow = React.memo(function LibraryRow({ view, first }: { view: BaseItemDto; first: boolean }) {
   const { stock } = useServerInfo();
   return (
     <ItemsRow
@@ -483,4 +484,4 @@ function LibraryRow({ view, first }: { view: BaseItemDto; first: boolean }) {
       first={first}
     />
   );
-}
+});

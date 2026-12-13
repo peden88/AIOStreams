@@ -2,36 +2,20 @@ import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { storage } from '@/lib/storage';
-import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
+import { useLive } from '@/lib/live-value';
+import { profileData } from '@/lib/settings/profile-data';
 import type { BaseItemDto } from './types';
 import { enrichPinnedShows, pinnedProfileKey, readPinnedShows, updatePinnedShows } from './pinned-shows';
 import { loadReleaseSchedules } from './use-release-offsets';
 import type { ReleaseSchedule } from './release-offsets';
 
-const stores = new Map<string, LiveWriter<BaseItemDto[]>>();
-function profileStore(key: string) {
-  let store = stores.get(key);
-  if (!store) {
-    store = createLive(readPinnedShows(storage.get<unknown>(key)));
-    stores.set(key, store);
-  }
-  const saved = readPinnedShows(storage.get<unknown>(key));
-  if (JSON.stringify(saved) !== JSON.stringify(store.get())) store.set(saved);
-  return store;
-}
+const profileStore = profileData(readPinnedShows);
 
 export function usePinnedShows() {
   const { client, user } = useSession();
   const key = pinnedProfileKey(client.base, user.Id!);
   const store = React.useMemo(() => profileStore(key), [key]);
   const pins = useLive(store);
-  React.useEffect(() => {
-    const receive = (event: Event) => {
-      if ((event as CustomEvent).detail === key) store.set(readPinnedShows(storage.get<unknown>(key)));
-    };
-    window.addEventListener('aiostreams-app-sync-profile-data', receive);
-    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
-  }, [key, store]);
   const update = React.useCallback((fn: (pins: BaseItemDto[]) => BaseItemDto[]) => {
     const next = fn(store.get());
     if (next === store.get()) return;

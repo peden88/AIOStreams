@@ -1,7 +1,7 @@
 import type { AnyRouter, ParsedLocation } from '@tanstack/react-router';
 import { usingKeys } from './dispatch';
 import { focusOn, inOverlay, startOf } from './focus';
-import { findHomeWatchCard } from './row-navigation';
+import { addressOf, findHomeWatchCard } from './row-navigation';
 
 interface Spot {
   row: string | null;
@@ -20,9 +20,6 @@ const pageOf = (location: ParsedLocation | undefined) =>
 
 const labelOf = (el: Element) =>
   (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
-
-const addressOf = (el: Element) =>
-  el.getAttribute('href') ?? el.getAttribute('data-href');
 
 function spotOf(el: HTMLElement): Spot {
   return {

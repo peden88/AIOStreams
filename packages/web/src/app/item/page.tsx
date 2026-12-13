@@ -55,15 +55,16 @@ export function ItemPage({
   const deferred = tvPerformance() && progressive;
   const [secondary, setSecondary] = React.useState<string>();
   const ready = !deferred || secondary === itemId;
+  const available = !!data && !lacksDetails(data);
   React.useEffect(() => {
-    if (!shown || !deferred || !data || secondary === itemId || lacksDetails(data)) return;
+    if (!shown || !deferred || !available || secondary === itemId) return;
     const timeout = setTimeout(() => setSecondary(itemId), 120);
     return () => clearTimeout(timeout);
-  }, [shown, deferred, !!data, itemId, secondary]);
+  }, [shown, deferred, available, itemId, secondary]);
   React.useEffect(() => {
-    if (shown && data && data.Type !== 'Episode' && !lacksDetails(data))
+    if (shown && available && data.Type !== 'Episode' && !item.isPlaceholderData)
       recordRendered('title', item.dataUpdatedAt);
-  }, [shown, itemId, !!data, item.isPlaceholderData, item.isFetching]);
+  }, [shown, itemId, available, data?.Type, item.isPlaceholderData, item.dataUpdatedAt]);
   useShowAhead(itemId, data?.Type === 'Series', seasonId);
   useArtBackground(ready ? data : undefined);
   const [season, setSeason] = React.useState<BaseItemDto>();

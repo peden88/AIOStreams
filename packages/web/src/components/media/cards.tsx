@@ -8,7 +8,8 @@ import { BiCheck, BiPlay, BiSolidHeart, BiPin } from 'react-icons/bi';
 import { catalogMoving, paceArtwork } from '@/lib/performance/compositor';
 import { getLimits } from '@/lib/performance/resources';
 import { cn } from '@aiostreams/ui/core/styling';
-import { onScreen, useNear } from '@/hooks/use-in-view';
+import { observeArtworkSize } from '@/lib/artwork/observe-size';
+import { onScreen, RowScroller, useNear, watch } from '@/hooks/use-in-view';
 import {
   artworkKey,
   drawnArtwork,
@@ -51,13 +52,12 @@ const near = (a: number, b: number) => Math.abs(a - b) <= a * 0.1;
 /** The drawn size of whichever element the returned ref is on. */
 function useBox() {
   const [box, setBox] = React.useState<Box>();
-  const observer = React.useRef<ResizeObserver | null>(null);
-  React.useEffect(() => () => observer.current?.disconnect(), []);
+  const stop = React.useRef<(() => void) | undefined>(undefined);
   const measure = React.useCallback((el: Element | null) => {
-    observer.current?.disconnect();
-    observer.current = null;
+    stop.current?.();
+    stop.current = undefined;
     if (!el) return;
-    const next = new ResizeObserver(([entry]) => {
+    stop.current = observeArtworkSize(el, (entry) => {
       const width = entry.contentRect.width;
       const device = deviceSize(entry);
       if (!width || !device.width || !device.height) return;
@@ -74,12 +74,6 @@ function useBox() {
         };
       });
     });
-    try {
-      next.observe(el, { box: 'device-pixel-content-box' });
-    } catch {
-      next.observe(el);
-    }
-    observer.current = next;
   }, []);
   return [box, measure] as const;
 }
@@ -248,6 +242,7 @@ function ShrunkImage({
   onPlain: () => void;
 }) {
   const [view, visible, sight] = useNear<HTMLElement>('300px');
+  const row = React.useContext(RowScroller);
   const [mode] = useSetting(settings.performance.compositor);
   const canvas = React.useRef<HTMLCanvasElement | null>(null);
   const ref = React.useCallback(
@@ -278,8 +273,17 @@ function ShrunkImage({
       if (paced) cancelPaint = paceArtwork(work, () => card.contains(document.activeElement), mode === 'compositor' ? 2 : 4);
       else work();
     };
-    const job = shrinkArtwork(src, size.width, size.height, el, artworkIsAhead(sight, foreground));
+    const ahead = artworkIsAhead(sight, foreground);
+    const job = shrinkArtwork(src, size.width, size.height, el, ahead);
+    // A card first seen in the lookahead margin may be on screen by the
+    // time a worker is free. Promote the queued job without starting a copy.
+    const unwatch = currentHost().tv && ahead && row?.current
+      ? watch(el, row.current, '0px', entry => {
+          if (entry.isIntersecting) job.promote();
+        })
+      : undefined;
     void job.promise.then((result) => {
+      unwatch?.();
       if (!live) {
         if ('bitmap' in result) result.bitmap.close();
         return;
@@ -309,9 +313,10 @@ function ShrunkImage({
       cancelPaint?.();
       pendingBitmap?.close();
       releasePending?.();
+      unwatch?.();
       job.cancel();
     };
-  }, [visible, sight, size, src, view, mode, foreground]);
+  }, [visible, sight, size, src, view, mode, foreground, row]);
 
   // A canvas holds its pixels for good, so it gives way to the image's small
   // copy once the worker has made one.
@@ -455,9 +460,13 @@ function AnimatedPoster({ src }: { src: string }) {
 }
 
 function PinnedMark({ item }: { item: BaseItemDto }) {
-  const { pins } = usePinnedShows();
   const [enabled] = useSetting(settings.interface.posterPinned);
-  if (!enabled || !isPinnedShow(item, pins)) return null;
+  return enabled ? <PinnedBadge item={item} /> : null;
+}
+
+function PinnedBadge({ item }: { item: BaseItemDto }) {
+  const { pins } = usePinnedShows();
+  if (!isPinnedShow(item, pins)) return null;
   return <span data-ui="pinned-badge" title={t`Pinned show`} aria-label={t`Pinned show`}
     className="pointer-events-none absolute start-2 bottom-2 z-[2] rounded-full bg-black/75 p-1.5 text-green-400 shadow">
     <BiPin aria-hidden />

@@ -23,7 +23,6 @@ import {
   ticksToMs,
   isUnaired,
   markLabel,
-  pickable,
   unavailableKind,
   unavailableLabel,
 } from '@/lib/format';
@@ -63,15 +62,6 @@ export function episodeLine(episode: BaseItemDto): string {
   return [airedLabel(episode), lengthLabel(episode)]
     .filter(Boolean)
     .join(' · ');
-}
-
-export function upToIndex(episodes: BaseItemDto[]): number {
-  const resume = episodes.findIndex(
-    (e) => !e.UserData?.Played && !!progressOf(e)
-  );
-  if (resume >= 0) return resume;
-  const next = episodes.findIndex((e) => !e.UserData?.Played && pickable(e));
-  return Math.max(0, next);
 }
 
 /** Over art borrowed from the show, so episodes sharing it stay apart. */

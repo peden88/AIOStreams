@@ -24,7 +24,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { background, tvPerformance } from '@/lib/performance';
 import { StandardItemsRow } from './items-row-standard';
 import { useRowWindow } from '@/lib/performance/rows';
-import { useLimits } from '@/lib/performance/resources';
+import { addressOf } from '@/lib/input/row-navigation';
 import { shouldPageAhead } from '@/lib/performance/policy';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
 import { drawnArtwork, artworkKey } from '@/lib/artwork/drawn';
@@ -57,7 +57,7 @@ function TvItemsRow({
   const { client } = useSession();
   const queryClient = useQueryClient();
   const row = useRowWindow(first);
-  const limits = useLimits();
+  const { limits } = row;
   const artwork = limits.artwork;
   const [focusedIndex, setFocusedIndex] = React.useState(-1);
   const [horizontalDirection, setHorizontalDirection] = React.useState<1 | -1>(1);
@@ -81,23 +81,20 @@ function TvItemsRow({
     () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
     [pages.data]
   );
-  usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown);
-  const landscape =
+  usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown, limits.predictiveTitles);
+  const landscape = React.useMemo(() =>
     items.length > 0 &&
-    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
+    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2,
+    [items]
+  );
   React.useEffect(() => {
     if (!row.speculative || pages.data) return;
     const controller = new AbortController();
-    const el = row.ref.current;
-    const rect = el?.getBoundingClientRect();
-    const distance = rect
-      ? Math.max(0, rect.top - innerHeight, -rect.bottom)
-      : 0;
-    void background.enqueue(key, 2 + distance / 1000, controller.signal, () =>
+    void background.enqueue(key, 2 + row.distance.current / 1000, controller.signal, () =>
       queryClient.prefetchInfiniteQuery(latest.current)
     );
     return () => controller.abort();
-  }, [row.speculative, pages.data, key, queryClient, row.ref]);
+  }, [row.speculative, pages.data, key, queryClient, row.distance]);
 
   React.useEffect(() => {
     const el = row.ref.current;
@@ -131,14 +128,14 @@ function TvItemsRow({
         async () => {
           const kept = drawnArtwork(src);
           if (kept && kept.width >= width && kept.height >= height) return;
-          if (!canShrink) return preloadImage(src);
+          if (!canShrink) return preloadImage(src, controller.signal);
           const job = shrinkArtwork(src, width, height, el, true);
           const cancel = () => job.cancel();
           controller.signal.addEventListener('abort', cancel, { once: true });
           try {
             const result = await job.promise;
             if ('bitmap' in result) result.bitmap.close();
-            if ('plain' in result && !controller.signal.aborted) await preloadImage(src);
+            if ('plain' in result && !controller.signal.aborted) await preloadImage(src, controller.signal);
           } finally { controller.signal.removeEventListener('abort', cancel); }
         }
       );
@@ -206,11 +203,11 @@ function TvItemsRow({
   React.useLayoutEffect(() => {
     if (!row.draw || !row.focusAddress.current) return;
     const address = row.focusAddress.current;
-    const link = Array.from(
-      row.ref.current?.querySelectorAll<HTMLElement>(
-        '[data-ui="media-row-item"] a[href]'
-      ) ?? []
-    ).find((el) => el.getAttribute('href') === address);
+    const links = row.ref.current?.querySelectorAll<HTMLElement>(
+      '[data-row-index] a[data-href], [data-row-index] a[href]'
+    );
+    if (!links) return;
+    const link = Array.from(links).find((el) => addressOf(el) === address);
     if (link) remember(link);
   }, [row.draw, cards, row.ref, row.focusAddress]);
 
@@ -219,10 +216,52 @@ function TvItemsRow({
       pages.isFetching || pages.isFetchNextPageError) return;
     void fetchNextPage({ cancelRefetch: false });
   }, [row.foreground, row.shown, pages.data, items.length, hasNextPage, pages.isFetching, pages.isFetchNextPageError, fetchNextPage]);
+  // A D-pad repeat updates warmup targets. The scroller owns its window and
+  // focus, so it need not rebuild its slides on each move to the next card.
+  const waiting = !row.draw || !pages.data || (!items.length && !!hasNextPage);
+  const showRetry = pages.isError && row.foreground && !pages.data;
+  const { refetch } = pages;
+  const media = React.useMemo(() => row.parked ? null : (
+      <MediaRow
+        id={id}
+        title={
+          <Anchor
+            href={href(link)}
+            className="group/title inline-flex items-baseline gap-2"
+          >
+            {title}
+            {label && (
+              <span className="text-sm font-normal text-[--muted]">
+                {label}
+              </span>
+            )}
+            <BiChevronRight className="self-center text-xl text-[--muted] transition-transform group-hover/title:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/title:-translate-x-0.5" />
+          </Anchor>
+        }
+        shape={landscape ? 'wide' : 'poster'}
+        loading={waiting}
+        action={
+          showRetry ? (
+            <Button
+              size="sm"
+              intent="gray-outline"
+              onClick={() => void refetch()}
+            >{t`Retry`}</Button>
+          ) : undefined
+        }
+        waiting={!row.draw}
+        loadingMore={isFetchingNextPage}
+        startIndex={row.focusIndex.current}
+        onEndReached={more}
+      >
+        {cards}
+      </MediaRow>
+    ), [row.parked, row.draw, row.focusIndex, id, link, title, label, landscape,
+      waiting, showRetry, refetch, isFetchingNextPage, more, cards]);
+
   // A successful empty row is omitted only once its catalog has been exhausted.
   if (pages.data && !items.length && !hasNextPage) return <div ref={row.ref} hidden />;
 
-  const waiting = !row.draw || !pages.data || (!items.length && !!hasNextPage);
   return (
     <div
       ref={row.ref}
@@ -238,7 +277,7 @@ function TvItemsRow({
         if (next !== previous) setHorizontalDirection(next > previous ? 1 : -1);
         row.focusIndex.current = next;
         setFocusedIndex(next);
-        row.focusAddress.current = e.target.getAttribute('href');
+        row.focusAddress.current = addressOf(e.target);
       }}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
@@ -255,42 +294,7 @@ function TvItemsRow({
           aria-hidden="true"
           style={{ height: row.height }}
         />
-      ) : (
-        <MediaRow
-          id={id}
-          title={
-            <Anchor
-              href={href(link)}
-              className="group/title inline-flex items-baseline gap-2"
-            >
-              {title}
-              {label && (
-                <span className="text-sm font-normal text-[--muted]">
-                  {label}
-                </span>
-              )}
-              <BiChevronRight className="self-center text-xl text-[--muted] transition-transform group-hover/title:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/title:-translate-x-0.5" />
-            </Anchor>
-          }
-          shape={landscape ? 'wide' : 'poster'}
-          loading={waiting}
-          action={
-            pages.isError && row.foreground && !pages.data ? (
-              <Button
-                size="sm"
-                intent="gray-outline"
-                onClick={() => void pages.refetch()}
-              >{t`Retry`}</Button>
-            ) : undefined
-          }
-          waiting={!row.draw}
-          loadingMore={isFetchingNextPage}
-          startIndex={row.focusIndex.current}
-          onEndReached={more}
-        >
-          {cards}
-        </MediaRow>
-      )}
+      ) : media}
     </div>
   );
 }

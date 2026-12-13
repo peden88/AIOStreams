@@ -7,32 +7,6 @@ import { rowMargins, rowWindow } from './policy';
 import { useLimits } from './resources';
 import { afterCatalogMotion } from './compositor';
 
-let direction: 1 | -1 = 1;
-let previousY = 0;
-const listeners = new Set<() => void>();
-const publish = () => {
-  const y = window.scrollY;
-  const diff = y - previousY;
-  if (diff === 0) return;
-  previousY = y;
-  const next = diff > 0 ? 1 : -1;
-  if (next === direction) return;
-  direction = next;
-  listeners.forEach((listener) => listener());
-};
-
-function subscribe(listener: () => void) {
-  if (!listeners.size) {
-    previousY = window.scrollY;
-    window.addEventListener('scroll', publish, { passive: true });
-  }
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (!listeners.size) window.removeEventListener('scroll', publish);
-  };
-}
-
 /** Two windows: nearby rows are rendered, a larger directional window only
  * prefetches their data. A hidden retained page keeps its last rendered window.
  */
@@ -43,17 +17,14 @@ export function useRowWindow(first: boolean) {
   const [virtualize] = useSetting(settings.performance.virtualize);
   const [compositor] = useSetting(settings.performance.compositor);
   const shown = usePageShown();
-  const dir = React.useSyncExternalStore(
-    tv && shown ? subscribe : () => () => {},
-    () => direction
-  );
   const root = React.useContext(ScrollRoot);
   const ref = React.useRef<HTMLDivElement>(null);
   const [visible, setVisible] = React.useState(first);
   const [foreground, setForeground] = React.useState(first);
   const [ever, setEver] = React.useState(first);
   const [ahead, setAhead] = React.useState(false);
-  const [height, setHeight] = React.useState(0);
+  const height = React.useRef(0);
+  const distance = React.useRef(0);
   const [focused, setFocused] = React.useState(false);
   const focusIndex = React.useRef(0);
   const focusAddress = React.useRef<string | null>(null);
@@ -91,24 +62,28 @@ export function useRowWindow(first: boolean) {
   React.useEffect(() => {
     const el = ref.current;
     if (!el || !shown || !tv || !lookahead) return;
-    return watch(el, root, rowMargins(lookahead, dir), (entry) =>
-      setAhead(entry.isIntersecting)
-    );
-  }, [root, shown, tv, lookahead, dir]);
+    return watch(el, root, rowMargins(lookahead, 1), (entry) => {
+      if (entry.isIntersecting && entry.viewport) {
+        const { top, bottom } = entry.boundingClientRect;
+        distance.current = Math.max(0, top - entry.viewport.bottom, entry.viewport.top - bottom);
+      }
+      setAhead(entry.isIntersecting);
+    }, rowMargins(lookahead, -1));
+  }, [root, shown, tv, lookahead]);
   const { draw, parked } = rowWindow(
     virtual,
     visible,
     foreground,
     focused,
     ever,
-    height
+    height.current
   );
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !virtual || !draw || !shown) return;
     const observer = new ResizeObserver(([entry]) => {
       const h = entry?.contentRect.height ?? 0;
-      if (h > 0) setHeight(h);
+      if (h > 0) height.current = h;
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -121,7 +96,9 @@ export function useRowWindow(first: boolean) {
     foreground: foreground || focused,
     ever,
     parked,
-    height,
+    height: height.current,
+    distance,
+    limits,
     focusIndex,
     focusAddress,
     focus: setFocused,

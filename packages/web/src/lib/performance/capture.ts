@@ -21,6 +21,7 @@ let captureTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function beginRender(kind: InteractionKind) {
   if (!capture || performance.now() >= capture.until) return;
+  if (kind === 'title') delete renderStart.episodes;
   renderStart[kind] = { at: performance.now(), wall: Date.now(), id: capture.id };
 }
 export function recordRendered(kind: InteractionKind, updatedAt?: number) {
@@ -32,7 +33,7 @@ export function recordRendered(kind: InteractionKind, updatedAt?: number) {
     if (capture !== current || now >= current.until) return;
     if (current.interactions[kind].length >= 1000) return;
     current.interactions[kind].push(Math.max(0, now - start.at));
-    if (kind !== 'focus' && updatedAt !== undefined && updatedAt < start.wall) current.cacheHits[kind]++;
+    if (kind !== 'focus' && updatedAt !== undefined && updatedAt > 0 && updatedAt < start.wall) current.cacheHits[kind]++;
   });
 }
 export const recordFocusMove = () => recordRendered('focus');

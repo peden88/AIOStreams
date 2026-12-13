@@ -61,7 +61,7 @@ import { useQuery } from '@tanstack/react-query';
 import { statusLabel } from '@/lib/performance/library-labels';
 import { toast } from 'sonner';
 import { episodeCode, itemTitle, ticksToMs } from '@/lib/format';
-import { itemPath, navigate, to } from '@/lib/paths';
+import { href, itemPath, navigate, to } from '@/lib/paths';
 import {
   downloadsHost,
   useDownloadOf,
@@ -72,6 +72,7 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { addressOf } from '@/lib/input/row-navigation';
 import { beginRender } from '@/lib/performance/capture';
 import { useFocusedTitlePrefetch } from '@/lib/jellyfin/queries';
 import { useHeroTarget } from './hero';
@@ -254,9 +255,13 @@ export function ItemMenu({
   const prefetch = React.useContext(FocusPrefetch);
   const watched = {
     onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
-      if (target.onPage || !(e.target instanceof Element) || !e.target.closest('a[href]')) return;
+      if (target.onPage || !(e.target instanceof Element) || e.defaultPrevented ||
+          e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target.closest('a[href], a[data-href]');
+      if (!link || !target.item.Id || addressOf(link) !== href(itemPath(target.item))) return;
       beginRender('title');
       if (target.item.Type === 'Series' || target.item.Type === 'Episode') beginRender('episodes');
+      prefetch?.open(target.item);
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       heroTarget?.onPointerMove(e);

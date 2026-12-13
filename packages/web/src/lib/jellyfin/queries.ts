@@ -1,3 +1,4 @@
+import { episodeWindow, prepareSeason, titleTarget } from './title-ready';
 import { loadEpisodePages } from './episode-pages';
 import { useHiddenTitles } from './use-hidden-titles';
 import { isHiddenTitle } from './hidden-titles';
@@ -7,6 +8,7 @@ import {
   keepPreviousData,
   infiniteQueryOptions,
   type QueryCache,
+  type QueryClient,
   type InfiniteData,
   queryOptions,
   useInfiniteQuery,
@@ -28,7 +30,7 @@ import { backdropUrl, logoUrl, landscapeUrl } from '@/lib/artwork/urls';
 import { preloadImage } from '@/lib/cache/images';
 import { measureRequest } from '@/lib/performance/capture';
 import { usePageShown } from '@/lib/page-shown';
-import { episodeMarks, lacksDetails, pickable } from '@/lib/format';
+import { episodeMarks, lacksDetails, pickable, upToIndex } from '@/lib/format';
 import type {
   BaseItemDto,
   BaseItemDtoQueryResult,
@@ -127,11 +129,12 @@ export function useResume() {
 export function useNextUp() {
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
+  const shown = usePageShown();
   const query = useQueryClient();
   return useQuery({
     queryKey: [...useKey(), 'next-up', ...releaseKey(offsets)],
     meta: { cache: 'home' },
-    refetchInterval: offsets.length ? 60_000 : false,
+    refetchInterval: shown && offsets.length ? 60_000 : false,
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
@@ -209,6 +212,17 @@ export function useItemPagesOptions(
   const { client, user } = useSession();
   const pageSize = opts.pageSize ?? PAGE;
   const { hidden } = useHiddenTitles();
+  // A stable selector lets TanStack reuse filtered pages while focus moves.
+  const select = React.useCallback((data: InfiniteData<BaseItemDtoQueryResult, number>) => {
+    if (opts.filter === 'favorite' || !hidden.length) return data;
+    return {
+      ...data,
+      pages: data.pages.map(page => ({
+        ...page,
+        Items: page.Items?.filter(item => !isHiddenTitle(item, hidden)),
+      })),
+    };
+  }, [opts.filter, hidden]);
   return infiniteQueryOptions({
     queryKey: [
       ...useKey(),
@@ -224,9 +238,7 @@ export function useItemPagesOptions(
       opts.descending,
     ],
     meta: { cache: 'home' },
-    select: (data: InfiniteData<BaseItemDtoQueryResult, number>) => opts.filter === 'favorite' || !hidden.length ? data : ({
-      ...data, pages: data.pages.map(page => ({ ...page, Items: page.Items?.filter(item => !isHiddenTitle(item, hidden)) }))
-    }),
+    select,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
       measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
@@ -340,6 +352,7 @@ export function usePersonItems(personId: string, types: string, credits=false) {
 export function useUpcoming() {
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
+  const shown = usePageShown();
   const query = useQueryClient();
   return useQuery({
     queryKey: [...useKey(), 'upcoming', ...releaseKey(offsets)],
@@ -355,7 +368,7 @@ export function useUpcoming() {
       return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
     },
     staleTime: offsets.length ? 60_000 : 30 * 60_000,
-    refetchInterval: offsets.length ? 60_000 : false,
+    refetchInterval: shown && offsets.length ? 60_000 : false,
     refetchIntervalInBackground: false,
   });
 }
@@ -514,6 +527,13 @@ function listsIn(data: unknown): unknown[][] {
   return [];
 }
 
+// A confirmed card selection can supply its own placeholder without scanning
+// the full query cache. This never becomes the authoritative title response.
+const pickedCards = new WeakMap<JellyfinClient, {
+  user: string | undefined;
+  item: BaseItemDto;
+  until: number;
+}>();
 const listedIndexes = new WeakMap<object, Map<string, BaseItemDto>>();
 
 function listedItem(
@@ -553,9 +573,11 @@ function useItemOptions() {
   const staleTime = metadataFreshness(tvPerformance() ? minutes : 0, 'title');
   return React.useCallback(
     (itemId: string) =>
-      queryOptions({
+      queryOptions<BaseItemDto>({
         queryKey: [...key, 'item', itemId],
-        staleTime,
+        // A metadata miss during a hover must not suppress a later retry for
+        // the entire title freshness window.
+        staleTime: (query) => query.state.data && lacksDetails(query.state.data) ? 0 : staleTime,
         meta: {
           cache: 'titles',
           keep: (item) => !lacksDetails(item as BaseItemDto),
@@ -585,13 +607,13 @@ export function useItem(itemId: string, opts: { page?: boolean } = {}) {
   const queryClient = useQueryClient();
   const itemOptions = useItemOptions();
   const options = React.useMemo(() => itemOptions(itemId), [itemOptions, itemId]);
-  const listed = React.useMemo(
-    () =>
-      opts.page && !queryClient.getQueryData(options.queryKey)
-        ? listedItem(queryClient.getQueryCache(), client.base, user.Id, itemId)
-        : undefined,
-    [opts.page, queryClient, client.base, user.Id, itemId, options.queryKey]
-  );
+  const listed = React.useMemo(() => {
+    if (!opts.page || !itemId || queryClient.getQueryData(options.queryKey)) return;
+    const picked = pickedCards.get(client);
+    if (picked && picked.user === user.Id && picked.item.Id === itemId &&
+        picked.until >= performance.now()) return picked.item;
+    return listedItem(queryClient.getQueryCache(), client.base, user.Id, itemId);
+  }, [opts.page, queryClient, client, user.Id, itemId, options.queryKey]);
   if (opts.page && itemId && !queryClient.getQueryState(options.queryKey))
     void queryClient.prefetchQuery(options);
   const { offsets } = useReleaseOffsets();
@@ -703,20 +725,18 @@ export function useShowAhead(
   const shown = usePageShown();
   React.useEffect(() => {
     if (!isShow || !shown) return;
-    let active = true;
-    const nextUp = show.nextUp(seriesId);
-    void queryClient.prefetchQuery(nextUp);
-    void queryClient
-      .fetchQuery(show.seasons(seriesId))
-      .then((result) => {
-        if (!active) return;
-        const id = seasonId ?? openingSeason(result.Items ?? [])?.Id;
-        if (id) void queryClient.prefetchQuery(show.episodes(seriesId, id));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+    const controller = new AbortController();
+    void queryClient.prefetchQuery(show.nextUp(seriesId));
+    void prepareSeason(
+      seasonId,
+      async () => {
+        const result = await queryClient.fetchQuery(show.seasons(seriesId));
+        return openingSeason(result.Items ?? [])?.Id ?? undefined;
+      },
+      id => queryClient.prefetchQuery(show.episodes(seriesId, id)),
+      controller.signal
+    ).catch(() => {});
+    return () => controller.abort();
   }, [queryClient, show, seriesId, isShow, seasonId, shown]);
 }
 
@@ -725,15 +745,38 @@ export function useShowAhead(
 function warmTitleArt(server: JellyfinClient, item: BaseItemDto, signal: AbortSignal) {
   for (const url of [
     backdropUrl(server, item, { maxWidth: 1920 }),
-    logoUrl(server, item, { maxWidth: 640 }),
+    logoUrl(server, item, { maxWidth: 416 }),
   ]) if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url, signal));
 }
 
-function warmEpisodes(server: JellyfinClient, items: BaseItemDto[], signal: AbortSignal) {
-  for (const item of items.slice(0, 6)) {
+function warmEpisodes(server: JellyfinClient, items: BaseItemDto[], episode: string | undefined, signal: AbortSignal) {
+  for (const item of episodeWindow(items, episode, upToIndex)) {
     const url = landscapeUrl(server, item, { maxWidth: 320 });
     if (url) void background.enqueue('art:' + url, 4, signal, () => preloadImage(url, signal));
   }
+}
+
+function warmShow(
+  client: QueryClient,
+  server: JellyfinClient,
+  show: ReturnType<typeof useShowOptions>,
+  target: NonNullable<ReturnType<typeof titleTarget>>,
+  priority: number,
+  signal: AbortSignal
+) {
+  const seasons = show.seasons(target.id);
+  return prepareSeason(target.season, async () => {
+    await background.enqueue(JSON.stringify(seasons.queryKey), priority, signal,
+      () => client.prefetchQuery(seasons));
+    if (signal.aborted || target.season) return;
+    return openingSeason(client.getQueryData(seasons.queryKey)?.Items ?? [])?.Id ?? undefined;
+  }, async (season) => {
+    const episodes = show.episodes(target.id, season);
+    await background.enqueue(JSON.stringify(episodes.queryKey), priority, signal,
+      () => client.prefetchQuery(episodes));
+    if (!signal.aborted && getLimits().artwork >= 8)
+      warmEpisodes(server, client.getQueryData(episodes.queryKey)?.Items ?? [], target.episode, signal);
+  }, signal);
 }
 
 /** Warm only a small number of watched titles after Home has settled. */
@@ -763,30 +806,17 @@ export function useWatchedTitleWarmup(items: BaseItemDto[]) {
       const { signal } = controller;
       const work: Promise<void>[] = [];
       for (const target of targets) {
-        const id = target.Type === 'Episode' ? target.SeriesId : target.Id;
-        if (!id) continue;
-        const info = itemOptions(id);
+        const plan = titleTarget(target);
+        if (!plan) continue;
+        const info = itemOptions(plan.id);
         work.push(background.enqueue(JSON.stringify(info.queryKey), 3, signal, () =>
           queryClient.prefetchQuery(info)
         ).then(() => {
-          if (signal.aborted) return;
+          if (signal.aborted || !getLimits().artwork) return;
           const data = queryClient.getQueryData(info.queryKey);
           if (data) warmTitleArt(server, data, signal);
         }));
-        if (target.Type !== 'Episode' && target.Type !== 'Series') continue;
-        const seasons = show.seasons(id);
-        work.push(background.enqueue(JSON.stringify(seasons.queryKey), 3, signal, () =>
-          queryClient.prefetchQuery(seasons)
-        ).then(async () => {
-          if (signal.aborted) return;
-          const season = target.SeasonId ?? openingSeason(queryClient.getQueryData(seasons.queryKey)?.Items ?? [])?.Id;
-          if (!season) return;
-          const episodes = show.episodes(id, season);
-          await background.enqueue(JSON.stringify(episodes.queryKey), 3, signal, () =>
-            queryClient.prefetchQuery(episodes)
-          );
-          if (!signal.aborted) warmEpisodes(server, queryClient.getQueryData(episodes.queryKey)?.Items ?? [], signal);
-        }));
+        if (plan.show) work.push(warmShow(queryClient, server, show, plan, 3, signal));
       }
       void Promise.allSettled(work).then(() => {
         if (!signal.aborted) completed = true;
@@ -811,32 +841,33 @@ export function useWatchedTitleWarmup(items: BaseItemDto[]) {
 
 /** Predict the next titles in a focused catalog, not their streams or every season. */
 export function usePredictiveTitles(
-  items: readonly BaseItemDto[], index: number, direction: -1 | 1, shown: boolean
+  items: readonly BaseItemDto[], index: number, direction: -1 | 1, shown: boolean, count: number
 ) {
   const client = useQueryClient();
   const options = useItemOptions();
-  const limits = useLimits();
   const [enabled] = useSetting(settings.performance.focus);
+  const [delay] = useSetting(settings.performance.delay);
+  const [adaptive] = useSetting(settings.performance.adaptive);
   React.useEffect(() => {
-    if (!tvPerformance() || !shown || !enabled || index < 0 || !limits.predictiveTitles) return;
+    if (!tvPerformance() || !shown || !enabled || index < 0 || !count) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      for (const next of predictionIndices(index, items.length, direction, limits.predictiveTitles)) {
-        const target = items[next];
-        const id = target.Type === 'Episode' ? target.SeriesId : target.Id;
-        if (!id || !['Movie', 'Series', 'Episode'].includes(target.Type ?? '')) continue;
-        const query = options(id);
+      for (const next of predictionIndices(index, items.length, direction, count)) {
+        const plan = titleTarget(items[next]);
+        if (!plan) continue;
+        const query = options(plan.id);
         void background.enqueue(JSON.stringify(query.queryKey), 2, controller.signal,
           () => client.prefetchQuery(query));
       }
-    }, 250);
+    // The current card gets first use of the queue, even on slower presets.
+    }, Math.max(250, focusDwell(delay, 0, adaptive) + 50));
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [items, index, direction, shown, enabled, limits.predictiveTitles, client, options]);
+  }, [items, index, direction, shown, enabled, count, client, options, delay, adaptive]);
 }
 
 export function useFocusedTitlePrefetch() {
   const client = useQueryClient();
-  const { client: server } = useSession();
+  const { client: server, user } = useSession();
   const item = useItemOptions();
   const show = useShowOptions();
   const [enabled] = useSetting(settings.performance.focus);
@@ -860,11 +891,9 @@ export function useFocusedTitlePrefetch() {
     (target: BaseItemDto, owner: HTMLElement) => {
       cancel();
       if (!tvPerformance() || !enabled || !target.Id) return;
-      const isShow =
-        target.Type === 'Series' ||
-        (target.Type === 'Episode' && !!target.SeriesId);
-      if (!isShow && target.Type !== 'Movie') return;
-      const id = target.Type === 'Episode' ? target.SeriesId! : target.Id;
+      const plan = titleTarget(target);
+      if (!plan) return;
+      const { id } = plan;
       const now = performance.now();
       const dwell = focusDwell(delay, now - lastFocus.current, adaptive);
       lastFocus.current = now;
@@ -889,42 +918,32 @@ export function useFocusedTitlePrefetch() {
           const info = client.getQueryData(details.queryKey);
           if (info) warmTitleArt(server, info, signal);
         });
-        if (!isShow) return;
-        const seasons = show.seasons(id);
+        if (!plan.show) return;
+        void warmShow(client, server, show, plan, 0, signal);
         const next = show.nextUp(id);
         void background.enqueue(JSON.stringify(next.queryKey), 1, signal, () =>
           client.prefetchQuery(next)
         );
-        void background
-          .enqueue(JSON.stringify(seasons.queryKey), 0, signal, () =>
-            client.fetchQuery(seasons)
-          )
-          .then(() => {
-            if (signal.aborted) return;
-            const season =
-              target.Type === 'Episode' && target.SeasonId
-                ? target.SeasonId
-                : openingSeason(
-                    client.getQueryData(seasons.queryKey)?.Items ?? []
-                  )?.Id;
-            if (!season) return;
-            const episodes = show.episodes(id, season);
-            void background.enqueue(
-              JSON.stringify(episodes.queryKey),
-              0,
-              signal,
-              () => client.prefetchQuery(episodes)
-            ).then(() => {
-              if (signal.aborted || getLimits().artwork < 8) return;
-              warmEpisodes(server, client.getQueryData(episodes.queryKey)?.Items ?? [], signal);
-            });
-          });
       }, dwell);
       pending.current = { timer, controller, owner };
     },
     [cancel, client, delay, adaptive, enabled, item, show, server]
   );
-  return React.useMemo(() => ({ focus, cancel }), [focus, cancel]);
+  // A confirmed title link is a foreground request. A rapid Select need not
+  // wait for dwell, navigation or an available speculative queue slot.
+  const open = React.useCallback((target: BaseItemDto) => {
+    if (!tvPerformance()) return;
+    const plan = titleTarget(target);
+    if (!plan) return;
+    if (target.Id === plan.id && !lacksDetails(target))
+      pickedCards.set(server, { user: user.Id, item: target, until: performance.now() + 1500 });
+    void client.prefetchQuery(item(plan.id));
+    if (!plan.show) return;
+    void client.prefetchQuery(show.seasons(plan.id));
+    if (plan.season) void client.prefetchQuery(show.episodes(plan.id, plan.season));
+    void client.prefetchQuery(show.nextUp(plan.id));
+  }, [client, item, server, show, user.Id]);
+  return React.useMemo(() => ({ focus, cancel, open }), [focus, cancel, open]);
 }
 
 /** The active season remains foreground; the nearest siblings are speculative. */

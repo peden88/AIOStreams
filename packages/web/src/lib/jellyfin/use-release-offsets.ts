@@ -3,49 +3,35 @@ import { loadEpisodePages } from './episode-pages';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { storage } from '@/lib/storage';
-import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
+import { useLive } from '@/lib/live-value';
+import { profileData } from '@/lib/settings/profile-data';
 import type { JellyfinClient } from './client';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 import { findOffset, sameReleaseSeries, validOffset, seriesOf, releaseProfileKey, readReleaseOffsets, updateReleaseOffsets, type ReleaseOffset, type ReleaseSchedule } from './release-offsets';
 
-const stores = new Map<string, LiveWriter<ReleaseOffset[]>>();
-
-function forProfile(base: string, user: string) {
-  const key = releaseProfileKey(base, user);
-  let live = stores.get(key);
-  if (!live) {
-    const saved = readReleaseOffsets(storage.get<unknown>(key));
-    live = createLive(saved);
-    stores.set(key, live);
-  }
-  const saved = readReleaseOffsets(storage.get<unknown>(key));
-  if (JSON.stringify(saved) !== JSON.stringify(live.get())) live.set(saved);
-  return { key, live };
-}
+const profileStore = profileData(readReleaseOffsets);
 
 export function useReleaseOffsets() {
   const { client, user } = useSession();
   const query = useQueryClient();
-  const profile = React.useMemo(() => forProfile(client.base, user.Id!), [client.base, user.Id]);
-  const offsets = useLive(profile.live);
-  React.useEffect(() => {
-    const receive = (event: Event) => {
-      if ((event as CustomEvent).detail !== profile.key) return;
-      profile.live.set(readReleaseOffsets(storage.get<unknown>(profile.key)));
-      void query.invalidateQueries({ queryKey: ['jf', client.base, user.Id] });
-    };
-    window.addEventListener('aiostreams-app-sync-profile-data', receive);
-    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
-  }, [profile, query, client.base, user.Id]);
+  const key = releaseProfileKey(client.base, user.Id!);
+  const store = React.useMemo(() => {
+    const base = client.base;
+    const id = user.Id;
+    return profileStore(key, () => {
+      void query.invalidateQueries({ queryKey: ['jf', base, id] });
+    });
+  }, [key, query, client.base, user.Id]);
+  const offsets = useLive(store);
   const set = React.useCallback((series: BaseItemDto, days: number) => {
     if (!series.Id || series.Type !== 'Series' || !validOffset(days)) return;
-    const next = updateReleaseOffsets(profile.live.get(), series, days);
-    storage.set(profile.key, next);
-    profile.live.set(next);
+    const next = updateReleaseOffsets(store.get(), series, days);
+    storage.set(key, next);
+    store.set(next);
     window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
     // Existing adjacent-episode and title queries may have cached selections.
     void query.invalidateQueries({ queryKey: ['jf', client.base, user.Id] });
-  }, [profile, query, client.base, user.Id]);
+  }, [store, key, query, client.base, user.Id]);
   return { offsets, set };
 }
 
