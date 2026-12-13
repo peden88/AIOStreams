@@ -22,6 +22,9 @@ fun mergePage(before: List<Media>, next: Batch): Batch {
 
 /** All state belongs to one profile. Catalogue work never occupies the detail slots. */
 class Browser(val api: Api, private val preferences: SharedPreferences? = null) {
+    val settings = NativePreferences(preferences)
+    var favourites by mutableStateOf(RowState(FAVOURITES))
+        private set
     private val pinKey = "pins-" + MessageDigest.getInstance("SHA-256")
         .digest((api.base + "\n" + api.account?.user?.id.orEmpty()).toByteArray()).joinToString("") { "%02x".format(it) }
     private var pinIds by mutableStateOf(runCatching {
@@ -95,6 +98,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         preview = null
         selected = null
         details.clear()
+        favourites = RowState(FAVOURITES)
         rows = listOf(RowState(RESUME), RowState(NEXT))
         rows.forEach { load(it) }
         refreshPins()
@@ -122,7 +126,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
                 val result = mergePage(row.items, page)
                 row.items = result.cards
                 row.offset = result.next
-                if (selected == null) result.cards.firstOrNull()?.let { focus(it) }
+                if (selected == null && row.shelf != FAVOURITES) result.cards.firstOrNull()?.let { focus(it) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { row.error = e.explain() }
             finally { row.loading = false }
@@ -131,7 +135,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
     fun near(row: RowState) {
         val start = rows.indexOf(row)
         if (start < 0) return
-        for (index in start..minOf(start + 2, rows.lastIndex)) {
+        for (index in start..minOf(start + settings.lookahead, rows.lastIndex)) {
             val next = rows[index]
             if (next.offset == 0 && next.error.isEmpty()) load(next)
         }
@@ -149,9 +153,9 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         previewJob?.cancel()
         selected = media
         preview = details[media.titleId] ?: media
-        if (details.containsKey(media.titleId)) return
+        if (details.containsKey(media.titleId) || !settings.flag("prefetch", true)) return
         previewJob = scope.launch {
-            delay(220)
+            delay(settings.focusDelay.toLong())
             try {
                 val ready = info(media)
                 if (selected == media) preview = ready
