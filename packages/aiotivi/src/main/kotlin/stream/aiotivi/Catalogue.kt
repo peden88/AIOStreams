@@ -137,7 +137,7 @@ import kotlinx.coroutines.*
     val logo = media?.logo
     var failed by remember(logo) { mutableStateOf(false) }
     if (logo != null && !failed) {
-        AsyncImage(logo, media.name, modifier.fillMaxWidth().height(68.dp),
+        AsyncImage(logo, media?.name, modifier.fillMaxWidth().height(68.dp),
             contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
             onError = { failed = true })
     } else {
