@@ -1,0 +1,86 @@
+name: AIOtivi native Android TV
+on:
+  push:
+    branches: [tivi-native]
+    paths:
+      - 'packages/aiotivi/**'
+permissions:
+  contents: read
+concurrency:
+  group: aiotivi-native
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'peden88/AIOStreams' && github.ref == 'refs/heads/tivi-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.code.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Set build number
+        id: code
+        run: echo "version=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
+      - name: Test and assemble native release
+        working-directory: packages/aiotivi
+        run: gradle --no-daemon --max-workers=2 -PbuildNumber=${{ steps.code.outputs.version }} testDebugUnitTest assembleRelease lintRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aiotivi-unsigned
+          path: packages/aiotivi/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CODE: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiotivi-unsigned
+      - name: Sign and check AIOtivi identity
+        env:
+          KS: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.PERFORMANCE_ANDROID_KEY_ALIAS }}
+          AP: ${{ secrets.PERFORMANCE_ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KS" | base64 --decode > "$key"
+          unset KS
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          apk=AIOtivi-$CODE.apk
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:KP --ks-key-alias "$KA" --key-pass env:AP --out "$apk" ./*-unsigned.apk
+          expected=$(keytool -exportcert -keystore "$key" -storepass:env KP -alias "$KA" | sha256sum | cut -d' ' -f1)
+          "$tools/apksigner" verify --print-certs "$apk" > signer.txt
+          grep -Fqx "Signer #1 certificate SHA-256 digest: $expected" signer.txt
+          "$tools/aapt" dump badging "$apk" > badging.txt
+          grep -F "name='io.github.viren070.aiostreams.native' versionCode='$CODE'" badging.txt
+          grep -F "application-label:'AIOtivi'" badging.txt
+          grep -F 'leanback-launchable-activity:' badging.txt
+          sha256sum "$apk" > SHA256SUMS
+      - name: Publish standalone alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GH_REPO/commits/tivi-native" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "aiotivi-$CODE" "AIOtivi-$CODE.apk" SHA256SUMS --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOtivi 5.0 Alpha $CODE" --notes "Native Android TV browsing preview. Separate install and login. Playback and Live TV are not included. [Features and testing](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packages/aiotivi/README.md)"
