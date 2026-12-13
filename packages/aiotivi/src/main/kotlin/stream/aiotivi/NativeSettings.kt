@@ -14,7 +14,6 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 // Device preferences are deliberately distinct from shared web settings.
 class NativePreferences(private val prefs: SharedPreferences?) {
@@ -63,7 +62,7 @@ private val sections = listOf(
 }
 @Composable private fun Choose(p: NativePreferences, key: String, label: String, default: Int, values: List<Int>, suffix: String = "") {
     val value = p.number(key, default)
-    Option(label, "$"+"{value}$"+"{suffix}") { p.set(key, values[(values.indexOf(value)+1).coerceAtLeast(0) % values.size]) }
+    Option(label, value.toString()+suffix) { p.set(key, values[(values.indexOf(value)+1).coerceAtLeast(0) % values.size]) }
 }
 @Composable fun NativeSettings(session: Session, browser: Browser, back: () -> Unit) {
     val p = browser.settings
