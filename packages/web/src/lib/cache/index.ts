@@ -1,3 +1,6 @@
+import { hashKey } from '@tanstack/react-query';
+import { currentHost } from '@/lib/hosts';
+import { StartupReads, homeStartupKeys, coreHomeQuery } from '@/lib/performance/startup';
 import type {
   Query,
   QueryFunction,
@@ -44,6 +47,21 @@ export function saving(category: CacheCategory): boolean {
   );
 }
 
+const homeReads = new StartupReads<SavedQuery | null>();
+let homeReadExpiry: ReturnType<typeof setTimeout> | undefined;
+function clearHomeReads() {
+  clearTimeout(homeReadExpiry);
+  homeReads.clear();
+}
+/** Warm the same disk reads Home needs; never seed data or reset freshness. */
+export function primeHomeReads(base: string, userId: string): void {
+  if (currentHost().name !== 'android-app' || !currentHost().tv ||
+      !saving('home') || signedOut.has(`${base}|${userId}`)) return;
+  clearHomeReads();
+  homeReads.prime(homeStartupKeys(base, userId).map(key => hashKey(key)),
+    key => readQuery(key).catch(() => null), Date.now());
+  homeReadExpiry = setTimeout(clearHomeReads, 10_000);
+}
 let savedArtwork: Set<string> | null = null;
 
 void savedImageUrls().then(
@@ -138,8 +156,10 @@ export async function persister(
     return queryFn(context);
   const shown = query.state;
   const save = (data: unknown) => {
-    if (query.meta?.keep?.(data) === false) return;
-    void writeQuery({ id: query.queryHash, category, scope }, Date.now(), data)
+    if (!saving(category) || signedOut.has(scope) || query.meta?.keep?.(data) === false) return;
+    const fastHome = currentHost().name === 'android-app' && currentHost().tv &&
+      category === 'home' && coreHomeQuery(query.queryKey);
+    void writeQuery({ id: query.queryHash, category, scope }, Date.now(), data, fastHome ? 1000 : undefined)
       .then(schedulePrune)
       .catch(() => undefined);
   };
@@ -161,10 +181,11 @@ export async function persister(
       : null;
   if (asked) asked.then(stop, stop);
   else stop();
-  const saved =
-    shown.data === undefined
-      ? await readQuery(query.queryHash).catch(() => null)
-      : null;
+  const warmed = shown.data === undefined && category === 'home'
+    ? homeReads.take(query.queryHash, Date.now()) : undefined;
+  const saved = shown.data === undefined
+    ? await (warmed ?? readQuery(query.queryHash).catch(() => null))
+    : null;
   if (saved && recent(saved)) {
     stampLater(query, saved.savedAt);
     // A timer after the stamp's, and only over the saved copy, not anything newer.
@@ -216,6 +237,7 @@ function forgetSavedUsers(): void {
 }
 
 export function forgetSavedUser(base: string): void {
+  clearHomeReads();
   storage.remove(USER_KEY + base);
 }
 
@@ -227,12 +249,14 @@ export function forgetUser(base: string, userId: string | undefined): void {
 }
 
 export async function clearCategory(category: CacheCategory): Promise<void> {
+  if (category === 'home' || category === 'account') clearHomeReads();
   if (category === 'account') forgetSavedUsers();
   if (category === 'artwork') savedArtwork = new Set();
   await removeCategory(category);
 }
 
 export async function clearCache(): Promise<void> {
+  clearHomeReads();
   forgetSavedUsers();
   savedArtwork = new Set();
   await removeAll();

@@ -74,6 +74,7 @@ import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
 
 const HERO_ITEMS = 8;
 const HERO_MAX = 10;
+const EMPTY_ITEMS: BaseItemDto[] = [];
 
 /** The first movie and series catalogs, or the first library without them. */
 function autoSources(views: BaseItemDto[]): FeaturedSource[] {
@@ -121,25 +122,18 @@ export function HomePage() {
   const warmTargets = React.useMemo(() => mergeRows(resume.data?.Items, nextUp.data?.Items), [resume.data, nextUp.data]);
   useWatchedTitleWarmup(warmTargets);
 
-  const all = views.data?.Items ?? [];
+  const all = views.data?.Items ?? EMPTY_ITEMS;
   const noCatalogs = views.isSuccess && !all.length;
   const genreRequired = useFeature('genreRequired');
-  const onHome = genreRequired ? all.filter((v) => !needsGenre(v)) : all;
+  const onHome = React.useMemo(() => genreRequired ? all.filter(v => !needsGenre(v)) : all, [all, genreRequired]);
   // A removed catalog is skipped, and a list left without any is automatic.
-  const live =
-    featured === 'auto' || !views.data
-      ? featured
-      : featured.filter(
-          (s) => !s.startsWith('view:') || all.some((v) => `view:${v.Id}` === s)
-        );
-  const sources =
-    live === 'auto' || (!live.length && featured.length)
-      ? autoSources(onHome)
-      : live;
-  const viewIds = sources
-    .filter((s) => s.startsWith('view:'))
-    .map((s) => s.slice(5));
-  const heroViews = viewIds.flatMap((id) => all.find((v) => v.Id === id) ?? []);
+  const sources = React.useMemo(() => {
+    const live = featured === 'auto' || !views.data ? featured :
+      featured.filter(s => !s.startsWith('view:') || all.some(v => `view:${v.Id}` === s));
+    return live === 'auto' || (!live.length && featured.length) ? autoSources(onHome) : live;
+  }, [featured, views.data, all, onHome]);
+  const heroViews = React.useMemo(() => sources.filter(s => s.startsWith('view:'))
+    .flatMap(s => all.find(v => v.Id === s.slice(5)) ?? []), [sources, all]);
   const heads = useLibraryHeads(heroViews, HERO_ITEMS);
   const headOf = new Map(heroViews.map((view, i) => [view.Id, heads[i]]));
   const heroItems = interleave(
@@ -152,7 +146,7 @@ export function HomePage() {
     ),
     HERO_MAX
   ).filter(item => !isHiddenTitle(item, hidden));
-  const heroLoading =
+  const waitingForHero =
     views.isLoading ||
     (sources.includes('resume') && continueLoading) ||
     (sources.includes('next-up') && nextUp.isLoading) ||
@@ -164,6 +158,9 @@ export function HomePage() {
   );
   const canFollow = pointer || !!currentHost().tv;
   const follow = heroMode !== 'rotate' && canFollow;
+  const tv = currentHost().name === 'android-app' && !!currentHost().tv;
+  // A ready cached candidate is useful while other sources still load.
+  const heroLoading = waitingForHero && (!tv || !(heroItems.length || (follow && continueItems.length)));
 
   const builtInRows: Record<HomeRow, React.ReactNode> = {
     resume: (

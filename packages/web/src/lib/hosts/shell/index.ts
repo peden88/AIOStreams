@@ -75,6 +75,7 @@ export function ShellSetup() {
     let channel = updateChannel.read();
     let sent = '';
     let sentEngines = '';
+    let initialUpdate: ReturnType<typeof setTimeout> | undefined;
     // Whatever the page streamed before it loaded again is no longer read.
     if (shell.torrents) shell.send({ type: 'stream-close', id: null });
     const apply = () => {
@@ -90,11 +91,15 @@ export function ShellSetup() {
       }
       if (updateChannel.read() !== channel) {
         channel = updateChannel.read();
+        clearTimeout(initialUpdate);
         checkForUpdates(channel);
       }
     };
     apply();
-    checkForUpdates(channel);
+    // Keep the player setup immediate, only defer the optional update check.
+    if (shell.platform === 'android' && shell.tv)
+      initialUpdate = setTimeout(() => checkForUpdates(channel), 3000);
+    else checkForUpdates(channel);
     const unsubscribeSettings = onSettingsChange(apply);
     window.addEventListener(SERIES_SOUND_EVENT,apply);
     window.addEventListener('aiostreams-app-sync-profile-data',apply);
@@ -103,6 +108,7 @@ export function ShellSetup() {
       shell.platform === 'android' ? setupAndroid() : setupDesktop();
     shell.send({ type: 'player-sync' });
     return () => {
+      clearTimeout(initialUpdate);
       unsubscribeSettings();
       window.removeEventListener(SERIES_SOUND_EVENT,apply);
       window.removeEventListener('aiostreams-app-sync-profile-data',apply);

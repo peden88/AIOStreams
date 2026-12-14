@@ -194,7 +194,8 @@ const unsaved = new Map<
 export function writeQuery(
   entry: QueryEntry,
   savedAt: number,
-  data: unknown
+  data: unknown,
+  quietMs = QUERY_QUIET_MS
 ): Promise<number> {
   const older = unsaved.get(entry.id);
   if (older) {
@@ -210,7 +211,7 @@ export function writeQuery(
         { ...entry, size: json.length * 2 },
         { id: entry.id, savedAt, json }
       ).then(resolve, reject);
-    }, QUERY_QUIET_MS);
+    }, quietMs);
     unsaved.set(entry.id, { entry, timer, done: () => resolve(0) });
   });
 }

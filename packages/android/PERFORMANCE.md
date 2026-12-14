@@ -45,6 +45,32 @@ prefetch never fetches stream versions. Adjacent season counts are per direction
 The update preserves existing performance settings. These checks require
 the physical TV. Local queue and storage tests measure CPU work in isolation.
 
+## V4.29 / V4.30 — startup and rendering pass
+
+Android TV reuses the existing profile-scoped IndexedDB cache. The saved
+unlocked profile can initiate three one-shot reads (views, resume, unadjusted
+next-up) before Home mounts. Reads expire after ten seconds, use normal cache
+preferences and freshness checks, and are discarded on sign-out/cache clear.
+Release-offset queries retain their own exact keys. Core Home answers persist
+after one second instead of ten; large catalogue pages keep the original quiet
+period. The authentication refresh and profile picker remain unchanged.
+
+The first automatic update request yields for three seconds; changing the
+update channel still checks immediately. The hero shows a usable cached title
+while other sources load, reuses stable catalogue selection arrays and delays
+trailer startup during directional input or catalogue motion. Artwork workers
+avoid redundant queue sorts when neither scroll nor priority changed. Android
+TV keeps at most 256 artwork-origin read records and retries blocked origins
+after a two-minute cooldown.
+
+Physical checks: cold start twice with cached Home enabled; compare to a cleared
+Home cache. Open another profile/server, sign out, check PIN entry, release
+offsets, offline/reconnect, cache disable/clear and rapid navigation during a
+hero trailer's rest period. Verify manual and automatic update checks, playback
+and artwork after a temporary host failure. No server or settings schema
+changes. Full Home snapshot duplication, trailer engine reuse and worker
+migration of arbitrary catalogue transformations are not included in this pass.
+
 ## Release configuration
 
 The Performance Android workflow on the fork's main branch checks for upstream
