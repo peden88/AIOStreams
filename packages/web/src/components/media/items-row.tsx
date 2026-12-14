@@ -21,6 +21,7 @@ import { Anchor } from '@/components/anchor';
 import { navWait } from '@/lib/input';
 import { remember } from '@/lib/input/focus';
 import { settings, useSetting } from '@/lib/settings';
+import { currentHost } from '@/lib/hosts';
 import { background, tvPerformance } from '@/lib/performance';
 import { StandardItemsRow } from './items-row-standard';
 import { useRowWindow } from '@/lib/performance/rows';
@@ -61,6 +62,10 @@ function TvItemsRow({
   const artwork = limits.artwork;
   const [focusedIndex, setFocusedIndex] = React.useState(-1);
   const [horizontalDirection, setHorizontalDirection] = React.useState<1 | -1>(1);
+  const warmTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lean = currentHost().name === 'android-app' && !!currentHost().tv;
+  React.useEffect(() => () => clearTimeout(warmTimer.current), []);
+  React.useEffect(() => { if (!row.shown) clearTimeout(warmTimer.current); }, [row.shown]);
   const [ratio] = useSetting(settings.performance.ratio);
   const options = useItemPagesOptions(parentId, {
     ...query,
@@ -269,18 +274,27 @@ function TvItemsRow({
         row.focus(true);
         const target = e.target.closest('[data-ui="media-row-item"]');
         if (!target || !target.parentElement) {
+          clearTimeout(warmTimer.current);
           setFocusedIndex(-1);
           return;
         }
         const next = Number(target.getAttribute('data-row-index') ?? Array.from(target.parentElement.children).indexOf(target));
         const previous = row.focusIndex.current;
-        if (next !== previous) setHorizontalDirection(next > previous ? 1 : -1);
         row.focusIndex.current = next;
-        setFocusedIndex(next);
         row.focusAddress.current = addressOf(e.target);
+        const warm = () => {
+          if (next !== previous) setHorizontalDirection(next > previous ? 1 : -1);
+          setFocusedIndex(next);
+        };
+        clearTimeout(warmTimer.current);
+        // Record actual focus immediately, but publish only the last speculative
+        // target in a burst instead of rebuilding query/artwork effects per key.
+        if (lean) warmTimer.current = setTimeout(warm, 120);
+        else warm();
       }}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
+          clearTimeout(warmTimer.current);
           row.focus(false);
           setFocusedIndex(-1);
         }

@@ -71,6 +71,37 @@ and artwork after a temporary host failure. No server or settings schema
 changes. Full Home snapshot duplication, trailer engine reuse and worker
 migration of arbitrary catalogue transformations are not included in this pass.
 
+## V4.30 — physical-test follow-up
+
+The first V4.29/V4.30 build passed nine of thirteen device checks. Cold startup,
+rapid vertical/horizontal scrolling and trailer behaviour during navigation
+failed. This pass targets those four checks without changing the successful
+profile, sync, settings or playback paths.
+
+Android TV shelves and page glides now use one compositor layer per scroller
+instead of three. Rapid moves cancel the previous animation, retain bounded
+remaining displacement, and settle in 110 ms (180 ms for an isolated move).
+Inactive shelves no longer request permanent compositor promotion. Ordinary
+artwork publication is limited to one job per frame during motion; urgent
+artwork remains prioritised. Entrance fades are skipped during motion.
+Catalogue rows remember actual focus immediately but debounce speculative
+warmup targets by 120 ms. Hero navigation interrupts active/preparing trailers
+and restarts the rest interval; a completed trailer is not restarted on
+directional input alone.
+
+Initial speculative requests wait 1.5 seconds on packaged Android TV; normal
+foreground queries and playback remain immediate. Startup/profile transition
+animations are removed on that host. Export performance diagnostics now
+includes webviewHomeFirstFrameMs and webviewHomeDataFrameMs, measured from the
+WebView navigation time origin (not Android launcher-to-app latency). Null
+means a milestone was not reached. Compare identical cold/warm launches and
+the same 60-second browsing route; retain the same preset and compositor mode.
+
+No custom server, schema, playback engine, signing or native AIOtivi changes.
+Trailer player reuse and general catalogue worker migration remain deferred
+because these change ownership and cancellation of media or data work.
+Physical testing is required to establish the size of improvements.
+
 ## Release configuration
 
 The Performance Android workflow on the fork's main branch checks for upstream

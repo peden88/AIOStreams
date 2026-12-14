@@ -3,11 +3,20 @@ import { settings, useSetting } from '@/lib/settings';
 import { BackgroundQueue } from './queue';
 import { getLimits, subscribeResources } from './resources';
 
+let startupHold = false;
+let startupTimer: ReturnType<typeof setTimeout> | undefined;
 export const background = new BackgroundQueue(
-  () => getLimits().concurrency,
+  () => startupHold ? 0 : getLimits().concurrency,
   () => getLimits().pending
 );
 subscribeResources(() => background.refresh());
+/** Only speculative work waits; foreground catalogue queries and playback do not. */
+export function deferStartupBackground() {
+  if (currentHost().name !== 'android-app' || !currentHost().tv) return;
+  startupHold = true;
+  clearTimeout(startupTimer);
+  startupTimer = setTimeout(() => { startupHold = false; background.refresh(); }, 1500);
+}
 export const tvPerformance = () => !!currentHost().tv;
 
 export function usePerformance() {

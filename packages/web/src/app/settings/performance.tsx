@@ -6,6 +6,7 @@ import { ShortcutSettings } from './_components/shortcut-settings';
 import { openRemote } from '@/features/remote/remote-sheet';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { captureStats, startCapture } from '@/lib/performance/capture';
+import { startupStats } from '@/lib/performance/startup-metrics';
 import { getLimits, getMemory } from '@/lib/performance/resources';
 import { drawnCacheStats } from '@/lib/artwork/drawn';
 import { imageCacheStats } from '@/lib/cache/images';
@@ -211,6 +212,7 @@ function snapshot() {
     artwork: drawnCacheStats(),
     savedImages: imageCacheStats(),
     capture: captureStats(),
+    startup: startupStats(),
   };
 }
 
