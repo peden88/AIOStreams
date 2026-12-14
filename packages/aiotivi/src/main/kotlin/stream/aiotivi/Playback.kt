@@ -80,10 +80,15 @@ import kotlinx.coroutines.*
         if(opening || loading || v.notice || v.unsupported) return
         opening=true; problem=""; tried=emptySet()
         scope.launch {
-            try { target=prepare(v) }
-            catch(e:CancellationException) { throw e }
-            catch(e:Exception) { problem=e.explain() }
-            finally { opening=false }
+            try {
+                val choices=listOf(v)+(if(browser.settings.flag("failover",true))
+                    versions.filter { it.id!=v.id && !it.notice && !it.unsupported }.take(2) else emptyList())
+                for(candidate in choices) {
+                    try { target=prepare(candidate); problem=""; break }
+                    catch(e:CancellationException) { throw e }
+                    catch(e:Exception) { problem=e.explain() }
+                }
+            } finally { opening=false }
         }
     }
     LaunchedEffect(current.id,loading,autoStart) {
