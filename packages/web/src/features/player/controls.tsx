@@ -370,7 +370,7 @@ export function PlayerControls({
     player.subtitleFiles ? addSubtitleFile : undefined
   );
 
-  const [fit, setFit] = useSetting(settings.video.fit);
+  const { pictureFit: fit, changeFit: setFit } = player;
   const gestures = usePlayerGestures({
     player,
     seekBy: (deltaMs) => seekBy(deltaMs, false),

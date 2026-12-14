@@ -54,6 +54,7 @@ function HomeCard() {
   const [mergeNextUp, setMergeNextUp] = useSetting(
     settings.interface.mergeNextUp
   );
+  const [launcher, setLauncher] = useSetting(settings.interface.launcher);
   const [hideLive, setHideLive] = useSetting(settings.interface.continueHideLive);
   const [continueAction, setContinueAction] = useSetting(settings.interface.continueAction);
   const [legacyPremieres] = useSetting(settings.interface.continuePremieres);
@@ -144,6 +145,9 @@ function HomeCard() {
         value={mergeNextUp}
         onValueChange={setMergeNextUp}
       />
+      {currentHost().watchNext && <Switch side="right"
+        label={t`Show Continue Watching on the Android TV home screen`}
+        value={launcher} onValueChange={setLauncher} />}
       <Switch side="right" label={t`Exclude Live TV from Continue Watching`}
         value={hideLive} onValueChange={setHideLive} />
       <Select

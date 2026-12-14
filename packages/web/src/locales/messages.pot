@@ -9187,3 +9187,11 @@ msgstr ""
 #: src/app/settings/apps.tsx
 msgid "Attempt a live channel, stop playback, then open this tool within five minutes."
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show Continue Watching on the Android TV home screen"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Remember picture fit for each movie or series"
+msgstr ""

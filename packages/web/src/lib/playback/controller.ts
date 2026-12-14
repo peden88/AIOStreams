@@ -166,6 +166,8 @@ export interface PlayerController {
   sound?: boolean;
   /** Whether the picture follows the page's fit setting. */
   fit?: boolean;
+  pictureFit: VideoFit;
+  changeFit(value: VideoFit): void;
   /** Plays the file again after it failed, from where it stopped or on another engine. */
   retry?: { label: string; run(): void };
   /** Joins a live source at its edge again, after a pause left it behind. */

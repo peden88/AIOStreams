@@ -1229,7 +1229,7 @@ export function PlayerSurface({
   children,
 }: PlayerSurfaceProps) {
   const [subtitleStyle] = useSetting(settings.subtitle.style);
-  const [fit] = useSetting(settings.video.fit);
+  const fit = player.pictureFit;
   const live = !!source.IsInfiniteStream;
   const brightness = source.MediaStreams?.some(
     (s) => s.Type === 'Video' && s.VideoRange === 'HDR'

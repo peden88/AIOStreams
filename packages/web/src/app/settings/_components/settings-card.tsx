@@ -5,6 +5,7 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { t } from '@lingui/core/macro';
 import { useSettingsLayer, type Layer } from '@/lib/settings';
 
+const searchIndex = new WeakMap<HTMLElement, {raw:string; text:string}>();
 const fold = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -81,18 +82,32 @@ export function SettingsCard({
   React.useLayoutEffect(() => {
     const card = root.current;
     if (!card || !words.length) return;
-    const items = [
-      ...card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]'),
-    ];
-    const whole = hasWords(title, words);
-    for (const item of items)
-      item.hidden = !whole && !hasWords(item.textContent, words);
-    card.hidden = items.every((item) => item.hidden);
-    return () => {
-      card.hidden = false;
-      for (const item of items) item.hidden = false;
+    const sync = () => {
+      const items = card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]');
+      const heading = fold(title ?? '');
+      let visible = false;
+      for (const item of items) {
+        const raw = item.textContent ?? '';
+        let entry = searchIndex.get(item);
+        if (!entry || entry.raw !== raw) {
+          entry = {raw, text:fold(raw)};
+          searchIndex.set(item,entry);
+        }
+        const hide = !words.every(word => heading.includes(word) || entry.text.includes(word));
+        if (item.hidden !== hide) item.hidden = hide;
+        visible ||= !hide;
+      }
+      if (card.hidden === visible) card.hidden = !visible;
     };
-  });
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(card,{subtree:true,childList:true,characterData:true});
+    return () => {
+      observer.disconnect();
+      card.hidden = false;
+      for (const item of card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]')) item.hidden = false;
+    };
+  }, [words,title,layer,holds]);
   if (!holdsIn(layer, holds)) return null;
   const where = holds && !plain && holdsText(layer, holds, locked);
   if (where)

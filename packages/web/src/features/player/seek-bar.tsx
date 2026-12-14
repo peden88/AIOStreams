@@ -170,7 +170,7 @@ export function SeekBar({
         )}
         style={{ left: percent(shown) }}
       />
-      {peekMs !== null && (hover !== null || picture) && (
+      {peekMs !== null && (hover !== null || picture || previewPeek !== null || drag !== null) && (
         <div
           data-ui="seek-bar-tooltip"
           className={cn(
@@ -192,8 +192,8 @@ export function SeekBar({
               className="w-full rounded-md bg-black shadow-lg ring-1 ring-white/15"
             />
           )}
-          {hover !== null && (
-            <span className="rounded-md bg-black/80 px-2 py-1 text-xs tabular-nums">
+          {(hover !== null || previewPeek !== null || drag !== null) && (
+            <span className="max-w-64 truncate rounded-md bg-black/80 px-2 py-1 text-xs tabular-nums">
               {segments.find((s) => peekMs >= s.startMs && peekMs < s.endMs)
                 ?.type ?? chapters[chapterAt(chapters, peekMs)]?.title}{' '}
               {clock(peekMs)}

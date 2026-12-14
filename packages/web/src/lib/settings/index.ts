@@ -1,3 +1,4 @@
+import { tvCacheSizes } from '@/lib/performance/vod-policy';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { SKIP_PROMPT_MODES, type SkipPromptMode } from '@/lib/performance/v412';
 import {
@@ -517,6 +518,7 @@ export const settings = {
         return lines.length ? lines.join(',') : 'none';
       }
     ),
+    launcher: local(device<boolean>('aiostreams-web-tv-launcher', true)),
     mergeNextUp: syncedFlag('mergeNextUp', true),
     homeRows: local(device<string>('aiostreams-home-rows', '')),
     personalRecommendations: local(device<boolean>('aiostreams-personal-recommendations', false)),
@@ -853,6 +855,7 @@ export const settings = {
     ),
   },
   engine: {
+    tvCache: local(device<number>('aiostreams-web-tv-engine-cache', 0, tvCacheSizes)),
     /** Bytes of what was played kept on disk, torrent and usenet versions together. */
     cache: device<number>(
       'aiostreams-web-engine-cache',
@@ -879,6 +882,7 @@ export const settings = {
     grace: device<number>('aiostreams-web-failover-grace', 2, FAILOVER_GRACES),
   },
   video: {
+    rememberFit: local(device<boolean>('aiostreams-web-remember-title-fit', false)),
     fit: device<VideoFit>('aiostreams-web-video-fit', 'fit', VIDEO_FITS),
     hardwareDecoding: device<boolean>(
       'aiostreams-web-video-hardware-decoding',

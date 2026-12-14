@@ -370,6 +370,7 @@ function ControlsCard() {
   const [seekStep, setSeekStep] = useSetting(settings.controls.seekStep);
   const [volumeStep, setVolumeStep] = useSetting(settings.controls.volumeStep);
   const [holdRate, setHoldRate] = useSetting(settings.controls.holdRate);
+  const [rememberFit, setRememberFit] = useSetting(settings.video.rememberFit);
   const [thumbnails, setThumbnails] = useSetting(settings.controls.thumbnails);
   const [clock, setClock] = useSetting(settings.controls.clock);
   const [carousel, setCarousel] = useSetting(settings.controls.channelCarousel);
@@ -425,6 +426,10 @@ function ControlsCard() {
         value={clock}
         onValueChange={setClock}
       />
+      {currentHost().name === 'android-app' && currentHost().tv && (
+        <Switch side="right" label={t`Remember picture fit for each movie or series`}
+          value={rememberFit} onValueChange={setRememberFit} />
+      )}
       <Switch
         side="right"
         label={t`Seek bar previews`}
