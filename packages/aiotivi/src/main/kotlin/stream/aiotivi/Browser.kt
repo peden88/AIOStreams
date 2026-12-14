@@ -163,6 +163,17 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
             catch (_: Exception) { /* The card still has useful text. */ }
         }
     }
+    fun updateMedia(media: Media) {
+        if(media.id==media.titleId) details[media.id]=media else details.remove(media.titleId)
+        for(row in rows+favourites) {
+            row.items=row.items.map { if(it.id==media.id) media else it }
+                .filterNot { (row.shelf==FAVOURITES && it.id==media.id && !media.favourite) ||
+                    ((row.shelf==RESUME || row.shelf==NEXT) && it.id==media.id && media.played) }
+        }
+        if(media.favourite && favourites.items.none { it.id==media.id }) favourites.items=listOf(media)+favourites.items
+        if(selected?.id==media.id) selected=media
+        if(preview?.id==media.id) preview=media
+    }
     suspend fun open(media: Media): Media {
         previewJob?.cancel()
         val result = info(media)
