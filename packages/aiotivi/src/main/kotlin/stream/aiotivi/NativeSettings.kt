@@ -58,11 +58,26 @@ private val sections = listOf(
 }
 @Composable private fun Toggle(p: NativePreferences, key: String, label: String, default: Boolean) {
     val value = p.flag(key,default)
-    Option(label, if (value) "On" else "Off") { p.set(key,!value) }
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().onFocusChanged { focused=it.isFocused }
+        .border(1.dp,if(focused) Mint else Color.Transparent,RoundedCornerShape(10.dp))
+        .background(Panel.copy(alpha=.45f),RoundedCornerShape(10.dp))
+        .clickable { p.set(key,!value) }.padding(horizontal=14.dp,vertical=7.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),fontSize=15.sp)
+        Switch(checked=value,onCheckedChange=null)
+    }
 }
 @Composable private fun Choose(p: NativePreferences, key: String, label: String, default: Int, values: List<Int>, suffix: String = "") {
     val value = p.number(key, default)
-    Option(label, value.toString()+suffix) { p.set(key, values[(values.indexOf(value)+1).coerceAtLeast(0) % values.size]) }
+    Column(Modifier.fillMaxWidth().background(Panel.copy(alpha=.45f),RoundedCornerShape(10.dp)).padding(horizontal=14.dp,vertical=6.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text(label,Modifier.weight(1f),fontSize=15.sp)
+            Text(value.toString()+suffix,color=Mint,fontSize=13.sp)
+        }
+        Slider(value=values.indexOf(value).coerceAtLeast(0).toFloat(),onValueChange={ p.set(key,values[kotlin.math.round(it).toInt().coerceIn(0,values.lastIndex)]) },
+            valueRange=0f..values.lastIndex.toFloat(),steps=(values.size-2).coerceAtLeast(0))
+    }
 }
 @Composable fun NativeSettings(session: Session, browser: Browser, back: () -> Unit) {
     val p = browser.settings
@@ -71,7 +86,8 @@ private val sections = listOf(
     val first = remember { FocusRequester() }
     val pane = remember { FocusRequester() }
     var requestedPane by remember { mutableStateOf<String?>(null) }
-    val sectionsShown = sections.filter { query.isBlank() || (it.name+" "+it.description).contains(query,true) }
+    val keywords=mapOf("Playback" to "failover automatic next episode version picker", "Player" to "skip length auto-hide diagnostics", "Browsing" to "poster landscape watched indicators progress pinned", "Interface" to "navigation labels rail menu", "Performance" to "prefetch lookahead focus delay")
+    val sectionsShown = sections.filter { query.isBlank() || (it.name+" "+it.description+" "+keywords[it.name].orEmpty()).contains(query,true) }
     Row(Modifier.fillMaxSize().background(Ink).padding(horizontal = 32.dp, vertical = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.width(218.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,13 +130,17 @@ private val sections = listOf(
                 when(section) {
                     "Playback" -> {
                         Toggle(p,"versionsList","Open version picker as a list",false)
-                        Text("Version selection and resume are available. Automatic next episode and skip segments are not ported yet.",color=Muted,fontSize=13.sp)
+                        Toggle(p,"failover","Automatically try another version",true)
+                        Toggle(p,"autoNext","Automatically play next episode",true)
+                        Text("Failover tries at most three versions. Skip segments are not ported yet.",color=Muted,fontSize=13.sp)
                     }
                     "Player" -> {
                         Choose(p,"seekSeconds","Skip length",10,listOf(5,10,15,30,60)," s")
                         Choose(p,"controlsSeconds","Controls auto-hide",4,listOf(2,4,6,8,10)," s")
-                        Text("Native Media3 direct playback. Engine switching, custom player controls and passthrough remain unavailable.",color=Muted,fontSize=13.sp)
+                        Text("Native custom Media3 controls. Engine switching and passthrough remain unavailable.",color=Muted,fontSize=13.sp)
+                        if(browser.playbackDiagnostics.isNotBlank()) Text(browser.playbackDiagnostics,color=Muted,fontSize=13.sp)
                     }
+                    "Audio","Subtitles" -> Text("Select available tracks from the native player overlay. Per-series track preferences and advanced output settings are not yet available.",color=Muted,fontSize=14.sp)
                     "Interface" -> {
                         Toggle(p,"navLabels","Navigation labels",false)
                         Toggle(p,"dockedRail","Keep navigation rail visible",false)
@@ -144,6 +164,8 @@ private val sections = listOf(
                     }
                     "Browsing" -> {
                         Toggle(p,"heroArt","Hero background artwork",true)
+                        Toggle(p,"heroFade","Fade between hero images",true)
+                        Toggle(p,"rowSnap","Snap catalogue rows on focus",true)
                         Toggle(p,"posterNames","Titles under posters",true)
                         Toggle(p,"watched","Watched indicators",true)
                         Toggle(p,"progress","Playback progress indicators",true)
@@ -151,6 +173,7 @@ private val sections = listOf(
                         Toggle(p,"resumeRow","Continue Watching row",true)
                         Toggle(p,"nextRow","Up Next row",true)
                         Toggle(p,"pinnedRow","Pinned Shows row",true)
+                        Toggle(p,"pinCountdown","Pinned release countdowns",true)
                         Choose(p,"posters","Posters per row",8,listOf(5,6,7,8,9,10))
                         Choose(p,"landscape","Landscape cards per row",3,listOf(2,3,4))
                     }
