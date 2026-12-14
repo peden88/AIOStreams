@@ -25,6 +25,8 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 
 val Ink = Color(0xFF0D1921)
 val Mint = Color(0xFF18C8FF)
@@ -72,13 +74,14 @@ class MainActivity : ComponentActivity() {
     val source = remember { MutableInteractionSource() }
     val active by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(20.dp)
-    val bg = when { active -> Panel.copy(alpha=.92f); selected -> Color(0xFF244957); else -> Panel.copy(alpha=.72f) }
+    val primary = label.startsWith("▶") || label=="Sign in"
+    val bg = when { primary && enabled -> Color.White; active -> Panel.copy(alpha=.92f); selected -> Color(0xFF244957); else -> Panel.copy(alpha=.72f) }
     Box(modifier.border(2.dp,if(active) Mint else Color.Transparent,shape).clip(shape).background(bg).clickable(
         enabled = enabled, interactionSource = source, indication = null, onClick = onClick
     ).padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(label, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = when { !enabled -> Color.Gray; else -> Color.White })
+            color = when { !enabled -> Color.Gray; primary -> Ink; else -> Color.White })
     }
 }
 
@@ -93,6 +96,7 @@ class MainActivity : ComponentActivity() {
         shape = RoundedCornerShape(12.dp), label = { Text(label) },
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = when {
+            secret && label=="PIN" -> KeyboardType.NumberPassword
             secret -> KeyboardType.Password
             label.startsWith("Server") -> KeyboardType.Uri
             else -> KeyboardType.Text
@@ -100,16 +104,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun Gate(title: String, hint: String, body: @Composable ColumnScope.() -> Unit) {
-    Row(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF103B40), Ink, Ink)))
+    Row(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF172C38), Ink, Color(0xFF080D13))))
         .padding(horizontal = 48.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         Column(Modifier.weight(0.88f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Brand()
             Text(title, fontWeight = FontWeight.Bold, fontSize = 35.sp, lineHeight = 40.sp)
             Text(hint, color = Muted, fontSize = 16.sp, lineHeight = 23.sp)
-            Text("ANDROID TV   /   ${BuildConfig.VERSION_NAME}", color = Mint, fontSize = 11.sp, letterSpacing = 1.sp)
+            Text("Secure connection · Android TV", color = Muted, fontSize = 11.sp, letterSpacing = .5.sp)
         }
-        Column(Modifier.weight(1.12f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        Column(Modifier.weight(1.12f).verticalScroll(rememberScrollState()).background(Panel.copy(alpha=.42f),RoundedCornerShape(18.dp)).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
     }
 }
@@ -124,7 +128,8 @@ class MainActivity : ComponentActivity() {
         code.isNotEmpty() -> {
             BackHandler { session.cancelPair() }
             Gate("Quick Connect", "Approve this code in Quick Connect on your signed-in device.") {
-                Text(code, fontSize = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp, color = Mint)
+                Text(code, Modifier.background(Color.Black.copy(alpha=.32f),RoundedCornerShape(14.dp)).padding(20.dp), fontSize = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp, color = Mint)
+                Text("Waiting for approval…",color=Muted,fontSize=14.sp)
                 Action("Cancel", Modifier.focusRequester(initial)) { session.cancelPair() }
                 LaunchedEffect(Unit) { initial.requestFocus() }
             }
@@ -181,6 +186,7 @@ class MainActivity : ComponentActivity() {
                             Box(Modifier.size(108.dp).border(3.dp,if(active) Mint else Color.Transparent,shape)
                                 .padding(5.dp).clip(shape).background(Panel),contentAlignment=Alignment.Center) {
                                 Text(profile.name.take(1).uppercase(),fontSize=45.sp,fontWeight=FontWeight.Bold,color=Color.White)
+                                if(profile.avatar!=null) AsyncImage(profile.avatar,null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
                                 if(profile.needs.isNotEmpty()) Text("•",Modifier.align(Alignment.BottomEnd).padding(6.dp),color=Mint,fontSize=19.sp)
                             }
                             Text(profile.name,fontSize=16.sp,fontWeight=if(active) FontWeight.Bold else FontWeight.Normal,
@@ -197,7 +203,7 @@ class MainActivity : ComponentActivity() {
         } else {
             Column(Modifier.widthIn(max=430.dp).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(target.name,fontSize=30.sp,fontWeight=FontWeight.Bold)
-                Text("Unlock profile",color=Muted)
+                Text(if(target.needs=="pin") "Enter your profile PIN" else "Unlock profile",color=Muted)
                 val both=target.needs=="password-pin"
                 Field(if(both || target.needs=="password") "Password" else "PIN",secret,true,Modifier.focusRequester(focus)) { secret=it }
                 if(both) Field("PIN",pin,true) { pin=it }
