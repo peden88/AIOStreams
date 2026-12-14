@@ -291,7 +291,6 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
     var touch by remember { mutableIntStateOf(0) }
     var panel by remember { mutableStateOf("") }
     var finishing by remember { mutableStateOf(false) }
-    var nextEpisode by remember(media.id) { mutableStateOf<Media?>(null) }
     var nextAvailable by remember(media.id) { mutableStateOf(false) }
     var visibleSpinner by remember { mutableStateOf(false) }
     val seekFocus=remember { FocusRequester() }
@@ -309,6 +308,7 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             "Audio: "+(audio?.let { "${it.channelCount} ch · ${it.codecs ?: it.sampleMimeType.orEmpty()}" } ?: "Unknown"),
             "Bitrate: "+(video?.bitrate?.takeIf { it>0 }?.let { "${it/1000} kbps" } ?: "Unknown"),
             "Dropped frames: "+(player.videoDecoderCounters?.droppedBufferCount ?: 0),
+            "Buffer profile: "+prefs.string("bufferMode","Balanced")+" · "+(plan.bytes/1048576)+" MiB target",
             "Buffered: "+clock(buffered), "Position: "+clock(position)
         ).joinToString("\n")
     }
@@ -382,11 +382,10 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
     }
     LaunchedEffect(media.id,started) {
         if(started && media.type=="Episode") {
-            delay(2000)
+            delay(2500)
             try {
                 val next=withContext(Dispatchers.IO) { api.nextEpisode(media) }
-                nextEpisode=next
-                nextAvailable=next!=null && withContext(Dispatchers.IO) { api.versions(next.id).entries.any { !it.notice && !it.unsupported } }
+                nextAvailable=next!=null && withTimeoutOrNull(20_000) { withContext(Dispatchers.IO) { api.versions(next.id).entries.any { !it.notice && !it.unsupported } } }==true
             } catch(e:CancellationException) { throw e } catch(_:Exception) {}
         }
     }
@@ -407,15 +406,15 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             if(prefs.flag("failover",true)) leave("error")
         }
     }
-    LaunchedEffect(controls,playing,touch,panel,problem) {
-        if(controls && playing && panel.isEmpty() && problem.isEmpty()) {
+    LaunchedEffect(controls,playing,touch,panel,problem,finishing) {
+        if(controls && playing && panel.isEmpty() && problem.isEmpty() && !finishing) {
             delay(prefs.number("controlsSeconds",4).coerceIn(2,10)*1000L)
             controls=false
         }
     }
     LaunchedEffect(controls,panel) {
         withFrameNanos {}
-        if(panel.isEmpty()) { if(controls) playFocus.requestFocus() else hiddenFocus.requestFocus() }
+        if(panel.isEmpty() && !finishing) { runCatching { if(controls) playFocus.requestFocus() else hiddenFocus.requestFocus() } }
     }
     BackHandler {
         if(panel.isNotEmpty()) panel=""
