@@ -32,6 +32,30 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         (0 until a.length()).map { a.getString(it) }.distinct().take(100)
     }.getOrDefault(emptyList()))
     private var pinJob: Job? = null
+    private fun readHistory(): List<String> = runCatching {
+        val a=JSONArray(preferences?.getString(pinKey+"-search","[]") ?: "[]")
+        (0 until a.length()).map { a.getString(it) }.take(12)
+    }.getOrDefault(emptyList())
+    var searches by mutableStateOf(readHistory())
+        private set
+    fun rememberSearch(query:String) {
+        val clean=query.trim().take(120)
+        if(clean.isBlank()) return
+        searches=(listOf(clean)+searches.filterNot { it.equals(clean,true) }).take(12)
+        preferences?.edit()?.putString(pinKey+"-search",JSONArray(searches).toString())?.apply()
+    }
+    fun clearSearches() {
+        searches=emptyList()
+        preferences?.edit()?.remove(pinKey+"-search")?.apply()
+    }
+    fun lastVersion(id:String):String = preferences?.getString(pinKey+"-version-"+id,"").orEmpty()
+    fun rememberVersion(id:String,version:String) {
+        if(version.isNotBlank()) preferences?.edit()?.putString(pinKey+"-version-"+id,version)?.apply()
+    }
+    var playbackDiagnostics by mutableStateOf("")
+        private set
+    fun saveDiagnostics(value:String) { playbackDiagnostics=value.take(600) }
+
     fun isPinned(media: Media) = media.titleId in pinIds
     fun togglePin(media: Media) {
         val id = media.titleId
@@ -39,7 +63,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         if (!removing && pinIds.size >= 100) return
         pinIds = if (removing) pinIds - id else pinIds + id
         preferences?.edit()?.putString(pinKey, JSONArray(pinIds).toString())?.apply()
-        if (!removing) details[id] = media
+        if (!removing && media.id == id) details[id] = media
         refreshPins()
     }
     private fun refreshPins() {
@@ -78,6 +102,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val slots = Semaphore(3)
+    private val detailSlots = Semaphore(2)
     private val details = object : LinkedHashMap<String, Media>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Media>?) = size > 64
     }
@@ -143,7 +168,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
 
     private suspend fun info(media: Media): Media {
         details[media.titleId]?.let { return it }
-        val value = withContext(Dispatchers.IO) { api.detail(media.titleId) } ?: return media
+        val value = detailSlots.withPermit { withContext(Dispatchers.IO) { api.detail(media.titleId) } } ?: return media
         details[media.titleId] = value
         return value
     }
