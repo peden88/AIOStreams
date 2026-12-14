@@ -124,4 +124,45 @@ class ApiTest {
         assertEquals("IsFavorite",req.queryParameter("Filters"))
         assertEquals("20",req.queryParameter("StartIndex"))
     }
+    @Test fun versionListingUsesOwnIdsAndKeepsNotices() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"PlaySessionId":"session","MediaSources":[{"Id":"item","Name":"fallback","aiostreams":{"id":"version1","name":"Formatted version","description":"Details","resolution":"1080p"}},{"Type":"Placeholder","Name":"Addon message"},{"Id":"torrent","aiostreams":{"torrent":{"hash":"example"}}}]}"""))
+        val result=api.versions("item")
+        assertEquals("session",result.sessionId)
+        assertEquals("version1",result.entries.first().id)
+        assertEquals("Formatted version",result.entries.first().name)
+        assertEquals(listOf("1080p"),result.entries.first().tags)
+        assertTrue(result.entries[1].notice)
+        assertTrue(result.entries[2].unsupported)
+        val req=takeRequest()
+        assertEquals("/jellyfin/Items/item/PlaybackInfo",req.requestUrl!!.encodedPath)
+        assertEquals("user1",req.requestUrl!!.queryParameter("userId"))
+        val body=JSONObject(req.body.readUtf8())
+        assertTrue(body.getBoolean("AllVersions"))
+        assertTrue(body.getBoolean("Fresh"))
+        assertFalse(body.getBoolean("EnableTranscoding"))
+    }
+    @Test fun watchStateUsesProfileAndCorrectMethods() = runApi { api ->
+        repeat(3) { enqueue(MockResponse().setBody("{}")) }
+        api.setWatched("film",true)
+        api.setWatched("film",false)
+        api.setFavourite("film",true)
+        val watched=takeRequest()
+        assertEquals("POST",watched.method)
+        assertEquals("/jellyfin/UserPlayedItems/film",watched.requestUrl!!.encodedPath)
+        assertEquals("user1",watched.requestUrl!!.queryParameter("userId"))
+        assertEquals("DELETE",takeRequest().method)
+        assertEquals("/jellyfin/UserFavoriteItems/film",takeRequest().requestUrl!!.encodedPath)
+    }
+    @Test fun playbackProgressUsesTicksAndSourceIdentity() = runApi { api ->
+        enqueue(MockResponse().setBody("{}"))
+        api.reportPlayback("/Sessions/Playing/Progress","movie",PlayTarget("https://example.test/video","v","session",0L),1234L,true)
+        val req=takeRequest()
+        val data=JSONObject(req.body.readUtf8())
+        assertEquals("/jellyfin/Sessions/Playing/Progress",req.requestUrl!!.encodedPath)
+        assertEquals("movie",data.getString("ItemId"))
+        assertEquals("v",data.getString("MediaSourceId"))
+        assertEquals("session",data.getString("PlaySessionId"))
+        assertEquals(12340000L,data.getLong("PositionTicks"))
+        assertTrue(data.getBoolean("IsPaused"))
+    }
 }
