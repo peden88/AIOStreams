@@ -34,6 +34,7 @@ import kotlinx.coroutines.*
     var focusAfterVersion by remember { mutableIntStateOf(0) }
     var selectedRelated by remember { mutableStateOf<Media?>(null) }
     var title by remember { mutableStateOf(card) }
+    var fullSynopsis by remember { mutableStateOf(false) }
     var seasons by remember { mutableStateOf<List<Shelf>>(emptyList()) }
     var season by remember { mutableStateOf(card.season) }
     var episodes by remember { mutableStateOf<List<Media>>(emptyList()) }
@@ -132,6 +133,9 @@ import kotlinx.coroutines.*
         finally { fetching = false }
     }
 
+    if(fullSynopsis) AlertDialog(onDismissRequest={fullSynopsis=false},title={Text(title.name)},
+        text={Text(title.overview.ifBlank { card.overview },Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()))},
+        confirmButton={Action("Close") { fullSynopsis=false }})
     val pendingEdit=confirmEpisode
     if(pendingEdit!=null) AlertDialog(onDismissRequest={confirmEpisode=null},title={Text(pendingEdit.episodeLabel)},
         text={Text(if(pendingEdit.played) "Mark this episode unwatched?" else "Mark this episode watched?")},
@@ -144,12 +148,12 @@ import kotlinx.coroutines.*
     }
     val version=versionItem
     if(version!=null) {
-        VersionPicker(browser,version) { versionItem=null; focusAfterVersion++ }
+        VersionPicker(browser,version,finished=back) { versionItem=null; focusAfterVersion++ }
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
-        val headerHeight = maxHeight * .88f
-        val posterWidth = (maxWidth * .18f).coerceAtMost(190.dp)
+        val headerHeight = maxHeight * .82f
+        val posterWidth = (maxWidth * .17f).coerceAtMost(180.dp)
         val episodeWidth = ((maxWidth - 78.dp) / 3).coerceAtLeast(160.dp)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
             item {
@@ -198,6 +202,7 @@ import kotlinx.coroutines.*
                                     if(show) Action(if (browser.isPinned(title)) "Unpin show" else "Pin show",
                                         enabled = !waiting && title.id == card.titleId, selected = browser.isPinned(title)) { browser.togglePin(title) }
                                 }
+                                if(title.overview.length>220) Action("Read synopsis") { fullSynopsis=true }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
