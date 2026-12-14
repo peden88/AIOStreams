@@ -5,7 +5,7 @@ export function glidePlan(moved: number, remaining: number, repeat: boolean) {
     duration: repeat ? 110 : 180 };
 }
 export function artworkFrameBudget(budget: number, moving: boolean) {
-  return moving ? Math.min(1, Math.max(1, budget)) : Math.max(1, budget);
+  return moving ? 1 : Math.max(1, budget);
 }
 /** A trailer which was interrupted is eligible again; a completed one is not. */
 export function trailerAfterMove(state: 'waiting' | 'playing' | 'ended') {

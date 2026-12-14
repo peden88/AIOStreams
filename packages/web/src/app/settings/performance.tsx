@@ -227,6 +227,10 @@ function PerformanceDiagnostics() {
   return (
     <SettingsCard name="performance-diagnostics" title={t`Performance diagnostics`} holds="local">
       <div className="space-y-2 text-sm">
+        <p>{t`WebView to first Home frame (ms)`}: {data.startup.webviewHomeFirstFrameMs ?? '—'}</p>
+        <p>{t`WebView to Home data (ms)`}: {data.startup.webviewHomeDataFrameMs ?? '—'}</p>
+        <p>{t`Horizontal scroll p95 (ms)`}: {data.capture?.horizontalGlides.p95Ms ?? '—'}</p>
+        <p>{t`Vertical scroll p95 (ms)`}: {data.capture?.verticalGlides.p95Ms ?? '—'}</p>
         <p>{t`Memory pressure`}: {labels[data.memory.level]}</p>
         <p>{t`Available system memory (MB)`}: {data.memory.sample ? mb(data.memory.sample.available) : '—'}</p>
         <p>{t`Active background tasks`}: {data.queue.running} / {data.limits.concurrency}</p>

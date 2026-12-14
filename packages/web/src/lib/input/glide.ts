@@ -1,3 +1,4 @@
+import { recordGlide } from '@/lib/performance/capture';
 import { noteCatalogMotion } from '@/lib/performance/compositor';
 import { glidePlan } from '@/lib/performance/render-pass';
 
@@ -93,6 +94,7 @@ export function easeLayers(
     state.next = 0;
     noteCatalogMotion(plan.duration);
     if (!plan.offset || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    recordGlide(axis,plan.duration);
     state.jumps[0] = {
       animation: layers[0].animate(
         [{ transform: `translate${axis}(${plan.offset}px)` }, { transform: 'none' }],
@@ -243,6 +245,7 @@ export function glideTo(box: Element, left: number, top: number): void {
   if (layer && !pinned(box, layer, to[1] - box.scrollTop))
     return easeJump(box, layer, to[1]);
   noteCatalogMotion(GLIDE_MS);
+  recordGlide(to[0] === box.scrollLeft ? 'Y' : 'X', GLIDE_MS);
   const now = performance.now();
   let glide = glides.get(box);
   if (glide) {

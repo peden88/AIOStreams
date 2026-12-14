@@ -1026,7 +1026,10 @@ export function FollowHero({
   // The picked card, while focus or the pointer is still on it.
   const [resting, setResting] = React.useState<BaseItemDto | null>(null);
   React.useEffect(() => {
-    if (picked) lastPicks.set(userKey, picked);
+    if (!picked) return;
+    lastPicks.delete(userKey);
+    lastPicks.set(userKey, picked);
+    if (lastPicks.size > 16) lastPicks.delete(lastPicks.keys().next().value!);
   }, [picked, userKey]);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -1067,7 +1070,10 @@ export function FollowHero({
     const mark = () => {
       const inRows = scroller.contains(document.activeElement);
       root.toggleAttribute('data-in-rows', inRows);
-      if (!inRows && keyboardFocus()) setResting(null);
+      if (!inRows && keyboardFocus()) {
+        clearTimeout(timer.current);
+        setResting(null);
+      }
     };
     mark();
     document.addEventListener('focusin', mark);

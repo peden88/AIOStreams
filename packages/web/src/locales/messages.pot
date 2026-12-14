@@ -9163,3 +9163,19 @@ msgstr ""
 #: src/app/settings/player.tsx
 msgid "Remember picture fit for each movie or series"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "WebView to first Home frame (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "WebView to Home data (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Horizontal scroll p95 (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Vertical scroll p95 (ms)"
+msgstr ""

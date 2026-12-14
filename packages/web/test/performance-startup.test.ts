@@ -27,3 +27,13 @@ test('blocked artwork origin recovers after cooldown without banning a readable 
   assert.equal(artworkReadRefused(8,0,0,120000), false);
   assert.equal(artworkReadRefused(8,1,0,1), false);
 });
+
+import { initialHomeRead } from '../src/lib/performance/startup.ts';
+test('fresh network data does not wait for blocked IndexedDB', async () => {
+  assert.equal(await initialHomeRead(new Promise(()=>{}), Promise.resolve('online')), null);
+});
+test('a saved copy is served during a slow request and after an early failure', async () => {
+  assert.equal(await initialHomeRead(Promise.resolve('saved'), new Promise(()=>{})), 'saved');
+  const saved = new Promise<string>(resolve=>setImmediate(()=>resolve('offline')));
+  assert.equal(await initialHomeRead(saved,Promise.reject(Error('offline'))), 'offline');
+});

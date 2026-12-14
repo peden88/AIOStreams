@@ -26,3 +26,9 @@ export function coreHomeQuery(key: readonly unknown[]) {
 export function artworkReadRefused(blocked: number, read: number, blockedAt: number, now: number) {
   return read === 0 && blocked >= 8 && now - blockedAt < 120_000;
 }
+
+/** Both reads are already running. A successful network response can skip
+ * a slow disk read. A failed response must leave offline fallback intact. */
+export function initialHomeRead<T>(disk: Promise<T | null>, request: Promise<unknown>) {
+  return Promise.race([disk, request.then(() => null, () => disk)]);
+}
