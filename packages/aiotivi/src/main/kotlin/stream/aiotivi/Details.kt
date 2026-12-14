@@ -254,7 +254,7 @@ import kotlinx.coroutines.*
                 if (!expanded) item {
                     key(season) {
                         val listState = rememberLazyListState()
-                        LaunchedEffect(card.id, season, episodes.isNotEmpty(),returnEpisode) {
+                        LaunchedEffect(card.id, season, episodes.isNotEmpty(),focusAfterVersion) {
                             val first = episodes.indexOfFirst { it.id == (returnEpisode ?: card.id) }
                             if (first > 0) listState.scrollToItem(first)
                         }
@@ -335,7 +335,7 @@ import kotlinx.coroutines.*
 @Composable private fun EpisodeCard(episode: Media, width: androidx.compose.ui.unit.Dp, play: () -> Unit, mark: () -> Unit,
     busy:Boolean, prefs:NativePreferences, restore:Boolean=false, restored:()->Unit={}, focused: () -> Unit) {
     val requester=remember { FocusRequester() }
-    LaunchedEffect(restore) { if(restore) { withFrameNanos {}; if(runCatching { requester.requestFocus() }.getOrDefault(false)) restored() } }
+    LaunchedEffect(restore) { if(restore) { withFrameNanos {}; if(runCatching { requester.requestFocus() }.isSuccess) restored() } }
     var active by remember { mutableStateOf(false) }
     Column(Modifier.width(width).focusRequester(requester).onFocusChanged {
         active = it.isFocused
