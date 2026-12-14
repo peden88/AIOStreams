@@ -13,7 +13,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class Problem(val hint: String, val status: Int = 0) : IOException(hint)
-data class Profile(val id: String, val name: String, val needs: String = "")
+data class Profile(val id: String, val name: String, val needs: String = "", val avatar: String? = null)
 class Account(val base: String, val token: String, val user: Profile)
 data class Shelf(val id: String, val name: String, val types: String = "", val poster: String? = null)
 data class Person(val name: String, val role: String, val image: String?)
@@ -24,14 +24,16 @@ data class Media(
     val logo: String? = null, val thumbnail: String? = null, val episodeName: String = "",
     val genres: List<String> = emptyList(), val played: Boolean = false, val airDate: String = "",
     val minutes: Long = 0, val people: List<Person> = emptyList(), val status: String = "",
-    val favourite: Boolean = false, val positionMs: Long = 0, val studios: String = "", val countries: String = ""
+    val favourite: Boolean = false, val positionMs: Long = 0, val studios: String = "", val countries: String = "",
+    val seasonNumber: Int = -1, val episodeNumber: Int = -1, val nextAirDate: String = ""
 ) {
     val titleId get() = series.ifBlank { id }
 }
 data class Batch(val cards: List<Media>, val next: Int? = null)
-data class Version(val id: String, val name: String, val description: String, val tags: List<String>, val notice: Boolean, val path: String? = null, val unsupported: Boolean = false)
+data class Version(val id: String, val name: String, val description: String, val tags: List<String>, val notice: Boolean, val path: String? = null, val unsupported: Boolean = false,
+    val headers: Map<String,String> = emptyMap(), val release: String = "", val service: String = "", val mime: String? = null)
 data class Versions(val entries: List<Version>, val sessionId: String = "")
-data class PlayTarget(val url: String, val sourceId: String, val sessionId: String, val startMs: Long)
+data class PlayTarget(val url: String, val sourceId: String, val sessionId: String, val startMs: Long, val headers: Map<String,String> = emptyMap(), val mime: String? = null)
 
 fun address(input: String, localTest: Boolean = false): String {
     val text = input.trim()
@@ -114,7 +116,11 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
     suspend fun me() = JSONObject(request("/Users/Me")).profile()
     suspend fun profiles(): List<Profile> = try {
         JSONArray(request("/AIOStreams/Users")).objects().map {
-            it.getJSONObject("user").profile(it.str("needs"))
+            it.getJSONObject("user").let { user ->
+                user.profile(it.str("needs")).copy(avatar = user.str("PrimaryImageTag").takeIf(String::isNotBlank)?.let { tag ->
+                    url("/Users/${user.str("Id").segment()}/Images/Primary", mapOf("tag" to tag, "maxWidth" to "240"))
+                })
+            }
         }
     } catch (e: Problem) {
         if (e.status != 404) throw e
@@ -185,7 +191,8 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             (o.optLong("RunTimeTicks") / 600_000_000L).coerceAtLeast(0), people, o.str("Status"),
             user?.optBoolean("IsFavorite") == true, (user?.optLong("PlaybackPositionTicks") ?: 0L).coerceAtLeast(0) / 10_000L,
             o.optJSONArray("Studios")?.objects()?.map { it.str("Name") }?.filter(String::isNotBlank)?.joinToString(", ").orEmpty(),
-            o.optJSONArray("ProductionLocations")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter(String::isNotBlank).joinToString(", ") }.orEmpty())
+            o.optJSONArray("ProductionLocations")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter(String::isNotBlank).joinToString(", ") }.orEmpty(),
+            o.optInt("ParentIndexNumber", -1), o.optInt("IndexNumber", -1), o.str("NextAiringDate").take(10))
     }
     private fun batch(obj: JSONObject, offset: Int = 0, pageable: Boolean = false): Batch {
         val rows = obj.items()
@@ -221,7 +228,8 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
     suspend fun versions(id: String, source: String? = null, refresh: Boolean = false): Versions {
         val user = requireNotNull(account).user.id
         val body = JSONObject().put("UserId", user).put("AllVersions", true)
-            .put("SkipSubtitles", true).put("EnableDirectPlay", true).put("EnableDirectStream", true)
+            .put("SkipSubtitles", source == null).put("EnableRequiredHttpHeaders", true)
+            .put("EnableDirectPlay", true).put("EnableDirectStream", true)
             .put("EnableTranscoding", false)
         if (source == null) body.put("Fresh", true) else body.put("MediaSourceId", source)
         if (refresh) body.put("Refresh", true)
@@ -237,11 +245,17 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             val badges = listOf("resolution","quality","encode","service","addon","indexer").mapNotNull { field ->
                 a?.str(field)?.takeIf { it.isNotBlank() }
             }
+            val rawHeaders = entry.optJSONObject("RequiredHttpHeaders")
+            val headers = rawHeaders?.keys()?.asSequence()?.mapNotNull { k ->
+                val v = rawHeaders.opt(k) as? String ?: return@mapNotNull null
+                if (k.matches(Regex("[A-Za-z0-9-]+")) && v.all { it >= ' ' && it <= '~' } &&
+                    k.lowercase() !in setOf("host","connection","content-length","transfer-encoding","proxy-authorization")) k to v else null
+            }?.toMap().orEmpty()
             val unsupported = a?.str("ytId").orEmpty().isNotBlank() || (a?.opt("torrent")?.let { it != JSONObject.NULL && it != false } == true) ||
-                (a?.opt("usenet")?.let { it != JSONObject.NULL && it != false } == true) ||
-                (entry.optJSONObject("RequiredHttpHeaders")?.length() ?: 0) > 0
+                (a?.opt("usenet")?.let { it != JSONObject.NULL && it != false } == true) || headers.size != (rawHeaders?.length() ?: 0)
+            val mime = when(entry.str("Container").lowercase()) { "hls", "m3u8" -> "application/x-mpegURL"; "dash", "mpd" -> "application/dash+xml"; else -> null }
             Version(key, name, a?.str("description").orEmpty(), badges, notice,
-                entry.str("Path").takeIf(String::isNotBlank), unsupported)
+                entry.str("Path").takeIf(String::isNotBlank), unsupported, headers, a?.str("release").orEmpty(), a?.str("service").orEmpty(), mime)
         }.orEmpty()
         return Versions(list, raw.str("PlaySessionId"))
     }
@@ -255,7 +269,9 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             direct.toString()
         else url("/Videos/${media.id.segment()}/stream", mapOf("static" to "true", "MediaSourceId" to selected.id,
             "ApiKey" to requireNotNull(account).token))
-        return PlayTarget(address, selected.id, full.sessionId, if (restart) 0L else media.positionMs)
+        if (selected.headers.isNotEmpty() && (direct == null || !direct.isHttps || address != direct.toString()))
+            throw Problem("Required stream headers need a direct HTTPS source.")
+        return PlayTarget(address, selected.id, full.sessionId, if (restart) 0L else media.positionMs, selected.headers, selected.mime)
     }
     suspend fun reportPlayback(path: String, id: String, target: PlayTarget, position: Long, paused: Boolean) {
         require(path in listOf("/Sessions/Playing","/Sessions/Playing/Progress","/Sessions/Playing/Stopped"))
@@ -264,6 +280,22 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             .put("IsPaused", paused).put("PlayMethod", "DirectPlay")
         if (target.sessionId.isNotBlank()) body.put("PlaySessionId", target.sessionId)
         request(path, body = body)
+    }
+    suspend fun nextEpisode(media: Media): Media? {
+        if (media.series.isBlank() || media.seasonNumber < 0 || media.episodeNumber < 0) return null
+        var offset = 0
+        repeat(20) {
+            val page = batch(get("/Shows/${media.series.segment()}/Episodes", "StartIndex" to offset.toString(),
+                "Limit" to "100", "EnableTotalRecordCount" to "true", "Fields" to "Overview,Genres"), offset, true)
+            val candidate = page.cards.filter { it.type == "Episode" && it.series == media.series &&
+                it.seasonNumber > 0 && it.episodeNumber >= 0 &&
+                (it.seasonNumber > media.seasonNumber || it.seasonNumber == media.seasonNumber && it.episodeNumber > media.episodeNumber) }
+                .minWithOrNull(compareBy<Media> { it.seasonNumber }.thenBy { it.episodeNumber })
+            if (candidate != null) return candidate.takeUnless { it.airDate.isNotBlank() &&
+                runCatching { java.time.LocalDate.parse(it.airDate).isAfter(java.time.LocalDate.now()) }.getOrDefault(true) }
+            offset = page.next ?: return null
+        }
+        return null
     }
     suspend fun search(text: String) = batch(get("/Items", "SearchTerm" to text, "Recursive" to "true",
         "IncludeItemTypes" to "Movie,Series", "Limit" to "40", "Fields" to "Overview")).cards
