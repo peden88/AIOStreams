@@ -1,6 +1,15 @@
 package stream.aiotivi
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import coil.request.ImageRequest
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -32,6 +41,11 @@ import kotlinx.coroutines.*
 
 @Composable fun Catalogue(session: Session, browser: Browser) {
     var detail by remember { mutableStateOf<Media?>(null) }
+    var contextCard by remember { mutableStateOf<Pair<String,Media>?>(null) }
+    var quickVersion by remember { mutableStateOf<Media?>(null) }
+    val scope=rememberCoroutineScope()
+    var contextError by remember { mutableStateOf("") }
+    var contextBusy by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf("Home") }
     var menu by remember { mutableStateOf(false) }
     var term by remember { mutableStateOf("") }
@@ -53,14 +67,19 @@ import kotlinx.coroutines.*
         last = restore
         detail = card
     }
+    val hold:(String,Media)->Unit={ row,card -> last=row to card.id; contextCard=row to card; contextError="" }
     BackHandler {
         when {
+            quickVersion!=null -> { quickVersion=null; restore=last; focusCycle++ }
+            contextCard!=null -> { contextCard=null; restore=last; focusCycle++ }
             detail != null -> { detail=null; focusCycle++ }
             menu -> closeMenu()
             page != "Home" -> navigate("Home")
             else -> menu=true
         }
     }
+    val quick=quickVersion
+    if(quick!=null) { VersionPicker(browser,quick) { quickVersion=null; restore=last; focusCycle++ }; return }
     val target = detail
     if (target != null) {
         Details(browser, target) { detail = null; focusCycle++ }
@@ -74,10 +93,10 @@ import kotlinx.coroutines.*
                     "Settings" -> NativeSettings(session,browser) { navigate("Home") }
                     "Search" -> states.SaveableStateProvider("search") {
                         Search(browser,term,{term=it},results,{results=it},restore,{restore=null},
-                            open,{navigate("Home")},{menu=true},p,focusCycle,menu)
+                            open,{navigate("Home")},{menu=true},p,focusCycle,menu,hold)
                     }
                     "Discover" -> states.SaveableStateProvider("discover") {
-                        Discover(browser,restore,{restore=null},open,{menu=true},focusCycle,menu)
+                        Discover(browser,restore,{restore=null},open,{menu=true},focusCycle,menu,hold)
                     }
                     "Live TV" -> Box(Modifier.fillMaxSize().padding(36.dp),contentAlignment=Alignment.Center) {
                         Column(verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -90,23 +109,55 @@ import kotlinx.coroutines.*
                     }
                     else -> states.SaveableStateProvider(page) {
                         Home(session,browser,page,restore,{restore=null},open,{menu=true},
-                            {last=it},menu,focusCycle)
+                            {last=it},menu,focusCycle,hold)
                     }
                 }
             }
         }
-        if(menu && !docked) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.12f)))
-            Rail(p,page,true,{closeMenu()},{navigate(it)},Modifier.align(Alignment.CenterStart))
+        if(menu && !docked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.12f)))
+        AnimatedVisibility(visible=menu&&!docked,modifier=Modifier.align(Alignment.CenterStart),
+            enter=slideInHorizontally(tween(150)) { -it },exit=slideOutHorizontally(tween(120)) { -it }) {
+            Rail(p,page,menu,{closeMenu()},{navigate(it)})
         }
+    }
+    val held=contextCard
+    if(held!=null) {
+        val (row,card)=held
+        val first=remember { FocusRequester() }
+        fun dismiss() { contextCard=null; restore=last; focusCycle++ }
+        AlertDialog(onDismissRequest={if(!contextBusy) dismiss()},title={Text(card.name)},text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action("Details",Modifier.focusRequester(first),enabled=!contextBusy) { dismiss(); open(row,card) }
+                if(card.type=="Movie" || card.type=="Episode") Action("Versions",enabled=!contextBusy) { dismiss(); quickVersion=card }
+                if(card.type=="Series") Action(if(browser.isPinned(card)) "Unpin show" else "Pin show",enabled=!contextBusy) { browser.togglePin(card); dismiss() }
+                if(card.type=="Movie" || card.type=="Series" || card.type=="Episode") {
+                    if(card.type!="Episode") Action(if(card.favourite) "Remove favourite" else "Add favourite",enabled=!contextBusy) {
+                        contextBusy=true
+                        scope.launch {
+                            try { browser.api.setFavourite(card.id,!card.favourite); browser.updateMedia(card.copy(favourite=!card.favourite)); dismiss() }
+                            catch(e:CancellationException) { throw e } catch(e:Exception) { contextError=e.explain() }
+                            finally { contextBusy=false }
+                        }
+                    }
+                    if(card.type!="Series") Action(if(card.played) "Mark unwatched" else "Mark watched",enabled=!contextBusy) {
+                        contextBusy=true
+                        scope.launch {
+                            try { browser.api.setWatched(card.id,!card.played); browser.updateMedia(card.copy(played=!card.played,progress=0f,positionMs=0)); dismiss() }
+                            catch(e:CancellationException) { throw e } catch(e:Exception) { contextError=e.explain() }
+                            finally { contextBusy=false }
+                        }
+                    }
+                }
+                if(contextError.isNotBlank()) Text(contextError,color=Warning)
+            }
+        },confirmButton={Action("Close",enabled=!contextBusy) { dismiss() }})
+        LaunchedEffect(held) { withFrameNanos {}; first.requestFocus() }
     }
 }
 
 @Composable private fun Rail(p: NativePreferences, page: String, active: Boolean, close: () -> Unit,
                              navigate: (String) -> Unit, modifier: Modifier = Modifier) {
     val entries = listOf("Home") + p.navigation.filterNot { it in p.hidden } + "Settings"
-    val symbols = mapOf("Home" to "⌂","Search" to "⌕","Live TV" to "▣","Discover" to "◇",
-        "Activity" to "◷","Library" to "♥","Settings" to "⚙")
     val entry = remember(page) { FocusRequester() }
     val chosen = page.takeIf { it in entries } ?: "Home"
     val labels = p.flag("navLabels",false)
@@ -130,8 +181,7 @@ import kotlinx.coroutines.*
                     .background(if(name==page) Panel.copy(alpha=.8f) else Color.Transparent)
                     .clickable { navigate(name) }.padding(horizontal=7.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Text(symbols[name].orEmpty(),Modifier.width(28.dp),fontSize=23.sp,color=if(focused) Mint else Color.White,
-                        textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    RailIcon(name,if(focused) Mint else Color.White)
                     if(labels) Text(name,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
@@ -142,7 +192,7 @@ import kotlinx.coroutines.*
 
 @Composable private fun Home(session: Session, browser: Browser, page: String, restore: Pair<String,String>?,
                              restored: () -> Unit, open: (String,Media) -> Unit, onMenu: () -> Unit,
-                             onFocus: (Pair<String,String>) -> Unit, menuOpen: Boolean, focusCycle: Int) {
+                             onFocus: (Pair<String,String>) -> Unit, menuOpen: Boolean, focusCycle: Int, hold:(String,Media)->Unit) {
     val input = LocalInputModeManager.current
     val vertical = key(browser.generation) { rememberLazyListState() }
     var pending by remember(browser.generation,page) { mutableStateOf<Pair<String,String>?>(null) }
@@ -166,6 +216,13 @@ import kotlinx.coroutines.*
     val visible = rows.filter { it.items.isNotEmpty() || it.error.isNotEmpty() || it.offset != null || it.loading }
     fun cards(row: RowState) = if(page=="Library" && p.flag("hideWatched",false)) row.items.filterNot { it.played } else row.items
     val destination = pending ?: restore
+    var focusedRow by remember(page) { mutableStateOf<String?>(null) }
+    LaunchedEffect(focusedRow) {
+        if(p.flag("rowSnap",true)) {
+            val index=visible.indexOfFirst { it.shelf.id==focusedRow }
+            if(index>=0) vertical.scrollToItem(index+if(browser.libraryError.isEmpty()) 0 else 1)
+        }
+    }
     LaunchedEffect(menuOpen,focusCycle,visible.map { it.items.size },restore) {
         if(!menuOpen && !initialDone) {
             input.requestInputMode(InputMode.Keyboard)
@@ -190,7 +247,7 @@ import kotlinx.coroutines.*
             val hero = maxHeight * .52f
             val rowHeight = maxHeight - hero
             Column {
-                Hero(browser.preview,browser.selected,Modifier.height(hero),p.flag("heroArt",true))
+                Hero(browser.preview,browser.selected,Modifier.height(hero),p.flag("heroArt",true),p.flag("heroFade",true))
                 key(browser.generation) {
                     LazyColumn(Modifier.fillMaxSize().clipToBounds(),state=vertical) {
                         if (browser.libraryError.isNotEmpty()) item {
@@ -206,8 +263,9 @@ import kotlinx.coroutines.*
                                 shown.isNotEmpty() -> Strip(row.shelf,shown,destination,{pending=null; restored()},{index,media ->
                                     browser.focus(media)
                                     onFocus(row.shelf.id to media.id)
+                                    focusedRow=row.shelf.id
                                     if(index>=shown.size-6 && row.error.isEmpty() && row.shelf!=PINNED) browser.load(row)
-                                },open,row.error,{browser.load(row)},rowHeight,p,onMenu)
+                                },open,row.error,{browser.load(row)},rowHeight,p,onMenu,hold)
                                 row.error.isNotEmpty() -> Row(Modifier.padding(32.dp),verticalAlignment=Alignment.CenterVertically) {
                                     Action("Retry "+row.shelf.name) { browser.load(row) }
                                     Text(row.error,Modifier.padding(start=12.dp),color=Warning)
@@ -234,7 +292,7 @@ import kotlinx.coroutines.*
     val logo = media?.logo
     var failed by remember(logo) { mutableStateOf(false) }
     if (logo != null && !failed) {
-        AsyncImage(logo, media?.name, modifier.fillMaxWidth().height(68.dp),
+        AsyncImage(logo, media?.name, modifier.fillMaxWidth().height(78.dp),
             contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
             onError = { failed = true })
     } else {
@@ -243,10 +301,14 @@ import kotlinx.coroutines.*
     }
 }
 
-@Composable private fun Hero(data: Media?, card: Media?, modifier: Modifier, showArt: Boolean = true) {
+@Composable private fun Hero(data: Media?, card: Media?, modifier: Modifier, showArt: Boolean = true, fade:Boolean=true) {
     Box(modifier.fillMaxWidth().background(Ink)) {
         val image = data?.backdrop ?: card?.backdrop
-        if (showArt && image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (showArt && image != null) {
+            val context=LocalContext.current
+            val request=remember(image,fade) { ImageRequest.Builder(context).data(image).crossfade(if(fade) 160 else 0).build() }
+            AsyncImage(request,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alignment=Alignment.CenterEnd)
+        }
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Ink, .38f to Ink.copy(alpha = .96f), .70f to Ink.copy(alpha = .35f), 1f to Color.Transparent
         )).background(Brush.verticalGradient(0f to Ink.copy(alpha = .26f), .55f to Color.Transparent, 1f to Ink)))
@@ -270,10 +332,11 @@ import kotlinx.coroutines.*
     Text(text, Modifier.padding(top = 4.dp, bottom = 6.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun Strip(shelf: Shelf, cards: List<Media>, restore: Pair<String,String>?,
                               restored: () -> Unit, focused: (Int,Media) -> Unit, open: (String,Media) -> Unit,
                               error: String = "", retry: () -> Unit = {}, rowHeight: androidx.compose.ui.unit.Dp = 0.dp,
-                              prefs: NativePreferences? = null, onMenu: () -> Unit = {}) {
+                              prefs: NativePreferences? = null, onMenu: () -> Unit = {}, hold:(String,Media)->Unit={_,_->}) {
     val landscape = shelf == RESUME || shelf == NEXT || shelf == PINNED
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = rowHeight)) {
         val count = if(landscape) prefs?.landscape ?: 3 else prefs?.posters ?: 8
@@ -300,7 +363,7 @@ import kotlinx.coroutines.*
                         if (active) focused(i, media)
                     }.onPreviewKeyEvent { event ->
                         if(i==0 && event.key==Key.DirectionLeft && event.type==KeyEventType.KeyDown) {onMenu();true} else false
-                    }.clickable { open(shelf.id, media) }) {
+                    }.combinedClickable(onClick={open(shelf.id,media)},onLongClick={hold(shelf.id,media)}) ) {
                         Box(Modifier.fillMaxWidth().height(artHeight)
                             .border(2.dp, if (active) Mint else Color.Transparent, shape)
                             .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
@@ -318,7 +381,7 @@ import kotlinx.coroutines.*
                                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                                 }
                                 val badge = when {
-                                    shelf == PINNED -> "Pinned"
+                                    shelf == PINNED -> if(prefs?.flag("pinCountdown",true)!=false) releaseLabel(media.nextAirDate) ?: "Pinned" else "Pinned"
                                     shelf == RESUME -> "Resume"
                                     else -> "Up next"
                                 }
@@ -351,19 +414,22 @@ import kotlinx.coroutines.*
 
 @Composable private fun Search(browser: Browser, term: String, edit: (String) -> Unit, results: List<Media>,
                                 set: (List<Media>) -> Unit, restore: Pair<String,String>?, restored: () -> Unit,
-                                open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences, focusCycle: Int, menuOpen: Boolean) {
+                                open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences, focusCycle: Int, menuOpen: Boolean,hold:(String,Media)->Unit) {
     val field = remember { FocusRequester() }
     var message by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("All") }
+    var suggestions by remember { mutableStateOf<List<Media>>(emptyList()) }
     LaunchedEffect(focusCycle,menuOpen) { if (!menuOpen && restore == null) field.requestFocus() }
     LaunchedEffect(term) {
+        suggestions=emptyList()
         if (term.isBlank()) { set(emptyList()); message = ""; return@LaunchedEffect }
         if (restore != null) return@LaunchedEffect
         set(emptyList())
         message = "Searching…"
-        delay(650)
+        delay(350)
         try {
             val cards = withContext(Dispatchers.IO) { browser.api.search(term.trim()) }
+            suggestions=cards.take(5)
             set(cards)
             message = if (cards.isEmpty()) "No matches" else ""
         } catch (e: CancellationException) { throw e }
@@ -379,17 +445,28 @@ import kotlinx.coroutines.*
         Row(Modifier.padding(horizontal=32.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf("All","Movies","Shows").forEach { value -> Action(value,selected=kind==value) { kind=value } }
         }
+        if(term.isBlank() && browser.searches.isNotEmpty()) {
+            Row(Modifier.padding(horizontal=32.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("Recent searches",fontWeight=FontWeight.SemiBold); Spacer(Modifier.weight(1f)); Action("Clear") { browser.clearSearches() }
+            }
+            LazyRow(contentPadding=PaddingValues(horizontal=32.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                items(browser.searches) { value -> Action(value) { edit(value) } }
+            }
+        }
+        if(suggestions.isNotEmpty() && term.isNotBlank()) LazyRow(contentPadding=PaddingValues(horizontal=32.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(suggestions,key={it.id}) { m -> Action(m.name) { browser.rememberSearch(term); open("search",m) } }
+        }
         if (message.isNotEmpty()) Text(message, Modifier.padding(32.dp), color = Muted)
         if (results.isNotEmpty()) {
             val shown=results.filter { kind=="All" || kind=="Movies" && it.type=="Movie" || kind=="Shows" && it.type=="Series" }
             Text("${shown.size} results",Modifier.padding(horizontal=34.dp),color=Muted,fontSize=13.sp)
-            PosterGrid(shown,prefs,restore?.takeIf { it.first=="search" }?.second,restored,{ _, m -> open("search",m) },onMenu)
+            PosterGrid(shown,prefs,restore?.takeIf { it.first=="search" }?.second,restored,{ _, m -> browser.rememberSearch(term); open("search",m) },onMenu,hold={m->hold("search",m)})
         }
     }
 }
 
 @Composable private fun Discover(browser:Browser, restore:Pair<String,String>?,restored:()->Unit,
-    open:(String,Media)->Unit,onMenu:()->Unit,focusCycle:Int,menuOpen:Boolean) {
+    open:(String,Media)->Unit,onMenu:()->Unit,focusCycle:Int,menuOpen:Boolean,hold:(String,Media)->Unit) {
     val rows=browser.rows.filter { it.shelf!=RESUME && it.shelf!=NEXT && it.shelf!=PINNED }
     var catalogue by remember { mutableStateOf(restore?.first.orEmpty()) }
     var kind by remember { mutableStateOf("All") }
@@ -420,14 +497,15 @@ import kotlinx.coroutines.*
             key(row.shelf.id,kind) {
                 PosterGrid(shown,browser.settings,restore?.takeIf { it.first==row.shelf.id }?.second,restored,
                     { index,m -> open(row.shelf.id,m) },onMenu,
-                    { index -> if(index>=shown.size-6 && row.error.isEmpty() && kind=="All") browser.load(row) })
+                    { index -> if(index>=shown.size-6 && row.error.isEmpty() && kind=="All") browser.load(row) },hold={m->hold(row.shelf.id,m)})
             }
         } else if(!browser.loading) Text("No catalogues available",Modifier.padding(32.dp),color=Muted)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun PosterGrid(cards:List<Media>,prefs:NativePreferences,target:String?,restored:()->Unit,
-    open:(Int,Media)->Unit,onMenu:()->Unit,near:(Int)->Unit={}) {
+    open:(Int,Media)->Unit,onMenu:()->Unit,near:(Int)->Unit={},hold:(Media)->Unit={}) {
     val state=rememberLazyGridState()
     val columns=prefs.posters
     LaunchedEffect(target,cards.size) {
@@ -442,7 +520,7 @@ import kotlinx.coroutines.*
             Column(Modifier.focusRequester(focus).onFocusChanged { active=it.isFocused; if(active) near(index) }
                 .onPreviewKeyEvent { event ->
                     if(index%columns==0 && event.key==Key.DirectionLeft && event.type==KeyEventType.KeyDown) { onMenu();true } else false
-                }.clickable { open(index,m) }) {
+                }.combinedClickable(onClick={open(index,m)},onLongClick={hold(m)})) {
                 Box(Modifier.fillMaxWidth().aspectRatio(.67f)
                     .border(2.dp,if(active) Mint else Color.Transparent,RoundedCornerShape(7.dp))
                     .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
@@ -455,6 +533,30 @@ import kotlinx.coroutines.*
                 if(prefs.flag("posterNames",true)) Text(m.name,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             LaunchedEffect(target) { if(m.id==target) { withFrameNanos {}; focus.requestFocus(); restored() } }
+        }
+    }
+}
+
+internal fun releaseLabel(date:String,today:java.time.LocalDate=java.time.LocalDate.now()):String? {
+    val days=runCatching { java.time.temporal.ChronoUnit.DAYS.between(today,java.time.LocalDate.parse(date)) }.getOrNull() ?: return null
+    return when { days<0 -> null; days==0L -> "Airs today"; days==1L -> "Tomorrow"; else -> "${days}d" }
+}
+
+@Composable private fun RailIcon(name:String,color:Color) {
+    Canvas(Modifier.size(27.dp)) {
+        val w=size.width; val h=size.height
+        fun p(x:Float,y:Float)=Offset(w*x,h*y)
+        fun line(x:Float,y:Float,x2:Float,y2:Float)=drawLine(color,p(x,y),p(x2,y2),strokeWidth=w*.065f,cap=StrokeCap.Round)
+        fun circle(x:Float,y:Float,r:Float)=drawCircle(color,w*r,p(x,y),style=Stroke(w*.065f))
+        fun rect(x:Float,y:Float,x2:Float,y2:Float)=drawRect(color,p(x,y),Size(w*(x2-x),h*(y2-y)),style=Stroke(w*.065f))
+        when(name) {
+            "Home" -> { line(.12f,.48f,.5f,.15f); line(.5f,.15f,.88f,.48f); line(.25f,.4f,.25f,.85f); line(.75f,.4f,.75f,.85f); line(.25f,.85f,.75f,.85f); rect(.43f,.6f,.57f,.85f) }
+            "Search" -> { circle(.42f,.42f,.26f); line(.62f,.62f,.84f,.84f) }
+            "Live TV" -> { rect(.12f,.26f,.88f,.78f); line(.34f,.13f,.5f,.26f); line(.66f,.13f,.5f,.26f); line(.38f,.89f,.62f,.89f) }
+            "Discover" -> { circle(.5f,.5f,.36f); line(.33f,.67f,.67f,.33f); line(.67f,.33f,.59f,.59f); line(.59f,.59f,.33f,.67f); line(.33f,.67f,.41f,.41f); line(.41f,.41f,.67f,.33f) }
+            "Activity" -> { circle(.5f,.5f,.36f); line(.5f,.25f,.5f,.5f); line(.5f,.5f,.68f,.62f) }
+            "Library" -> { rect(.15f,.2f,.32f,.82f); rect(.4f,.2f,.57f,.82f); line(.66f,.25f,.86f,.81f); line(.76f,.21f,.95f,.77f) }
+            else -> { circle(.5f,.5f,.26f); circle(.5f,.5f,.1f); for(i in 0..7) { val a=i*Math.PI/4; val x=kotlin.math.cos(a).toFloat(); val y=kotlin.math.sin(a).toFloat(); line(.5f+x*.27f,.5f+y*.27f,.5f+x*.42f,.5f+y*.42f) } }
         }
     }
 }
