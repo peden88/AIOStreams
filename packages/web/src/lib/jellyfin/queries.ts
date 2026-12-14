@@ -246,6 +246,14 @@ export function useItemPagesOptions(
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal, queryKey }) => {
       const epoch = homeEpoch();
+      // A dead endpoint must not monopolise the serial idle queue.
+      const bounded = opts.snapshotCount ? new AbortController() : undefined;
+      const abort = () => bounded?.abort();
+      const timer = bounded ? setTimeout(abort,20000) : undefined;
+      if (bounded) {
+        if (signal.aborted) abort();
+        else signal.addEventListener('abort',abort,{once:true});
+      }
       const result = await measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
         '/Items',
         {
@@ -266,8 +274,11 @@ export function useItemPagesOptions(
             : undefined,
           EnableTotalRecordCount: true,
         },
-        signal
-      ));
+        bounded?.signal ?? signal
+      )).finally(()=>{
+        clearTimeout(timer);
+        if (bounded) signal.removeEventListener('abort',abort);
+      });
       if (!pageParam && opts.snapshotCount && !signal.aborted && validRow(result,opts.snapshotCount))
         persistSnapshot(queryKey,result,epoch);
       return result;

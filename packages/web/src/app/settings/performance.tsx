@@ -7,7 +7,8 @@ import { openRemote } from '@/features/remote/remote-sheet';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { captureStats, startCapture } from '@/lib/performance/capture';
 import { snapshotSizes, snapshotHours, snapshotBudgets, restDelays, windowRows } from '@/lib/performance/snapshot-policy';
-import { snapshotStats } from '@/lib/performance/use-snapshot';
+import { useSession } from '@/lib/jellyfin/session';
+import { refreshSnapshots,snapshotStats } from '@/lib/performance/use-snapshot';
 import { homeQueueStats } from '@/lib/performance/home-idle';
 import { pruneCache } from '@/lib/cache';
 import { startupStats } from '@/lib/performance/startup-metrics';
@@ -31,8 +32,15 @@ const numbers = (values: readonly number[]) =>
   values.map((n) => ({ value: String(n), label: String(n) }));
 
 function SnapshotCard() {
+  const {client,user} = useSession();
+  const [queued,setQueued] = React.useState(false);
+  const [cache] = useSetting(settings.cache.enabled);
+  const [home] = useSetting(settings.cache.categories.home);
+  const [art] = useSetting(settings.cache.categories.artwork);
   const p = settings.performance;
   const [enabled,setEnabled] = useSetting(p.snapshots);
+  const [pause,setPause] = useSetting(p.pauseHomeTasks);
+  const [freeze,setFreeze] = useSetting(p.freezeHomeHero);
   const [size,setSize] = useSetting(p.snapshotCount);
   const [rest,setRest] = useSetting(p.snapshotRest);
   const [hours,setHours] = useSetting(p.snapshotHours);
@@ -42,6 +50,13 @@ function SnapshotCard() {
     <Switch side="right" label={t`Keep the first titles of every catalogue on this TV`}
       help={t`Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading.`}
       value={enabled} onValueChange={setEnabled}/>
+    {enabled && (!cache || !home) && <p>{t`Enable the Home cache to save snapshots.`}</p>}
+    {enabled && cache && home && !art && <p>{t`Artwork saving is off. Only titles will be saved.`}</p>}
+    {enabled && cache && home && <Button data-performance-action onClick={()=>{
+      refreshSnapshots(client.base,user.Id!); setQueued(true);
+    }}>{queued ? t`Refresh queued for Home` : t`Refresh Home snapshots`}</Button>}
+    {enabled && <Switch side="right" label={t`Pause background tasks during navigation`} value={pause} onValueChange={setPause}/>}
+    {enabled && <Switch side="right" label={t`Freeze the hero while scrolling`} value={freeze} onValueChange={setFreeze}/>}
     {enabled && <Select label={t`Titles per snapshot row`} value={String(size)} options={numbers(snapshotSizes)} onValueChange={v=>setSize(Number(v))}/>}
     {enabled && <Select label={t`Navigation rest delay (ms)`} value={String(rest)} options={numbers(restDelays)} onValueChange={v=>setRest(Number(v))}/>}
     {enabled && <Select label={t`Refresh interval (hours)`} value={String(hours)} options={numbers(snapshotHours)} onValueChange={v=>setHours(Number(v))}/>}

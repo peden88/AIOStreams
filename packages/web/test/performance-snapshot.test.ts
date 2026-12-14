@@ -34,3 +34,52 @@ test('removing an idle shelf removes its queued work',()=>{
   cancel();
   assert.equal(homeQueueStats().pending,0);
 });
+
+import { anchorItems } from '../src/lib/performance/snapshot-policy.ts';
+import { monitorHome, homeMoving, homePaused } from '../src/lib/performance/home-idle.ts';
+
+test('new order keeps the selected ID anchored and never resurrects a hidden item',()=>{
+  const items = [{Id:'b',played:true},{Id:'a',played:false},{Id:'c',played:false}];
+  const pinned = anchorItems(items,'b',1);
+  assert.deepEqual(pinned.map(i=>i.Id),['a','b','c']);
+  assert.equal(pinned[1].played,true);
+  assert.equal(anchorItems(items,'hidden',0),items);
+  assert.equal(items[0].Id,'b');
+});
+
+test('D-pad bursts defer the queue, resume once and prioritise row data ahead of posters',async t=>{
+  const events = new EventTarget();
+  const prior = Object.getOwnPropertyDescriptor(globalThis,'window');
+  Object.defineProperty(globalThis,'window',{value:events,configurable:true});
+  t.after(()=>prior ? Object.defineProperty(globalThis,'window',prior) : Reflect.deleteProperty(globalThis,'window'));
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const advance=async (ms:number)=>{
+    now+=ms;
+    t.mock.timers.tick(ms);
+    await Promise.resolve();
+  };
+  const seen:string[]=[];
+  let resumes=0;
+  const stop=monitorHome(400,()=>true,()=>{resumes++;});
+  const move=()=>events.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowDown'}));
+  whenHomeIdle(async()=>{seen.push('art');}, true);
+  whenHomeIdle(async()=>{seen.push('row');});
+  await advance(1500);
+  move();
+  await advance(300);
+  move();
+  assert.ok(homeMoving() && homePaused());
+  await advance(399);
+  assert.deepEqual(seen,[]);
+  assert.equal(resumes,0);
+  await advance(1);
+  assert.equal(resumes,1);
+  assert.ok(!homeMoving());
+  await advance(900);
+  assert.deepEqual(seen,['row']);
+  await advance(100);
+  assert.deepEqual(seen,['row','art']);
+  stop();
+});

@@ -85,6 +85,7 @@ export function maybeSaved(url: string): boolean {
   return !savedArtwork || savedArtwork.has(url);
 }
 
+export const alreadySaved = (url:string) => savedArtwork?.has(url) === true;
 export function noteSaved(url: string): void {
   savedArtwork?.add(url);
 }

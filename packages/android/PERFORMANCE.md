@@ -16,6 +16,49 @@ with a foreground consumer continue. Distant rows retain query data and
 measured geometry. Turning virtualisation off retains visited rows. Focus
 prefetch never fetches stream versions. Adjacent season counts are per direction.
 
+## V4.36–V4.42 • Android TV Home snapshots
+
+Settings → Performance → Home snapshot controls the first page of each
+visible Home library catalogue. The default is eight cards. Local storage
+must be enabled for Home, and for artwork to keep posters. To compare
+against regular paging, turn off snapshots and reopen Home.
+
+- **4.36–4.37** save a server and profile specific first page to IndexedDB
+  using the complete catalogue query and size. The saved page includes the
+  metadata the catalogue supplied. Missing details can load on focus.
+  Posters use the same rendition URL for idle filling and the displayed card.
+  Artwork follows the existing URL cache. The 256 MB default budget covers
+  snapshot writes within the device cache. Shared and visible artwork can
+  also be evicted under the general artwork and device limits.
+- **4.38–4.39** pause speculative work while navigating. After 400 ms of
+  rest the selected row can refresh. Rightward movement can request another
+  page early. Nearby rows use a three-row target each way, subject to the
+  rendering margin, focus retention and memory pressure. Virtualisation
+  remains configurable.
+- **4.40–4.41** hold the follow hero during rapid movement, delay autoplay
+  and anchor the current card across catalogue reorders. Idle refresh uses
+  six hours by default. Refresh Home snapshots queues a refresh for this
+  profile when Home is shown. Expanded rows normally refresh on settled
+  focus. Continue Watching, Pinned Shows and Live TV keep their own rules.
+- **4.42** bounds disk reads, prioritises missing pages ahead of posters,
+  and reports session counters in Performance diagnostics. A zero catalogue
+  lookahead disables automatic distant fills. A zero artwork lookahead
+  disables idle poster warming. A missing or evicted page can still fetch
+  in the foreground. Interrupted updates leave the last valid copy in place.
+
+### Streamer 4K checks
+
+1. Leave Home idle online for the initial fill. Check pending jobs, then
+   close and reopen without clearing data. Check restored rows and both
+   WebView timings. These counters cover the current app session.
+2. Capture 60 seconds of browsing. Hold Down, reverse to Up, rest on a row,
+   then hold Right past card eight and return. Compare both p95 readings
+   with snapshots disabled. Watch for blank posters, stale audio and focus
+   jumps. Confirm that opening a title immediately still works.
+3. Check offline restoration after a successful fill. Reconnect and request
+   a refresh. Switch profiles, hide a title, and verify the next launch.
+   Test clearing Home separately from clearing artwork.
+
 ## V4.30–V4.35 Android TV
 
 The version numbers below identify development passes. Signed updates use

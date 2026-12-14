@@ -1,13 +1,13 @@
 import { currentHost } from '@/lib/hosts';
 import { settings, useSetting } from '@/lib/settings';
-import { homeMoving } from './home-idle';
+import { homePaused } from './home-idle';
 import { BackgroundQueue } from './queue';
 import { getLimits, subscribeResources } from './resources';
 
 let startupHold = false;
 let startupTimer: ReturnType<typeof setTimeout> | undefined;
 export const background = new BackgroundQueue(
-  () => startupHold || homeMoving() ? 0 : getLimits().concurrency,
+  () => startupHold || homePaused() ? 0 : getLimits().concurrency,
   () => getLimits().pending
 );
 subscribeResources(() => background.refresh());

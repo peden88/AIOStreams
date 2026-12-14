@@ -30,9 +30,10 @@ import { shouldPageAhead } from '@/lib/performance/policy';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
 import { drawnArtwork, artworkKey } from '@/lib/artwork/drawn';
 import { preloadImage } from '@/lib/cache/images';
+import { alreadySaved } from '@/lib/cache';
 import { useSnapshot, countSnapshot } from '@/lib/performance/use-snapshot';
 import { whenHomeIdle, homeMoving } from '@/lib/performance/home-idle';
-import { nearSnapshotEdge, posterWidth } from '@/lib/performance/snapshot-policy';
+import { anchorItems, nearSnapshotEdge, posterWidth } from '@/lib/performance/snapshot-policy';
 import { MediaRow } from './media-row';
 import { PosterCard } from './cards';
 import { ItemMenu } from './item-menu';
@@ -91,34 +92,40 @@ function TvItemsRow({
     !!cached?.pages.length && cached.pages.every((page) => !page.Items?.length);
   const pages = useInfiniteQuery({
     ...options,
-    staleTime: count ? snap.ttl : options.staleTime,
+    staleTime: count ? (query => query.state.dataUpdatedAt < snap.refreshAt ? 0 : snap.ttl) : options.staleTime,
     enabled: row.shown && (count ? snap.ready && (snap.settled || (row.foreground && !cached)) : row.foreground || empty),
   });
-  const items = React.useMemo(
+  const activeId = React.useRef<string | undefined>(undefined);
+  const freshItems = React.useMemo(
     () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
     [pages.data]
   );
+  const items = React.useMemo(() => count && row.focused ?
+    anchorItems(freshItems,activeId.current,row.focusIndex.current) : freshItems,
+    [freshItems,count,row.focused,row.focusIndex]);
   usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown && (!count || snap.settled), limits.predictiveTitles);
+  const forced = snap.refreshAt > pages.dataUpdatedAt;
   // Every displayed Home catalogue gets a turn, including those never visited.
   // The idle queue is serial and only schedules the first page of compact rows.
   React.useEffect(() => {
-    if (!count || !row.shown || !snap.ready || row.focused || !limits.rows ||
-        (pages.data?.pages.length ?? 0) > 1) return;
+    if (!count || !row.shown || !snap.ready || row.focused || (!limits.rows && !forced) ||
+        (!forced && (pages.data?.pages.length ?? 0) > 1)) return;
     let cancel: (()=>void) | undefined;
     const enqueue = () => {
       cancel = whenHomeIdle(async () => {
         const opts = latest.current;
         const state = queryClient.getQueryState(opts.queryKey);
         if (state?.fetchStatus === 'fetching' ||
-            (state?.data && !state.isInvalidated && Date.now()-state.dataUpdatedAt<snap.ttl)) return;
+            (!forced && state?.data && !state.isInvalidated && Date.now()-state.dataUpdatedAt<snap.ttl)) return;
         countSnapshot('fills');
-        await queryClient.prefetchInfiniteQuery({...opts, staleTime:snap.ttl});
+        await queryClient.prefetchInfiniteQuery({...opts, staleTime:forced?0:snap.ttl});
       });
     };
-    const remaining = pages.dataUpdatedAt + snap.ttl - Date.now();
+    const remaining = forced || queryClient.getQueryState(latest.current.queryKey)?.isInvalidated
+      ? 0 : pages.dataUpdatedAt + snap.ttl - Date.now();
     const timer = setTimeout(enqueue,Math.max(0,remaining));
     return ()=>{clearTimeout(timer);cancel?.();};
-  },[count,row.shown,row.focused,snap.ready,snap.ttl,key,limits.rows,queryClient,pages.dataUpdatedAt,pages.data?.pages.length]);
+  },[count,forced,snap.refreshAt,row.shown,row.focused,snap.ready,snap.ttl,key,limits.rows,queryClient,pages.dataUpdatedAt,pages.data?.pages.length]);
   const landscape = React.useMemo(() =>
     items.length > 0 &&
     items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2,
@@ -139,11 +146,16 @@ function TvItemsRow({
     const cancel = items.slice(0,count).map(item=>{
       const shape = landscape ? 'landscape' : cardShape(item);
       const src = cardImages(client,item,shape,{maxWidth:posterWidth(shape==='landscape')})[0];
-      if (!src) return;
+      if (!src || alreadySaved(src)) return;
       return whenHomeIdle(async ()=>{
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || alreadySaved(src)) return;
         countSnapshot('posters');
-        await preloadImage(src,controller.signal,true);
+        const request = new AbortController();
+        const abort = ()=>request.abort();
+        controller.signal.addEventListener('abort',abort,{once:true});
+        const timeout = setTimeout(abort,10000);
+        try { await preloadImage(src,request.signal,true); }
+        finally { clearTimeout(timeout);controller.signal.removeEventListener('abort',abort); }
       },true);
     });
     return ()=>{controller.abort();cancel.forEach(stop=>stop?.());};
@@ -306,12 +318,14 @@ function TvItemsRow({
         }
         waiting={!row.draw}
         loadingMore={isFetchingNextPage}
+        stableCards={!!count}
+        retainFirstCard={!!count}
         startIndex={row.focusIndex.current}
         onEndReached={more}
       >
         {cards}
       </MediaRow>
-    ), [row.parked, row.draw, row.focusIndex, id, link, title, label, landscape,
+    ), [count,row.parked, row.draw, row.focusIndex, id, link, title, label, landscape,
       waiting, showRetry, refetch, isFetchingNextPage, more, cards]);
 
   // A successful empty row is omitted only once its catalog has been exhausted.
@@ -329,6 +343,7 @@ function TvItemsRow({
           return;
         }
         const next = Number(target.getAttribute('data-row-index') ?? Array.from(target.parentElement.children).indexOf(target));
+        activeId.current = items[next]?.Id ?? undefined;
         const previous = row.focusIndex.current;
         // Horizontal demand bypasses the idle gate before the last cached card.
         if (count && next > previous && nearSnapshotEdge(next,items.length) &&
@@ -348,6 +363,7 @@ function TvItemsRow({
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           clearTimeout(warmTimer.current);
+          activeId.current = undefined;
           row.focus(false);
           setFocusedIndex(-1);
         }

@@ -3,7 +3,7 @@ import { imageAccept, noteRead, refused } from '@/lib/artwork/reads';
 import { blobAddress, type BlobAddress } from '@/lib/artwork/shrink';
 import { isReachable } from '@/lib/jellyfin/connection';
 import { settings, useSetting } from '@/lib/settings';
-import { homeEpoch, maybeSaved, noteSaved, schedulePrune } from '.';
+import { alreadySaved, homeEpoch, maybeSaved, noteSaved, schedulePrune } from '.';
 import { readImage, writeImage } from './store';
 import { getLimits, subscribeResources, tvResourcesActive } from '@/lib/performance/resources';
 
@@ -96,6 +96,9 @@ async function fetchAndSave(src: string, signal: AbortSignal, snapshot=false): P
       schedulePrune(bytes);
     })
     .catch(() => undefined);
+  // Far-away posters are disk-only. A visible subscriber joining this
+  // request can use the same object URL without downloading twice.
+  if (snapshot && (lookups.get(src)?.users ?? 0) <= 1) return src;
   return keep(src, blob);
 }
 
@@ -122,7 +125,7 @@ function lookUp(src: string, snapshot=false): Lookup {
 /** Best-effort background artwork warming; no extra fetch when already cached. */
 export async function preloadImage(src: string, signal?: AbortSignal, snapshot=false): Promise<void> {
   if (
-    signal?.aborted ||
+    signal?.aborted || (snapshot && alreadySaved(src)) ||
     !settings.cache.enabled.read() ||
     !settings.cache.categories.artwork.read() ||
     urls.has(src)

@@ -9220,3 +9220,27 @@ msgstr "Snapshot rows restored this session"
 #: src/app/settings/performance.tsx
 msgid "Snapshot jobs waiting"
 msgstr "Snapshot jobs waiting"
+
+#: src/app/settings/performance.tsx
+msgid "Pause background tasks during navigation"
+msgstr "Pause background tasks during navigation"
+
+#: src/app/settings/performance.tsx
+msgid "Freeze the hero while scrolling"
+msgstr "Freeze the hero while scrolling"
+
+#: src/app/settings/performance.tsx
+msgid "Enable the Home cache to save snapshots."
+msgstr "Enable the Home cache to save snapshots."
+
+#: src/app/settings/performance.tsx
+msgid "Artwork saving is off. Only titles will be saved."
+msgstr "Artwork saving is off. Only titles will be saved."
+
+#: src/app/settings/performance.tsx
+msgid "Refresh queued for Home"
+msgstr "Refresh queued for Home"
+
+#: src/app/settings/performance.tsx
+msgid "Refresh Home snapshots"
+msgstr "Refresh Home snapshots"

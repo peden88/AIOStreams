@@ -25,3 +25,15 @@ export function renderDistance(rows:number, height:number, viewport:number, cap:
   if (!height || !viewport || pressure) return cap + '%';
   return Math.ceil(Math.min(rows * height, viewport * cap / 100)) + 'px';
 }
+
+/** Keep a focused card at the same index across ordering updates, without
+ * keeping removed/hidden titles or reverting refreshed metadata. */
+export function anchorItems<T extends { Id?: string | null }>(items:T[], id:string|undefined,index:number) {
+  if (!id || index < 0 || items[index]?.Id===id) return items;
+  const from = items.findIndex(item=>item.Id===id);
+  if (from<0) return items;
+  const result = items.slice();
+  const [current] = result.splice(from,1);
+  result.splice(index,0,current);
+  return result;
+}
