@@ -50,3 +50,18 @@ Original reference: test/performance at adfca166. Compared source for Home, titl
 - Verify favourite updates on the server and long-press an episode to confirm watched/unwatched changes.
 - Open a related title or collection, navigate back, and verify search/Discover grid focus and pagination. Discover watch-state filters apply to loaded cards only.
 - Check settings changes for version layout, seek length and auto-hide. Test against a non-sensitive test title first; real playback and server state changes require physical validation.
+
+## Alpha 5 — playback and TV interface
+
+This pass adds a custom Compose VOD overlay (Media3 remains the engine), green played/red buffered progress, time/ends-at display, focusable transport controls, audio and subtitle track menus, supported server-hosted external text subtitles, and session diagnostics. Required HTTP headers are restricted to the selected HTTPS origin; no server tokens or stream URLs appear in diagnostics. Local torrent, native usenet, mpv, custom audio codecs and advanced passthrough are not ported. Compatibility of individual server-resolved streams remains a physical-device test.
+
+Failover is bounded to three source attempts per selection and retains the position. Autoplay resolves a subsequent numbered episode, rejects known future releases, and starts only a playable version. At the end of a movie or the available episodes, browsing is restored. Last-played source IDs and recent searches are stored per server/profile on this device. Release countdowns come from returned premiere dates; "Airs today" is not a guarantee of stream availability. Long-press on Home, Search or Discover cards opens an action menu. Search suggestions are the first five results from a debounced search, not a separate autocomplete service. Home has artwork fades, row snap, vector rail icons and slide animation. Settings use switches and discrete sliders, with actual playback toggles. Login cards include available profile artwork and numeric PIN input.
+
+### Alpha 5 physical checks
+
+- Confirm cold sign-in, Quick Connect, protected profile selection, and navigation rail/focus restoration.
+- Confirm search suggestions, recent searches and clear history, long-press context menu, pinned countdowns, artwork fades and row snapping.
+- Test direct VOD and HLS; check the custom progress bar, ends-at time, seek, audio tracks, subtitle tracks, pause and Back. Verify actual session tracking and the last-played version badge.
+- Trigger a failed source and verify bounded fallback without endless retries. Check next episode across seasons, known future releases, and the final available episode. Verify all changes in server watch state against actual playback.
+- Test the native settings switches and sliders, including failover/auto-next, row snap and control timeout. Profile-local preferences are not synced with the existing apps.
+- Full original player/carousel visual parity, subtitle addon variants, Live TV, QR pairing, additional settings sync and release availability counts remain future work.
