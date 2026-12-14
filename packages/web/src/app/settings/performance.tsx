@@ -38,6 +38,7 @@ function SnapshotCard() {
   const [home] = useSetting(settings.cache.categories.home);
   const [art] = useSetting(settings.cache.categories.artwork);
   const p = settings.performance;
+  const [hybrid,setHybrid] = useSetting(p.hybridBrowse);
   const [enabled,setEnabled] = useSetting(p.snapshots);
   const [pause,setPause] = useSetting(p.pauseHomeTasks);
   const [freeze,setFreeze] = useSetting(p.freezeHomeHero);
@@ -47,6 +48,11 @@ function SnapshotCard() {
   const [budget,setBudget] = useSetting(p.snapshotBudget);
   const [rows,setRows] = useSetting(p.snapshotWindow);
   return <SettingsCard name="home-snapshot" title={t`Home snapshot`} holds="local">
+    {appBridge()?.version.includes('-nightly.hybrid.') && (
+      <Switch side="right" label={t`Native quick browse`}
+        help={t`Show a native Android list beside Activity in Continue Watching.`}
+        value={hybrid} onValueChange={setHybrid}/>
+    )}
     <Switch side="right" label={t`Keep the first titles of every catalogue on this TV`}
       help={t`Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading.`}
       value={enabled} onValueChange={setEnabled}/>

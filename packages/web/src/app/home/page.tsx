@@ -63,6 +63,7 @@ import {
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { appBridge } from '@/lib/hosts/shell/bridge';
 import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
 import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
@@ -312,7 +313,7 @@ function EpisodeRow({
   loading: boolean;
   dropSeriesIds: ReadonlyMap<string, string>;
 }) {
-  const { client } = useSession();
+  const { client, user } = useSession();
   const picker = useVersionPicker();
   const straight = useStraightPlay();
   const [continueAction] = useSetting(settings.interface.continueAction);
@@ -321,6 +322,54 @@ function EpisodeRow({
   const stable = id === 'resume' || id === 'premieres';
   const now = useNow(30_000, shown && !!premiereIds?.size);
   const app = supportsHomeRows(currentHost().name);
+  const [nativeBrowse] = useSetting(settings.performance.hybridBrowse);
+  const shell = appBridge();
+  const hybrid = id === 'resume' && nativeBrowse && shown && shell?.tv &&
+    shell.platform === 'android' && shell.version.includes('-nightly.hybrid.');
+  const pending = React.useRef<{ request: string; ids: string[] } | null>(null);
+  function select(item: BaseItemDto) {
+    const premiere = premiereIds?.has(item.Id);
+    const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
+    const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
+    if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
+    else if (stable && cardAction === 'details') navigate(itemPath(item));
+    else if (stable && cardAction === 'versions') picker.open(item, { startMs });
+    else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
+    else if (straight(item, startMs)) picker.play(item, { startMs });
+    else navigate(versionsPath(item));
+  }
+  React.useEffect(() => {
+    if (!hybrid || !shell) return;
+    return () => {
+      const last = pending.current;
+      pending.current = null;
+      if (last) shell.send({ type: 'hybrid-close', request: last.request });
+    };
+  }, [hybrid, shell, client.base, user.Id]);
+  React.useEffect(() => {
+    if (!hybrid || !shell) return;
+    return shell.subscribe(message => {
+      const last = pending.current;
+      if (message.type !== 'hybrid-selection' || !last || message.request !== last.request) return;
+      pending.current = null;
+      const selectedId = last.ids[message.index];
+      const item = selectedId && items?.find(candidate => candidate.Id === selectedId);
+      if (item && !document.hidden) select(item);
+    });
+  });
+  function browse() {
+    const entries = items?.filter(item => !!item.Id).slice(0, 100);
+    if (!hybrid || !shell || !entries?.length) return;
+    const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    pending.current = { request, ids: entries.map(item => item.Id!) };
+    shell.send({
+      type: 'hybrid-open', request, heading: title,
+      rows: entries.map(item => ({
+        title: itemTitle(item) || item.Name || '—',
+        detail: itemSubtitle(item) || '',
+      })),
+    });
+  }
   return (
     <StableMediaRow
       shown={shown}
@@ -329,7 +378,14 @@ function EpisodeRow({
       title={title}
       shape="wide"
       loading={loading}
-      action={action}
+      action={hybrid && items?.length ? (
+        <div className="flex items-center gap-2">
+          <Button size="sm" intent="gray-subtle" className="rounded-full" onClick={browse}>
+            <Trans>Quick browse</Trans>
+          </Button>
+          {action}
+        </div>
+      ) : action}
     >
       {items?.map((item) => {
         const left = remainingMs(item);
@@ -338,21 +394,12 @@ function EpisodeRow({
         const count = premiere ? premiereCount(item) : 0;
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
         const release = app && premiere ? episodeReleaseStatus(item, now) : undefined;
-        const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
           <ItemMenu key={identity} item={item} dropSeriesId={item.Id ? dropSeriesIds.get(item.Id) : undefined}>
             <WideCard
               focusAddress={stable ? `continue:${identity}` : undefined}
               unavailable={unaired}
-              onClick={() => {
-                const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
-                if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
-                else if (stable && cardAction === 'details') navigate(itemPath(item));
-                else if (stable && cardAction === 'versions') picker.open(item, { startMs });
-                else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
-                else if (straight(item, startMs)) picker.play(item, { startMs });
-                else navigate(versionsPath(item));
-              }}
+              onClick={() => select(item)}
               badge={premiere ? (
                 <Badge size="sm" intent="gray-solid">
                   {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}

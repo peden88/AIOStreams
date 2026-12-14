@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var player: PlayerChannel
     private lateinit var downloads: DownloadChannel
     private lateinit var updater: Updater
+    private var hybrid: HybridHome? = null
     private lateinit var pip: PictureInPicture
     private lateinit var mini: MiniPlayer
     private lateinit var focus: AudioFocus
@@ -202,6 +203,15 @@ class MainActivity : ComponentActivity() {
             usenet = true,
         )
         bridge = AppBridge(web, app.origins, identity, ::onMessage)
+        if (BuildConfig.HYBRID_NIGHTLY && onTv()) {
+            hybrid = HybridHome(this) { request, index ->
+                bridge.send(buildJsonObject {
+                    put("type", "hybrid-selection")
+                    put("request", request)
+                    put("index", index)
+                })
+            }
+        }
         Engines.send = { json -> runOnUiThread { bridge.send(json) } }
         Engines.start(this)
         updater = Updater(
@@ -269,6 +279,13 @@ class MainActivity : ComponentActivity() {
 
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
+        if (type == "hybrid-open" || type == "hybrid-close") {
+            runOnUiThread {
+                if (type == "hybrid-close") hybrid?.close(message)
+                else if (!isFinishing && !isDestroyed && hasWindowFocus()) hybrid?.open(message)
+            }
+            return
+        }
         if(type=="player-load"){
             primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
             if (primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(LiveDiagnosticSource::remember)
@@ -724,6 +741,7 @@ class MainActivity : ComponentActivity() {
      * renderer behind other apps to free memory, and would end a new one too.
      */
     private fun onRendererGone(crashed: Boolean) {
+        hybrid?.close()
         val shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         Crashes.rendererGone(this, crashed, shown)
         pageGone = true
@@ -774,6 +792,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        hybrid?.close()
         super.onStop()
         if (!started) return
         playback.stopMultiscreen()
@@ -784,6 +803,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (!started) return super.onDestroy()
+        hybrid?.close()
         updater.release()
         voice.release()
         Downloads.queue(this).send = null

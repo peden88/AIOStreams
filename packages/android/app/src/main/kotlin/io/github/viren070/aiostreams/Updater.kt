@@ -137,6 +137,7 @@ class Updater(
         report("checking")
         try {
             val feedTag = when {
+                BuildConfig.HYBRID_NIGHTLY -> "android-hybrid"
                 BuildConfig.PERFORMANCE_NIGHTLY -> "android-performance"
                 BuildConfig.COMBINED_NIGHTLY -> "android-combined-nightly"
                 channel == "nightly" -> "android-nightly"
@@ -154,7 +155,11 @@ class Updater(
             val name = apk["name"]!!.jsonPrimitive.content
             val apkFeed = if (isolated) {
                 val tag = update["releaseTag"]!!.jsonPrimitive.content
-                val prefix = if (BuildConfig.PERFORMANCE_NIGHTLY) "performance" else "combined-nightly"
+                val prefix = when {
+                    BuildConfig.HYBRID_NIGHTLY -> "hybrid"
+                    BuildConfig.PERFORMANCE_NIGHTLY -> "performance"
+                    else -> "combined-nightly"
+                }
                 require(Regex("$prefix-[0-9]+").matches(tag)) { "Invalid isolated release tag" }
                 require(name == "aiostreams-$prefix-$abi.apk") { "Invalid isolated APK name" }
                 if (BuildConfig.PERFORMANCE_NIGHTLY) {

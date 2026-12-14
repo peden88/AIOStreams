@@ -31,7 +31,9 @@ val bundleWebApp = tasks.register<BundleWebApp>("bundleWebApp") {
 val combinedNightly = providers.gradleProperty("aiostreams.combinedNightly")
     .map(String::toBoolean).getOrElse(false)
 
-val performanceNightly = providers.gradleProperty("aiostreams.performanceNightly")
+val hybridNightly = providers.gradleProperty("aiostreams.hybridNightly")
+    .map(String::toBoolean).getOrElse(false)
+val performanceNightly = hybridNightly || providers.gradleProperty("aiostreams.performanceNightly")
     .map(String::toBoolean).getOrElse(false)
 require(!(combinedNightly && performanceNightly)) { "Choose exactly one isolated distribution" }
 
@@ -40,6 +42,7 @@ android {
 
     defaultConfig {
         applicationId = when {
+            hybridNightly -> "io.github.viren070.aiostreams.hybrid"
             performanceNightly -> "io.github.viren070.aiostreams.performance"
             combinedNightly -> "io.github.viren070.aiostreams.combinednightly"
             else -> "io.github.viren070.aiostreams"
@@ -55,7 +58,9 @@ android {
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         buildConfigField("boolean", "COMBINED_NIGHTLY", combinedNightly.toString())
         buildConfigField("boolean", "PERFORMANCE_NIGHTLY", performanceNightly.toString())
+        buildConfigField("boolean", "HYBRID_NIGHTLY", hybridNightly.toString())
         resValue("string", "app_name", when {
+            hybridNightly -> "AIOStreams Hybrid"
             performanceNightly -> "AIOStreams Performance"
             combinedNightly -> "AIOStreams Combined Nightly"
             else -> "AIOStreams"
