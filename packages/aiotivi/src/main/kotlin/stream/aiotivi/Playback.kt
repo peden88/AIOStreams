@@ -37,6 +37,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.common.AudioAttributes
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.*
@@ -46,6 +48,8 @@ import kotlinx.coroutines.*
     var tried by remember(current.id) { mutableStateOf<Set<String>>(emptySet()) }
     var lastVersion by remember(current.id) { mutableStateOf(browser.lastVersion(current.id)) }
     var autoStart by remember { mutableStateOf(false) }
+    var previousVersion by remember { mutableStateOf<Version?>(null) }
+    var returnVersion by remember { mutableStateOf("") }
     var versions by remember(current.id) { mutableStateOf<List<Version>>(emptyList()) }
     var filter by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -73,6 +77,7 @@ import kotlinx.coroutines.*
     }
     suspend fun prepare(v:Version,position:Long?=null):PlayTarget {
         tried=tried+v.id
+        returnVersion=v.id
         val ready=withContext(Dispatchers.IO) { browser.api.preparePlay(current,v,restart) }
         return if(position!=null) ready.copy(startMs=position.coerceAtLeast(0)) else ready
     }
@@ -94,7 +99,7 @@ import kotlinx.coroutines.*
     LaunchedEffect(current.id,loading,autoStart) {
         if(!loading && autoStart) {
             autoStart=false
-            val first=versions.firstOrNull { !it.notice && !it.unsupported }
+            val first=rankedVersions(versions,previousVersion).firstOrNull()
             if(first!=null) open(first) else completeFlow()
         }
     }
@@ -103,6 +108,7 @@ import kotlinx.coroutines.*
         key(play) {
             NativePlayer(browser,current,play,browser.settings,
                 onStarted={
+                    previousVersion=versions.firstOrNull { it.id==play.sourceId }
                     browser.rememberVersion(current.id,play.sourceId)
                     lastVersion=play.sourceId
                 },
@@ -115,14 +121,14 @@ import kotlinx.coroutines.*
                                 "error" -> {
                                     problem="Playback failed. Select another version."
                                     if(browser.settings.flag("failover",true)) {
-                                        for(candidate in versions.filter { !it.notice && !it.unsupported && it.id !in tried }.take((3-tried.size).coerceAtLeast(0))) {
+                                        for(candidate in rankedVersions(versions,previousVersion).filter { it.id !in tried }.take((3-tried.size).coerceAtLeast(0))) {
                                             try { target=prepare(candidate,position); problem=""; break }
                                             catch(e:CancellationException) { throw e } catch(_:Exception) {}
                                         }
                                     }
                                 }
-                                "ended" -> {
-                                    if(browser.settings.flag("autoNext",true) && current.type=="Episode") {
+                                "ended", "next" -> {
+                                    if((reason=="next" || browser.settings.flag("autoNext",true)) && current.type=="Episode") {
                                         val next=withContext(Dispatchers.IO) { browser.api.nextEpisode(current) }
                                         if(next!=null) {
                                             versions=emptyList(); filter=""; restart=false; loading=true
@@ -144,7 +150,18 @@ import kotlinx.coroutines.*
         val art=current.backdrop
         if(art!=null) AsyncImage(art,null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Ink.copy(alpha=.65f),Ink,Ink))))
-        val width=((maxWidth-84.dp)/2).coerceAtLeast(200.dp)
+        val width=((maxWidth-76.dp)/2).coerceAtLeast(200.dp)
+        val returnFocus=remember { FocusRequester() }
+        val restoreIndex=shown.indexOfFirst { it.id==returnVersion && !it.notice && !it.unsupported }
+        val rowState=rememberLazyListState()
+        val columnState=rememberLazyListState()
+        LaunchedEffect(restoreIndex,listMode,opening) {
+            if(restoreIndex>=0 && !opening) {
+                if(listMode) columnState.scrollToItem(restoreIndex) else rowState.scrollToItem(restoreIndex)
+                withFrameNanos {}
+                runCatching { returnFocus.requestFocus() }
+            }
+        }
         Column(Modifier.fillMaxSize().padding(horizontal=32.dp,vertical=18.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -170,16 +187,16 @@ import kotlinx.coroutines.*
             if(!loading) {
                 Text("${shown.count { !it.notice }} versions",color=Muted,fontSize=13.sp)
                 if(shown.none { !it.notice }) Text("No playable versions found.",fontSize=18.sp)
-                if(listMode) LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(shown) { _, v -> VersionTile(v,Modifier.fillMaxWidth(),!opening,v.id==lastVersion) { open(v) } }
-                } else LazyRow(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(10.dp),
+                if(listMode) LazyColumn(Modifier.weight(1f),state=columnState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(shown) { i, v -> VersionTile(v,Modifier.fillMaxWidth().then(if(i==restoreIndex) Modifier.focusRequester(returnFocus) else Modifier),!opening,v.id==lastVersion) { open(v) } }
+                } else LazyRow(Modifier.weight(1f),state=rowState,horizontalArrangement=Arrangement.spacedBy(10.dp),
                     contentPadding=PaddingValues(vertical=4.dp)) {
-                    itemsIndexed(shown) { _, v -> VersionTile(v,Modifier.width(width).fillMaxHeight(.84f),!opening,v.id==lastVersion) { open(v) } }
+                    itemsIndexed(shown) { i, v -> VersionTile(v,Modifier.width(width).fillMaxHeight(.94f).then(if(i==restoreIndex) Modifier.focusRequester(returnFocus) else Modifier),!opening,v.id==lastVersion) { open(v) } }
                 }
             }
         }
     }
-    LaunchedEffect(target) { if(target==null) { withFrameNanos {}; back.requestFocus() } }
+    LaunchedEffect(target) { if(target==null && returnVersion.isBlank()) { withFrameNanos {}; back.requestFocus() } }
 }
 
 @Composable private fun VersionTile(v:Version,modifier:Modifier,enabled:Boolean,last:Boolean,open:()->Unit) {
@@ -230,8 +247,16 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val api=browser.api
+    val lifecycle=(context as? ComponentActivity)?.lifecycle
+    val plan=remember(target) {
+        val manager=context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memory=android.app.ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        vodBufferPlan(memory.totalMem/1048576L,manager.isLowRamDevice,prefs.string("bufferMode","Balanced"))
+    }
     val player=remember(target) {
-        ExoPlayer.Builder(context).setMediaSourceFactory(playbackFactory(context,target))
+        val load=DefaultLoadControl.Builder().setBufferDurationsMs(plan.minimumMs,plan.maximumMs,plan.startupMs,plan.rebufferMs)
+            .setTargetBufferBytes(plan.bytes).setPrioritizeTimeOverSizeThresholds(true).setBackBuffer(plan.backMs,true).build()
+        ExoPlayer.Builder(context).setMediaSourceFactory(playbackFactory(context,target)).setLoadControl(load)
             .setSeekBackIncrementMs(prefs.number("seekSeconds",10).coerceIn(5,60)*1000L)
             .setSeekForwardIncrementMs(prefs.number("seekSeconds",10).coerceIn(5,60)*1000L)
             .build().apply {
@@ -241,6 +266,15 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
                     MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(sub.url)).setMimeType(sub.mime)
                         .setLanguage(sub.language.ifBlank { "und" }).setLabel(sub.label.ifBlank { sub.language }).build()
                 })
+                setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true)
+                setHandleAudioBecomingNoisy(true)
+                val audio=browser.trackPreference(media.titleId,"audio")
+                val text=browser.trackPreference(media.titleId,"text")
+                trackSelectionParameters=trackSelectionParameters.buildUpon().apply {
+                    if(audio.isNotBlank()) setPreferredAudioLanguage(audio)
+                    if(text=="off") setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true)
+                    else if(text.isNotBlank()) setPreferredTextLanguage(text)
+                }.build()
                 setMediaItem(item.build()); seekTo(target.startMs); prepare(); playWhenReady=true
             }
     }
@@ -257,6 +291,13 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
     var touch by remember { mutableIntStateOf(0) }
     var panel by remember { mutableStateOf("") }
     var finishing by remember { mutableStateOf(false) }
+    var nextEpisode by remember(media.id) { mutableStateOf<Media?>(null) }
+    var nextAvailable by remember(media.id) { mutableStateOf(false) }
+    var visibleSpinner by remember { mutableStateOf(false) }
+    val seekFocus=remember { FocusRequester() }
+    val latestFinish by rememberUpdatedState(finish)
+    val latestStart by rememberUpdatedState(onStarted)
+    val activity=context as? ComponentActivity
     var reportJob by remember { mutableStateOf<Job?>(null) }
     val playFocus=remember { FocusRequester() }
     val hiddenFocus=remember { FocusRequester() }
@@ -279,7 +320,7 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
         player.pause()
         scope.launch {
             reportJob?.cancelAndJoin()
-            finish(reason,position)
+            latestFinish(reason,position)
         }
     }
     DisposableEffect(player) {
@@ -293,12 +334,13 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             override fun onTracksChanged(value:Tracks) { tracks=value }
         }
         player.addListener(listener)
-        val activity=context as? ComponentActivity
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) player.pause() }
-        activity?.lifecycle?.addObserver(observer)
+        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_PAUSE || event==Lifecycle.Event.ON_STOP) player.pause() }
+        lifecycle?.addObserver(observer)
+        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
             position=player.currentPosition.coerceAtLeast(0)
-            activity?.lifecycle?.removeObserver(observer)
+            lifecycle?.removeObserver(observer)
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             player.removeListener(listener); player.release()
         }
     }
@@ -312,7 +354,7 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
     }
     LaunchedEffect(started) {
         if(started) {
-            onStarted()
+            latestStart()
             reportJob=scope.launch {
                 var reported=false
                 try {
@@ -338,6 +380,26 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             }
         }
     }
+    LaunchedEffect(media.id,started) {
+        if(started && media.type=="Episode") {
+            delay(2000)
+            try {
+                val next=withContext(Dispatchers.IO) { api.nextEpisode(media) }
+                nextEpisode=next
+                nextAvailable=next!=null && withContext(Dispatchers.IO) { api.versions(next.id).entries.any { !it.notice && !it.unsupported } }
+            } catch(e:CancellationException) { throw e } catch(_:Exception) {}
+        }
+    }
+    LaunchedEffect(buffering,playing,finishing) {
+        visibleSpinner=false
+        if(buffering && !finishing) {
+            delay(if(started) 350L else 0L); visibleSpinner=true
+            if(player.playWhenReady) {
+                delay((prefs.number("stallSeconds",45).coerceIn(30,90)*1000L)-(if(started) 350L else 0L))
+                if(player.playbackState==Player.STATE_BUFFERING && player.playWhenReady) problem="Playback stalled."
+            }
+        }
+    }
     LaunchedEffect(ended) { if(ended) leave("ended") }
     LaunchedEffect(problem) {
         if(problem.isNotBlank()) {
@@ -355,7 +417,11 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
         withFrameNanos {}
         if(panel.isEmpty()) { if(controls) playFocus.requestFocus() else hiddenFocus.requestFocus() }
     }
-    BackHandler { if(panel.isNotEmpty()) panel="" else leave("back") }
+    BackHandler {
+        if(panel.isNotEmpty()) panel=""
+        else if(controls && problem.isBlank() && !finishing) controls=false
+        else leave("back")
+    }
     Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
         if(event.type==KeyEventType.KeyDown) {
             touch++
@@ -371,17 +437,30 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             this.player=player; useController=false; isFocusable=false; isFocusableInTouchMode=false
         } },modifier=Modifier.fillMaxSize(),update={ it.player=player })
         if(!controls) Box(Modifier.fillMaxSize().focusRequester(hiddenFocus).focusable())
-        if(buffering && problem.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp),color=Mint)
+        if(visibleSpinner && problem.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp),color=Mint)
         if(controls) {
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.66f),.28f to Color.Transparent,.64f to Color.Transparent,1f to Color.Black.copy(alpha=.92f))))
             Column(Modifier.align(Alignment.TopStart).padding(34.dp)) {
                 TitleLogo(media,Modifier.widthIn(max=300.dp),26)
                 if(media.episodeLabel.isNotBlank()) Text(media.episodeLabel,color=Color.White,fontSize=15.sp)
+                if(!playing && !buffering && prefs.flag("pauseInfo",true)) {
+                    Text(media.info,color=Muted,fontSize=13.sp)
+                    Text(media.overview,Modifier.widthIn(max=480.dp),fontSize=13.sp,maxLines=4,overflow=TextOverflow.Ellipsis)
+                }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=34.dp,vertical=24.dp),
                 verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 val total=duration.coerceAtLeast(1L)
-                Box(Modifier.fillMaxWidth().height(5.dp).background(Color.White.copy(alpha=.22f),RoundedCornerShape(4.dp))) {
+                var seekFocused by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxWidth().height(18.dp).focusRequester(seekFocus).onFocusChanged { seekFocused=it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if(event.type==KeyEventType.KeyDown && event.key in listOf(Key.DirectionLeft,Key.DirectionRight)) {
+                            val delta=prefs.number("seekSeconds",10)*1000L*(if(event.key==Key.DirectionLeft) -1 else 1)
+                            if(player.isCurrentMediaItemSeekable) player.seekTo(seekPosition(player.currentPosition,duration,delta))
+                            touch++; true
+                        } else false
+                    }.focusable().padding(vertical=5.dp).background(Color.White.copy(alpha=.22f),RoundedCornerShape(4.dp))
+                    .border(1.dp,if(seekFocused) Color.White else Color.Transparent,RoundedCornerShape(4.dp))) {
                     Box(Modifier.fillMaxWidth((buffered.toFloat()/total).coerceIn(0f,1f)).fillMaxHeight().background(Color(0xFFB33A42)))
                     Box(Modifier.fillMaxWidth((position.toFloat()/total).coerceIn(0f,1f)).fillMaxHeight().background(Color(0xFF30C76B)))
                 }
@@ -400,6 +479,7 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
                     Action("Subtitles") { panel="Subtitles" }
                     Action("Stats") { panel="Statistics" }
                     Action("Versions") { leave("back") }
+                    if(nextAvailable) Action("Next") { leave("next") }
                 }
                 if(problem.isNotBlank()) Text(problem,color=Warning,fontSize=13.sp)
                 if(finishing) Text("Finishing playback…",color=Muted,fontSize=12.sp)
@@ -415,7 +495,9 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
                 else {
                     Action(if(type==C.TRACK_TYPE_TEXT) "Off" else "Automatic") {
                         player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(type)
-                            .setTrackTypeDisabled(type,type==C.TRACK_TYPE_TEXT).build(); panel=""
+                            .setTrackTypeDisabled(type,type==C.TRACK_TYPE_TEXT).build()
+                        browser.rememberTrack(media.titleId,if(type==C.TRACK_TYPE_TEXT) "text" else "audio",if(type==C.TRACK_TYPE_TEXT) "off" else "")
+                        panel=""
                     }
                     tracks.groups.filter { it.type==type }.forEach { group ->
                         for(i in 0 until group.length) {
@@ -423,7 +505,9 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
                             val name=listOfNotNull(format.label,format.language,format.codecs).distinct().joinToString(" · ").ifBlank { "Track "+(i+1) }
                             Action(name,enabled=group.isTrackSupported(i),selected=group.isTrackSelected(i)) {
                                 player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type,false)
-                                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup,i)).build(); panel=""
+                                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup,i)).build()
+                                browser.rememberTrack(media.titleId,if(type==C.TRACK_TYPE_TEXT) "text" else "audio",format.language.orEmpty())
+                                panel=""
                             }
                         }
                     }
