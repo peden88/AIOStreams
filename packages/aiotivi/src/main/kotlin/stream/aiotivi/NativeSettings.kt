@@ -112,6 +112,15 @@ private val sections = listOf(
                 // This target is always present and cannot belong to a stale section.
                 Action("Back to categories", Modifier.focusRequester(pane)) { first.requestFocus() }
                 when(section) {
+                    "Playback" -> {
+                        Toggle(p,"versionsList","Open version picker as a list",false)
+                        Text("Version selection and resume are available. Automatic next episode and skip segments are not ported yet.",color=Muted,fontSize=13.sp)
+                    }
+                    "Player" -> {
+                        Choose(p,"seekSeconds","Skip length",10,listOf(5,10,15,30,60)," s")
+                        Choose(p,"controlsSeconds","Controls auto-hide",4,listOf(2,4,6,8,10)," s")
+                        Text("Native Media3 direct playback. Engine switching, custom player controls and passthrough remain unavailable.",color=Muted,fontSize=13.sp)
+                    }
                     "Interface" -> {
                         Toggle(p,"navLabels","Navigation labels",false)
                         Toggle(p,"dockedRail","Keep navigation rail visible",false)
