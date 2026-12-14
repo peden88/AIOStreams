@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import coil.request.ImageRequest
+import coil.imageLoader
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -342,6 +344,23 @@ import kotlinx.coroutines.*
         val count = if(landscape) prefs?.landscape ?: 3 else prefs?.posters ?: 8
         val width = ((maxWidth - 60.dp - (8*(count-1)).dp) / count).coerceAtLeast(56.dp)
         val artHeight = if (landscape) width * .5625f else width * 1.48f
+        val context=LocalContext.current
+        val density=LocalDensity.current
+        val widthPx=with(density) { (width-6.dp).roundToPx().coerceAtLeast(1) }
+        val heightPx=with(density) { (artHeight-6.dp).roundToPx().coerceAtLeast(1) }
+        var cardIndex by remember(shelf.id) { mutableIntStateOf(-1) }
+        var direction by remember(shelf.id) { mutableIntStateOf(1) }
+        fun artwork(m:Media):String? = if(landscape) m.thumbnail?.takeIf { m.type=="Episode" } ?: m.backdrop ?: m.poster else m.poster
+        LaunchedEffect(cardIndex,cards.size,widthPx,heightPx,prefs?.flag("artPrefetch",true)) {
+            if(cardIndex>=0 && prefs?.flag("artPrefetch",true)!=false) {
+                delay(140)
+                val indexes=(1..3).map { cardIndex+it*direction }.filter { it in cards.indices }
+                for(index in indexes) {
+                    val art=artwork(cards[index]) ?: continue
+                    context.imageLoader.execute(ImageRequest.Builder(context).data(art).size(widthPx,heightPx).build())
+                }
+            }
+        }
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(bottom = 12.dp)) {
             Box(Modifier.padding(start = 34.dp)) { Label(shelf.name) }
             val state = rememberLazyListState()
@@ -360,18 +379,23 @@ import kotlinx.coroutines.*
                     val shape = RoundedCornerShape(7.dp)
                     Column(Modifier.width(width).focusRequester(requester).onFocusChanged {
                         active = it.isFocused
-                        if (active) focused(i, media)
+                        if (active) {
+                            if(cardIndex!=i) { direction=if(i<cardIndex) -1 else 1; cardIndex=i }
+                            focused(i, media)
+                        }
                     }.onPreviewKeyEvent { event ->
                         if(i==0 && event.key==Key.DirectionLeft && event.type==KeyEventType.KeyDown) {onMenu();true} else false
                     }.combinedClickable(onClick={open(shelf.id,media)},onLongClick={hold(shelf.id,media)}) ) {
                         Box(Modifier.fillMaxWidth().height(artHeight)
                             .border(2.dp, if (active) Mint else Color.Transparent, shape)
                             .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
-                            val art = if (landscape) media.thumbnail?.takeIf { media.type == "Episode" }
-                                ?: media.backdrop ?: media.poster else media.poster
+                            val art = artwork(media)
                             if (art == null && !landscape) Text(media.name, Modifier.align(Alignment.Center).padding(8.dp),
                                 color = Muted, maxLines = 4, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
-                            if (art != null) AsyncImage(art, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                            if (art != null) {
+                                val request=remember(art,widthPx,heightPx) { ImageRequest.Builder(context).data(art).size(widthPx,heightPx).build() }
+                                AsyncImage(request, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                            }
                             if (landscape) {
                                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                                     .38f to Color.Transparent, 1f to Color.Black.copy(alpha = .88f))))
