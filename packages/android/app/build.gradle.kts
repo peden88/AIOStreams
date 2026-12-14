@@ -127,6 +127,7 @@ dependencies {
     implementation(project(":downloads"))
     implementation(project(":natives"))
     implementation(libs.androidx.activity)
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation(libs.androidx.core)
     implementation(libs.androidx.media3.datasource)
     implementation(libs.androidx.media3.session)

@@ -1,0 +1,122 @@
+import React from 'react';
+import { t } from '@lingui/core/macro';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { appBridge } from '@/lib/hosts/shell/bridge';
+import { useSession } from '@/lib/jellyfin/session';
+import { libraryTypes, NEWEST, useItemPagesOptions } from '@/lib/jellyfin/queries';
+import { useServerInfo } from '@/lib/jellyfin/server-info';
+import { useSnapshot } from '@/lib/performance/use-snapshot';
+import { settings, useSetting } from '@/lib/settings';
+import { itemTitle, itemSubtitle, progressOf } from '@/lib/format';
+import { posterUrl, landscapeUrl } from '@/lib/artwork/urls';
+import { navigate, itemPath, to } from '@/lib/paths';
+import type { BaseItemDto } from '@/lib/jellyfin/types';
+
+export type NativeShelf = { id: string; title: string } & (
+  { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
+);
+type Slot = { request: string; row: number; focused: boolean; leave: () => void };
+const limit = 100;
+
+export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: () => void }) {
+  const { client, user } = useSession();
+  const [enabled] = useSetting(settings.cache.enabled);
+  const [art] = useSetting(settings.cache.categories.artwork);
+  const scope = JSON.stringify([client.base, user.Id]);
+  const names = JSON.stringify(shelves.map(s => [s.id, s.title]));
+  const [window, setWindow] = React.useState<{ request: string; row: number }>();
+  const exit = React.useRef(leave);
+  exit.current = leave;
+  React.useEffect(() => {
+    const bridge = appBridge();
+    if (!bridge) { exit.current(); return; }
+    const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const timeout = setTimeout(() => exit.current(), 3000);
+    const stop = bridge.subscribe(m => {
+      if (m.type !== 'native-home-event' || m.request !== request) return;
+      if (m.action === 'close') exit.current();
+      if (m.action === 'focus') {
+        clearTimeout(timeout);
+        setWindow({ request, row: m.row });
+      }
+    });
+    bridge.send({ type: 'native-home-open', request, scope, cache: enabled && art,
+      ids: JSON.parse(names).map((pair: string[]) => pair[0]),
+      shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
+      loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
+    return () => {
+      clearTimeout(timeout);
+      stop();
+      bridge.send({ type: 'hybrid-close', request });
+    };
+  }, [names, scope, enabled, art]);
+
+  // No WebView cards or hero video behind the native surface. Keep only the
+  // current shelf, its predecessor and two following shelves subscribed.
+  if (!window) return null;
+  return <>{shelves.map((shelf, row) => {
+    if (row < window.row - 1 || row > window.row + 2) return null;
+    const slot = { request: window.request, row, focused: row === window.row, leave };
+    return 'view' in shelf
+      ? <Library key={shelf.id} {...slot} view={shelf.view} />
+      : <SendRow key={shelf.id} {...slot} items={shelf.items} select={shelf.select} />;
+  })}</>;
+}
+
+function Library({ view, ...slot }: Slot & { view: BaseItemDto }) {
+  const { stock } = useServerInfo();
+  const [enabled] = useSetting(settings.cache.enabled);
+  const [home] = useSetting(settings.cache.categories.home);
+  const [snapshots] = useSetting(settings.performance.snapshots);
+  const [size] = useSetting(settings.performance.snapshotCount);
+  const count = enabled && home && snapshots ? size : 0;
+  const options = useItemPagesOptions(view.Id!, {
+    types: libraryTypes(view), recursive: true, pageSize: 20, snapshotCount: count || undefined,
+    ...(stock && { sortBy: NEWEST, descending: true }),
+  });
+  const snap = useSnapshot(options.queryKey, count, slot.focused, true);
+  const pages = useInfiniteQuery({
+    ...options, enabled: !count || snap.ready,
+    staleTime: count ? snap.ttl : options.staleTime,
+  });
+  const items = React.useMemo(() => pages.data?.pages.flatMap(p => p.Items ?? []) ?? [], [pages.data]);
+  const more = () => {
+    if (pages.isFetching) return;
+    if (!pages.data) void pages.refetch();
+    else if (items.length >= limit) { slot.leave(); navigate(to.discover(view.Id!)); }
+    else if (pages.hasNextPage) void pages.fetchNextPage({ cancelRefetch: false });
+  };
+  React.useEffect(() => {
+    if (pages.hasNextPage && !pages.isFetching && !pages.isError && !items.length)
+      void pages.fetchNextPage({ cancelRefetch: false });
+  }, [pages.hasNextPage, pages.isFetching, pages.isError, pages.fetchNextPage, items.length]);
+  return <SendRow {...slot} items={items} select={item => navigate(itemPath(item))}
+    loading={pages.isFetching || (!pages.data && !pages.isError)} error={pages.isError}
+    more={more} hasMore={!!pages.hasNextPage || items.length > limit} />;
+}
+
+function SendRow({ request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+  items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
+  loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
+}) {
+  const { client } = useSession();
+  const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
+    id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
+    detail: (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
+    progress: Math.round(progressOf(item) ?? 0),
+    poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
+  })), [items, client]);
+  React.useEffect(() => {
+    appBridge()?.send({ type: 'native-home-row', request, row, rows: cards,
+      loading: !!loading, error: !!error, more: !!hasMore });
+  }, [request, row, cards, loading, error, hasMore]);
+  React.useEffect(() => appBridge()?.subscribe(m => {
+    if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
+    if (m.action === 'more') more?.();
+    if (m.action !== 'select') return;
+    const item = items.find(candidate => candidate.Id === m.item);
+    leave();
+    if (item && !document.hidden) select(item);
+  }));
+  return null;
+}

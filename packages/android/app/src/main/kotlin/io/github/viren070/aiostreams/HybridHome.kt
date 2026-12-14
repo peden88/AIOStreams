@@ -7,6 +7,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.util.LruCache
+import android.view.KeyEvent
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.LinearLayoutManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -25,7 +28,7 @@ import java.security.MessageDigest
 
 private data class HybridCard(
     val title: String, val detail: String, val overview: String,
-    val poster: String, val progress: Int,
+    val poster: String, val progress: Int, val id: String,
 )
 
 private fun JsonObject.text(key: String) =
@@ -48,6 +51,7 @@ private object HybridImages {
 
 internal class HybridHome(
     private val activity: Activity,
+    private val event: (String, String, Int, String) -> Unit,
     private val result: (String, Int) -> Unit,
 ) {
     // The web session owns persistent metadata and issues an immutable key per revision.
@@ -65,7 +69,7 @@ internal class HybridHome(
             val row = it as? JsonObject ?: return null
             HybridCard(row.text("title").take(160), row.text("detail").take(160),
                 row.text("overview").take(500), row.text("poster").take(2048),
-                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100))
+                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"))
         }
     }
 
@@ -74,6 +78,8 @@ internal class HybridHome(
         if (scope != next) {
             close()
             snapshots.evictAll()
+            positions.clear()
+            lastShelf = ""
             scope = next
         }
     }
@@ -189,6 +195,9 @@ internal class HybridHome(
             addView(bar, MATCH_PARENT, dp(4))
             addView(caption, MATCH_PARENT, dp(25))
         }
+        fun fitRail() {
+            art.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+        }
         fun bind(card: HybridCard, cache: Boolean) {
             job?.dispose()
             art.setImageDrawable(null)
@@ -207,11 +216,232 @@ internal class HybridHome(
         }
     }
 
+    private var home: HomeSurface? = null
+    private val positions = mutableMapOf<String, Pair<String, Int>>()
+    private var lastShelf = ""
+
+    fun showHome(message: JsonObject) {
+        val request = message.text("request")
+        val names = (message["shelves"] as? JsonArray)?.map {
+            (it as? JsonPrimitive)?.contentOrNull.orEmpty().take(160)
+        } ?: return
+        if (names.isEmpty() || request.isEmpty()) return
+        switchScope(message)
+        close()
+        active = request
+        val sheet = Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        dialog = sheet
+        home = HomeSurface(sheet, message, names).also { it.show() }
+    }
+
+    fun updateRow(message: JsonObject) {
+        if (active != message.text("request")) return
+        home?.update(message)
+    }
+
+    private data class ShelfData(val cards: List<HybridCard>, val more: Boolean, val status: String)
+
+    private inner class HomeSurface(
+        val sheet: Dialog, message: JsonObject, val names: List<String>,
+    ) {
+        val request = message.text("request")
+        val ids = (message["ids"] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }
+            ?.takeIf { it.size == names.size } ?: names
+        val cache = message.text("cache") == "true"
+        val loading = message.text("loading")
+        val empty = message.text("empty")
+        val retry = message.text("retry")
+        val data = mutableMapOf<Int, ShelfData>()
+        val root = LinearLayout(activity)
+        val title = label(26, 1, Color.WHITE)
+        val description = label(14, 2, 0xffc1c8d1.toInt())
+        val viewport = LinearLayout(activity)
+        var row = ids.indexOf(lastShelf).coerceAtLeast(0)
+        var first = Rail()
+        var second = Rail()
+
+        fun show() {
+            root.orientation = LinearLayout.VERTICAL
+            root.setBackgroundColor(0xff0c1016.toInt())
+            root.setPadding(dp(32), dp(12), dp(32), dp(6))
+            root.addView(title)
+            description.minLines = 2
+            root.addView(description)
+            viewport.orientation = LinearLayout.VERTICAL
+            viewport.clipChildren = true
+            root.addView(viewport, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            viewport.addView(first.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            sheet.setContentView(root)
+            sheet.setOnCancelListener { if (active == request) event(request, "close", row, "") }
+            sheet.setOnDismissListener {
+                if (dialog === sheet) {
+                    dialog = null
+                    active = null
+                    home = null
+                }
+            }
+            sheet.setOnKeyListener { _, code, key ->
+                if (active != request || key.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> move(-1)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> move(1)
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (first.index > 0) first.step(-1)
+                        else if (key.repeatCount == 0) sheet.cancel()
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> first.step(1)
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
+                        if (key.repeatCount == 0) {
+                            val card = data[row]?.cards?.getOrNull(first.index)
+                            if (card != null) {
+                                close()
+                                event(request, "select", row, card.id)
+                            } else event(request, "more", row, "")
+                        }
+                    }
+                    else -> return@setOnKeyListener false
+                }
+                true
+            }
+            sheet.show()
+            sheet.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+            display()
+        }
+
+        fun update(message: JsonObject) {
+            val slot = message.text("row").toIntOrNull() ?: return
+            if (slot !in row - 1..row + 2 || slot !in names.indices) return
+            val status = when {
+                message.text("loading") == "true" -> loading
+                message.text("error") == "true" -> retry
+                else -> empty
+            }
+            data[slot] = ShelfData(read(message).orEmpty(), message.text("more") == "true", status)
+            if (slot == row) first.render(slot, true)
+            if (slot == row + 1) second.render(slot, false)
+        }
+
+        fun move(delta: Int) {
+            if (row + delta !in names.indices) return
+            row += delta
+            // Reuse the common rail, including its decoded images and scroll position.
+            val previous = first
+            first = second
+            second = previous
+            viewport.removeViewAt(0)
+            viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            display()
+            viewport.animate().cancel()
+            viewport.translationY = (delta * dp(26)).toFloat()
+            viewport.animate().translationY(0f).setDuration(115).start()
+        }
+
+        fun display() {
+            lastShelf = ids[row]
+            data.keys.retainAll((row - 1..row + 2).toSet())
+            first.render(row, true)
+            second.render(row + 1, false)
+            event(request, "focus", row, "")
+        }
+
+        inner class Rail {
+            val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val heading = label(15, 1, 0xffb3d9d0.toInt())
+            val layout = LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
+            val list = RecyclerView(activity)
+            var index = 0
+            var slot = -1
+            var cards = emptyList<HybridCard>()
+            var focused = false
+            val adapter = object : RecyclerView.Adapter<PosterHolder>() {
+                override fun getItemCount() = cards.size
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PosterHolder {
+                    val tile = Tile()
+                    tile.fitRail()
+                    tile.layoutParams = RecyclerView.LayoutParams((parent.width / 6).coerceAtLeast(1), MATCH_PARENT)
+                    return PosterHolder(tile)
+                }
+                override fun onBindViewHolder(holder: PosterHolder, position: Int) {
+                    holder.tile.bind(cards[position], cache)
+                    holder.tile.isSelected = focused && index == position
+                }
+            }
+            init {
+                box.addView(heading)
+                list.layoutManager = layout
+                list.itemAnimator = null
+                list.adapter = adapter
+                list.isFocusable = false
+                list.isClickable = false
+                list.setOnTouchListener { _, _ -> true }
+                box.addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            }
+
+            fun render(next: Int, selected: Boolean) {
+                box.visibility = if (next in names.indices) View.VISIBLE else View.INVISIBLE
+                if (next !in names.indices) return
+                val shelf = data[next]
+                val fresh = shelf?.cards.orEmpty()
+                val changed = next != slot || cards != fresh
+                slot = next
+                focused = selected
+                if (changed) {
+                    list.stopScroll()
+                    cards = fresh
+                    val saved = positions[ids[slot]]
+                    val anchor = cards.indexOfFirst { it.id == saved?.first }
+                    index = if (anchor >= 0) anchor else (saved?.second ?: 0).coerceIn(0, cards.lastIndex.coerceAtLeast(0))
+                    adapter.notifyDataSetChanged()
+                    layout.scrollToPositionWithOffset((index - 2).coerceIn(0, (cards.size - 6).coerceAtLeast(0)), 0)
+                }
+                refresh()
+            }
+
+            fun step(delta: Int) {
+                if (index + delta !in cards.indices) {
+                    if (delta > 0 && data[row]?.more == true) event(request, "more", row, "")
+                    return
+                }
+                index += delta
+                val target = (index - 2).coerceIn(0, (cards.size - 6).coerceAtLeast(0))
+                list.stopScroll()
+                val distance = target * (list.width / 6) - list.computeHorizontalScrollOffset()
+                if (distance != 0) list.smoothScrollBy(distance, 0, null, 95)
+                refresh()
+                if (index >= cards.size - 3 && cards.size < 100 && data[row]?.more == true)
+                    event(request, "more", row, "")
+            }
+
+            fun refresh() {
+                val card = cards.getOrNull(index)
+                val status = data[slot]?.status ?: loading
+                val suffix = if (card == null) status else "${index + 1} / ${cards.size}"
+                heading.text = "${names[slot]}    ·    $suffix"
+                for (i in 0 until list.childCount) {
+                    val tile = list.getChildAt(i)
+                    tile.isSelected = focused && list.getChildAdapterPosition(tile) == index
+                }
+                if (!focused) return
+                if (card != null) positions[ids[slot]] = card.id to index
+                title.text = card?.title ?: names[slot]
+                description.text = if (card == null) status else
+                    listOf(card.detail, card.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
+            }
+        }
+    }
+
+    private inner class PosterHolder(val tile: Tile) : RecyclerView.ViewHolder(tile)
+
     fun close(message: JsonObject? = null) {
         if (message != null && message.text("request") != active) return
         active = null
+        home = null
         dialog?.dismiss()
         dialog = null
+    }
+
+    fun suspendHome() {
+        home?.let { event(it.request, "close", it.row, "") }
+        close()
     }
 
     fun release() {

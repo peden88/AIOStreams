@@ -204,7 +204,15 @@ class MainActivity : ComponentActivity() {
         )
         bridge = AppBridge(web, app.origins, identity, ::onMessage)
         if (BuildConfig.HYBRID_NIGHTLY && onTv()) {
-            hybrid = HybridHome(this) { request, index ->
+            hybrid = HybridHome(this, { request, action, row, item ->
+                bridge.send(buildJsonObject {
+                    put("type", "native-home-event")
+                    put("request", request)
+                    put("action", action)
+                    put("row", row)
+                    put("item", item)
+                })
+            }) { request, index ->
                 bridge.send(buildJsonObject {
                     put("type", "hybrid-selection")
                     put("request", request)
@@ -279,6 +287,15 @@ class MainActivity : ComponentActivity() {
 
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
+        if (type == "native-home-open" || type == "native-home-row") {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    if (type == "native-home-open") hybrid?.showHome(message)
+                    else hybrid?.updateRow(message)
+                }
+            }
+            return
+        }
         if (type == "hybrid-open" || type == "hybrid-close" || type == "hybrid-warm") {
             runOnUiThread {
                 if (type == "hybrid-close") hybrid?.close(message)
@@ -793,7 +810,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        hybrid?.close()
+        hybrid?.suspendHome()
         super.onStop()
         if (!started) return
         playback.stopMultiscreen()

@@ -31,6 +31,7 @@ export type VideoOutput = 'mpv' | 'system' | 'compatibility';
 
 /** `external` marks what the player in its own window sends. */
 export type ShellMessage =
+  | { type: 'native-home-event'; request: string; action: string; row: number; item: string }
   | { type: 'hybrid-selection'; request: string; index: number }
   | {type:'multiscreen-state';request:string;status:'loading'|'ready'|'closed'|'failed'}
   | {

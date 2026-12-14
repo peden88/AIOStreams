@@ -9256,3 +9256,15 @@ msgstr "Show a native poster grid for up to 100 loaded titles in Continue Watchi
 #: src/app/home/page.tsx
 msgid "Quick browse"
 msgstr "Quick browse"
+
+#: src/app/settings/performance.tsx
+msgid "Native Home"
+msgstr "Native Home"
+
+#: src/app/settings/performance.tsx
+msgid "Open native TV rows on Home. Press Back to return to standard Home and all features."
+msgstr "Open native TV rows on Home. Press Back to return to standard Home and all features."
+
+#: src/app/settings/performance.tsx
+msgid "No titles"
+msgstr "No titles"

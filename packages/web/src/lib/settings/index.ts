@@ -1020,6 +1020,7 @@ export const settings = {
   performance: {
     pauseHomeTasks: local(device<boolean>('aiostreams-pause-home-tasks',true)),
     freezeHomeHero: local(device<boolean>('aiostreams-freeze-home-hero',true)),
+    nativeHome: local(device<boolean>('aiostreams-native-home', false)),
     hybridBrowse: local(device<boolean>('aiostreams-hybrid-browse', true)),
     snapshots: local(device<boolean>('aiostreams-home-snapshots', true)),
     snapshotCount: local(device<number>('aiostreams-snapshot-count', 8, snapshotSizes)),

@@ -9255,3 +9255,15 @@ msgstr ""
 #: src/app/home/page.tsx
 msgid "Quick browse"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Native Home"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Open native TV rows on Home. Press Back to return to standard Home and all features."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "No titles"
+msgstr ""

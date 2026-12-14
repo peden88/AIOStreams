@@ -63,6 +63,7 @@ import {
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { NativeHome, type NativeShelf } from './native-home';
 import { HybridBrowse } from '@/components/media/hybrid-browse';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { currentHost } from '@/lib/hosts';
@@ -187,6 +188,30 @@ export function HomePage() {
     return () => cancelAnimationFrame(frame);
   }, [tv, visible, dataReady]);
 
+  const [nativeDefault] = useSetting(settings.performance.nativeHome);
+  const [override, setOverride] = React.useState<boolean | null>(null);
+  const supported = tv && appBridge()?.version.includes('-nightly.hybrid.');
+  const selectResume = useEpisodeSelection(true, placement === 'continue' ? premiereIds : undefined);
+  const selectNext = useEpisodeSelection(false);
+  const selectPremiere = useEpisodeSelection(true, premiereIds);
+  React.useEffect(() => { if (!visible) setOverride(null); }, [visible]);
+  if (supported && visible && (override ?? nativeDefault) && views.isSuccess) {
+    const shelves: NativeShelf[] = [];
+    for (const id of homePrefs.order) {
+      if (homePrefs.hidden.includes(id)) continue;
+      if (id === 'resume' && continueItems.length)
+        shelves.push({ id, title: t`Continue watching`, items: continueItems, select: selectResume });
+      if (id === 'next-up' && !mergeNextUp && nextItems?.length)
+        shelves.push({ id, title: t`Next up`, items: nextItems, select: selectNext });
+      if (id === 'premieres' && placement === 'row' && premiereItems?.length)
+        shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere });
+    }
+    for (const view of onHome) {
+      if (view.Id) shelves.push({ id: 'view:' + view.Id, title: view.Name ?? '', view });
+    }
+    if (shelves.length) return <NativeHome shelves={shelves} leave={() => setOverride(false)} />;
+  }
+
   const builtInRows: Record<HomeRow, React.ReactNode> = {
     resume: (
       <EpisodeRow
@@ -197,6 +222,9 @@ export function HomePage() {
         premiereIds={placement === 'continue' ? premiereIds : undefined}
         dropSeriesIds={dropSeriesIds}
         action={
+          <div className="flex items-center gap-2">
+          {supported && <Button size="sm" intent="gray-subtle" className="rounded-full"
+            onClick={() => setOverride(true)}><Trans>Native Home</Trans></Button>}
           <Button
             size="sm"
             intent="gray-subtle"
@@ -206,6 +234,7 @@ export function HomePage() {
           >
             <Trans>Activity</Trans>
           </Button>
+          </div>
         }
       />
     ),
@@ -297,6 +326,25 @@ export function HomePage() {
  * Resume points and next episodes play from the row, or list their versions
  * on their own page, which stays behind.
  */
+function useEpisodeSelection(stable: boolean, premiereIds?: ReadonlySet<string | null | undefined>) {
+  const picker = useVersionPicker();
+  const straight = useStraightPlay();
+  const [continueAction] = useSetting(settings.interface.continueAction);
+  const [premiereAction] = useSetting(settings.interface.premiereAction);
+  function select(item: BaseItemDto) {
+    const premiere = premiereIds?.has(item.Id);
+    const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
+    const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
+    if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
+    else if (stable && cardAction === 'details') navigate(itemPath(item));
+    else if (stable && cardAction === 'versions') picker.open(item, { startMs });
+    else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
+    else if (straight(item, startMs)) picker.play(item, { startMs });
+    else navigate(versionsPath(item));
+  }
+  return select;
+}
+
 function EpisodeRow({
   id,
   title,
@@ -315,10 +363,6 @@ function EpisodeRow({
   dropSeriesIds: ReadonlyMap<string, string>;
 }) {
   const { client } = useSession();
-  const picker = useVersionPicker();
-  const straight = useStraightPlay();
-  const [continueAction] = useSetting(settings.interface.continueAction);
-  const [premiereAction] = useSetting(settings.interface.premiereAction);
   const shown = usePageShown();
   const stable = id === 'resume' || id === 'premieres';
   const now = useNow(30_000, shown && !!premiereIds?.size);
@@ -327,17 +371,7 @@ function EpisodeRow({
   const shell = appBridge();
   const hybrid = id === 'resume' && nativeBrowse && shown && shell?.tv &&
     shell.platform === 'android' && shell.version.includes('-nightly.hybrid.');
-  function select(item: BaseItemDto) {
-    const premiere = premiereIds?.has(item.Id);
-    const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
-    const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
-    if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
-    else if (stable && cardAction === 'details') navigate(itemPath(item));
-    else if (stable && cardAction === 'versions') picker.open(item, { startMs });
-    else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
-    else if (straight(item, startMs)) picker.play(item, { startMs });
-    else navigate(versionsPath(item));
-  }
+  const select = useEpisodeSelection(stable, premiereIds);
   return (
     <StableMediaRow
       shown={shown}
