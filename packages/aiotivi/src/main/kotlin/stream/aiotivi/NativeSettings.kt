@@ -86,7 +86,7 @@ private val sections = listOf(
     val first = remember { FocusRequester() }
     val pane = remember { FocusRequester() }
     var requestedPane by remember { mutableStateOf<String?>(null) }
-    val keywords=mapOf("Playback" to "failover automatic next episode version picker", "Player" to "skip length auto-hide diagnostics", "Browsing" to "poster landscape watched indicators progress pinned", "Interface" to "navigation labels rail menu", "Performance" to "prefetch lookahead focus delay")
+    val keywords=mapOf("Playback" to "failover automatic next episode version picker", "Player" to "skip length auto-hide diagnostics buffer startup pause info stall", "Browsing" to "poster landscape watched indicators progress pinned", "Interface" to "navigation labels rail menu", "Performance" to "prefetch lookahead focus delay")
     val sectionsShown = sections.filter { query.isBlank() || (it.name+" "+it.description+" "+keywords[it.name].orEmpty()).contains(query,true) }
     Row(Modifier.fillMaxSize().background(Ink).padding(horizontal = 32.dp, vertical = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -137,10 +137,16 @@ private val sections = listOf(
                     "Player" -> {
                         Choose(p,"seekSeconds","Skip length",10,listOf(5,10,15,30,60)," s")
                         Choose(p,"controlsSeconds","Controls auto-hide",4,listOf(2,4,6,8,10)," s")
-                        Text("Native custom Media3 controls. Engine switching and passthrough remain unavailable.",color=Muted,fontSize=13.sp)
+                        Toggle(p,"pauseInfo","Show synopsis when paused",true)
+                        Choose(p,"stallSeconds","Playback stall timeout",45,listOf(30,45,60,90)," s")
+                        Option("VOD buffering",p.string("bufferMode","Balanced")) {
+                            val modes=listOf("Fast start","Balanced","Stable")
+                            p.set("bufferMode",modes[(modes.indexOf(p.string("bufferMode","Balanced"))+1).coerceAtLeast(0)%modes.size])
+                        }
+                        Text("Buffer memory targets adapt to the device. Engine switching and advanced passthrough remain unavailable.",color=Muted,fontSize=13.sp)
                         if(browser.playbackDiagnostics.isNotBlank()) Text(browser.playbackDiagnostics,color=Muted,fontSize=13.sp)
                     }
-                    "Audio","Subtitles" -> Text("Select available tracks from the native player overlay. Per-series track preferences and advanced output settings are not yet available.",color=Muted,fontSize=14.sp)
+                    "Audio","Subtitles" -> Text("Select available tracks from the player. The last selected language (or subtitles off) is remembered per title/series on this device. Advanced output settings remain unavailable.",color=Muted,fontSize=14.sp)
                     "Interface" -> {
                         Toggle(p,"navLabels","Navigation labels",false)
                         Toggle(p,"dockedRail","Keep navigation rail visible",false)
@@ -165,6 +171,7 @@ private val sections = listOf(
                     "Browsing" -> {
                         Toggle(p,"heroArt","Hero background artwork",true)
                         Toggle(p,"heroFade","Fade between hero images",true)
+                        Toggle(p,"artPrefetch","Prefetch nearby card artwork",true)
                         Toggle(p,"rowSnap","Snap catalogue rows on focus",true)
                         Toggle(p,"posterNames","Titles under posters",true)
                         Toggle(p,"watched","Watched indicators",true)
