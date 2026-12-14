@@ -8538,8 +8538,8 @@ msgid "Native quick browse"
 msgstr "Native quick browse"
 
 #: src/app/settings/performance.tsx
-msgid "Show a native Android list beside Activity in Continue Watching."
-msgstr "Show a native Android list beside Activity in Continue Watching."
+msgid "Show a native poster grid for up to 100 loaded titles in Continue Watching and Home catalogues."
+msgstr "Show a native poster grid for up to 100 loaded titles in Continue Watching and Home catalogues."
 
 #: src/app/home/page.tsx
 msgid "Quick browse"

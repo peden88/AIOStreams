@@ -63,6 +63,7 @@ import {
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { HybridBrowse } from '@/components/media/hybrid-browse';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
@@ -313,7 +314,7 @@ function EpisodeRow({
   loading: boolean;
   dropSeriesIds: ReadonlyMap<string, string>;
 }) {
-  const { client, user } = useSession();
+  const { client } = useSession();
   const picker = useVersionPicker();
   const straight = useStraightPlay();
   const [continueAction] = useSetting(settings.interface.continueAction);
@@ -326,7 +327,6 @@ function EpisodeRow({
   const shell = appBridge();
   const hybrid = id === 'resume' && nativeBrowse && shown && shell?.tv &&
     shell.platform === 'android' && shell.version.includes('-nightly.hybrid.');
-  const pending = React.useRef<{ request: string; ids: string[] } | null>(null);
   function select(item: BaseItemDto) {
     const premiere = premiereIds?.has(item.Id);
     const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
@@ -338,38 +338,6 @@ function EpisodeRow({
     else if (straight(item, startMs)) picker.play(item, { startMs });
     else navigate(versionsPath(item));
   }
-  React.useEffect(() => {
-    if (!hybrid || !shell) return;
-    return () => {
-      const last = pending.current;
-      pending.current = null;
-      if (last) shell.send({ type: 'hybrid-close', request: last.request });
-    };
-  }, [hybrid, shell, client.base, user.Id]);
-  React.useEffect(() => {
-    if (!hybrid || !shell) return;
-    return shell.subscribe(message => {
-      const last = pending.current;
-      if (message.type !== 'hybrid-selection' || !last || message.request !== last.request) return;
-      pending.current = null;
-      const selectedId = last.ids[message.index];
-      const item = selectedId && items?.find(candidate => candidate.Id === selectedId);
-      if (item && !document.hidden) select(item);
-    });
-  });
-  function browse() {
-    const entries = items?.filter(item => !!item.Id).slice(0, 100);
-    if (!hybrid || !shell || !entries?.length) return;
-    const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    pending.current = { request, ids: entries.map(item => item.Id!) };
-    shell.send({
-      type: 'hybrid-open', request, heading: title,
-      rows: entries.map(item => ({
-        title: itemTitle(item) || item.Name || '—',
-        detail: itemSubtitle(item) || '',
-      })),
-    });
-  }
   return (
     <StableMediaRow
       shown={shown}
@@ -380,9 +348,7 @@ function EpisodeRow({
       loading={loading}
       action={hybrid && items?.length ? (
         <div className="flex items-center gap-2">
-          <Button size="sm" intent="gray-subtle" className="rounded-full" onClick={browse}>
-            <Trans>Quick browse</Trans>
-          </Button>
+          <HybridBrowse items={items} title={title} select={select} />
           {action}
         </div>
       ) : action}

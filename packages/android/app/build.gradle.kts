@@ -133,4 +133,5 @@ dependencies {
     implementation(libs.androidx.tvprovider)
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
+    implementation("io.coil-kt:coil-base:2.7.0")
 }

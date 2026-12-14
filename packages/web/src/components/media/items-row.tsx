@@ -16,7 +16,9 @@ import {
   drawnRatio,
 } from '@/lib/artwork/urls';
 import { itemSubtitle, progressOf } from '@/lib/format';
-import { href, itemPath } from '@/lib/paths';
+import { HybridBrowse } from './hybrid-browse';
+import { appBridge } from '@/lib/hosts/shell/bridge';
+import { href, itemPath, navigate } from '@/lib/paths';
 import { Anchor } from '@/components/anchor';
 import { navWait } from '@/lib/input';
 import { remember } from '@/lib/input/focus';
@@ -288,6 +290,9 @@ function TvItemsRow({
   const waiting = !row.draw || !pages.data || (!items.length && !!hasNextPage);
   const showRetry = pages.isError && row.foreground && !pages.data;
   const { refetch } = pages;
+  const [nativeBrowse] = useSetting(settings.performance.hybridBrowse);
+  const hybrid = nativeBrowse && lean && row.shown && row.draw && id.startsWith('view:') &&
+    appBridge()?.version.includes('-nightly.hybrid.');
   const media = React.useMemo(() => row.parked ? null : (
       <MediaRow
         id={id}
@@ -314,6 +319,8 @@ function TvItemsRow({
               intent="gray-outline"
               onClick={() => void refetch()}
             >{t`Retry`}</Button>
+          ) : hybrid && items.length ? (
+            <HybridBrowse title={title} items={items} select={item => navigate(itemPath(item))} />
           ) : undefined
         }
         waiting={!row.draw}
@@ -325,7 +332,7 @@ function TvItemsRow({
       >
         {cards}
       </MediaRow>
-    ), [count,row.parked, row.draw, row.focusIndex, id, link, title, label, landscape,
+    ), [hybrid, items, count,row.parked, row.draw, row.focusIndex, id, link, title, label, landscape,
       waiting, showRetry, refetch, isFetchingNextPage, more, cards]);
 
   // A successful empty row is omitted only once its catalog has been exhausted.

@@ -50,7 +50,7 @@ function SnapshotCard() {
   return <SettingsCard name="home-snapshot" title={t`Home snapshot`} holds="local">
     {appBridge()?.version.includes('-nightly.hybrid.') && (
       <Switch side="right" label={t`Native quick browse`}
-        help={t`Show a native Android list beside Activity in Continue Watching.`}
+        help={t`Show a native poster grid for up to 100 loaded titles in Continue Watching and Home catalogues.`}
         value={hybrid} onValueChange={setHybrid}/>
     )}
     <Switch side="right" label={t`Keep the first titles of every catalogue on this TV`}

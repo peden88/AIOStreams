@@ -279,9 +279,10 @@ class MainActivity : ComponentActivity() {
 
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
-        if (type == "hybrid-open" || type == "hybrid-close") {
+        if (type == "hybrid-open" || type == "hybrid-close" || type == "hybrid-warm") {
             runOnUiThread {
                 if (type == "hybrid-close") hybrid?.close(message)
+                else if (type == "hybrid-warm") hybrid?.warm(message)
                 else if (!isFinishing && !isDestroyed && hasWindowFocus()) hybrid?.open(message)
             }
             return
@@ -803,7 +804,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (!started) return super.onDestroy()
-        hybrid?.close()
+        hybrid?.release()
         updater.release()
         voice.release()
         Downloads.queue(this).send = null

@@ -9249,7 +9249,7 @@ msgid "Native quick browse"
 msgstr ""
 
 #: src/app/settings/performance.tsx
-msgid "Show a native Android list beside Activity in Continue Watching."
+msgid "Show a native poster grid for up to 100 loaded titles in Continue Watching and Home catalogues."
 msgstr ""
 
 #: src/app/home/page.tsx
