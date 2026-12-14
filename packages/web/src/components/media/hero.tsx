@@ -12,7 +12,8 @@ import { useSession } from '@/lib/jellyfin/session';
 import { settings, useSetting } from '@/lib/settings';
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
-import { catalogMoving } from '@/lib/performance/compositor';
+import { catalogMoving, noteCatalogMotion } from '@/lib/performance/compositor';
+import { trailerAfterMove } from '@/lib/performance/render-pass';
 import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
 import { focusOn, keyboardFocus, useAction } from '@/lib/input';
 import { ScrollRoot, watch } from '@/hooks/use-in-view';
@@ -578,25 +579,30 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
   // By id: a refetch hands the same title over as a new object.
   const id = item?.Id;
   const latest = useLatest(item);
+  const lifecycle = React.useRef<'waiting' | 'playing' | 'ended'>('waiting');
   React.useEffect(() => {
     setPlaying(null);
+    lifecycle.current = 'waiting';
     if (!id || !on) return;
     const tv = currentHost().name === 'android-app' && !!currentHost().tv;
     let timer: ReturnType<typeof setTimeout>;
-    let pending = true;
     const start = () => {
       if (tv && catalogMoving()) { timer = setTimeout(start, 250); return; }
-      pending = false;
+      lifecycle.current = 'playing';
       setPlaying(latest.current);
     };
     const schedule = () => {
       clearTimeout(timer);
       timer = setTimeout(start, TRAILER_REST_MS);
     };
-    // Directional navigation restarts only an unstarted trailer's timer.
-    // A completed trailer stays completed until another title is selected.
+    // Cancel an already playing/preparing trailer on navigation too.
     const onMove = (event: KeyboardEvent) => {
-      if (pending && event.key.startsWith('Arrow')) schedule();
+      if (!event.key.startsWith('Arrow') || lifecycle.current === 'ended') return;
+      const wasPlaying = lifecycle.current === 'playing';
+      lifecycle.current = trailerAfterMove(lifecycle.current);
+      noteCatalogMotion(250);
+      if (wasPlaying) { setPlaying(null); setShown(false); }
+      schedule();
     };
     timer = setTimeout(start, TRAILER_REST_MS);
     if (tv) window.addEventListener('keydown', onMove, true);
@@ -614,7 +620,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
       item={playing}
       fades={fades}
       onShown={setShown}
-      onEnded={() => setPlaying(null)}
+      onEnded={() => { lifecycle.current = 'ended'; setPlaying(null); }}
     />
   );
   return { box, shown: !!playing && shown };

@@ -23,6 +23,7 @@ import { onScreen, RowScroller, ScrollRoot, watch } from '@/hooks/use-in-view';
 import { keyboardFocus } from '@/lib/input';
 import { nearRetainedCard } from '@/lib/input/row-navigation';
 import { easeLayers, GLIDE_LAYERS } from '@/lib/input/glide';
+import { catalogMoving } from '@/lib/performance/compositor';
 import { spacerRuns } from '@/lib/performance/v3';
 import type { HomeDensity } from '@/lib/performance/visual-polish';
 
@@ -84,6 +85,7 @@ const CARD_IN = Array.from(
     if (
       !el ||
       (currentHost().tv && settings.performance.effects.read() !== 'full') ||
+      (currentHost().name === 'android-app' && currentHost().tv && catalogMoving()) ||
       !onScreen(el)
     )
       return;
@@ -322,6 +324,7 @@ function NativeRow({
   const [compactRows] = useSetting(settings.performance.compactRows);
   const compact = !!currentHost().tv && compactRows && count > WINDOWED;
   const [pitch, setPitch] = React.useState(0);
+  const lean = currentHost().name === 'android-app' && !!currentHost().tv;
   // MediaRow already supplies a flat array of keyed slides.
   const slides = children;
   // The slide's padding is the inter-card spacing. Only compact provably uniform rows;
@@ -461,13 +464,13 @@ function NativeRow({
           'overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       )}
     >
-      {Array.from({ length: GLIDE_LAYERS }).reduceRight<React.ReactNode>(
+      {Array.from({ length: lean ? 1 : GLIDE_LAYERS }).reduceRight<React.ReactNode>(
         (inside, _, i) => (
           <div
             ref={i === 0 ? layer : undefined}
             data-glide-layer
             // Kept as layers, since one made as a glide starts draws nothing for a frame.
-            className={dormant ? undefined : 'will-change-transform'}
+            className={dormant ? undefined : lean ? 'focus-within:will-change-transform' : 'will-change-transform'}
           >
             {inside}
           </div>
