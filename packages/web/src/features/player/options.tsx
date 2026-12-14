@@ -48,6 +48,7 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { sameLanguage, tagName } from '@/lib/languages';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
+import { trackDetail } from '@/lib/performance/tv-player';
 import { readSeriesTracks, editSeriesTracks, seriesTracksKey, audioPreference, subtitlePreference, type SeriesTracks, type SeriesSound } from '@/lib/playback/series-tracks';
 import { currentHost } from '@/lib/hosts';
 import { audioBoost } from '@/lib/playback/sound-levels';
@@ -309,8 +310,8 @@ const FIT_ICONS: Record<VideoFit, React.ReactNode> = {
   stretch: <LuStretchHorizontal />,
 };
 
-function FitButton({ notice }: { notice: (text: string) => void }) {
-  const [fit, setFit] = useSetting(settings.video.fit);
+function FitButton({ notice, player }: { player: PlayerController; notice: (text: string) => void }) {
+  const { pictureFit: fit, changeFit: setFit } = player;
   const next = VIDEO_FITS[(VIDEO_FITS.indexOf(fit) + 1) % VIDEO_FITS.length];
   const current = fitLabel(fit);
   const coming = fitLabel(next);
@@ -732,7 +733,8 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
   const languages = tab === 'audio' ? audioLanguages(prefs) : subtitleLanguages(prefs);
   const preferred = (track: Track) => languages.some(lang => sameLanguage(lang, track.lang));
   const pinned = rows.filter(track => track.id === selected || preferred(track));
-  const others = rows.filter(track => !pinned.some(own => own.id === track.id));
+  const pinnedIds = new Set(pinned.map(track => track.id));
+  const others = rows.filter(track => !pinnedIds.has(track.id));
   const count = rows.length;
   const closeThen = (action: () => void) => {
     onOpenChange(false);
@@ -748,7 +750,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
       <LuCheck className={cn('flex-none', (selected ?? '') !== track.id && 'opacity-0')} />
       <span className="min-w-0 flex-1">
         <span className="block break-words">{track.label}</span>
-        {track.detail && <span className="block text-xs text-gray-300">{track.detail}</span>}
+        {trackDetail(track.label,track.detail) && <span className="block text-xs text-gray-300">{trackDetail(track.label,track.detail)}</span>}
       </span>
       {(selected ?? '') === track.id ? <span className="rounded bg-white/15 px-1.5 text-xs"><Trans>Active</Trans></span>
         : preferred(track) ? <span className="rounded bg-white/10 px-1.5 text-xs"><Trans>Preferred</Trans></span> : null}
@@ -1062,7 +1064,7 @@ export function OptionButtons({
         />
       ),
     },
-    { id: 'fit', element: player.fit && <FitButton notice={notice} /> },
+    { id: 'fit', element: player.fit && <FitButton player={player} notice={notice} /> },
     {
       id: 'party',
       element: onParty && (

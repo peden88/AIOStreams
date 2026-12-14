@@ -9156,3 +9156,11 @@ msgstr "Live network diagnostics"
 #: src/app/settings/apps.tsx
 msgid "Attempt a live channel, stop playback, then open this tool within five minutes."
 msgstr "Attempt a live channel, stop playback, then open this tool within five minutes."
+
+#: src/app/settings/browsing.tsx
+msgid "Show Continue Watching on the Android TV home screen"
+msgstr "Show Continue Watching on the Android TV home screen"
+
+#: src/app/settings/player.tsx
+msgid "Remember picture fit for each movie or series"
+msgstr "Remember picture fit for each movie or series"

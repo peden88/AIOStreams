@@ -382,7 +382,9 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
   const { hidden, setHidden } = useHiddenTitles();
   const { client, user } = useSession();
   const isHidden = isHiddenTitle(item, hidden);
-  const dropTarget = dropSeriesId ?? (offerDrop ? item.SeriesId : undefined);
+  const seriesMenu = currentHost().name === 'android-app' && currentHost().tv && item.Type === 'Series';
+  const dropTarget = dropSeriesId ?? (seriesMenu ? item.Id : offerDrop ? item.SeriesId : undefined);
+  const dropped = seriesMenu && item.Id === dropTarget && item.UserData?.Likes === false;
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
@@ -511,10 +513,10 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
             <ContextMenuItem
               data-name="drop"
               onSelect={() =>
-                setDropped.mutate({ itemId: dropTarget, dropped: true })
+                setDropped.mutate({ itemId: dropTarget, dropped: !dropped })
               }
             >
-              <BiDislike /> <Trans>Drop show</Trans>
+              <BiDislike /> {dropped ? t`Undrop show` : t`Drop show`}
             </ContextMenuItem>
           )}
         </>

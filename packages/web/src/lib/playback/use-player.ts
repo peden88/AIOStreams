@@ -3,8 +3,9 @@ import { t } from '@lingui/core/macro';
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { clock } from '@/lib/format';
-import { settings, useSetting } from '@/lib/settings';
-import { storage } from '@/lib/storage';
+import { fitId } from '@/lib/performance/tv-player';
+import { settings, useSetting, VIDEO_FITS, type VideoFit } from '@/lib/settings';
+import { storage, storedMap } from '@/lib/storage';
 import { parseSubtitle, plainLines } from '@/lib/subtitles/cues';
 import { savedSubtitleDelay } from '@/lib/subtitles/delay';
 import { subtitleUrl, textSubtitles, subtitleType } from '@/lib/subtitles/tracks';
@@ -181,8 +182,26 @@ export function usePlayer(
   const [retry, setRetry] = React.useState<PlayerController['retry']>();
   const [lift] = React.useState(() => createLive(0));
   const [shownLift] = React.useState(() => createLive(0));
-  const [savedFit] = useSetting(settings.video.fit);
-  const fit = opts.fit ?? savedFit;
+  const [savedFit, setSavedFit] = useSetting(settings.video.fit);
+  const [rememberFit] = useSetting(settings.video.rememberFit);
+  const titleId = fitId(opts.item);
+  const saved = React.useMemo(() => {
+    if (!rememberFit || !titleId || source.IsInfiniteStream || opts.launched ||
+        opts.previewVolumePercent !== undefined || opts.fit !== undefined ||
+        currentHost().name !== 'android-app' || !currentHost().tv) return;
+    const auth = readCredentials(client.base);
+    if (!auth || auth.token !== client.token) return;
+    const map = storedMap<VideoFit>('aiostreams-title-fit:' + JSON.stringify([client.base, auth.userId]), 250);
+    const value = map.get(titleId);
+    return {map, titleId, value:value && VIDEO_FITS.includes(value) ? value : undefined};
+  }, [rememberFit, titleId, client, source.IsInfiniteStream, opts.launched, opts.previewVolumePercent, opts.fit]);
+  const [override, setOverride] = React.useState<{scope: typeof saved; value: VideoFit}>();
+  const fit = opts.fit ?? (saved && override?.scope === saved ? override.value : saved?.value) ?? savedFit;
+  const changeFit = (value: VideoFit) => {
+    if (!saved) return setSavedFit(value);
+    saved.map.set(saved.titleId, value);
+    setOverride({scope:saved,value});
+  };
   const { laterSubtitles } = opts;
   const servers = React.useMemo(
     () =>
@@ -703,6 +722,7 @@ export function usePlayer(
     queueNext: engine.queueNext && ((next) => engine.queueNext!(next)),
     sound: engine.sound,
     fit: engine.fits,
+    pictureFit: fit, changeFit,
     retry,
     goLive: liveSource ? reopen : undefined,
     recordPlaybackEnded: () => report('ended'),

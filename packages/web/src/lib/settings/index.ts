@@ -518,6 +518,7 @@ export const settings = {
         return lines.length ? lines.join(',') : 'none';
       }
     ),
+    launcher: local(device<boolean>('aiostreams-web-tv-launcher', true)),
     mergeNextUp: syncedFlag('mergeNextUp', true),
     homeRows: local(device<string>('aiostreams-home-rows', '')),
     personalRecommendations: local(device<boolean>('aiostreams-personal-recommendations', false)),
@@ -880,6 +881,7 @@ export const settings = {
     grace: device<number>('aiostreams-web-failover-grace', 2, FAILOVER_GRACES),
   },
   video: {
+    rememberFit: local(device<boolean>('aiostreams-web-remember-title-fit', false)),
     fit: device<VideoFit>('aiostreams-web-video-fit', 'fit', VIDEO_FITS),
     hardwareDecoding: device<boolean>(
       'aiostreams-web-video-hardware-decoding',
