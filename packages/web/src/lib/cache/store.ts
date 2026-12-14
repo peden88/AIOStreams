@@ -14,6 +14,7 @@ export const CACHE_CATEGORIES = [
 export type CacheCategory = (typeof CACHE_CATEGORIES)[number];
 
 interface Entry {
+  snapshot?: boolean;
   id: string;
   category: CacheCategory;
   /** `<server>|<user>`, or `<server>|` for what a server's users share. */
@@ -173,7 +174,7 @@ export async function readQuery(id: string): Promise<SavedQuery | null> {
   return { savedAt: body.savedAt, data: JSON.parse(body.json) };
 }
 
-type QueryEntry = Pick<Entry, 'id' | 'category' | 'scope'>;
+type QueryEntry = Pick<Entry, 'id' | 'category' | 'scope' | 'snapshot'>;
 
 /**
  * How long a query's answer stays unchanged before it is saved: a row that
@@ -240,11 +241,12 @@ export async function readImage(url: string): Promise<SavedImage | null> {
 export function writeImage(
   url: string,
   type: string,
-  data: Blob | ArrayBuffer
+  data: Blob | ArrayBuffer,
+  snapshot = false
 ): Promise<number> {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   return write(
-    { id: url, category: 'artwork', scope: '', size: blob.size },
+    { id: url, category: 'artwork', scope: '', size: blob.size, snapshot },
     { id: url, type, blob }
   );
 }
@@ -315,16 +317,27 @@ export async function usage(): Promise<Record<CacheCategory, number>> {
 }
 
 export async function prune(
-  maxBytes: number
+  maxBytes: number, snapshotLimit = Infinity
 ): Promise<{ total: number; removed: string[] }> {
   const entries = await allEntries();
   const total = entries.reduce((sum, e) => sum + e.size, 0);
-  if (total <= maxBytes) return { total, removed: [] };
+  let snapshots = entries.reduce((n,e)=>n+(e.snapshot?e.size:0),0);
+  if (total <= maxBytes && snapshots <= snapshotLimit) return { total, removed: [] };
   entries.sort((a, b) => a.usedAt - b.usedAt);
   const removed: string[] = [];
   let left = total;
+  const discarded = new Set<Entry>();
   for (const entry of entries) {
-    if (left <= maxBytes * PRUNE_TO) break;
+    if (snapshots <= snapshotLimit) break;
+    if (!entry.snapshot) continue;
+    discarded.add(entry);
+    removed.push(entry.id);
+    snapshots -= entry.size;
+    left -= entry.size;
+  }
+  for (const entry of entries) {
+    if (total <= maxBytes || left <= maxBytes * PRUNE_TO) break;
+    if (discarded.has(entry)) continue;
     left -= entry.size;
     removed.push(entry.id);
   }

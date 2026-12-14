@@ -3,7 +3,7 @@ import { imageAccept, noteRead, refused } from '@/lib/artwork/reads';
 import { blobAddress, type BlobAddress } from '@/lib/artwork/shrink';
 import { isReachable } from '@/lib/jellyfin/connection';
 import { settings, useSetting } from '@/lib/settings';
-import { maybeSaved, noteSaved, schedulePrune } from '.';
+import { homeEpoch, maybeSaved, noteSaved, schedulePrune } from '.';
 import { readImage, writeImage } from './store';
 import { getLimits, subscribeResources, tvResourcesActive } from '@/lib/performance/resources';
 
@@ -73,7 +73,8 @@ async function keep(src: string, blob: Blob): Promise<string> {
  * Fetched here, not by the `<img>`: the browser caches a fetch and an image
  * load apart, so saving after a load would download it twice.
  */
-async function fetchAndSave(src: string, signal: AbortSignal): Promise<string> {
+async function fetchAndSave(src: string, signal: AbortSignal, snapshot=false): Promise<string> {
+  const epoch = homeEpoch();
   if (unreadable.has(src) || refused(src)) return src;
   let res: Response;
   try {
@@ -88,7 +89,8 @@ async function fetchAndSave(src: string, signal: AbortSignal): Promise<string> {
   if (!res.ok) return src;
   noteRead(src, true);
   const blob = await res.blob();
-  void writeImage(src, blob.type, blob)
+  if (signal.aborted || epoch !== homeEpoch()) return src;
+  void writeImage(src, blob.type, blob,snapshot)
     .then((bytes) => {
       noteSaved(src);
       schedulePrune(bytes);
@@ -97,14 +99,14 @@ async function fetchAndSave(src: string, signal: AbortSignal): Promise<string> {
   return keep(src, blob);
 }
 
-function lookUp(src: string): Lookup {
+function lookUp(src: string, snapshot=false): Lookup {
   const found = lookups.get(src);
   if (found) return found;
   const controller = new AbortController();
   const lookup: Lookup = {
     url: (maybeSaved(src) ? readImage(src) : Promise.resolve(null))
       .then((saved) =>
-        saved ? keep(src, saved.blob) : fetchAndSave(src, controller.signal)
+        saved ? keep(src, saved.blob) : fetchAndSave(src, controller.signal,snapshot)
       )
       .catch(() => src)
       .finally(() => {
@@ -118,7 +120,7 @@ function lookUp(src: string): Lookup {
 }
 
 /** Best-effort background artwork warming; no extra fetch when already cached. */
-export async function preloadImage(src: string, signal?: AbortSignal): Promise<void> {
+export async function preloadImage(src: string, signal?: AbortSignal, snapshot=false): Promise<void> {
   if (
     signal?.aborted ||
     !settings.cache.enabled.read() ||
@@ -126,7 +128,7 @@ export async function preloadImage(src: string, signal?: AbortSignal): Promise<v
     urls.has(src)
   )
     return;
-  const lookup = lookUp(src);
+  const lookup = lookUp(src,snapshot);
   lookup.users++;
   let abort: (() => void) | undefined;
   try {

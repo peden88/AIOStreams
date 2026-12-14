@@ -67,6 +67,9 @@ import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
 import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
 import { usePageShown } from '@/lib/page-shown';
+import { monitorHome } from '@/lib/performance/home-idle';
+import { background as snapshotQueue } from '@/lib/performance';
+import { getLimits as snapshotLimits } from '@/lib/performance/resources';
 import { noteHomeFrame } from '@/lib/performance/startup-metrics';
 import { StableMediaRow } from './stable-media-row';
 import { homeRowsForHost, supportsHomeRows, visiblePremierePlacement, type HomeRow } from '@/lib/home-rows';
@@ -163,6 +166,16 @@ export function HomePage() {
   // A ready cached candidate is useful while other sources still load.
   const heroLoading = waitingForHero && (!tv || !(heroItems.length || (follow && continueItems.length)));
   const visible = usePageShown();
+  const [snapshots] = useSetting(settings.performance.snapshots);
+  const [rest] = useSetting(settings.performance.snapshotRest);
+  const [cacheOn] = useSetting(settings.cache.enabled);
+  const [homeOn] = useSetting(settings.cache.categories.home);
+  React.useEffect(() => {
+    if (!tv || !visible || !snapshots || !cacheOn || !homeOn) return;
+    return monitorHome(rest, () => !document.hidden && navigator.onLine &&
+      !document.documentElement.classList.contains('playing') &&
+      snapshotLimits().concurrency > 0, () => snapshotQueue.refresh());
+  }, [tv,visible,snapshots,cacheOn,homeOn,rest]);
   const dataReady = views.isSuccess && !heroLoading && (noCatalogs || heroItems.length > 0 || continueItems.length > 0 || !waitingForHero);
   React.useEffect(() => {
     if (!tv || !visible) return;

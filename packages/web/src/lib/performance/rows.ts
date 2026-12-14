@@ -5,13 +5,15 @@ import { settings, useSetting } from '@/lib/settings';
 import { tvPerformance } from '.';
 import { rowMargins, rowWindow } from './policy';
 import { useLimits } from './resources';
+import { renderDistance } from './snapshot-policy';
 import { afterCatalogMotion } from './compositor';
 
 /** Two windows: nearby rows are rendered, a larger directional window only
  * prefetches their data. A hidden retained page keeps its last rendered window.
  */
-export function useRowWindow(first: boolean) {
+export function useRowWindow(first: boolean, snapshot=false) {
   const tv = tvPerformance();
+  const [span] = useSetting(settings.performance.snapshotWindow);
   const limits = useLimits();
   const lookahead = limits.rows;
   const [virtualize] = useSetting(settings.performance.virtualize);
@@ -32,7 +34,10 @@ export function useRowWindow(first: boolean) {
   // Keep a generous symmetric mount window for D-pad targets and a longer
   // directional data window. A focus/menu owner is never unmounted.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS observer margin
-  const margin = virtual ? `${limits.renderMargin}% 0px` : '400px';
+  const extent = snapshot && typeof window !== 'undefined'
+    ? renderDistance(span,height.current || 260,window.innerHeight,limits.renderMargin,limits.forceVirtualize)
+    : `${limits.renderMargin}%`;
+  const margin = virtual ? `${extent} 0px` : '400px';
   React.useEffect(() => {
     const el = ref.current;
     if (!el || !shown) return;
@@ -101,6 +106,7 @@ export function useRowWindow(first: boolean) {
     limits,
     focusIndex,
     focusAddress,
+    focused,
     focus: setFocused,
     speculative:
       tv && shown && lookahead > 0 && ahead && !foreground && !focused,

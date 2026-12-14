@@ -30,6 +30,9 @@ import { shouldPageAhead } from '@/lib/performance/policy';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
 import { drawnArtwork, artworkKey } from '@/lib/artwork/drawn';
 import { preloadImage } from '@/lib/cache/images';
+import { useSnapshot, countSnapshot } from '@/lib/performance/use-snapshot';
+import { whenHomeIdle, homeMoving } from '@/lib/performance/home-idle';
+import { nearSnapshotEdge, posterWidth } from '@/lib/performance/snapshot-policy';
 import { MediaRow } from './media-row';
 import { PosterCard } from './cards';
 import { ItemMenu } from './item-menu';
@@ -57,7 +60,13 @@ function TvItemsRow({
 }) {
   const { client } = useSession();
   const queryClient = useQueryClient();
-  const row = useRowWindow(first);
+  const [on] = useSetting(settings.performance.snapshots);
+  const [size] = useSetting(settings.performance.snapshotCount);
+  const [cache] = useSetting(settings.cache.enabled);
+  const [home] = useSetting(settings.cache.categories.home);
+  const [art] = useSetting(settings.cache.categories.artwork);
+  const count = on && cache && home && id.startsWith('view:') && currentHost().name === 'android-app' ? size : 0;
+  const row = useRowWindow(first, !!count);
   const { limits } = row;
   const artwork = limits.artwork;
   const [focusedIndex, setFocusedIndex] = React.useState(-1);
@@ -70,9 +79,11 @@ function TvItemsRow({
   const options = useItemPagesOptions(parentId, {
     ...query,
     pageSize: ROW_PAGE,
+    snapshotCount: count || undefined,
     enabled: row.foreground && row.shown,
   });
   const key = JSON.stringify(options.queryKey);
+  const snap = useSnapshot(options.queryKey,count,row.focused,row.shown);
   const latest = React.useRef(options);
   latest.current = options;
   const cached = queryClient.getQueryData(options.queryKey);
@@ -80,28 +91,65 @@ function TvItemsRow({
     !!cached?.pages.length && cached.pages.every((page) => !page.Items?.length);
   const pages = useInfiniteQuery({
     ...options,
-    enabled: row.shown && (row.foreground || empty),
+    staleTime: count ? snap.ttl : options.staleTime,
+    enabled: row.shown && (count ? snap.ready && (snap.settled || (row.foreground && !cached)) : row.foreground || empty),
   });
   const items = React.useMemo(
     () => pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [],
     [pages.data]
   );
-  usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown, limits.predictiveTitles);
+  usePredictiveTitles(items, focusedIndex, horizontalDirection, row.shown && (!count || snap.settled), limits.predictiveTitles);
+  // Every displayed Home catalogue gets a turn, including those never visited.
+  // The idle queue is serial and only schedules the first page of compact rows.
+  React.useEffect(() => {
+    if (!count || !row.shown || !snap.ready || row.focused || !limits.rows ||
+        (pages.data?.pages.length ?? 0) > 1) return;
+    let cancel: (()=>void) | undefined;
+    const enqueue = () => {
+      cancel = whenHomeIdle(async () => {
+        const opts = latest.current;
+        const state = queryClient.getQueryState(opts.queryKey);
+        if (state?.fetchStatus === 'fetching' ||
+            (state?.data && !state.isInvalidated && Date.now()-state.dataUpdatedAt<snap.ttl)) return;
+        countSnapshot('fills');
+        await queryClient.prefetchInfiniteQuery({...opts, staleTime:snap.ttl});
+      });
+    };
+    const remaining = pages.dataUpdatedAt + snap.ttl - Date.now();
+    const timer = setTimeout(enqueue,Math.max(0,remaining));
+    return ()=>{clearTimeout(timer);cancel?.();};
+  },[count,row.shown,row.focused,snap.ready,snap.ttl,key,limits.rows,queryClient,pages.dataUpdatedAt,pages.data?.pages.length]);
   const landscape = React.useMemo(() =>
     items.length > 0 &&
     items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2,
     [items]
   );
   React.useEffect(() => {
-    if (!row.speculative || pages.data) return;
+    if (count || !row.speculative || pages.data) return;
     const controller = new AbortController();
     void background.enqueue(key, 2 + row.distance.current / 1000, controller.signal, () =>
       queryClient.prefetchInfiniteQuery(latest.current)
     );
     return () => controller.abort();
-  }, [row.speculative, pages.data, key, queryClient, row.distance]);
+  }, [count,row.speculative, pages.data, key, queryClient, row.distance]);
 
   React.useEffect(() => {
+    if (!count || !row.shown || !art || !artwork || !limits.rows || !items.length) return;
+    const controller = new AbortController();
+    const cancel = items.slice(0,count).map(item=>{
+      const shape = landscape ? 'landscape' : cardShape(item);
+      const src = cardImages(client,item,shape,{maxWidth:posterWidth(shape==='landscape')})[0];
+      if (!src) return;
+      return whenHomeIdle(async ()=>{
+        if (controller.signal.aborted) return;
+        countSnapshot('posters');
+        await preloadImage(src,controller.signal,true);
+      },true);
+    });
+    return ()=>{controller.abort();cancel.forEach(stop=>stop?.());};
+  },[count,art,!!artwork,!!limits.rows,row.shown,items,client,landscape,ratio]);
+  React.useEffect(() => {
+    if (count && !snap.settled) return;
     const el = row.ref.current;
     const horizontal = focusedIndex >= 0 && limits.rows >= 6;
     if ((!row.speculative && !horizontal) || !row.shown || !artwork || !items.length || !el) return;
@@ -147,7 +195,7 @@ function TvItemsRow({
     }
     }, horizontal ? 120 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [row.speculative, row.shown, row.ref, artwork, ratio, items, landscape, client, focusedIndex, horizontalDirection, limits.rows]);
+  }, [count,snap.settled,row.speculative, row.shown, row.ref, artwork, ratio, items, landscape, client, focusedIndex, horizontalDirection, limits.rows]);
 
   const cards = React.useMemo(
     () =>
@@ -162,7 +210,7 @@ function TvItemsRow({
                 client,
                 item,
                 landscape ? 'landscape' : cardShape(item),
-                { maxWidth: width }
+                { maxWidth: count ? posterWidth(landscape || cardShape(item)==='landscape') : width }
               )
             }
             animated={animatedPosterOf(item)}
@@ -177,14 +225,15 @@ function TvItemsRow({
           />
         </ItemMenu>
       )),
-    [row.draw, items, landscape, client]
+    [count,row.draw, items, landscape, client]
   );
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   const more = React.useCallback(() => {
+    if (count && (!row.focused || !snap.settled || homeMoving())) return;
     if (row.foreground && row.shown && hasNextPage && !isFetchingNextPage)
       void fetchNextPage({ cancelRefetch: false });
   }, [
-    row.foreground,
+    count,row.focused,snap.settled,row.foreground,
     row.shown,
     hasNextPage,
     isFetchingNextPage,
@@ -192,6 +241,7 @@ function TvItemsRow({
   ]);
 
   React.useEffect(() => {
+    if (count && !snap.settled) return;
     if (!row.shown || !hasNextPage || pages.isFetching || pages.isFetchNextPageError ||
         !shouldPageAhead(focusedIndex, items.length, limits.rows)) return;
     const controller = new AbortController();
@@ -201,7 +251,7 @@ function TvItemsRow({
       );
     }, 150);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [row.shown, hasNextPage, pages.isFetching, pages.isFetchNextPageError, focusedIndex, items.length, limits.rows, key, fetchNextPage]);
+  }, [count,snap.settled,row.shown, hasNextPage, pages.isFetching, pages.isFetchNextPageError, focusedIndex, items.length, limits.rows, key, fetchNextPage]);
 
   // Seed the native focus engine after remounting the same catalog row.
   // Never actually move focus from the current row.
@@ -280,6 +330,9 @@ function TvItemsRow({
         }
         const next = Number(target.getAttribute('data-row-index') ?? Array.from(target.parentElement.children).indexOf(target));
         const previous = row.focusIndex.current;
+        // Horizontal demand bypasses the idle gate before the last cached card.
+        if (count && next > previous && nearSnapshotEdge(next,items.length) &&
+            hasNextPage && !pages.isFetching) void fetchNextPage({cancelRefetch:false});
         row.focusIndex.current = next;
         row.focusAddress.current = addressOf(e.target);
         const warm = () => {
@@ -289,7 +342,7 @@ function TvItemsRow({
         clearTimeout(warmTimer.current);
         // Record actual focus immediately, but publish only the last speculative
         // target in a burst instead of rebuilding query/artwork effects per key.
-        if (lean) warmTimer.current = setTimeout(warm, 120);
+        if (lean) warmTimer.current = setTimeout(warm, count ? snap.rest : 120);
         else warm();
       }}
       onBlurCapture={(e) => {

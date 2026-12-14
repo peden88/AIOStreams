@@ -39,6 +39,17 @@ const DAY_MS = 24 * 60 * 60_000;
 const USER_KEY = 'aiostreams-web-saved-user:';
 
 /** Scopes signed out of this session, whose answers still on the way aren't saved. */
+let cacheEpoch = 0;
+export const homeEpoch = () => cacheEpoch;
+export function canSnapshot(key: QueryKey, epoch: number) {
+  return epoch === cacheEpoch && saving('home') && settings.performance.snapshots.read() &&
+    key[0] === 'jf' && !!key[1] && !!key[2] && !signedOut.has(scopeOf(key));
+}
+export function persistSnapshot(key:QueryKey, data:unknown, epoch:number) {
+  if (!canSnapshot(key,epoch)) return;
+  void writeQuery({id:hashKey(key),scope:scopeOf(key),category:'home',snapshot:true},Date.now(),data,350)
+    .then(schedulePrune).catch(()=>undefined);
+}
 const signedOut = new Set<string>();
 
 export function saving(category: CacheCategory): boolean {
@@ -87,7 +98,7 @@ const maxBytes = () => settings.cache.maxSizeMb.read() * 1_000_000;
 
 export function pruneCache(): Promise<void> {
   const before = savedSince;
-  return prune(maxBytes())
+  return prune(maxBytes(), settings.performance.snapshotBudget.read()*1_000_000)
     .then(({ total, removed }) => {
       counted = total;
       savedSince -= before;
@@ -98,9 +109,8 @@ export function pruneCache(): Promise<void> {
 
 export function schedulePrune(bytes: number): void {
   savedSince += bytes;
-  if (counted !== null && counted + savedSince <= maxBytes()) return;
-  clearTimeout(pruneTimer);
-  pruneTimer = setTimeout(() => void pruneCache(), 10_000);
+  if (counted !== null && counted + savedSince <= Math.min(maxBytes(),settings.performance.snapshotBudget.read()*1_000_000)) return;
+  pruneTimer ??= setTimeout(() => {pruneTimer=undefined;void pruneCache();}, 10_000);
 }
 
 /** Every key starts with its server, and the app's own keys then the user. */
@@ -247,11 +257,13 @@ export function forgetSavedUser(base: string): void {
 export function forgetUser(base: string, userId: string | undefined): void {
   forgetSavedUser(base);
   if (!userId) return;
+  cacheEpoch++;
   signedOut.add(`${base}|${userId}`);
   void removeScope(`${base}|${userId}`).catch(() => undefined);
 }
 
 export async function clearCategory(category: CacheCategory): Promise<void> {
+  cacheEpoch++;
   if (category === 'home' || category === 'account') clearHomeReads();
   if (category === 'account') forgetSavedUsers();
   if (category === 'artwork') savedArtwork = new Set();
@@ -259,6 +271,7 @@ export async function clearCategory(category: CacheCategory): Promise<void> {
 }
 
 export async function clearCache(): Promise<void> {
+  cacheEpoch++;
   clearHomeReads();
   forgetSavedUsers();
   savedArtwork = new Set();

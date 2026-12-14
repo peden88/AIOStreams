@@ -1,3 +1,4 @@
+import { restDelays, snapshotSizes, snapshotHours, snapshotBudgets, windowRows } from '@/lib/performance/snapshot-policy';
 import { tvCacheSizes } from '@/lib/performance/vod-policy';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { SKIP_PROMPT_MODES, type SkipPromptMode } from '@/lib/performance/v412';
@@ -1017,6 +1018,12 @@ export const settings = {
     ),
   },
   performance: {
+    snapshots: local(device<boolean>('aiostreams-home-snapshots', true)),
+    snapshotCount: local(device<number>('aiostreams-snapshot-count', 8, snapshotSizes)),
+    snapshotRest: local(device<number>('aiostreams-snapshot-rest', 400, restDelays)),
+    snapshotHours: local(device<number>('aiostreams-snapshot-hours', 6, snapshotHours)),
+    snapshotBudget: local(device<number>('aiostreams-snapshot-budget', 256, snapshotBudgets)),
+    snapshotWindow: local(device<number>('aiostreams-snapshot-window', 3, windowRows)),
     compositor: local(device<'standard' | 'adaptive' | 'compositor'>(
       'aiostreams-performance-compositor', 'standard', ['standard', 'adaptive', 'compositor']
     )),

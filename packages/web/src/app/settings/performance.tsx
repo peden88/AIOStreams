@@ -6,6 +6,10 @@ import { ShortcutSettings } from './_components/shortcut-settings';
 import { openRemote } from '@/features/remote/remote-sheet';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { captureStats, startCapture } from '@/lib/performance/capture';
+import { snapshotSizes, snapshotHours, snapshotBudgets, restDelays, windowRows } from '@/lib/performance/snapshot-policy';
+import { snapshotStats } from '@/lib/performance/use-snapshot';
+import { homeQueueStats } from '@/lib/performance/home-idle';
+import { pruneCache } from '@/lib/cache';
 import { startupStats } from '@/lib/performance/startup-metrics';
 import { getLimits, getMemory } from '@/lib/performance/resources';
 import { drawnCacheStats } from '@/lib/artwork/drawn';
@@ -25,6 +29,26 @@ import { settings, useSetting } from '@/lib/settings';
 
 const numbers = (values: readonly number[]) =>
   values.map((n) => ({ value: String(n), label: String(n) }));
+
+function SnapshotCard() {
+  const p = settings.performance;
+  const [enabled,setEnabled] = useSetting(p.snapshots);
+  const [size,setSize] = useSetting(p.snapshotCount);
+  const [rest,setRest] = useSetting(p.snapshotRest);
+  const [hours,setHours] = useSetting(p.snapshotHours);
+  const [budget,setBudget] = useSetting(p.snapshotBudget);
+  const [rows,setRows] = useSetting(p.snapshotWindow);
+  return <SettingsCard name="home-snapshot" title={t`Home snapshot`} holds="local">
+    <Switch side="right" label={t`Keep the first titles of every catalogue on this TV`}
+      help={t`Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading.`}
+      value={enabled} onValueChange={setEnabled}/>
+    {enabled && <Select label={t`Titles per snapshot row`} value={String(size)} options={numbers(snapshotSizes)} onValueChange={v=>setSize(Number(v))}/>}
+    {enabled && <Select label={t`Navigation rest delay (ms)`} value={String(rest)} options={numbers(restDelays)} onValueChange={v=>setRest(Number(v))}/>}
+    {enabled && <Select label={t`Refresh interval (hours)`} value={String(hours)} options={numbers(snapshotHours)} onValueChange={v=>setHours(Number(v))}/>}
+    {enabled && <Select label={t`Snapshot storage budget (MB)`} value={String(budget)} options={numbers(snapshotBudgets)} onValueChange={v=>{setBudget(Number(v));void pruneCache();}}/>}
+    {enabled && <Select label={t`Nearby rows in each direction`} value={String(rows)} options={numbers(windowRows)} onValueChange={v=>setRows(Number(v))}/>}
+  </SettingsCard>;
+}
 
 export function PerformanceSection() {
   const { values: v, setters: s } = usePerformance();
@@ -71,6 +95,7 @@ export function PerformanceSection() {
           ]}
         />
       </SettingsCard>
+      {currentHost().name === 'android-app' && currentHost().tv && <SnapshotCard />}
       <SettingsCard
         name="performance-catalogs"
         title={t`Catalogs and artwork`}
@@ -213,6 +238,7 @@ function snapshot() {
     savedImages: imageCacheStats(),
     capture: captureStats(),
     startup: startupStats(),
+    snapshots: {...snapshotStats(),...homeQueueStats()},
   };
 }
 
@@ -231,6 +257,8 @@ function PerformanceDiagnostics() {
         <p>{t`WebView to Home data (ms)`}: {data.startup.webviewHomeDataFrameMs ?? '—'}</p>
         <p>{t`Horizontal scroll p95 (ms)`}: {data.capture?.horizontalGlides.p95Ms ?? '—'}</p>
         <p>{t`Vertical scroll p95 (ms)`}: {data.capture?.verticalGlides.p95Ms ?? '—'}</p>
+        <p>{t`Snapshot rows restored this session`}: {data.snapshots.restored}</p>
+        <p>{t`Snapshot jobs waiting`}: {data.snapshots.pending}</p>
         <p>{t`Memory pressure`}: {labels[data.memory.level]}</p>
         <p>{t`Available system memory (MB)`}: {data.memory.sample ? mb(data.memory.sample.available) : '—'}</p>
         <p>{t`Active background tasks`}: {data.queue.running} / {data.limits.concurrency}</p>

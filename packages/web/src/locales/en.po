@@ -8468,3 +8468,43 @@ msgstr "Horizontal scroll p95 (ms)"
 #: src/app/settings/performance.tsx
 msgid "Vertical scroll p95 (ms)"
 msgstr "Vertical scroll p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Home snapshot"
+msgstr "Home snapshot"
+
+#: src/app/settings/performance.tsx
+msgid "Keep the first titles of every catalogue on this TV"
+msgstr "Keep the first titles of every catalogue on this TV"
+
+#: src/app/settings/performance.tsx
+msgid "Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading."
+msgstr "Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading."
+
+#: src/app/settings/performance.tsx
+msgid "Titles per snapshot row"
+msgstr "Titles per snapshot row"
+
+#: src/app/settings/performance.tsx
+msgid "Navigation rest delay (ms)"
+msgstr "Navigation rest delay (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Refresh interval (hours)"
+msgstr "Refresh interval (hours)"
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot storage budget (MB)"
+msgstr "Snapshot storage budget (MB)"
+
+#: src/app/settings/performance.tsx
+msgid "Nearby rows in each direction"
+msgstr "Nearby rows in each direction"
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot rows restored this session"
+msgstr "Snapshot rows restored this session"
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot jobs waiting"
+msgstr "Snapshot jobs waiting"
