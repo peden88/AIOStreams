@@ -1,4 +1,4 @@
-import { artworkFrameBudget } from './render-pass';
+import { artworkFrameBudget } from './render-pass.ts';
 /** Keep low-priority work out of overlapping compositor scroll animations. */
 let movingUntil = 0;
 export const noteCatalogMotion = (duration: number) => {
@@ -40,7 +40,8 @@ function flush() {
     if (job.priority()) urgent.push(job);
     else if (ordinary.length < budget) ordinary.push(job);
   }
-  const lean = document.documentElement.dataset.host === 'android-app' && document.documentElement.hasAttribute('data-tv');
+  const lean = typeof document !== 'undefined' &&
+    document.documentElement.dataset.host === 'android-app' && document.documentElement.hasAttribute('data-tv');
   if (lean) budget = artworkFrameBudget(budget, catalogMoving());
   for (const job of urgent) if (artwork.delete(job)) job.work();
   for (let i = 0; i < ordinary.length && i + urgent.length < budget; i++) {
