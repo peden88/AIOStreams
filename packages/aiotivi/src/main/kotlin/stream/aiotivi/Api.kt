@@ -281,6 +281,22 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
         if (target.sessionId.isNotBlank()) body.put("PlaySessionId", target.sessionId)
         request(path, body = body)
     }
+    suspend fun nextReleaseDate(id:String):String {
+        var offset=0
+        var earliest:java.time.LocalDate?=null
+        val today=java.time.LocalDate.now()
+        repeat(20) {
+            val page=batch(get("/Shows/${id.segment()}/Episodes","StartIndex" to offset.toString(),"Limit" to "100",
+                "EnableTotalRecordCount" to "true"),offset,true)
+            for(ep in page.cards) {
+                if(ep.series!=id || ep.played || ep.seasonNumber<=0) continue
+                val date=runCatching { java.time.LocalDate.parse(ep.airDate) }.getOrNull() ?: continue
+                if(!date.isBefore(today) && (earliest==null || date.isBefore(earliest))) earliest=date
+            }
+            offset=page.next ?: return earliest?.toString().orEmpty()
+        }
+        return ""
+    }
     suspend fun nextEpisode(media: Media): Media? {
         if (media.series.isBlank() || media.seasonNumber < 0 || media.episodeNumber < 0) return null
         var offset = 0
