@@ -9211,3 +9211,67 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "Vertical scroll p95 (ms)"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Home snapshot"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Keep the first titles of every catalogue on this TV"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Uses the Home and artwork caches. Missing rows load while idle. Turn off to use normal catalogue loading."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Titles per snapshot row"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Navigation rest delay (ms)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Refresh interval (hours)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot storage budget (MB)"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Nearby rows in each direction"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot rows restored this session"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Snapshot jobs waiting"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Pause background tasks during navigation"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Freeze the hero while scrolling"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Enable the Home cache to save snapshots."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Artwork saving is off. Only titles will be saved."
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Refresh queued for Home"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Refresh Home snapshots"
+msgstr ""

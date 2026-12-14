@@ -13,6 +13,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
 import { catalogMoving, noteCatalogMotion } from '@/lib/performance/compositor';
+import { homeMoving, homeRestRemaining } from '@/lib/performance/home-idle';
 import { trailerAfterMove } from '@/lib/performance/render-pass';
 import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
 import { focusOn, keyboardFocus, useAction } from '@/lib/input';
@@ -590,14 +591,15 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
     if (!id || !on) return;
     const tv = currentHost().name === 'android-app' && !!currentHost().tv;
     let timer: ReturnType<typeof setTimeout>;
+    const delay = tv && settings.performance.snapshots.read() ? 3000 : TRAILER_REST_MS;
     const start = () => {
-      if (tv && (document.hidden || catalogMoving())) { timer = setTimeout(start, 250); return; }
+      if (tv && (document.hidden || homeMoving() || catalogMoving())) { timer = setTimeout(start, 250); return; }
       lifecycle.current = 'playing';
       setPlaying(latest.current);
     };
     const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(start, TRAILER_REST_MS);
+      timer = setTimeout(start, delay);
     };
     // Cancel an already playing/preparing trailer on navigation too.
     const onMove = (event: KeyboardEvent) => {
@@ -608,7 +610,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
       if (wasPlaying) { setPlaying(null); setShown(false); }
       schedule();
     };
-    timer = setTimeout(start, TRAILER_REST_MS);
+    timer = setTimeout(start, delay);
     if (tv) window.addEventListener('keydown', onMove, true);
     return () => {
       clearTimeout(timer);
@@ -1040,10 +1042,13 @@ export function FollowHero({
       pointerPick = byPointer;
       clearTimeout(timer.current);
       setResting(null);
-      timer.current = setTimeout(() => {
+      const commit = () => {
+        const wait = !byPointer && settings.performance.freezeHomeHero.read() ? homeRestRemaining() : 0;
+        if (wait) { timer.current = setTimeout(commit, wait); return; }
         setPicked(item);
         setResting(item);
-      }, FOLLOW_DELAY_MS);
+      };
+      timer.current = setTimeout(commit, FOLLOW_DELAY_MS);
     };
     return {
       focus: (item) => pick(item, false),

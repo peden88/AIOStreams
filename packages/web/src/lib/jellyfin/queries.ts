@@ -1,3 +1,5 @@
+import { snapshotKey, validRow } from '@/lib/performance/snapshot-policy';
+import { homeEpoch, persistSnapshot } from '@/lib/cache';
 import { episodeWindow, prepareSeason, titleTarget } from './title-ready';
 import { loadEpisodePages } from './episode-pages';
 import { useHiddenTitles } from './use-hidden-titles';
@@ -189,6 +191,7 @@ const FILTERS: Record<ItemFilter, string> = {
 };
 
 export interface ItemPagesOptions {
+  snapshotCount?: number;
   pageSize?: number;
   filter?: ItemFilter;
   types?: string;
@@ -236,18 +239,28 @@ export function useItemPagesOptions(
       pageSize,
       opts.sortBy,
       opts.descending,
+      ...(opts.snapshotCount ? [snapshotKey,opts.snapshotCount] : []),
     ],
-    meta: { cache: 'home' },
+    meta: { cache: opts.snapshotCount ? undefined : 'home' },
     select,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
+    queryFn: async ({ pageParam, signal, queryKey }) => {
+      const epoch = homeEpoch();
+      // A dead endpoint must not monopolise the serial idle queue.
+      const bounded = opts.snapshotCount ? new AbortController() : undefined;
+      const abort = () => bounded?.abort();
+      const timer = bounded ? setTimeout(abort,20000) : undefined;
+      if (bounded) {
+        if (signal.aborted) abort();
+        else signal.addEventListener('abort',abort,{once:true});
+      }
+      const result = await measureRequest('catalog', () => client.get<BaseItemDtoQueryResult>(
         '/Items',
         {
           userId: user.Id,
           ParentId: parentId,
           StartIndex: pageParam,
-          Limit: pageParam ? pageSize : Math.min(pageSize, FIRST_PAGE),
+          Limit: pageParam ? pageSize : opts.snapshotCount ?? Math.min(pageSize, FIRST_PAGE),
           IncludeItemTypes: opts.types,
           GenreIds: opts.genreId,
           Genres: opts.genre,
@@ -261,8 +274,15 @@ export function useItemPagesOptions(
             : undefined,
           EnableTotalRecordCount: true,
         },
-        signal
-      )),
+        bounded?.signal ?? signal
+      )).finally(()=>{
+        clearTimeout(timer);
+        if (bounded) signal.removeEventListener('abort',abort);
+      });
+      if (!pageParam && opts.snapshotCount && !signal.aborted && validRow(result,opts.snapshotCount))
+        persistSnapshot(queryKey,result,epoch);
+      return result;
+    },
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, p) => n + (p.Items?.length ?? 0), 0);
       return last.Items?.length && loaded < (last.TotalRecordCount ?? 0)
