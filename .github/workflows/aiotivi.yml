@@ -42,13 +42,22 @@ jobs:
           set -euo pipefail
           log=$(mktemp)
           trap 'rm -f "$log"' EXIT
+          refresh=()
           for attempt in 1 2 3; do
-            if gradle --no-daemon --max-workers=2 -PbuildNumber="$CODE" testDebugUnitTest assembleRelease lintRelease 2>&1 | tee "$log"; then
+            if gradle --no-daemon --max-workers=2 "${refresh[@]}" -PbuildNumber="$CODE" testDebugUnitTest assembleRelease lintRelease 2>&1 | tee "$log"; then
               exit 0
             else
               status=$?
             fi
-            if [[ "$attempt" -eq 3 ]] || ! grep -Eq 'Received status code (429|502|503|504) from server' "$log"; then
+            if [[ "$attempt" -eq 3 ]]; then
+              exit "$status"
+            fi
+            refresh=()
+            if grep -Fq 'Could not find org.jetbrains.kotlin:kotlin-bom:1.8.0' "$log"; then
+              # This published BOM is required by Media3 1.5.1. Revalidate cached
+              # repository metadata, including any cached negative lookup.
+              refresh=(--refresh-dependencies)
+            elif ! grep -Eq 'Received status code (429|502|503|504) from server' "$log"; then
               exit "$status"
             fi
             echo "::warning::Dependency repository temporarily unavailable; retrying Gradle after backoff (attempt $attempt of 3)."
