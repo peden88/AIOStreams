@@ -65,3 +65,19 @@ Failover is bounded to three source attempts per selection and retains the posit
 - Trigger a failed source and verify bounded fallback without endless retries. Check next episode across seasons, known future releases, and the final available episode. Verify all changes in server watch state against actual playback.
 - Test the native settings switches and sliders, including failover/auto-next, row snap and control timeout. Profile-local preferences are not synced with the existing apps.
 - Full original player/carousel visual parity, subtitle addon variants, Live TV, QR pairing, additional settings sync and release availability counts remain future work.
+
+## Alpha 6 — Nuvio-informed native refinement
+
+Reference reviewed: [NuvioTV dev at 32b3eabe](https://github.com/NuvioMedia/NuvioTV/tree/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db), GPLv3. AIOtivi retains the existing AGPLv3 project and AIOStreams API. The changes below are independently implemented adaptations of general architecture patterns; no Nuvio code, assets, branding, account backend or proprietary playback extensions were imported.
+
+| Reference | AIOtivi adaptation |
+| --- | --- |
+| [Player runtime initialization](https://github.com/NuvioMedia/NuvioTV/blob/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db/app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerRuntimeControllerInitialization.kt) | Separate, tested buffer policy, stock Media3 load control, device RAM tiers, audio focus, noisy-audio handling, bounded stall recovery |
+| [Player screen](https://github.com/NuvioMedia/NuvioTV/blob/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db/app/src/main/java/com/nuvio/tv/ui/screens/player/PlayerScreen.kt) | Layer-aware Back behavior, pause/lifecycle handling, explicit focus and seek-bar controls |
+| [Navigation host](https://github.com/NuvioMedia/NuvioTV/blob/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db/app/src/main/java/com/nuvio/tv/ui/navigation/NuvioNavHost.kt) | Restore the selected version or episode instead of resetting navigation to the start |
+| [Grid content card](https://github.com/NuvioMedia/NuvioTV/blob/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db/app/src/main/java/com/nuvio/tv/ui/components/GridContentCard.kt) | Dimension-aware artwork requests and cancellable directional prefetch of at most three nearby cards |
+| [Pause overlay](https://github.com/NuvioMedia/NuvioTV/blob/32b3eabe29e4d49f58d9c75aa5d55b0ff8c8a4db/app/src/main/java/com/nuvio/tv/ui/screens/player/PauseOverlay.kt) | Optional title/episode synopsis while paused |
+
+The VOD buffer profile offers Fast start, Balanced and Stable with device-based byte targets (32/64/96 MiB). These are allocator targets, not hard total process-memory limits; Media3 may exceed the byte target to meet its minimum buffered time. The default stall threshold is 45 seconds and configurable from 30 to 90 seconds. Next Episode is displayed only after a subsequent episode and compatible version listing are returned. Automatic progression prefers the previous release/service where present; the same version is not guaranteed. Audio/subtitle language (including subtitles off) is saved per server/profile/title. Exact track identity, custom renderers, full Nuvio engine integrations and Live TV remain outside this pass.
+
+Physical checks: long VOD startup, pause/resume, D-pad seek, first Back hides controls and second exits, a failed source and bounded failover, end of final episode, returning to the same version and episode, language persistence, rapid directional browsing, and player buffer settings on the Google TV Streamer. Existing automated regression gates and signing remain unchanged. See PlaybackPolicyTest for buffer, seek and source-ranking coverage.
