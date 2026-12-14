@@ -9243,3 +9243,15 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "Refresh Home snapshots"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Native quick browse"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Show a native Android list beside Activity in Continue Watching."
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Quick browse"
+msgstr ""
