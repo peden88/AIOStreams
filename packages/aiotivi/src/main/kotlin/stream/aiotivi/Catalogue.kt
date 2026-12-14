@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,6 +75,9 @@ import kotlinx.coroutines.*
                     "Search" -> states.SaveableStateProvider("search") {
                         Search(browser,term,{term=it},results,{results=it},restore,{restore=null},
                             open,{navigate("Home")},{menu=true},p,focusCycle,menu)
+                    }
+                    "Discover" -> states.SaveableStateProvider("discover") {
+                        Discover(browser,restore,{restore=null},open,{menu=true},focusCycle,menu)
                     }
                     "Live TV" -> Box(Modifier.fillMaxSize().padding(36.dp),contentAlignment=Alignment.Center) {
                         Column(verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -347,6 +354,7 @@ import kotlinx.coroutines.*
                                 open: (String, Media) -> Unit, back: () -> Unit, onMenu: () -> Unit, prefs: NativePreferences, focusCycle: Int, menuOpen: Boolean) {
     val field = remember { FocusRequester() }
     var message by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("All") }
     LaunchedEffect(focusCycle,menuOpen) { if (!menuOpen && restore == null) field.requestFocus() }
     LaunchedEffect(term) {
         if (term.isBlank()) { set(emptyList()); message = ""; return@LaunchedEffect }
@@ -364,14 +372,89 @@ import kotlinx.coroutines.*
     Column(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Action("Home", onClick = back)
-            Action("Navigation", onClick = onMenu)
+            Text("Search",fontSize=26.sp,fontWeight=FontWeight.Bold)
             Field("Movies and series", term, modifier = Modifier.weight(1f).focusRequester(field), edit = edit)
+            Action("Navigation", onClick = onMenu)
+        }
+        Row(Modifier.padding(horizontal=32.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf("All","Movies","Shows").forEach { value -> Action(value,selected=kind==value) { kind=value } }
         }
         if (message.isNotEmpty()) Text(message, Modifier.padding(32.dp), color = Muted)
         if (results.isNotEmpty()) {
-            Hero(browser.preview, browser.selected, Modifier.weight(1f),prefs.flag("heroArt",true))
-            Strip(Shelf("search", "Results"), results, restore, restored, { _, card -> browser.focus(card) }, open,prefs=prefs,onMenu=onMenu)
+            val shown=results.filter { kind=="All" || kind=="Movies" && it.type=="Movie" || kind=="Shows" && it.type=="Series" }
+            Text("${shown.size} results",Modifier.padding(horizontal=34.dp),color=Muted,fontSize=13.sp)
+            PosterGrid(shown,prefs,restore?.takeIf { it.first=="search" }?.second,restored,{ _, m -> open("search",m) },onMenu)
+        }
+    }
+}
+
+@Composable private fun Discover(browser:Browser, restore:Pair<String,String>?,restored:()->Unit,
+    open:(String,Media)->Unit,onMenu:()->Unit,focusCycle:Int,menuOpen:Boolean) {
+    val rows=browser.rows.filter { it.shelf!=RESUME && it.shelf!=NEXT && it.shelf!=PINNED }
+    var catalogue by remember { mutableStateOf(restore?.first.orEmpty()) }
+    var kind by remember { mutableStateOf("All") }
+    val row=rows.firstOrNull { it.shelf.id==catalogue } ?: rows.firstOrNull()
+    val first=remember { FocusRequester() }
+    LaunchedEffect(row) { if(row!=null && row.offset==0 && row.items.isEmpty()) browser.load(row) }
+    LaunchedEffect(focusCycle,menuOpen) { if(!menuOpen && restore==null) first.requestFocus() }
+    Column(Modifier.fillMaxSize().padding(vertical=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=32.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("Discover",fontSize=27.sp,fontWeight=FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Action("Navigation",Modifier.focusRequester(first),onClick=onMenu)
+        }
+        LazyRow(contentPadding=PaddingValues(horizontal=32.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(rows,key={it.shelf.id}) { option -> Action(option.shelf.name,selected=option==row) { catalogue=option.shelf.id; kind="All" } }
+        }
+        Row(Modifier.padding(horizontal=32.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf("All","Unwatched","Watched","Favourites").forEach { value -> Action(value,selected=kind==value) { kind=value } }
+        }
+        if(row!=null) {
+            val shown=row.items.filter {
+                when(kind) { "Unwatched" -> !it.played; "Watched" -> it.played; "Favourites" -> it.favourite; else -> true }
+            }
+            if(row.loading) LinearProgressIndicator(Modifier.padding(horizontal=32.dp).width(130.dp),color=Mint)
+            if(row.error.isNotBlank()) Action("Retry",Modifier.padding(start=32.dp)) { browser.load(row) }
+            Text(if(kind=="All") row.shelf.name else row.shelf.name+" · "+kind+" (loaded titles)",Modifier.padding(horizontal=34.dp),color=Muted)
+            if(row.offset!=null && !row.loading && kind!="All") Action("Load more",Modifier.padding(start=32.dp)) { browser.load(row) }
+            key(row.shelf.id,kind) {
+                PosterGrid(shown,browser.settings,restore?.takeIf { it.first==row.shelf.id }?.second,restored,
+                    { index,m -> open(row.shelf.id,m) },onMenu,
+                    { index -> if(index>=shown.size-6 && row.error.isEmpty() && kind=="All") browser.load(row) })
+            }
+        } else if(!browser.loading) Text("No catalogues available",Modifier.padding(32.dp),color=Muted)
+    }
+}
+
+@Composable private fun PosterGrid(cards:List<Media>,prefs:NativePreferences,target:String?,restored:()->Unit,
+    open:(Int,Media)->Unit,onMenu:()->Unit,near:(Int)->Unit={}) {
+    val state=rememberLazyGridState()
+    val columns=prefs.posters
+    LaunchedEffect(target,cards.size) {
+        val index=cards.indexOfFirst { it.id==target }
+        if(index>=0 && state.layoutInfo.visibleItemsInfo.none { it.index==index }) state.scrollToItem(index)
+    }
+    LazyVerticalGrid(columns=GridCells.Fixed(columns),state=state,contentPadding=PaddingValues(horizontal=30.dp,vertical=8.dp),
+        horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        itemsIndexed(cards,key={_,m->m.id}) { index,m ->
+            val focus=remember { FocusRequester() }
+            var active by remember { mutableStateOf(false) }
+            Column(Modifier.focusRequester(focus).onFocusChanged { active=it.isFocused; if(active) near(index) }
+                .onPreviewKeyEvent { event ->
+                    if(index%columns==0 && event.key==Key.DirectionLeft && event.type==KeyEventType.KeyDown) { onMenu();true } else false
+                }.clickable { open(index,m) }) {
+                Box(Modifier.fillMaxWidth().aspectRatio(.67f)
+                    .border(2.dp,if(active) Mint else Color.Transparent,RoundedCornerShape(7.dp))
+                    .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
+                    if(m.poster!=null) AsyncImage(m.poster,null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+                    else Text(m.name,Modifier.align(Alignment.Center).padding(5.dp),fontSize=12.sp,maxLines=3)
+                    if(m.played && prefs.flag("watched",true)) Text("✓",Modifier.align(Alignment.TopEnd).padding(5.dp)
+                        .background(Mint,RoundedCornerShape(20.dp)).padding(4.dp),color=Ink,fontSize=12.sp)
+                    if(m.progress>0f && prefs.flag("progress",true)) Box(Modifier.align(Alignment.BottomStart).height(4.dp).fillMaxWidth(m.progress).background(Mint))
+                }
+                if(prefs.flag("posterNames",true)) Text(m.name,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            LaunchedEffect(target) { if(m.id==target) { withFrameNanos {}; focus.requestFocus(); restored() } }
         }
     }
 }
