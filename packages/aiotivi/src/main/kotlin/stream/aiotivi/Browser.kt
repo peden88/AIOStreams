@@ -32,6 +32,8 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         (0 until a.length()).map { a.getString(it) }.distinct().take(100)
     }.getOrDefault(emptyList()))
     private var pinJob: Job? = null
+    private var releaseJob: Job? = null
+    private val releaseChecked=mutableSetOf<String>()
     private fun readHistory(): List<String> = runCatching {
         val a=JSONArray(preferences?.getString(pinKey+"-search","[]") ?: "[]")
         (0 until a.length()).map { a.getString(it) }.take(12)
@@ -66,6 +68,19 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         if (!removing && media.id == id) details[id] = media
         refreshPins()
     }
+    private fun warmRelease(media:Media) {
+        if(media.titleId !in pinIds || !settings.flag("pinCountdown",true) || media.titleId in releaseChecked) return
+        releaseJob?.cancel()
+        releaseJob=scope.launch {
+            delay(250)
+            try {
+                val date=detailSlots.withPermit { withContext(Dispatchers.IO) { api.nextReleaseDate(media.titleId) } }
+                releaseChecked.add(media.titleId)
+                val row=rows.firstOrNull { it.shelf==PINNED } ?: return@launch
+                row.items=row.items.map { if(it.titleId==media.titleId) it.copy(nextAirDate=date) else it }
+            } catch(e:CancellationException) { throw e } catch(_:Exception) {}
+        }
+    }
     private fun refreshPins() {
         pinJob?.cancel()
         val existing = rows.firstOrNull { it.shelf == PINNED }
@@ -95,6 +110,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
                 }
                 if (isActive) {
                     row.items = found
+                    found.firstOrNull()?.let { warmRelease(it) }
                     row.error = if (failed) "Some pinned shows could not be loaded." else ""
                 }
             } finally { if (isActive) row.loading = false }
@@ -123,6 +139,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         preview = null
         selected = null
         details.clear()
+        releaseChecked.clear()
         favourites = RowState(FAVOURITES)
         rows = listOf(RowState(RESUME), RowState(NEXT))
         rows.forEach { load(it) }
@@ -174,6 +191,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
     }
 
     fun focus(media: Media) {
+        warmRelease(media)
         if (selected == media) return
         previewJob?.cancel()
         selected = media
