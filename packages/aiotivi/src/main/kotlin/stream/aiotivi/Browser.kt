@@ -33,6 +33,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
     }.getOrDefault(emptyList()))
     private var pinJob: Job? = null
     private var releaseJob: Job? = null
+    private var releaseLoadingId:String?=null
     private val releaseChecked=mutableSetOf<String>()
     private fun readHistory(): List<String> = runCatching {
         val a=JSONArray(preferences?.getString(pinKey+"-search","[]") ?: "[]")
@@ -54,6 +55,10 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
     fun rememberVersion(id:String,version:String) {
         if(version.isNotBlank()) preferences?.edit()?.putString(pinKey+"-version-"+id,version)?.apply()
     }
+    fun trackPreference(titleId:String,type:String):String = preferences?.getString(pinKey+"-track-"+type+"-"+titleId,"").orEmpty()
+    fun rememberTrack(titleId:String,type:String,language:String) {
+        preferences?.edit()?.putString(pinKey+"-track-"+type+"-"+titleId,language.take(32))?.apply()
+    }
     var playbackDiagnostics by mutableStateOf("")
         private set
     fun saveDiagnostics(value:String) { playbackDiagnostics=value.take(600) }
@@ -69,8 +74,9 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         refreshPins()
     }
     private fun warmRelease(media:Media) {
-        if(media.titleId !in pinIds || !settings.flag("pinCountdown",true) || media.titleId in releaseChecked) return
+        if(media.titleId !in pinIds || !settings.flag("pinCountdown",true) || media.titleId in releaseChecked || releaseLoadingId==media.titleId && releaseJob?.isActive==true) return
         releaseJob?.cancel()
+        releaseLoadingId=media.titleId
         releaseJob=scope.launch {
             delay(250)
             try {
@@ -140,6 +146,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
         selected = null
         details.clear()
         releaseChecked.clear()
+        releaseLoadingId=null
         favourites = RowState(FAVOURITES)
         rows = listOf(RowState(RESUME), RowState(NEXT))
         rows.forEach { load(it) }
@@ -192,7 +199,7 @@ class Browser(val api: Api, private val preferences: SharedPreferences? = null) 
 
     fun focus(media: Media) {
         warmRelease(media)
-        if (selected == media) return
+        if (selected?.id == media.id && selected?.titleId==media.titleId) return
         previewJob?.cancel()
         selected = media
         preview = details[media.titleId] ?: media
