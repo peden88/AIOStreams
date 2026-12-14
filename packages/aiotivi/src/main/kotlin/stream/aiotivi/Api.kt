@@ -31,9 +31,10 @@ data class Media(
 }
 data class Batch(val cards: List<Media>, val next: Int? = null)
 data class Version(val id: String, val name: String, val description: String, val tags: List<String>, val notice: Boolean, val path: String? = null, val unsupported: Boolean = false,
-    val headers: Map<String,String> = emptyMap(), val release: String = "", val service: String = "", val mime: String? = null)
+    val headers: Map<String,String> = emptyMap(), val release: String = "", val service: String = "", val mime: String? = null, val subtitles: List<ExternalSubtitle> = emptyList())
+data class ExternalSubtitle(val url:String,val mime:String,val language:String,val label:String)
 data class Versions(val entries: List<Version>, val sessionId: String = "")
-data class PlayTarget(val url: String, val sourceId: String, val sessionId: String, val startMs: Long, val headers: Map<String,String> = emptyMap(), val mime: String? = null)
+data class PlayTarget(val url: String, val sourceId: String, val sessionId: String, val startMs: Long, val headers: Map<String,String> = emptyMap(), val mime: String? = null, val subtitles: List<ExternalSubtitle> = emptyList())
 
 fun address(input: String, localTest: Boolean = false): String {
     val text = input.trim()
@@ -225,6 +226,29 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
         val args = mapOf("userId" to requireNotNull(account).user.id)
         request("/UserFavoriteItems/${id.segment()}", args, if (favourite) JSONObject() else null, delete = !favourite)
     }
+    private fun externalSubtitles(entry:JSONObject):List<ExternalSubtitle> {
+        val origin=base.toHttpUrlOrNull() ?: return emptyList()
+        return entry.optJSONArray("MediaStreams")?.objects()?.mapNotNull { track ->
+            if(track.str("Type")!="Subtitle" || track.str("DeliveryMethod")!="External") return@mapNotNull null
+            val mime=when(track.str("Codec").lowercase()) {
+                "srt","subrip" -> "application/x-subrip"
+                "vtt","webvtt" -> "text/vtt"
+                "ass","ssa" -> "text/x-ssa"
+                "ttml" -> "application/ttml+xml"
+                else -> return@mapNotNull null
+            }
+            val raw=track.str("DeliveryUrl")
+            val address=(if(raw.startsWith("/") && !raw.startsWith("//")) base+raw else raw).toHttpUrlOrNull() ?: return@mapNotNull null
+            if(!address.isHttps || address.host!=origin.host || address.port!=origin.port ||
+                address.username.isNotEmpty() || address.password.isNotEmpty() ||
+                !address.encodedPath.startsWith(origin.encodedPath.trimEnd('/')+"/")) return@mapNotNull null
+            val url=address.newBuilder().apply {
+                if(address.queryParameter("api_key")==null && address.queryParameter("ApiKey")==null)
+                    addQueryParameter("ApiKey",requireNotNull(account).token)
+            }.build().toString()
+            ExternalSubtitle(url,mime,track.str("Language"),track.str("DisplayTitle").ifBlank { track.str("Title") })
+        }?.take(20).orEmpty()
+    }
     suspend fun versions(id: String, source: String? = null, refresh: Boolean = false): Versions {
         val user = requireNotNull(account).user.id
         val body = JSONObject().put("UserId", user).put("AllVersions", true)
@@ -247,7 +271,7 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             }
             val rawHeaders = entry.optJSONObject("RequiredHttpHeaders")
             val headers = rawHeaders?.keys()?.asSequence()?.mapNotNull { k ->
-                val v = rawHeaders.opt(k) as? String ?: return@mapNotNull null
+                val v = rawHeaders?.opt(k) as? String ?: return@mapNotNull null
                 if (k.matches(Regex("[A-Za-z0-9-]+")) && v.all { it >= ' ' && it <= '~' } &&
                     k.lowercase() !in setOf("host","connection","content-length","transfer-encoding","proxy-authorization")) k to v else null
             }?.toMap().orEmpty()
@@ -255,7 +279,7 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
                 (a?.opt("usenet")?.let { it != JSONObject.NULL && it != false } == true) || headers.size != (rawHeaders?.length() ?: 0)
             val mime = when(entry.str("Container").lowercase()) { "hls", "m3u8" -> "application/x-mpegURL"; "dash", "mpd" -> "application/dash+xml"; else -> null }
             Version(key, name, a?.str("description").orEmpty(), badges, notice,
-                entry.str("Path").takeIf(String::isNotBlank), unsupported, headers, a?.str("release").orEmpty(), a?.str("service").orEmpty(), mime)
+                entry.str("Path").takeIf(String::isNotBlank), unsupported, headers, a?.str("release").orEmpty(), a?.str("service").orEmpty(), mime, if(source!=null) externalSubtitles(entry) else emptyList())
         }.orEmpty()
         return Versions(list, raw.str("PlaySessionId"))
     }
@@ -271,7 +295,7 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             "ApiKey" to requireNotNull(account).token))
         if (selected.headers.isNotEmpty() && (direct == null || !direct.isHttps || address != direct.toString()))
             throw Problem("Required stream headers need a direct HTTPS source.")
-        return PlayTarget(address, selected.id, full.sessionId, if (restart) 0L else media.positionMs, selected.headers, selected.mime)
+        return PlayTarget(address, selected.id, full.sessionId, if (restart) 0L else media.positionMs, selected.headers, selected.mime, selected.subtitles)
     }
     suspend fun reportPlayback(path: String, id: String, target: PlayTarget, position: Long, paused: Boolean) {
         require(path in listOf("/Sessions/Playing","/Sessions/Playing/Progress","/Sessions/Playing/Stopped"))
@@ -291,7 +315,7 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             for(ep in page.cards) {
                 if(ep.series!=id || ep.played || ep.seasonNumber<=0) continue
                 val date=runCatching { java.time.LocalDate.parse(ep.airDate) }.getOrNull() ?: continue
-                if(!date.isBefore(today) && (earliest==null || date.isBefore(earliest))) earliest=date
+                if(!date.isBefore(today) && (earliest==null || earliest?.let { date.isBefore(it) } == true)) earliest=date
             }
             offset=page.next ?: return earliest?.toString().orEmpty()
         }
