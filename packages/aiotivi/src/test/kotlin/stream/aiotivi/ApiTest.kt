@@ -165,4 +165,33 @@ class ApiTest {
         assertEquals(12340000L,data.getLong("PositionTicks"))
         assertTrue(data.getBoolean("IsPaused"))
     }
+    @Test fun nextEpisodeCrossesSeasonsButStopsAtFutureRelease() = runApi { api ->
+        val current=Media("e10","Show","Episode","","",null,null,0f,"s","season1","S1 E10",seasonNumber=1,episodeNumber=10)
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"e10","Name":"Last","Type":"Episode","SeriesId":"s","ParentIndexNumber":1,"IndexNumber":10},{"Id":"e11","Name":"Next","Type":"Episode","SeriesId":"s","ParentIndexNumber":2,"IndexNumber":1,"PremiereDate":"2020-01-01"}]}"""))
+        assertEquals("e11",api.nextEpisode(current)?.id)
+        assertEquals("/jellyfin/Shows/s/Episodes",takeRequest().requestUrl!!.encodedPath)
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"future","Name":"Next","Type":"Episode","SeriesId":"s","ParentIndexNumber":2,"IndexNumber":1,"PremiereDate":"2099-01-01"}]}"""))
+        assertNull(api.nextEpisode(current))
+        takeRequest()
+        enqueue(MockResponse().setBody("""{"Items":[]}"""))
+        assertNull(api.nextEpisode(current))
+    }
+    @Test fun releaseCountdownUsesServerEpisodeDates() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"Items":[{"Id":"later","Type":"Episode","SeriesId":"s","ParentIndexNumber":2,"IndexNumber":3,"PremiereDate":"2099-02-01"},{"Id":"first","Type":"Episode","SeriesId":"s","ParentIndexNumber":2,"IndexNumber":2,"PremiereDate":"2099-01-01"},{"Id":"old","Type":"Episode","SeriesId":"s","ParentIndexNumber":1,"IndexNumber":1,"PremiereDate":"2020-01-01"}]}"""))
+        assertEquals("2099-01-01",api.nextReleaseDate("s"))
+        val today=java.time.LocalDate.parse("2026-12-14")
+        assertEquals("Airs today",releaseLabel("2026-12-14",today))
+        assertEquals("Tomorrow",releaseLabel("2026-12-15",today))
+        assertEquals("5d",releaseLabel("2026-12-19",today))
+        assertNull(releaseLabel("2026-12-13",today))
+    }
+    @Test fun playbackInfoAcceptsSafeHeadersAndRejectsInvalidHeaders() = runApi { api ->
+        enqueue(MockResponse().setBody("""{"MediaSources":[{"Id":"safe","Path":"https://example.test/stream","Container":"m3u8","RequiredHttpHeaders":{"Referer":"https://example.test/"}},{"Id":"bad","Path":"https://example.test/video","RequiredHttpHeaders":{"Host":"other.example"}}]}"""))
+        val result=api.versions("movie")
+        assertFalse(result.entries.first().unsupported)
+        assertEquals("https://example.test/",result.entries.first().headers["Referer"])
+        assertEquals("application/x-mpegURL",result.entries.first().mime)
+        assertTrue(result.entries[1].unsupported)
+        assertTrue(JSONObject(takeRequest().body.readUtf8()).getBoolean("EnableRequiredHttpHeaders"))
+    }
 }
