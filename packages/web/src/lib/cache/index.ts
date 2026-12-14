@@ -1,6 +1,6 @@
 import { hashKey } from '@tanstack/react-query';
 import { currentHost } from '@/lib/hosts';
-import { StartupReads, homeStartupKeys, coreHomeQuery } from '@/lib/performance/startup';
+import { initialHomeRead, StartupReads, homeStartupKeys, coreHomeQuery } from '@/lib/performance/startup';
 import type {
   Query,
   QueryFunction,
@@ -183,9 +183,12 @@ export async function persister(
   else stop();
   const warmed = shown.data === undefined && category === 'home'
     ? homeReads.take(query.queryHash, Date.now()) : undefined;
-  const saved = shown.data === undefined
-    ? await (warmed ?? readQuery(query.queryHash).catch(() => null))
+  const disk = shown.data === undefined
+    ? warmed ?? readQuery(query.queryHash).catch(() => null)
     : null;
+  const saved = disk && await (asked && category === 'home' && coreHomeQuery(query.queryKey) &&
+    currentHost().name === 'android-app' && currentHost().tv
+    ? initialHomeRead(disk, asked) : disk);
   if (saved && recent(saved)) {
     stampLater(query, saved.savedAt);
     // A timer after the stamp's, and only over the saved copy, not anything newer.

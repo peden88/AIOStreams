@@ -16,6 +16,27 @@ with a foreground consumer continue. Distant rows retain query data and
 measured geometry. Turning virtualisation off retains visited rows. Focus
 prefetch never fetches stream versions. Adjacent season counts are per direction.
 
+## V4.30–V4.35 Android TV
+
+The version numbers below identify development passes. Signed updates use
+the Performance workflow's numeric build code.
+
+| Pass | Behaviour | Device check |
+| --- | --- | --- |
+| 4.30 | The follow hero skips unchanged detail renders. Moving focus interrupts previews. Android reuses the existing native engine when the engine choice stays the same. | Hold Right through a row, reverse, move down, then stop. Only the resting title should play. Move into the menu before the delay expires and check for stray audio. |
+| 4.31 | Player → Streaming on this device → Keep on disk is optional for local torrent and Usenet playback. The default is zero and the maximum is 1 GB. The cache is local to the device. ExoPlayer can resume with a full decoder buffer. Parallel standby can prioritise a fallback with a declared bitrate at least 25% lower. | Check cache usage after replaying a local stream, clear it, and verify normal direct VOD and Live TV playback. Compare startup and recovery under a throttled connection. |
+| 4.32 | Settings matches words across a heading and a row. Discover groups filters once, pages long lists of filters behind More, and merges results from over four catalogues in a worker with a synchronous fallback. | Search Settings, clear the query and verify D-pad focus. Expand Across catalogues, switch filters during loading and check for stale results. |
+| 4.33 | Series context menus offer Drop show and Undrop show where supported. The unified track list removes duplicate details. Seeking can display time and chapter text while the picture loads. | Drop and restore a test show. Verify forced and SDH tracks remain selectable and try seeking without thumbnail data. |
+| 4.34 | Browsing → Home can disable publishing Continue Watching to Android TV. Launcher support varies. Player → Controls can remember picture fit for up to 250 movies or series per profile on this device. This is off by default. | Toggle launcher publication and check hidden titles. Set Crop, reopen the same series, then switch movies and profiles. |
+| 4.35 | A successful Home request can beat a slow disk read. A failed request still permits saved data. The diagnostics page shows WebView startup milestones and per-direction frame timings. | Compare cold, warm and offline startup with the same profile. Run a 60-second browsing capture with held horizontal and vertical presses. |
+
+Startup timings begin at WebView navigation and exclude Android process launch.
+Home data readiness measures the first frame satisfying the Home data condition.
+It does not guarantee that every poster has decoded. Scroll p95 is the 95th
+percentile frame interval in milliseconds during each direction's glide windows.
+An empty sample displays a dash. Compare the same device, refresh rate, profile
+and catalogue order. The exported JSON includes sample counts.
+
 ## V4.28 Android TV browsing audit
 
 | Area | What changed | What to check on the TV |

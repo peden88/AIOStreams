@@ -9196,3 +9196,19 @@ msgstr "Show Continue Watching on the Android TV home screen"
 #: src/app/settings/player.tsx
 msgid "Remember picture fit for each movie or series"
 msgstr "Remember picture fit for each movie or series"
+
+#: src/app/settings/performance.tsx
+msgid "WebView to first Home frame (ms)"
+msgstr "WebView to first Home frame (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "WebView to Home data (ms)"
+msgstr "WebView to Home data (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Horizontal scroll p95 (ms)"
+msgstr "Horizontal scroll p95 (ms)"
+
+#: src/app/settings/performance.tsx
+msgid "Vertical scroll p95 (ms)"
+msgstr "Vertical scroll p95 (ms)"

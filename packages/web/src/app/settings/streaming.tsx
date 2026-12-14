@@ -14,6 +14,7 @@ import { appBridge } from '@/lib/hosts/shell/bridge';
 import {
   settings,
   useSetting,
+  useSettingsLayer,
   onPhone,
   NZB_USER_AGENT,
   ENGINE_CACHES,
@@ -280,6 +281,7 @@ export function StreamingCard() {
   const [usenet, setUsenet] = useSetting(settings.usenet.enabled);
   const [upload, setUpload] = useSetting(settings.p2p.upload);
   const tv = !!appBridge()?.tv;
+  const canEditCache = !useSettingsLayer() || !tv;
   const [cache, setCache] = useSetting(tv ? settings.engine.tvCache : settings.engine.cache);
   const [incoming, setIncoming] = useSetting(settings.p2p.incoming);
   const [vpn, setVpn] = useSetting(settings.engine.vpn);
@@ -308,7 +310,7 @@ export function StreamingCard() {
           onValueChange={setUsenet}
         />
       )}
-      {(torrents || usenets) && (
+      {(torrents || usenets) && canEditCache && (
         <Select
           label={t`Keep on disk`}
           help={t`How much of what was played stays saved, so going back or watching again needs no download. The oldest goes first.`}
@@ -320,7 +322,7 @@ export function StreamingCard() {
           onValueChange={(v) => setCache(Number(v))}
         />
       )}
-      {(torrents || usenets) && cache > 0 && (
+      {(torrents || usenets) && canEditCache && cache > 0 && (
         <CacheRow streams={streams} />
       )}
       {torrents && (

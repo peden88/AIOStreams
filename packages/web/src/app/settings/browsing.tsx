@@ -145,9 +145,9 @@ function HomeCard() {
         value={mergeNextUp}
         onValueChange={setMergeNextUp}
       />
-      {currentHost().watchNext && <Switch side="right"
+      {currentHost().watchNext && <DeviceOnly><Switch side="right"
         label={t`Show Continue Watching on the Android TV home screen`}
-        value={launcher} onValueChange={setLauncher} />}
+        help={t`Kept on this device.`} value={launcher} onValueChange={setLauncher} /></DeviceOnly>}
       <Switch side="right" label={t`Exclude Live TV from Continue Watching`}
         value={hideLive} onValueChange={setHideLive} />
       <Select

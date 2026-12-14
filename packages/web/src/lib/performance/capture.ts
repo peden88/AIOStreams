@@ -4,6 +4,8 @@ interface Samples {
   id: number;
   until: number;
   frames: number[];
+  motion: { X: number[]; Y: number[] };
+  glide?: { axis: 'X'|'Y'; until: number };
   requests: Record<Kind, number[]>;
   failures: Record<Kind, number>;
   peakRows: number;
@@ -17,6 +19,7 @@ type InteractionKind = RenderKind | 'focus';
 let capture: Samples | undefined;
 let renderStart: Partial<Record<InteractionKind, { at: number; wall: number; id: number }>> = {};
 let longObserver: PerformanceObserver | undefined;
+let stopVisibility: (() => void) | undefined;
 let captureTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function beginRender(kind: InteractionKind) {
@@ -52,13 +55,20 @@ export function summary(values: readonly number[]) {
   return { count: sorted.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
 }
 
+export function recordGlide(axis: 'X'|'Y', duration: number) {
+  if (!capture) return;
+  const now = performance.now();
+  if (now < capture.until) capture.glide = {axis,until:now+duration};
+}
+
 export function startCapture() {
   cancelAnimationFrame(frame);
   longObserver?.disconnect();
   clearTimeout(captureTimer);
+  stopVisibility?.();
   renderStart = {};
   const current: Samples = {
-    id: ++serial, until: performance.now() + 60_000, frames: [],
+    id: ++serial, until: performance.now() + 60_000, frames: [], motion:{X:[], Y:[]},
     requests: { catalog: [], title: [], seasons: [], episodes: [] },
     failures: { catalog: 0, title: 0, seasons: 0, episodes: 0 },
     peakRows: 0, peakElements: 0,
@@ -76,11 +86,22 @@ export function startCapture() {
       }
     });
     longObserver.observe({ entryTypes: ['longtask'] });
-    captureTimer = setTimeout(() => longObserver?.disconnect(), 60_000);
   }
   let previous = 0;
   let checked = -Infinity;
   let browsing = false;
+  const resetClock = () => {
+    previous = 0;
+    checked = -Infinity;
+    current.glide = undefined;
+  };
+  document.addEventListener('visibilitychange', resetClock);
+  stopVisibility = () => document.removeEventListener('visibilitychange', resetClock);
+  captureTimer = setTimeout(() => {
+    longObserver?.disconnect();
+    stopVisibility?.();
+    stopVisibility = undefined;
+  }, 60_000);
   const step = (now: number) => {
     if (capture !== current || now >= current.until) return;
     if (now - checked >= 500) {
@@ -93,7 +114,12 @@ export function startCapture() {
       }
     }
     if (browsing && !document.hidden && !document.documentElement.classList.contains('playing')) {
-      if (previous && current.frames.length < 10_000) current.frames.push(now - previous);
+      if (previous && current.frames.length < 10_000) {
+        const elapsed = now - previous;
+        current.frames.push(elapsed);
+        if (current.glide && previous < current.glide.until)
+          current.motion[current.glide.axis].push(elapsed);
+      }
       previous = now;
     } else previous = 0;
     frame = requestAnimationFrame(step);
@@ -107,6 +133,8 @@ export function captureStats() {
     active: performance.now() < capture.until,
     secondsRemaining: Math.max(0, Math.ceil((capture.until - performance.now()) / 1000)),
     frameIntervals: summary(capture.frames),
+    horizontalGlides: summary(capture.motion.X),
+    verticalGlides: summary(capture.motion.Y),
     framesOver33ms: capture.frames.filter((ms) => ms > 33.4).length,
     slowFrameShare: slowFrameShare(capture.frames),
     peakRows: capture.peakRows,

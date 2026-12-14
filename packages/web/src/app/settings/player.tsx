@@ -427,8 +427,8 @@ function ControlsCard() {
         onValueChange={setClock}
       />
       {currentHost().name === 'android-app' && currentHost().tv && (
-        <Switch side="right" label={t`Remember picture fit for each movie or series`}
-          value={rememberFit} onValueChange={setRememberFit} />
+        <DeviceOnly><Switch side="right" help={t`Kept on this device.`} label={t`Remember picture fit for each movie or series`}
+          value={rememberFit} onValueChange={setRememberFit} /></DeviceOnly>
       )}
       <Switch
         side="right"
