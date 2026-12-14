@@ -237,7 +237,8 @@ class Api(val base: String, private val deviceId: String, val account: Account? 
             val badges = listOf("resolution","quality","encode","service","addon","indexer").mapNotNull { field ->
                 a?.str(field)?.takeIf { it.isNotBlank() }
             }
-            val unsupported = a?.str("ytId").orEmpty().isNotBlank() || a?.optBoolean("torrent") == true ||
+            val unsupported = a?.str("ytId").orEmpty().isNotBlank() || (a?.opt("torrent")?.let { it != JSONObject.NULL && it != false } == true) ||
+                (a?.opt("usenet")?.let { it != JSONObject.NULL && it != false } == true) ||
                 (entry.optJSONObject("RequiredHttpHeaders")?.length() ?: 0) > 0
             Version(key, name, a?.str("description").orEmpty(), badges, notice,
                 entry.str("Path").takeIf(String::isNotBlank), unsupported)
