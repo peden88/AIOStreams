@@ -72,13 +72,13 @@ class MainActivity : ComponentActivity() {
     val source = remember { MutableInteractionSource() }
     val active by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(20.dp)
-    val bg = when { active -> Mint; selected -> Color(0xFF244957); else -> Panel }
-    Box(modifier.clip(shape).background(bg).clickable(
+    val bg = when { active -> Panel.copy(alpha=.92f); selected -> Color(0xFF244957); else -> Panel.copy(alpha=.72f) }
+    Box(modifier.border(2.dp,if(active) Mint else Color.Transparent,shape).clip(shape).background(bg).clickable(
         enabled = enabled, interactionSource = source, indication = null, onClick = onClick
     ).padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(label, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = when { !enabled -> Color.Gray; active -> Ink; else -> Color.White })
+            color = when { !enabled -> Color.Gray; else -> Color.White })
     }
 }
 
