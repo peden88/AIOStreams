@@ -172,4 +172,4 @@ jobs:
         run: |
           set -eu
           test "$(gh api "repos/$GH_REPO/commits/tivi-native" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "aiotivi-$CODE" "AIOtivi-$CODE.apk" SHA256SUMS --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOtivi 5.0 Alpha $CODE" --notes "Native Android TV browsing preview. Separate install and login. Playback and Live TV are not included. [Features and testing](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packages/aiotivi/README.md)"
+          gh release create "aiotivi-$CODE" "AIOtivi-$CODE.apk" SHA256SUMS --target "$GITHUB_SHA" --prerelease --latest=false --title "AIOtivi 5.0 Alpha $CODE" --notes "Native Android TV browsing and experimental direct VOD playback preview. Separate install and login. Live TV and advanced player features are not included. [Features and testing](https://github.com/$GH_REPO/blob/$GITHUB_SHA/packages/aiotivi/README.md)"
