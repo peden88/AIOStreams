@@ -56,6 +56,7 @@ class RemoteTest {
                         "/AIOStreams/Users" ->
                             """[{"user":{"Id":"a","Name":"Alex"},"needs":null},{"user":{"Id":"b","Name":"Pat"},"needs":"pin"}]"""
                         "/UserViews" -> """{"Items":[{"Id":"lib","Name":"Movies","CollectionType":"movies"}]}"""
+                        "/Items/2/PlaybackInfo" -> """{"MediaSources":[{"Id":"fixture-v","Name":"Fixture version","aiostreams":{"name":"Fixture version","resolution":"1080p"}}]}"""
                         "/Items" -> {
                             val ids = query.queryParameter("Ids")?.let { listOf(it) } ?: (1..20).map(Int::toString)
                             val data = ids.joinToString { """{"Name":"Movie $it","Id":"$it","Type":"Movie","Overview":"Synopsis $it"}""" }
@@ -86,6 +87,11 @@ class RemoteTest {
             expectFocus("Movie 2")
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitText("Back")
+            waitText("Synopsis 2")
+            activate("▶ Play")
+            waitText("Versions")
+            waitText("Fixture version")
+            press(KeyEvent.KEYCODE_BACK)
             waitText("Synopsis 2")
             press(KeyEvent.KEYCODE_BACK)
             waitText("Movies")
