@@ -32,6 +32,8 @@ import kotlinx.coroutines.*
     var editBusy by remember { mutableStateOf(false) }
     var confirmEpisode by remember { mutableStateOf<Media?>(null) }
     var focusAfterVersion by remember { mutableIntStateOf(0) }
+    var returnEpisode by remember { mutableStateOf<String?>(null) }
+    val detailList=rememberLazyListState()
     var selectedRelated by remember { mutableStateOf<Media?>(null) }
     var title by remember { mutableStateOf(card) }
     var fullSynopsis by remember { mutableStateOf(false) }
@@ -86,7 +88,12 @@ import kotlinx.coroutines.*
             else -> back()
         }
     }
-    LaunchedEffect(focusAfterVersion) { withFrameNanos {}; initial.requestFocus() }
+    LaunchedEffect(focusAfterVersion) {
+        withFrameNanos {}
+        val index=episodes.indexOfFirst { it.id==returnEpisode }
+        if(index>=0) detailList.scrollToItem(3+if(expanded) index/3 else 0)
+        else runCatching { initial.requestFocus() }
+    }
     LaunchedEffect(card.titleId,collectionOffset,retry) {
         secondaryLoading=true; secondaryProblem=""
         try {
@@ -155,7 +162,7 @@ import kotlinx.coroutines.*
         val headerHeight = maxHeight * .82f
         val posterWidth = (maxWidth * .17f).coerceAtMost(180.dp)
         val episodeWidth = ((maxWidth - 78.dp) / 3).coerceAtLeast(160.dp)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
+        LazyColumn(Modifier.fillMaxSize(),state=detailList, contentPadding = PaddingValues(bottom = 30.dp)) {
             item {
                 Box(Modifier.fillMaxWidth().heightIn(min = headerHeight)) {
                     val picture = title.backdrop ?: card.backdrop
@@ -193,7 +200,7 @@ import kotlinx.coroutines.*
                                     ?: episodes.firstOrNull { !it.played && !it.isUnaired() } else title.takeIf { it.type=="Movie" }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if(playTarget!=null) Action(if(playTarget.positionMs>0) "▶ Resume" else "▶ Play",
-                                        enabled=!waiting) { versionItem=playTarget }
+                                        enabled=!waiting) { returnEpisode=null; versionItem=playTarget }
                                     if(title.type=="Movie" || show) {
                                         Action(if(title.favourite) "♥ Favourite" else "♡ Favourite", enabled=!waiting&&!editBusy,
                                             selected=title.favourite) { changeState(title,true) }
@@ -247,14 +254,14 @@ import kotlinx.coroutines.*
                 if (!expanded) item {
                     key(season) {
                         val listState = rememberLazyListState()
-                        LaunchedEffect(card.id, season, episodes.isNotEmpty()) {
-                            val first = episodes.indexOfFirst { it.id == card.id }
+                        LaunchedEffect(card.id, season, episodes.isNotEmpty(),returnEpisode) {
+                            val first = episodes.indexOfFirst { it.id == (returnEpisode ?: card.id) }
                             if (first > 0) listState.scrollToItem(first)
                         }
                         LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(episodes, key = { _, ep -> ep.id }) { index, ep ->
-                                EpisodeCard(ep, episodeWidth, { versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
+                                EpisodeCard(ep, episodeWidth, { returnEpisode=ep.id; versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings,returnEpisode==ep.id,{returnEpisode=null}) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
                             }
                             if (next != null && !fetching) item { Action("More episodes") { more() } }
                         }
@@ -263,7 +270,7 @@ import kotlinx.coroutines.*
                     items(episodes.chunked(3), key = { it.first().id }) { group ->
                         Row(Modifier.padding(horizontal = 32.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             group.forEach { ep ->
-                                EpisodeCard(ep, episodeWidth, { versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings) {
+                                EpisodeCard(ep, episodeWidth, { returnEpisode=ep.id; versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings,returnEpisode==ep.id,{returnEpisode=null}) {
                                     if (episodes.indexOf(ep) >= episodes.size - 4 && episodeProblem.isEmpty()) more()
                                 }
                             }
@@ -326,9 +333,11 @@ import kotlinx.coroutines.*
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun EpisodeCard(episode: Media, width: androidx.compose.ui.unit.Dp, play: () -> Unit, mark: () -> Unit,
-    busy:Boolean, prefs:NativePreferences, focused: () -> Unit) {
+    busy:Boolean, prefs:NativePreferences, restore:Boolean=false, restored:()->Unit={}, focused: () -> Unit) {
+    val requester=remember { FocusRequester() }
+    LaunchedEffect(restore) { if(restore) { withFrameNanos {}; if(runCatching { requester.requestFocus() }.getOrDefault(false)) restored() } }
     var active by remember { mutableStateOf(false) }
-    Column(Modifier.width(width).onFocusChanged {
+    Column(Modifier.width(width).focusRequester(requester).onFocusChanged {
         active = it.isFocused
         if (active) focused()
     }.combinedClickable(enabled=!busy,onClick=play,onLongClick=mark), verticalArrangement = Arrangement.spacedBy(4.dp)) {
