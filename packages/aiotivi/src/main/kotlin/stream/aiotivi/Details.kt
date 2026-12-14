@@ -1,6 +1,7 @@
 package stream.aiotivi
 
 import androidx.compose.foundation.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,17 @@ import kotlinx.coroutines.*
 
 @Composable fun Details(browser: Browser, card: Media, back: () -> Unit) {
     val initial = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    var versionItem by remember { mutableStateOf<Media?>(null) }
+    var related by remember { mutableStateOf<List<Media>>(emptyList()) }
+    var collectionNext by remember { mutableStateOf<Int?>(null) }
+    var collectionOffset by remember { mutableIntStateOf(0) }
+    var secondaryProblem by remember { mutableStateOf("") }
+    var secondaryLoading by remember { mutableStateOf(false) }
+    var editBusy by remember { mutableStateOf(false) }
+    var confirmEpisode by remember { mutableStateOf<Media?>(null) }
+    var focusAfterVersion by remember { mutableIntStateOf(0) }
+    var selectedRelated by remember { mutableStateOf<Media?>(null) }
     var title by remember { mutableStateOf(card) }
     var seasons by remember { mutableStateOf<List<Shelf>>(emptyList()) }
     var season by remember { mutableStateOf(card.season) }
@@ -47,7 +59,48 @@ import kotlinx.coroutines.*
         val page = next ?: return
         if (!fetching && page != offset) offset = page
     }
-    LaunchedEffect(Unit) { initial.requestFocus() }
+    fun changeState(media: Media, favourite: Boolean) {
+        if(editBusy) return
+        editBusy=true
+        problem=""
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    if(favourite) browser.api.setFavourite(media.id,!media.favourite)
+                    else browser.api.setWatched(media.id,!media.played)
+                }
+                val updated=if(favourite) media.copy(favourite=!media.favourite) else media.copy(played=!media.played,progress=0f,positionMs=0L)
+                if(title.id==media.id) title=updated
+                episodes=episodes.map { if(it.id==media.id) updated else it }
+                browser.updateMedia(updated)
+            } catch(e:CancellationException) { throw e }
+            catch(e:Exception) { problem=e.explain() }
+            finally { editBusy=false }
+        }
+    }
+    BackHandler {
+        when {
+            versionItem!=null -> { versionItem=null; focusAfterVersion++ }
+            selectedRelated!=null -> { selectedRelated=null; focusAfterVersion++ }
+            else -> back()
+        }
+    }
+    LaunchedEffect(focusAfterVersion) { withFrameNanos {}; initial.requestFocus() }
+    LaunchedEffect(card.titleId,collectionOffset,retry) {
+        secondaryLoading=true; secondaryProblem=""
+        try {
+            delay(180)
+            if(card.type=="BoxSet") {
+                val page=withContext(Dispatchers.IO) { browser.api.collection(card.titleId,collectionOffset) }
+                val merged=mergePage(if(collectionOffset==0) emptyList() else related,page)
+                related=merged.cards; collectionNext=merged.next
+            } else if(show || card.type=="Movie") {
+                related=withContext(Dispatchers.IO) { browser.api.similar(card.titleId) }.filterNot { it.id==card.titleId }
+            }
+        } catch(e:CancellationException) { throw e }
+        catch(e:Exception) { secondaryProblem=e.explain() }
+        finally { secondaryLoading=false }
+    }
     LaunchedEffect(retry) {
         problem = ""
         waiting = true
@@ -79,6 +132,21 @@ import kotlinx.coroutines.*
         finally { fetching = false }
     }
 
+    val pendingEdit=confirmEpisode
+    if(pendingEdit!=null) AlertDialog(onDismissRequest={confirmEpisode=null},title={Text(pendingEdit.episodeLabel)},
+        text={Text(if(pendingEdit.played) "Mark this episode unwatched?" else "Mark this episode watched?")},
+        confirmButton={Action("Confirm") { confirmEpisode=null; changeState(pendingEdit,false) }},
+        dismissButton={Action("Cancel") { confirmEpisode=null }})
+    val activeRelated=selectedRelated
+    if(activeRelated!=null) {
+        key(activeRelated.id) { Details(browser,activeRelated) { selectedRelated=null; focusAfterVersion++ } }
+        return
+    }
+    val version=versionItem
+    if(version!=null) {
+        VersionPicker(browser,version) { versionItem=null; focusAfterVersion++ }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
         val headerHeight = maxHeight * .88f
         val posterWidth = (maxWidth * .18f).coerceAtMost(190.dp)
@@ -117,10 +185,18 @@ import kotlinx.coroutines.*
                                 }
                                 Text(title.overview.ifBlank { card.overview }, Modifier.fillMaxWidth(.92f),
                                     fontSize = 14.sp, lineHeight = 20.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                val playTarget=if(show) episodes.firstOrNull { it.id==card.id && !it.played && !it.isUnaired() }
+                                    ?: episodes.firstOrNull { !it.played && !it.isUnaired() } else title.takeIf { it.type=="Movie" }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (show) Action(if (browser.isPinned(title)) "Unpin show" else "Pin show",
+                                    if(playTarget!=null) Action(if(playTarget.positionMs>0) "▶ Resume" else "▶ Play",
+                                        enabled=!waiting) { versionItem=playTarget }
+                                    if(title.type=="Movie" || show) {
+                                        Action(if(title.favourite) "♥ Favourite" else "♡ Favourite", enabled=!waiting&&!editBusy,
+                                            selected=title.favourite) { changeState(title,true) }
+                                        if(!show) Action(if(title.played) "✓ Watched" else "Mark watched",enabled=!waiting&&!editBusy) { changeState(title,false) }
+                                    }
+                                    if(show) Action(if (browser.isPinned(title)) "Unpin show" else "Pin show",
                                         enabled = !waiting && title.id == card.titleId, selected = browser.isPinned(title)) { browser.togglePin(title) }
-                                    if (title.played) Text("✓ Watched", color = Mint, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -173,7 +249,7 @@ import kotlinx.coroutines.*
                         LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(episodes, key = { _, ep -> ep.id }) { index, ep ->
-                                EpisodeCard(ep, episodeWidth) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
+                                EpisodeCard(ep, episodeWidth, { versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings) { if (index >= episodes.size - 4 && episodeProblem.isEmpty()) more() }
                             }
                             if (next != null && !fetching) item { Action("More episodes") { more() } }
                         }
@@ -182,7 +258,7 @@ import kotlinx.coroutines.*
                     items(episodes.chunked(3), key = { it.first().id }) { group ->
                         Row(Modifier.padding(horizontal = 32.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             group.forEach { ep ->
-                                EpisodeCard(ep, episodeWidth) {
+                                EpisodeCard(ep, episodeWidth, { versionItem=ep }, { confirmEpisode=ep }, editBusy, browser.settings) {
                                     if (episodes.indexOf(ep) >= episodes.size - 4 && episodeProblem.isEmpty()) more()
                                 }
                             }
@@ -213,27 +289,53 @@ import kotlinx.coroutines.*
                     }
                 }
             }
-            item { Text("Browsing alpha · Playback not yet available", Modifier.padding(start = 34.dp, top = 20.dp),
-                fontSize = 12.sp, color = Muted) }
+            val metadata=listOf("Studios" to title.studios, (if(show) "First aired" else "Released") to title.airDate, "Country" to title.countries).filter { it.second.isNotBlank() }
+            if(metadata.isNotEmpty()) item {
+                Column(Modifier.padding(horizontal=34.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("Details",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+                    Row(horizontalArrangement=Arrangement.spacedBy(22.dp)) {
+                        metadata.forEach { (label,value) ->
+                            Column(Modifier.weight(1f)) {
+                                Text(label.uppercase(),fontSize=11.sp,color=Muted)
+                                Text(value,fontSize=14.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            if(related.isNotEmpty() || secondaryLoading || secondaryProblem.isNotBlank()) item {
+                Column(Modifier.fillMaxWidth().padding(vertical=20.dp)) {
+                    Text(if(card.type=="BoxSet") "Collection" else "Similar titles",Modifier.padding(start=34.dp,bottom=12.dp),
+                        fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+                    LazyRow(contentPadding=PaddingValues(horizontal=32.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items(related,key={it.id}) { m -> RelatedCard(m) { selectedRelated=m } }
+                        if(collectionNext!=null && !secondaryLoading) item { Action("More titles") { collectionOffset=collectionNext!! } }
+                    }
+                    if(secondaryLoading) LinearProgressIndicator(Modifier.padding(34.dp).width(100.dp),color=Mint)
+                    if(secondaryProblem.isNotBlank()) Box(Modifier.padding(start=34.dp)) { Action("Retry related titles") { retry++ } }
+                }
+            }
         }
     }
 }
 
-@Composable private fun EpisodeCard(episode: Media, width: androidx.compose.ui.unit.Dp, focused: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun EpisodeCard(episode: Media, width: androidx.compose.ui.unit.Dp, play: () -> Unit, mark: () -> Unit,
+    busy:Boolean, prefs:NativePreferences, focused: () -> Unit) {
     var active by remember { mutableStateOf(false) }
     Column(Modifier.width(width).onFocusChanged {
         active = it.isFocused
         if (active) focused()
-    }.focusable(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    }.combinedClickable(enabled=!busy,onClick=play,onLongClick=mark), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .border(2.dp, if (active) Mint else Color.Transparent, RoundedCornerShape(7.dp))
             .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
             val art = episode.thumbnail ?: episode.backdrop
             if (art != null) AsyncImage(art, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             else Text(episode.episodeName.ifBlank { episode.name }, Modifier.align(Alignment.Center).padding(8.dp), maxLines = 3)
-            if (episode.played) Text("✓", Modifier.align(Alignment.TopEnd).padding(6.dp)
+            if (episode.played && prefs.flag("watched",true)) Text("✓", Modifier.align(Alignment.TopEnd).padding(6.dp)
                 .clip(CircleShape).background(Mint).padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 12.sp, color = Ink)
-            if (episode.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(episode.progress).height(4.dp).background(Mint))
+            if (episode.progress > 0f && prefs.flag("progress",true)) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(episode.progress).height(4.dp).background(Mint))
         }
         Text(episode.episodeLabel.ifBlank { episode.episodeName.ifBlank { episode.name } },
             Modifier.padding(horizontal = 3.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -242,5 +344,21 @@ import kotlinx.coroutines.*
             Modifier.padding(horizontal = 3.dp), fontSize = 11.sp, color = Muted, maxLines = 1)
         Text(episode.overview, Modifier.padding(horizontal = 3.dp), fontSize = 12.sp,
             lineHeight = 16.sp, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, color = Muted)
+    }
+}
+
+private fun Media.isUnaired():Boolean = runCatching {
+    airDate.isNotBlank() && java.time.LocalDate.parse(airDate).isAfter(java.time.LocalDate.now())
+}.getOrDefault(false)
+
+@Composable private fun RelatedCard(media:Media,open:()->Unit) {
+    var active by remember { mutableStateOf(false) }
+    Column(Modifier.width(100.dp).onFocusChanged { active=it.isFocused }.clickable(onClick=open)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(.67f).border(2.dp,if(active) Mint else Color.Transparent,RoundedCornerShape(7.dp))
+            .padding(3.dp).clip(RoundedCornerShape(5.dp)).background(Panel)) {
+            if(media.poster!=null) AsyncImage(media.poster,null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+            else Text(media.name,Modifier.align(Alignment.Center).padding(8.dp),fontSize=12.sp,maxLines=3)
+        }
+        Text(media.name,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
