@@ -12,6 +12,7 @@ import { useSession } from '@/lib/jellyfin/session';
 import { settings, useSetting } from '@/lib/settings';
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
+import { catalogMoving } from '@/lib/performance/compositor';
 import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
 import { focusOn, keyboardFocus, useAction } from '@/lib/input';
 import { ScrollRoot, watch } from '@/hooks/use-in-view';
@@ -580,8 +581,29 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
   React.useEffect(() => {
     setPlaying(null);
     if (!id || !on) return;
-    const timer = setTimeout(() => setPlaying(latest.current), TRAILER_REST_MS);
-    return () => clearTimeout(timer);
+    const tv = currentHost().name === 'android-app' && !!currentHost().tv;
+    let timer: ReturnType<typeof setTimeout>;
+    let pending = true;
+    const start = () => {
+      if (tv && catalogMoving()) { timer = setTimeout(start, 250); return; }
+      pending = false;
+      setPlaying(latest.current);
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(start, TRAILER_REST_MS);
+    };
+    // Directional navigation restarts only an unstarted trailer's timer.
+    // A completed trailer stays completed until another title is selected.
+    const onMove = (event: KeyboardEvent) => {
+      if (pending && event.key.startsWith('Arrow')) schedule();
+    };
+    timer = setTimeout(start, TRAILER_REST_MS);
+    if (tv) window.addEventListener('keydown', onMove, true);
+    return () => {
+      clearTimeout(timer);
+      if (tv) window.removeEventListener('keydown', onMove, true);
+    };
   }, [id, on, latest]);
   React.useEffect(() => {
     if (!playing) setShown(false);

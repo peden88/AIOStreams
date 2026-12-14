@@ -1,5 +1,7 @@
 import { isReachable } from '@/lib/jellyfin/connection';
 import { artworkOrigin } from './drawn';
+import { currentHost } from '@/lib/hosts';
+import { artworkReadRefused } from '@/lib/performance/startup';
 
 // What an `<img>` asks for. A fetch accepts anything, which image hosts answer
 // with the original JPEG or PNG instead of a WebP or AVIF of half the size.
@@ -23,22 +25,38 @@ export function imageAccept(): string {
  * A plain image cannot reuse a refused fetch's download, as the two are cached
  * apart, so a server whose images have never been readable stops being tried.
  */
-const reads = new Map<string, { blocked: number; read: number }>();
+const reads = new Map<string, { blocked: number; read: number; blockedAt: number }>();
 
 function readsFor(url: string) {
   const origin = artworkOrigin(url);
   let entry = reads.get(origin);
-  if (!entry) reads.set(origin, (entry = { blocked: 0, read: 0 }));
+  if (!entry) {
+    if (currentHost().name === 'android-app' && currentHost().tv && reads.size >= 256) {
+      const oldest = reads.keys().next().value;
+      if (oldest !== undefined) reads.delete(oldest);
+    }
+    reads.set(origin, (entry = { blocked: 0, read: 0, blockedAt: 0 }));
+  }
   return entry;
 }
 
 export function refused(url: string): boolean {
-  const { blocked, read } = readsFor(url);
-  return blocked >= 8 && read === 0;
+  const entry = readsFor(url);
+  if (currentHost().name !== 'android-app' || !currentHost().tv)
+    return entry.blocked >= 8 && entry.read === 0;
+  const now = Date.now();
+  if (entry.blocked >= 8 && now - entry.blockedAt >= 120_000) entry.blocked = 0;
+  return artworkReadRefused(entry.blocked, entry.read, entry.blockedAt, now);
 }
 
 /** Offline, a failed fetch says nothing about the host. */
 export function noteRead(url: string, readable: boolean): void {
-  if (readable) readsFor(url).read++;
-  else if (isReachable()) readsFor(url).blocked++;
+  if (readable) {
+    const entry = readsFor(url);
+    entry.read++;
+    entry.blocked = 0;
+  } else if (isReachable()) {
+    const entry = readsFor(url);
+    if (entry.blocked++ < 8) entry.blockedAt = Date.now();
+  }
 }

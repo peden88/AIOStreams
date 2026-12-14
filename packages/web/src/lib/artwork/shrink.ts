@@ -223,6 +223,8 @@ function freeSlot(ahead: boolean): Slot | null {
 }
 
 let scrolls = 0;
+let rankDirty = true;
+let rankedAt = -1;
 document.addEventListener('scroll', () => scrolls++, {
   capture: true,
   passive: true,
@@ -240,6 +242,10 @@ function distance(box: Element, width: number, height: number): number {
 /** Orders the queue nearest the screen first, measuring what moved since. */
 function rank() {
   if (queue.length < 2) return;
+  const tv = currentHost().name === 'android-app' && !!currentHost().tv;
+  if (tv && !rankDirty && rankedAt === scrolls) return;
+  rankDirty = false;
+  rankedAt = scrolls;
   const width = innerWidth;
   const height = innerHeight;
   const distances = new Map<Element, number>();
@@ -355,6 +361,7 @@ export function shrinkArtwork(
   else if (broken || refused(url)) job.resolve({ plain: true });
   else {
     queue.push(job);
+    rankDirty = true;
     pump();
   }
   return {
@@ -362,6 +369,7 @@ export function shrinkArtwork(
     promote: () => {
       if (!job.ahead || job.cancelled || running.has(job.id)) return;
       job.ahead = false;
+      rankDirty = true;
       pump();
     },
     cancel: () => {
