@@ -431,8 +431,8 @@ export function DiscoverPage({
             />
           )}
           {app&&<div className="flex flex-wrap gap-2">
-            <Button size="sm" intent={hub?'white':'gray-outline'} onClick={()=>setHub(!hub)}><Trans>Genre hub</Trans></Button>
-            <Button size="sm" intent={cross?'white':'gray-outline'} onClick={()=>setCross(!cross)}><Trans>Across catalogues</Trans></Button>
+            <Button size="sm" intent={hub?'white':'gray-outline'} onClick={()=>{setHub(!hub);setCross(false);}}><Trans>Genre hub</Trans></Button>
+            <Button size="sm" intent={cross?'white':'gray-outline'} onClick={()=>{setCross(!cross);setHub(false);}}><Trans>Across catalogues</Trans></Button>
             {([{id:undefined,label:t`Default layout`},{id:'grid',label:t`Poster grid`},{id:'wide',label:t`Landscape grid`},{id:'list',label:t`List view`}] as {id:CatalogLayout|undefined;label:string}[]).map(l=><Button key={l.label} size="sm" intent={layout===l.id?'white':'gray-outline'} onClick={()=>changeLayouts(old=>[...old.filter(x=>x.id!==viewId),...(l.id?[{id:viewId,layout:l.id}]:[])])}>{l.label}</Button>)}
           </div>}
           {app&&hub&&<section className="space-y-2 rounded-xl border border-white/10 p-3"><h2 className="font-semibold"><Trans>Browse genres and catalogue filters</Trans></h2><div className="flex flex-wrap gap-2">{pickable.map(g=><Button key={g.Id??g.Name} size="sm" intent={genre===g.Name?'white':'gray-outline'} onClick={()=>{setHub(false);navigate(to.discover(viewId,{genre:g.Name??undefined,kind:current,...kept}));}}>{g.Name}</Button>)}</div><p className="text-xs text-[--muted]"><Trans>Catalogue filters may include services or languages rather than genres.</Trans></p>{genre&&<Button size="sm" intent="gray-outline" onClick={()=>changeExcluded(old=>old.includes(genreKey(genre))?old.filter(g=>g!==genreKey(genre)):[...old,genreKey(genre)])}>{excluded.includes(genreKey(genre))?t`Restore genre recommendations`:t`Exclude this genre from recommendations`}</Button>}</section>}
