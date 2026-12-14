@@ -1,3 +1,4 @@
+import { tvCacheSizes } from '@/lib/performance/vod-policy';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { SKIP_PROMPT_MODES, type SkipPromptMode } from '@/lib/performance/v412';
 import {
@@ -852,6 +853,7 @@ export const settings = {
     ),
   },
   engine: {
+    tvCache: local(device<number>('aiostreams-web-tv-engine-cache', 0, tvCacheSizes)),
     /** Bytes of what was played kept on disk, torrent and usenet versions together. */
     cache: device<number>(
       'aiostreams-web-engine-cache',

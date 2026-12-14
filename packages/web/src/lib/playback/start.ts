@@ -1,3 +1,4 @@
+import { standbyOrder } from '@/lib/performance/vod-policy';
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
@@ -292,11 +293,13 @@ export function useStandby(
       void queryClient
         .fetchQuery(infoOptions(itemId))
         .then((info) => {
-          const [first, ...rest] = nextVersions(
+          const candidates = nextVersions(
             itemId,
             playableSources(info),
             source
           );
+          const [first, ...rest] = currentHost().name === 'android-app' && currentHost().tv
+            ? standbyOrder(source, candidates) : candidates;
           if (!first || over) return null;
           run = race(
             client,

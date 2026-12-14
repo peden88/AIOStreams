@@ -122,9 +122,12 @@ function HeroSkeleton() {
 }
 
 function backdropSrc(client: JellyfinClient, item: BaseItemDto) {
+  const maxWidth = currentHost().name === 'android-app' && currentHost().tv &&
+    typeof window !== 'undefined' && window.innerWidth * window.devicePixelRatio <= 1280
+    ? 1280 : 1920;
   return (
-    backdropUrl(client, item, { maxWidth: 1920 }) ??
-    landscapeUrl(client, item, { maxWidth: 1920 }) ??
+    backdropUrl(client, item, { maxWidth }) ??
+    landscapeUrl(client, item, { maxWidth }) ??
     undefined
   );
 }
@@ -582,12 +585,13 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
   const lifecycle = React.useRef<'waiting' | 'playing' | 'ended'>('waiting');
   React.useEffect(() => {
     setPlaying(null);
+    setShown(false);
     lifecycle.current = 'waiting';
     if (!id || !on) return;
     const tv = currentHost().name === 'android-app' && !!currentHost().tv;
     let timer: ReturnType<typeof setTimeout>;
     const start = () => {
-      if (tv && catalogMoving()) { timer = setTimeout(start, 250); return; }
+      if (tv && (document.hidden || catalogMoving())) { timer = setTimeout(start, 250); return; }
       lifecycle.current = 'playing';
       setPlaying(latest.current);
     };
@@ -983,7 +987,7 @@ function FollowBackdrop({
 }
 
 /** Fills in what a row leaves out, such as the overview. */
-function FollowDetails({ item }: { item: BaseItemDto }) {
+const FollowDetails = React.memo(function FollowDetails({ item }: { item: BaseItemDto }) {
   const details = useItem(item.Id ?? '');
   return (
     <HeroDetails
@@ -994,7 +998,7 @@ function FollowDetails({ item }: { item: BaseItemDto }) {
       actions={!currentHost().tv}
     />
   );
-}
+});
 
 /** Each user's last pick, so coming back to home keeps it until the app closes. */
 const lastPicks = new Map<string, BaseItemDto>();
