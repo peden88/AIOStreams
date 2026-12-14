@@ -41,7 +41,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.*
 
-@Composable fun VersionPicker(browser: Browser, media: Media, close: () -> Unit) {
+@Composable fun VersionPicker(browser: Browser, media: Media, finished:(()->Unit)?=null, close: () -> Unit) {
     var current by remember(media.id) { mutableStateOf(media) }
     var tried by remember(current.id) { mutableStateOf<Set<String>>(emptySet()) }
     var lastVersion by remember(current.id) { mutableStateOf(browser.lastVersion(current.id)) }
@@ -58,6 +58,7 @@ import kotlinx.coroutines.*
     val back=remember { FocusRequester() }
     var opening by remember { mutableStateOf(false) }
     fun leavePlayer() { target=null; opening=false }
+    fun completeFlow() { browser.refresh(); (finished ?: close).invoke() }
     BackHandler { if(target!=null) leavePlayer() else close() }
     LaunchedEffect(current.id,refresh) {
         loading=true; problem=""
@@ -89,7 +90,7 @@ import kotlinx.coroutines.*
         if(!loading && autoStart) {
             autoStart=false
             val first=versions.firstOrNull { !it.notice && !it.unsupported }
-            if(first!=null) open(first) else problem="No playable versions for the next episode."
+            if(first!=null) open(first) else completeFlow()
         }
     }
     val play=target
@@ -121,8 +122,8 @@ import kotlinx.coroutines.*
                                         if(next!=null) {
                                             versions=emptyList(); filter=""; restart=false; loading=true
                                             current=next; autoStart=true
-                                        } else { browser.refresh(); close() }
-                                    } else { browser.refresh(); close() }
+                                        } else completeFlow()
+                                    } else completeFlow()
                                 }
                                 else -> { current=current.copy(positionMs=position); browser.updateMedia(current) }
                             }
@@ -231,6 +232,10 @@ private fun playbackFactory(context:android.content.Context,target:PlayTarget):D
             .build().apply {
                 val item=MediaItem.Builder().setUri(target.url)
                 target.mime?.let { item.setMimeType(it) }
+                item.setSubtitleConfigurations(target.subtitles.map { sub ->
+                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(sub.url)).setMimeType(sub.mime)
+                        .setLanguage(sub.language.ifBlank { "und" }).setLabel(sub.label.ifBlank { sub.language }).build()
+                })
                 setMediaItem(item.build()); seekTo(target.startMs); prepare(); playWhenReady=true
             }
     }
