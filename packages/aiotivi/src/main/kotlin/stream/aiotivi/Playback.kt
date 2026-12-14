@@ -36,14 +36,13 @@ import kotlinx.coroutines.*
     var refresh by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var problem by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Version?>(null) }
     var target by remember { mutableStateOf<PlayTarget?>(null) }
     var restart by remember { mutableStateOf(false) }
-    var listMode by remember { mutableStateOf(false) }
+    var listMode by remember { mutableStateOf(browser.settings.flag("versionsList",false)) }
     val scope=rememberCoroutineScope()
     val back=remember { FocusRequester() }
     var opening by remember { mutableStateOf(false) }
-    fun leavePlayer() { target=null; selected=null; opening=false }
+    fun leavePlayer() { target=null; opening=false }
     BackHandler { if(target!=null) leavePlayer() else close() }
     LaunchedEffect(media.id,refresh) {
         loading=true; problem=""
@@ -54,7 +53,7 @@ import kotlinx.coroutines.*
     }
     val play=target
     if(play!=null) {
-        NativePlayer(browser.api,media,play,leave={leavePlayer()})
+        NativePlayer(browser.api,media,play,browser.settings,leave={leavePlayer()})
         return
     }
     val shown=remember(versions,filter) {
@@ -63,7 +62,7 @@ import kotlinx.coroutines.*
     }
     fun open(v: Version) {
         if(opening || loading || v.notice || v.unsupported) return
-        selected=v; opening=true; problem=""
+        opening=true; problem=""
         scope.launch {
             try { target=withContext(Dispatchers.IO) { browser.api.preparePlay(media,v,restart) } }
             catch(e:CancellationException) { throw e }
@@ -131,10 +130,13 @@ import kotlinx.coroutines.*
 
 /** Player owns its surface only while this screen is composed. Never log source URLs. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable private fun NativePlayer(api:Api,media:Media,target:PlayTarget,leave:()->Unit) {
+@Composable private fun NativePlayer(api:Api,media:Media,target:PlayTarget,prefs:NativePreferences,leave:()->Unit) {
     val context=LocalContext.current
     val player=remember(target) {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context)
+            .setSeekBackIncrementMs(prefs.number("seekSeconds",10).coerceIn(5,60)*1000L)
+            .setSeekForwardIncrementMs(prefs.number("seekSeconds",10).coerceIn(5,60)*1000L)
+            .build().apply {
             setMediaItem(MediaItem.fromUri(target.url))
             seekTo(target.startMs)
             prepare()
@@ -143,7 +145,7 @@ import kotlinx.coroutines.*
     }
     var problem by remember { mutableStateOf("") }
     var buffering by remember { mutableStateOf(true) }
-    var started by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(player.isPlaying) }
     var lastPosition by remember { mutableLongStateOf(target.startMs) }
     val exit=remember { FocusRequester() }
     DisposableEffect(player) {
@@ -195,7 +197,7 @@ import kotlinx.coroutines.*
             layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
             this.player=player
             useController=true
-            controllerShowTimeoutMs=4000
+            controllerShowTimeoutMs=prefs.number("controlsSeconds",4).coerceIn(2,10)*1000
             setShowNextButton(false)
             setShowPreviousButton(false)
             isFocusable=true
