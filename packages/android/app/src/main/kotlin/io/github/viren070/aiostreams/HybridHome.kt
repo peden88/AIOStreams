@@ -347,7 +347,7 @@ internal class HybridHome(
         val favourites = message.text("favourites") != "false"
         val railNames = message.text("railNames")
         val mode = message.text("mode")
-        val docked = message.text("rail") == "docked"
+        val docked = message.text("rail") in listOf("docked", "floating")
         val carousel = message.text("carousel") == "true"
         val sharedHero = message.text("follow") == "true" || carousel
         var expanded = carousel
@@ -557,7 +557,7 @@ internal class HybridHome(
             shade(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf((base and 0xffffff) or 0x33000000, Color.TRANSPARENT, base, base))
             }
             frame.addView(root, MATCH_PARENT, MATCH_PARENT)
-            root.setPadding(dp(if (docked) 72 else 32), dp(10), 0, 0)
+            root.setPadding(dp(if (docked) 88 else 48), dp(10), dp(40), dp(26))
             copy.apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.BOTTOM
@@ -593,7 +593,7 @@ internal class HybridHome(
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .484 else if (sharedHero) .584 else .51)).toInt())
+                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
             if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
@@ -760,7 +760,7 @@ internal class HybridHome(
                 if (scrolled) {
                     preceding.render(row - 1, false)
                     val h = preceding.shelfHeight()
-                    val above = if (first.wide) 258 else 166
+                    val above = if (first.wide) 246 else 158
                     val params = LinearLayout.LayoutParams(MATCH_PARENT,h).apply { topMargin = dp(above) - h }
                     if (preceding.box.parent == null) viewport.addView(preceding.box,0,params)
                     else preceding.box.layoutParams = params
@@ -791,7 +791,18 @@ internal class HybridHome(
             val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
             fun shelfHeight() = dp(if (wide) 264 + gap else 340 + gap)
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
-            val stride: Int get() = if (gridMode) (list.width / span).coerceAtLeast(dp(posterWidth)) else dp(if (wide) wideWidth else if (sharedHero && !carousel && heroMode != "corner") minOf(157,posterWidth) else posterWidth)
+            // Reserve space for heading, both lines, progress, outline and TV overscan.
+            val artLimit: Int get() {
+                if (gridMode) return dp(300)
+                val screen = activity.resources.displayMetrics.heightPixels
+                val heroSpace = if (carousel) dp(338) else copy.layoutParams?.height ?: 0
+                return (screen - heroSpace - dp(148)).coerceIn(dp(96),dp(300))
+            }
+            val stride: Int get() {
+                if (gridMode) return (list.width / span).coerceAtLeast(dp(posterWidth))
+                val fit = dp(16) + if (wide) artLimit * 16 / 9 else artLimit * 2 / 3
+                return minOf(dp(if (wide) wideWidth else posterWidth),fit)
+            }
             val adapter = object : RecyclerView.Adapter<PosterHolder>() {
                 override fun getItemCount() = cards.size
                 override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PosterHolder {
@@ -803,7 +814,7 @@ internal class HybridHome(
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
-                    holder.tile.resize(wide,stride,dp(if (sharedHero && !carousel && heroMode != "corner") 212 else 300),gridMode && listMode)
+                    holder.tile.resize(wide,stride,artLimit,gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                     if (carousel) holder.tile.previewCard(if (wide && holder.tile.isSelected) card else null)

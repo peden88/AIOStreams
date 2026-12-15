@@ -76,6 +76,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const follow = mode === 'home' && !details && hero !== 'rotate';
   const rotate = mode === 'home' && !details && hero === 'rotate';
   const stage = React.useRef<HTMLDivElement>(null);
+  const heroRoot = React.useRef<HTMLDivElement>(null);
   const carousel = rotate && featured.some(i=>!!backdropUrl(client,i));
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
@@ -145,10 +146,30 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
+  React.useLayoutEffect(() => {
+    const root = heroRoot.current;
+    if (!root) return;
+    const align = () => {
+      const content = root.querySelector<HTMLElement>('[data-ui="hero-content"]');
+      if (!content) return;
+      const start = (rail === 'docked' || rail === 'floating') ? 96 : 56;
+      const rect = content.getBoundingClientRect();
+      const screen = document.documentElement.clientWidth;
+      const offset = getComputedStyle(content).direction === 'rtl' ? screen - rect.right : rect.left;
+      content.style.paddingInlineStart = Math.max(0, start * screen / 1280 - offset) + 'px';
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [window, rail, follow, carousel, picked]);
   if (!window) return null;
   return <>
+    <div ref={heroRoot}>
+    <style>{'[data-ui="tv-rail"] { visibility: hidden !important; }'}</style>
     {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
     {carousel && <div ref={stage}><Hero items={featured} loading={false}/></div>}
+    </div>
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
