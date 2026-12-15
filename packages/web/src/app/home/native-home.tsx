@@ -16,7 +16,7 @@ import { libraryTypes, NEWEST, useItemPagesOptions } from '@/lib/jellyfin/querie
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { useSnapshot } from '@/lib/performance/use-snapshot';
 import { settings, useSetting } from '@/lib/settings';
-import { itemTitle, itemSubtitle, progressOf } from '@/lib/format';
+import { libraryLabel, itemTitle, itemSubtitle, progressOf } from '@/lib/format';
 import { posterUrl, landscapeUrl, backdropUrl, logoUrl } from '@/lib/artwork/urls';
 import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
@@ -37,6 +37,11 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   const seasons = useSeasons(show, !!show);
   const picker = useVersionPicker();
   const [term, setTerm] = React.useState('');
+  const [density] = useSetting(settings.interface.homeDensity);
+  const [lines] = useSetting(settings.interface.posterLines);
+  const [watched] = useSetting(settings.interface.posterWatched);
+  const [favourites] = useSetting(settings.interface.posterFavourite);
+  const [railNames] = useSetting(settings.interface.railNames);
   const [rail] = useSetting(settings.interface.railShape);
   const [hero] = useSetting(settings.interface.heroMode);
   const [colors] = useSetting(settings.theme.colors);
@@ -68,7 +73,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
   const scope = JSON.stringify([client.base, user.Id]);
-  const names = JSON.stringify(shelves.map(s => [s.id, s.title]));
+  const names = JSON.stringify(shelves.map(s => [s.id, s.title, "view" in s ? libraryLabel(s.view) : ""]));
   const [window, setWindow] = React.useState<{ request: string; row: number }>();
   const exit = React.useRef(leave);
   exit.current = leave;
@@ -96,7 +101,20 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
         setWindow({ request, row: m.row });
       }
     });
-    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
+    // Resolve CSS variables after the active theme and custom CSS are applied.
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    function rgb(variable: string) {
+      probe.style.color = 'var(' + variable + ',transparent)';
+      const parts = getComputedStyle(probe).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+      return parts ? '#' + parts.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('') : undefined;
+    }
+    const ring = rgb('--ring'), base = rgb('--background');
+    probe.remove();
+    const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
+      density === 'large' ? [224,384,48] : [184,320,40];
+    bridge.send({ type: 'native-home-open', posterWidth, wideWidth, gap, railNames,
+      watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -105,7 +123,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background]);
+  }, [names, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
 
   // No WebView cards or hero video behind the native surface. Keep only the
   // current shelf, its predecessor and two following shelves subscribed.

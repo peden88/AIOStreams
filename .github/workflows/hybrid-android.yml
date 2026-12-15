@@ -54,6 +54,12 @@ jobs:
       - name: Standalone web production build
         working-directory: source
         run: pnpm -F @aiostreams/web build:standalone
+      - name: Package Inter for native text
+        working-directory: source
+        run: |
+          python3 -m venv "$RUNNER_TEMP/inter"
+          "$RUNNER_TEMP/inter/bin/pip" install fonttools==4.58.0 brotli==1.1.0
+          "$RUNNER_TEMP/inter/bin/python" .github/scripts/hybrid-fonts.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
