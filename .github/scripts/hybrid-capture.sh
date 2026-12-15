@@ -47,7 +47,7 @@ for mode in rotate follow corner personal; do
   launch "$mode"
   snap native-$mode
   if [[ $mode == personal ]]; then key 20; snap native-pinned; dump badges; fi
-  if [[ $mode == corner ]]; then key 21; key 20; snap auto-menu; key 22; fi
+  if [[ $mode == corner ]]; then key 21; key 20; snap auto-menu; key 22; snap auto-restored; fi
   launch "web.$mode"; snap web-$mode 5
   if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
 done
@@ -90,7 +90,7 @@ trap 'kill "$server" || true' EXIT
 adb reverse tcp:18654 tcp:18654
 adb logcat -c
 launch preview
-snap trailer
+snap trailer 8
 dump trailer
 key 22
 snap trailer-move 1

@@ -154,6 +154,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         for (const el of entries) delete el.dataset.hybridSelected;
         if (m.item==='close' || m.item==='select') {
           nav?.removeAttribute('data-hybrid-open');
+          heroRoot.current?.removeAttribute('data-menu-visible');
           entries[index]?.blur();
           if (m.item==='select' && entries[index] && entries[index].dataset.name!=='home') {
             beginHybridHandoff(router);
@@ -166,6 +167,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
           const el = entries[next];
           if (el) {
             nav?.setAttribute('data-hybrid-open','');
+            heroRoot.current?.setAttribute('data-menu-visible','');
             el.dataset.hybridSelected='true';
             el.focus({preventScroll:true});
             el.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -220,6 +222,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
     return () => {
       clearTimeout(timeout);
+      heroRoot.current?.removeAttribute('data-menu-visible');
       const selected = document.querySelector<HTMLElement>('[data-hybrid-selected]');
       if (selected) { selected.blur(); delete selected.dataset.hybridSelected; }
       document.querySelector('[data-hybrid-open]')?.removeAttribute('data-hybrid-open');
@@ -251,6 +254,8 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   return <>
     <div ref={heroRoot} style={{'--native-room':room ? (room/7.2)+'dvh' : undefined} as React.CSSProperties}>
     <style>{`
+      [data-menu-visible] [data-ui="hero-content"] { opacity:0!important; }
+      [data-menu-visible] [data-ui="hero"] { opacity:.45; }
       [data-ui="tv-rail"][data-hybrid-open] { transform:none!important; }
       /* The Android dialog retains window focus while we navigate the real rail. */
       [data-hybrid-open] > .opacity-0 { opacity:1!important; clip-path:none!important; }

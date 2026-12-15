@@ -46,3 +46,10 @@ for page in ['native-corner','native-follow','native-rotate','native-personal','
 # A decoded frame from testsrc2 carries saturated colour bars absent in the fixture art.
 clip=read("trailer").resize((320,180)).crop((160,8,318,82))
 assert sum(1 for r,g,b in clip.get_flattened_data() if r>180 and b>180 and g<100)>60, 'no test video in hero'
+
+# Exercise the populated schedules, including an in-progress episode.
+badges = (d/'badges.xml').read_text()
+for expected_label in ('Resume', 'Unverified', '2 ready'):
+    assert expected_label in badges, 'missing pinned status '+expected_label
+read('auto-menu')
+read('auto-restored')

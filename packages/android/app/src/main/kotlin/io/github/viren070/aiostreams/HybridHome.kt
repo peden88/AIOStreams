@@ -544,7 +544,14 @@ internal class HybridHome(
         fun openMenu() {
             if (standardRail) {
                 menuOpen = true
-                root.animate().alpha(.24f).setDuration(125).start()
+                // The standard menu sits in the WebView behind the native shelves.
+                val railSpace = when (railNames) {
+                    "never" -> if (docked) 12 else 36
+                    "always" -> if (docked) 156 else 164
+                    else -> if (docked) 192 else 220
+                }
+                val side = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                root.animate().translationX(side * dp(railSpace).toFloat()).alpha(.40f).setDuration(160).start()
                 event(request,"rail",row,"open")
                 return
             }
@@ -562,7 +569,7 @@ internal class HybridHome(
         fun hideMenu() {
             if (standardRail) {
                 menuOpen = false
-                root.animate().alpha(1f).setDuration(125).start()
+                root.animate().translationX(0f).alpha(1f).setDuration(125).start()
                 event(request,"rail",row,"close")
                 return
             }
