@@ -1,7 +1,7 @@
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { StableMediaRow } from './stable-media-row';
-import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
+import { ReleaseStatusBadge, releaseChip, useReleaseChecks } from '@/components/media/release-status-badge';
 import { completionSummary } from '@/lib/performance/release-centre';
 import { findOffset } from '@/lib/jellyfin/release-offsets';
 import { settings, useSetting } from '@/lib/settings';
@@ -165,7 +165,9 @@ export function PinnedShowsRow() {
 
 export function useNativePins(enabled: boolean) {
   const [sort] = useSetting(settings.interface.pinnedSort);
-  const { pins, schedules } = usePinnedSchedules(enabled);
+  const { pins, schedules, loading } = usePinnedSchedules(enabled);
+  const [completion] = useSetting(settings.experimental.completion);
+  const {app,checks} = useReleaseChecks();
   const { offsets } = useReleaseOffsets();
   const now = useNow(30_000, enabled && pins.length > 0);
   const picker = useVersionPicker();
@@ -176,9 +178,16 @@ export function useNativePins(enabled: boolean) {
       const schedule = byId.get(pin.Id);
       return {pin, schedule, series:schedule?.series ?? pin, status:pinnedStatus(schedule,offsets,now)};
     }), sort);
-    return { id:'pinned-shows', title:t`Pinned Shows`,
-      items: ordered.map(({series,status}) => ({...series,
-        nativeBadge: status.kind === 'countdown' ? status.days + 'd' : status.kind === 'ready' ? '▶' : ''})),
+    const ready = ordered.filter(c=>c.status.kind==='ready').length;
+    return { id:'pinned-shows', title:t`Pinned Shows`, readyLabel: ready || (!loading && schedules?.length === pins.length) ? t`${ready} ready` : '',
+      items: ordered.map(({series,status,schedule,pin}) => {
+        const summary = completion && schedule ? completionSummary(series as BaseItemDto & {Status?:string|null}, schedule.episodes, (findOffset(offsets, series) ?? findOffset(offsets,pin))?.days ?? 0, now) : undefined;
+        const remaining = summary?.remaining ?? 0;
+        const chip = releaseChip(status,{app,checks},loading,true);
+        return {...series, nativeBadge:chip.text, nativeGreen:chip.green, nativePlay:status.kind==='ready',
+          nativeProgress:status.episode ? progressOf(status.episode) ?? 0 : 0,
+          nativeDetail:[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series),summary?.kind==='completed'?t`Completed`:summary?.kind==='caught-up'?t`Caught up`:remaining>0?t`${remaining} released unwatched`:undefined].filter(Boolean).join(' · ')};
+      }),
       select(series: BaseItemDto) {
         const status = pinnedStatus(byId.get(series.Id), offsets, Date.now());
         if (status.kind !== 'ready') return navigate(itemPath(series));
@@ -187,5 +196,5 @@ export function useNativePins(enabled: boolean) {
         else navigate(versionsPath(status.episode));
       }
     };
-  }, [pins,schedules,sort,offsets,now,picker,straight]);
+  }, [pins,schedules,sort,offsets,now,picker,straight,app,checks,loading,completion]);
 }

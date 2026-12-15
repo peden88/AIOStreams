@@ -190,24 +190,25 @@ export function HomePage() {
   }, [tv, visible, dataReady]);
 
   const [nativeDefault] = useSetting(settings.performance.nativeHome);
-  const [override, setOverride] = React.useState<boolean | null>(null);
   const playback = usePlayback();
-  const handedOff = React.useRef(false);
+  const [handoff, setHandoff] = React.useState(false);
   React.useEffect(() => {
-    if (playback) handedOff.current = true;
-    else if (handedOff.current) {
-      handedOff.current = false;
-      if (visible && nativeDefault) setOverride(null);
-    }
-  }, [playback, visible, nativeDefault]);
+    if (!handoff) return;
+    if (!visible || playback) { setHandoff(false); return; }
+    // Return to the configured renderer after an in-place picker or cancelled playback.
+    const timer = setInterval(() => {
+      if (!document.hidden && !document.querySelector('[data-ui="dialog"],[role="dialog"],[aria-modal="true"]'))
+        setHandoff(false);
+    }, 650);
+    return () => clearInterval(timer);
+  }, [handoff,visible,playback]);
   const supported = !playback && tv && appBridge()?.version.includes('-nightly.hybrid.');
   const selectResume = useEpisodeSelection(true, placement === 'continue' ? premiereIds : undefined);
   const selectNext = useEpisodeSelection(false);
   const selectPremiere = useEpisodeSelection(true, premiereIds);
-  React.useEffect(() => { if (!visible) setOverride(null); }, [visible]);
-  const pins = useNativePins(!!supported && visible && !!(override ?? nativeDefault) && !homePrefs.hidden.includes('pinned-shows'));
+  const pins = useNativePins(!!supported && visible && !!nativeDefault && !homePrefs.hidden.includes('pinned-shows'));
   const extras = useExtraShelves(warmTargets);
-  if (supported && visible && (override ?? nativeDefault) && views.isSuccess) {
+  if (supported && visible && nativeDefault && views.isSuccess) {
     const shelves: NativeShelf[] = [...extras.before];
     for (const id of homePrefs.order) {
       if (homePrefs.hidden.includes(id)) continue;
@@ -223,7 +224,8 @@ export function HomePage() {
     for (const view of onHome) {
       if (view.Id) shelves.push({ id: 'view:' + view.Id, title: view.Name ?? '', view });
     }
-    if (shelves.length) return <NativeHome featured={heroItems} shelves={shelves} leave={() => setOverride(false)} />;
+    if (handoff) return null;
+    if (shelves.length) return <NativeHome featured={heroItems} shelves={shelves} leave={() => setHandoff(true)} />;
   }
 
   const builtInRows: Record<HomeRow, React.ReactNode> = {
@@ -237,8 +239,6 @@ export function HomePage() {
         dropSeriesIds={dropSeriesIds}
         action={
           <div className="flex items-center gap-2">
-          {supported && <Button size="sm" intent="gray-subtle" className="rounded-full"
-            onClick={() => setOverride(true)}><Trans>Native Home</Trans></Button>}
           <Button
             size="sm"
             intent="gray-subtle"

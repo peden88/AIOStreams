@@ -11,7 +11,10 @@ import { futurePremiere } from '@/lib/jellyfin/continue-watching';
 import { useItem, useSeasons, useEpisodes, useSearch } from '@/lib/jellyfin/queries';
 import { useSetFavorite, useSetPlayed } from '@/lib/jellyfin/watch-state';
 import { useVersionPicker } from '@/features/versions/version-picker';
-import { ticksToMs } from '@/lib/format';
+import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
+import { isPinnedShow, episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
+import { releaseChip, useReleaseChecks } from '@/components/media/release-status-badge';
+import { ticksToMs, remainingMs, duration, dayLabel } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
 import { libraryTypes, NEWEST, useItemPagesOptions } from '@/lib/jellyfin/queries';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
@@ -22,10 +25,10 @@ import { posterUrl, landscapeUrl, backdropUrl, logoUrl } from '@/lib/artwork/url
 import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
-export type NativeShelf = { id: string; title: string } & (
+export type NativeShelf = { id: string; title: string; readyLabel?: string } & (
   {season: BaseItemDto; show: string} | { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
-type Slot = { preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
+type Slot = { shelfId?: string; readyLabel?: string; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
 export function NativeHome({ featured, shelves: original, leave }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void }) {
@@ -43,6 +46,8 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const [lines] = useSetting(settings.interface.posterLines);
   const [watched] = useSetting(settings.interface.posterWatched);
   const [favourites] = useSetting(settings.interface.posterFavourite);
+  const [navigation] = useSetting(settings.interface.tvNavigation);
+  const [room,setRoom] = React.useState(0);
   const [railNames] = useSetting(settings.interface.railNames);
   const [rail] = useSetting(settings.interface.railShape);
   const [picked,setPicked] = React.useState<BaseItemDto>();
@@ -93,6 +98,33 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     const timeout = setTimeout(() => exit.current(), 8000);
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
+      if (m.action === 'rail') {
+        const nav = document.querySelector<HTMLElement>('[data-ui="tv-rail"]');
+        const entries = Array.from(nav?.querySelectorAll<HTMLButtonElement>('button[data-ui="nav-item"]:not(:disabled)') ?? []);
+        const current = entries.findIndex(el=>el.dataset.hybridSelected);
+        const home = Math.max(0,entries.findIndex(el=>el.dataset.name==='home'));
+        const index = current<0 ? home : current;
+        for (const el of entries) delete el.dataset.hybridSelected;
+        if (m.item==='close' || m.item==='select') {
+          nav?.removeAttribute('data-hybrid-open');
+          entries[index]?.blur();
+          if (m.item==='select' && entries[index] && entries[index].dataset.name!=='home') {
+            bridge.send({type:'hybrid-close',request});
+            entries[index].click();
+            exit.current();
+          }
+        } else {
+          const next = m.item==='open'?home:Math.min(entries.length-1,Math.max(0,index+(m.item==='down'?1:-1)));
+          const el = entries[next];
+          if (el) {
+            nav?.setAttribute('data-hybrid-open','');
+            el.dataset.hybridSelected='true';
+            el.focus({preventScroll:true});
+            el.scrollIntoView({block:'nearest',inline:'nearest'});
+          }
+        }
+        return;
+      }
       if (m.action === 'close') {
         if (details) setDetails(undefined);
         else if (mode !== 'home') setMode('home');
@@ -116,6 +148,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
         clearTimeout(timeout);
+        setRoom(Number(m.item)||0);
         setWindow({ request, row: m.row });
       }
     });
@@ -130,18 +163,21 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     const ring = rgb('--ring'), base = rgb('--background');
     probe.remove();
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
-      density === 'large' ? [224,384,48] : [184,320,40];
-    bridge.send({ type: 'native-home-open', compactPages, follow, carousel, posterWidth, wideWidth, gap, railNames,
+      density === 'large' ? [224,384,48] : [184,344,40];
+    bridge.send({ type: 'native-home-open', standardRail:navigation==='rail', compactPages, follow, carousel, posterWidth, wideWidth, gap, railNames,
       watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, detailLabel:t`More info`, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
     return () => {
       clearTimeout(timeout);
+      const selected = document.querySelector<HTMLElement>('[data-hybrid-selected]');
+      if (selected) { selected.blur(); delete selected.dataset.hybridSelected; }
+      document.querySelector('[data-hybrid-open]')?.removeAttribute('data-hybrid-open');
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
+  }, [names, navigation, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
@@ -164,10 +200,11 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   }, [window, rail, follow, carousel, picked]);
   if (!window) return null;
   return <>
-    <div ref={heroRoot}>
+    <div ref={heroRoot} style={{'--native-room':room ? (room/7.2)+'dvh' : undefined} as React.CSSProperties}>
     <style>{`
-      [data-ui="tv-rail"] { visibility: hidden !important; }
-      [data-hybrid-carousel][data-rows] [data-ui="hero"] { height:47dvh; }
+      [data-ui="tv-rail"][data-hybrid-open] { transform:none!important; }
+      [data-hybrid-selected] { box-shadow:inset 0 0 0 3px var(--ring)!important; color:white!important; }
+      [data-hybrid-carousel][data-rows] [data-ui="hero"] { height:var(--native-room,47dvh); }
       [data-hybrid-carousel][data-rows] [data-ui="hero-content"] { padding-bottom:1rem; }
       [data-hybrid-carousel][data-rows] [data-ui="hero-logo"] { max-height:4rem; }
       [data-hybrid-carousel][data-rows] [data-ui="hero-title"] { font-size:2rem; }
@@ -179,7 +216,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
-    const slot = { preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave, inspect };
+    const slot = { shelfId:shelf.id, readyLabel:shelf.readyLabel, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
@@ -235,7 +272,7 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
     }} />;
 }
 
-function SendRow({ episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function SendRow({ shelfId, readyLabel, episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
   episodeShelf?: boolean; loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
@@ -243,10 +280,20 @@ function SendRow({ episodeShelf, preview, inspect, request, row, items, select, 
   const picker = useVersionPicker();
   const played = useSetPlayed();
   const favourite = useSetFavorite();
-  const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
+  const {pins} = usePinnedShows();
+  const [showPin] = useSetting(settings.interface.posterPinned);
+  const [showCount] = useSetting(settings.interface.posterUnwatched);
+  const {app,checks} = useReleaseChecks();
+  const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => {
+    const extra = item as BaseItemDto & { nativeDetail?: string; nativeBadge?: string; nativeProgress?: number; nativeGreen?: boolean; nativePlay?: boolean };
+    const premiere = shelfId==='premieres' || (shelfId==='resume' && futurePremiere(item,Date.now()));
+    const chip = premiere ? releaseChip(episodeReleaseStatus(item,Date.now()),{app,checks}) : undefined;
+    const left = remainingMs(item);
+    const count = (item.UserData as {UnplayedItemCount?:number}|undefined)?.UnplayedItemCount;
+    return {
     id: item.Id, title: ((episodeShelf && itemSubtitle(item)) || itemTitle(item) || item.Name || '—').slice(0, 160),
-    detail: episodeShelf || itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
-    progress: Math.round(progressOf(item) ?? 0),
+    detail: extra.nativeDetail ?? (episodeShelf || itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160)), overview: (item.Overview || '').slice(0, 500),
+    progress: Math.round(extra.nativeProgress ?? progressOf(item) ?? 0),
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',
     played:!!item.UserData?.Played, favourite:!!item.UserData?.IsFavorite,
@@ -254,13 +301,18 @@ function SendRow({ episodeShelf, preview, inspect, request, row, items, select, 
     meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : ''].filter(Boolean).join('   ·   '),
     wide: landscapeUrl(client, item, { maxWidth: 320 }),
     year: item.ProductionYear,
-    badge: (item as BaseItemDto & {nativeBadge?: string}).nativeBadge,
+    badge: extra.nativeBadge ?? chip?.text,
+    green: extra.nativeGreen ?? chip?.green, playable:extra.nativePlay,
+    pinned:showPin && shelfId!=='pinned-shows' && isPinnedShow(item,pins),
+    behind:showCount && !item.UserData?.Played && count && count>0 ? count : undefined,
+    corner:premiere && item.PremiereDate ? dayLabel(item.PremiereDate) :
+      shelfId==='resume' && left>0 && progressOf(item) ? duration(left)+' left' : undefined,
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
-  })), [items, client, episodeShelf]);
+  };}), [items, client, episodeShelf, pins, showPin, showCount, shelfId, app, checks]);
   React.useEffect(() => {
-    appBridge()?.send({ type: 'native-home-row', request, row, rows: cards,
+    appBridge()?.send({ type: 'native-home-row', request, row, readyLabel, rows: cards,
       loading: !!loading, error: !!error, more: !!hasMore });
-  }, [request, row, cards, loading, error, hasMore]);
+  }, [request, row, readyLabel, cards, loading, error, hasMore]);
   React.useEffect(() => appBridge()?.subscribe(m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'preview') { preview?.(items.find(i=>i.Id===m.item)); return; }

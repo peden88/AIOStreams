@@ -8,7 +8,7 @@ def patch(path,old,new):
 patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt', 'private fun onTv() =','private fun onTv() = true ||')
 patch('packages/web/src/app.tsx','{__STANDALONE__ ? <Standalone /> : <Served />}','<Session base="https://fixture.invalid" />')
 patch('packages/web/src/app.tsx','useSessionPhase(base, askAll);', '''React.useMemo(() => ({phase:{kind:'ready',user:{Id:'test',Name:'Test'},client:new JellyfinClient(base,'sample')}}), [base]) as any;''')
-patch('packages/web/src/app/home/page.tsx','(override ?? nativeDefault) && views.isSuccess','(override ?? true) && views.isSuccess')
+
 # Keep the renderer and shell unchanged. Feed both renderers the same local images.
 patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt','            BuildConfig.VERSION_NAME,','            BuildConfig.VERSION_NAME + "." + intent.getStringExtra("fixture"),')
 patch('packages/web/src/lib/jellyfin/client.ts','  url(path: string, query?: Query): string {',"""  url(path: string, query?: Query): string {
@@ -42,9 +42,10 @@ window.fetch = async (input, init) => {
    url.includes('/Items?') ? items : [];
  return Response.json({Items,TotalRecordCount:Items.length});
 };
+if (scenario==='reference') setTimeout(()=>{setTimeout(()=>{location.hash='/item/movie1'},6000);setTimeout(()=>{location.hash='/item/movie2'},23000);setTimeout(()=>{location.hash='/search?q=Blue'},40000);setTimeout(()=>{location.hash='/discover/lib0'},57000);setTimeout(()=>{location.hash='/favourites'},74000)},18000);
 setupTv();""")
 patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""return { pins:(window as any).aiostreamsApp.version.endsWith('.personal') ? [(globalThis as any).sampleItems[2] as typeof pins[number]] : pins, schedules: result.data, loading: result.isFetching };""")
-patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); if (!(window as any).aiostreamsApp.version.endsWith('.reference')) return; setTimeout(()=>{location.hash='/item/movie1'},6000);setTimeout(()=>{location.hash='/item/movie2'},23000);setTimeout(()=>{location.hash='/search?q=Blue'},40000);setTimeout(()=>{location.hash='/discover/lib0'},57000);setTimeout(()=>{location.hash='/favourites'},74000)}}""")
+
 # Geometric calibration plates are deliberately fixed across test runs.
 from PIL import Image, ImageDraw, ImageFont
 dest=Path('packages/web/public/testart')
@@ -71,3 +72,5 @@ patch(activity,'if (hybrid != null && !inlineTrailer)', '''android.util.Log.i("H
             if (hybrid != null && !inlineTrailer)''')
 patch(activity,'screen.keepAwake(playing)','''if (session.isPlaying) android.util.Log.i("HybridTest", "playing")
         screen.keepAwake(playing)''')
+
+patch('packages/web/src/app/home/page.tsx','const [nativeDefault] = useSetting(settings.performance.nativeHome);',"""const nativeDefault = !(globalThis as any).aiostreamsApp.version.includes('.web.');""")

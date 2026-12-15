@@ -53,7 +53,7 @@ function SnapshotCard() {
     {appBridge()?.version.includes('-nightly.hybrid.') && (
       <>
       <Switch side="right" label={t`Native Home`}
-        help={t`Open native TV rows on Home. Press Back to return to standard Home and all features.`}
+        help={t`Use native TV rows on Home. Change this setting to switch Home layouts. Back opens the navigation menu.`}
         value={nativeHome} onValueChange={setNativeHome}/>
       <Switch side="right" label={t`Compact native pages`}
         help={t`Use simplified title, search, Discover and library screens from Native Home. Leave off for full controls, seasons and filters.`}

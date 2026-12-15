@@ -9261,7 +9261,7 @@ msgid "Native Home"
 msgstr ""
 
 #: src/app/settings/performance.tsx
-msgid "Open native TV rows on Home. Press Back to return to standard Home and all features."
+msgid "Use native TV rows on Home. Change this setting to switch Home layouts. Back opens the navigation menu."
 msgstr ""
 
 #: src/app/settings/performance.tsx

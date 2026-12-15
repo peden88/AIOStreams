@@ -30,6 +30,7 @@ import java.security.MessageDigest
 private data class HybridCard(
     val title: String, val detail: String, val overview: String,
     val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String, val year: String, val genres: String, val played: Boolean, val favourite: Boolean,
+    val green:Boolean, val playable:Boolean, val pinned:Boolean, val behind:String, val corner:String,
 )
 
 private fun JsonObject.text(key: String) =
@@ -73,7 +74,9 @@ internal class HybridHome(
             val row = it as? JsonObject ?: return null
             HybridCard(row.text("title").take(160), row.text("detail").take(160),
                 row.text("overview").take(500), row.text("poster").take(2048),
-                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"), row.text("genres"), row.text("played") == "true", row.text("favourite") == "true")
+                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"), row.text("genres"), row.text("played") == "true", row.text("favourite") == "true",
+                row.text("green") == "true", row.text("playable") == "true",
+                row.text("pinned") == "true", row.text("behind").take(5), row.text("corner").take(36))
         }
     }
 
@@ -195,39 +198,46 @@ internal class HybridHome(
             gravity = Gravity.BOTTOM
             setPadding(dp(12),0,dp(12),dp(12))
         }
-        private val preview = label(12,6,Color.WHITE).apply {
-            visibility = GONE
+        private var landscape = false
+        private val overlay = LinearLayout(activity).apply {
+            orientation = VERTICAL
             gravity = Gravity.BOTTOM
-            setPadding(dp(18),dp(6),dp(18),dp(16))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.TRANSPARENT,0x99000000.toInt(),0xf5000000.toInt()))
+                intArrayOf(Color.TRANSPARENT,0x99000000.toInt(),0xf2000000.toInt()))
+            setPadding(dp(13),0,dp(13),dp(15))
+            visibility = GONE
         }
-        private val reveal = Runnable { if (isSelected && isAttachedToWindow) preview.visibility = VISIBLE }
-        fun previewCard(card: HybridCard?) {
-            removeCallbacks(reveal)
-            preview.visibility = GONE
-            if (card == null) return
-            val lines = listOf(card.title,card.meta,card.genres,card.overview).filter { it.isNotBlank() }
-            preview.text = android.text.SpannableString(lines.joinToString("\n")).apply {
-                if (card.title.isNotBlank()) {
-                    setSpan(android.text.style.RelativeSizeSpan(1.35f),0,card.title.length,0)
-                    setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,card.title.length,0)
-                }
-            }
-            postDelayed(reveal,450)
+        private val cardTitle = label(16,1,Color.WHITE).apply { font(16,600) }
+        private val subtitle = label(14,1,0xffeeeeee.toInt()).apply { font(14,500) }
+        private val time = label(12,1,Color.WHITE).apply {
+            font(12,600)
+            setPadding(dp(6),dp(3),dp(6),dp(3))
+            background = GradientDrawable().apply { setColor(0xb3000000.toInt()); cornerRadius=dp(5).toFloat() }
+        }
+        private val pin = ImageView(activity).apply {
+            background = GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(0xc0000000.toInt()) }
+            setImageDrawable(RailGlyph("pin"))
+            setPadding(dp(6),dp(6),dp(6),dp(6))
         }
         private val heart = label(17,1,0xfffb7185.toInt()).apply {
             text = "♥"
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xda000000.toInt()) }
         }
-        private val badges = label(12,1,Color.WHITE).apply {
-            setPadding(dp(6),dp(3),dp(6),dp(3))
-            background = GradientDrawable().apply { setColor(0xcc000000.toInt()); cornerRadius=dp(10).toFloat() }
+        private val badges = label(14,1,Color.WHITE).apply {
+            font(14,700)
+            maxWidth=dp(192)
+            gravity=Gravity.CENTER
+            setPadding(dp(9),dp(5),dp(9),dp(5))
+            background = GradientDrawable().apply { setColor(0xb3000000.toInt()); cornerRadius=dp(6).toFloat() }
         }
         private val year = label(12, 1, 0xffa1a1aa.toInt())
         private val caption = label(14, 1, Color.WHITE).apply { gravity = Gravity.CENTER }
-        private val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+        private val fill = View(activity)
+        private val bar = FrameLayout(activity).apply {
+            setBackgroundColor(0x9a000000.toInt())
+            addView(fill,MATCH_PARENT,MATCH_PARENT)
+        }
         private var job: coil.request.Disposable? = null
         init {
             orientation = VERTICAL
@@ -235,18 +245,30 @@ internal class HybridHome(
                 addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
                     setStroke(dp(2), accent)
-                    cornerRadius = dp(7).toFloat()
+                    cornerRadius = dp(12).toFloat()
                 })
             }
             setPadding(dp(6), dp(6), dp(6), dp(6))
             addView(FrameLayout(activity).apply {
                 addView(art, MATCH_PARENT, MATCH_PARENT)
                 addView(fallback, MATCH_PARENT, MATCH_PARENT)
-                addView(preview,MATCH_PARENT,MATCH_PARENT)
-                addView(heart,FrameLayout.LayoutParams(dp(28),dp(28),Gravity.START or Gravity.TOP).apply { topMargin=dp(8); marginStart=dp(8) })
+                background = GradientDrawable().apply { setColor(0xff101010.toInt()); cornerRadius=dp(10).toFloat() }
+                clipToOutline = true
+                overlay.addView(cardTitle,MATCH_PARENT,dp(24))
+                overlay.addView(LinearLayout(activity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(subtitle,LinearLayout.LayoutParams(0,-2,1f))
+                    addView(time,LinearLayout.LayoutParams(-2,-2).apply {marginStart=dp(6)})
+                }, MATCH_PARENT,dp(24))
+                addView(overlay,FrameLayout.LayoutParams(MATCH_PARENT,dp(112),Gravity.BOTTOM))
+                addView(bar,FrameLayout.LayoutParams(MATCH_PARENT,dp(7),Gravity.BOTTOM))
+                addView(LinearLayout(activity).apply {
+                    addView(heart,dp(26),dp(26))
+                    addView(pin,LinearLayout.LayoutParams(dp(26),dp(26)).apply {marginStart=dp(4)})
+                },FrameLayout.LayoutParams(-2,-2,Gravity.START or Gravity.TOP).apply {topMargin=dp(8);marginStart=dp(8)})
                 addView(badges,FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.TOP).apply { topMargin=dp(6); marginEnd=dp(6) })
             }, MATCH_PARENT, dp(160))
-            addView(bar, MATCH_PARENT, dp(4))
+
             addView(caption, MATCH_PARENT, dp(25))
         }
         fun fitRail() {
@@ -263,7 +285,7 @@ internal class HybridHome(
             getChildAt(0).layoutParams.width = if (line) dp(72) else MATCH_PARENT
             caption.layoutParams.width = if (line) dp(820) else MATCH_PARENT
             year.layoutParams.width = if (line) dp(110) else MATCH_PARENT
-            bar.layoutParams.width = if (line) dp(12) else MATCH_PARENT
+            landscape = wide && !line && home?.isDetail != true
             gravity = if (line) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
             getChildAt(0).layoutParams.height = if (line) dp(108) else minOf((stride - dp(16)) * (if (wide) 9 else 3) / (if (wide) 16 else 2), maxHeight.coerceAtLeast(dp(60)))
             requestLayout()
@@ -274,16 +296,33 @@ internal class HybridHome(
             year.text = card.year
             val prefs = home
             caption.text = card.title
-            caption.visibility = if (prefs == null || "title" in prefs.captions) VISIBLE else GONE
-            year.visibility = if (prefs == null || "year" in prefs.captions) VISIBLE else GONE
-            badges.text = listOfNotNull(card.badge.takeIf { it.isNotBlank() },
-                "✓".takeIf { card.played && prefs?.watched != false }).joinToString("  ")
-            heart.visibility = if (card.favourite && prefs?.favourites != false) VISIBLE else GONE
-            (badges.background as GradientDrawable).setColor(if (badges.text.toString() == "✓") accent else 0xcc000000.toInt())
+            caption.visibility = if (!landscape && (prefs == null || "title" in prefs.captions)) VISIBLE else GONE
+            year.visibility = if (!landscape && (prefs == null || "year" in prefs.captions)) VISIBLE else GONE
+            overlay.visibility = if (landscape) VISIBLE else GONE
+            cardTitle.text = card.title
+            subtitle.text = card.detail
+            subtitle.visibility = if (card.detail.isBlank() && card.corner.isBlank()) GONE else VISIBLE
+            time.text = card.corner
+            time.visibility = if (card.corner.isNotBlank()) VISIBLE else GONE
+            val marked = card.played && prefs?.watched != false
+            badges.text = when {
+                card.playable -> ("▶  " + card.badge).trim()
+                card.badge.isNotBlank() -> card.badge
+                marked -> "✓"
+                else -> card.behind
+            }
+            heart.visibility = if (card.favourite && prefs?.favourites != false && !landscape) VISIBLE else GONE
+            pin.visibility = if (card.pinned && !landscape) VISIBLE else GONE
+            (badges.background as GradientDrawable).apply {
+                val status = card.badge.isNotBlank() || card.playable
+                cornerRadius = dp(if (status) 6 else 18).toFloat()
+                setColor(if (card.green) 0xe5138050.toInt() else if (!status) accent else 0xb8000000.toInt())
+            }
             badges.visibility = if (badges.text.isEmpty()) GONE else VISIBLE
-            bar.progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            bar.progress = card.progress
-            bar.visibility = if (card.progress > 0) VISIBLE else INVISIBLE
+            fill.setBackgroundColor(accent)
+            fill.pivotX = 0f
+            fill.scaleX = card.progress/100f
+            bar.visibility = if (card.progress > 0) VISIBLE else GONE
             val url = card.poster
             fallback.text = if (url.isBlank()) card.title else ""
             if (!url.startsWith("https://") && !url.startsWith("http://")) return
@@ -334,6 +373,7 @@ internal class HybridHome(
         val empty = message.text("empty")
         val retry = message.text("retry")
         val data = mutableMapOf<Int, ShelfData>()
+        val readyLabels = mutableMapOf<Int,String>()
         val root = LinearLayout(activity)
         val title = label(32, 2, Color.WHITE).apply { font(32,700) }
         val description = label(15, 3, 0xffc1c8d1.toInt())
@@ -386,7 +426,7 @@ internal class HybridHome(
         var mark: coil.request.Disposable? = null
 
         fun feature(card: HybridCard?) {
-            if (gridMode || carousel) return
+            if (gridMode || carousel || (standardRail && !sharedHero)) return
             if (current == card && card != null) return
             if (sharedHero) {
                 current = card
@@ -491,7 +531,14 @@ internal class HybridHome(
                 icon.alpha = if (i == menuIndex) 1f else .82f
             }
         }
+        val standardRail = message.text("standardRail") == "true" && !gridMode && !isDetail
         fun openMenu() {
+            if (standardRail) {
+                menuOpen = true
+                root.animate().alpha(.24f).setDuration(125).start()
+                event(request,"rail",row,"open")
+                return
+            }
             if (menu.isEmpty()) return
             if (sharedHero) feature(null)
             menuOpen = true
@@ -504,12 +551,30 @@ internal class HybridHome(
             pill.animate().translationX(0f).setDuration(140).start()
         }
         fun hideMenu() {
+            if (standardRail) {
+                menuOpen = false
+                root.animate().alpha(1f).setDuration(125).start()
+                event(request,"rail",row,"close")
+                return
+            }
             menuOpen = false
             if (sharedHero) first.refresh()
             if (!docked) pill.animate().translationX(-dp(68).toFloat()).alpha(0f).setDuration(110).withEndAction { if (!menuOpen) pill.visibility = View.GONE }.start()
             else pill.alpha = .92f
         }
         fun menuKey(code: Int) {
+            if (standardRail) {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> event(request,"rail",row,"up")
+                    KeyEvent.KEYCODE_DPAD_DOWN -> event(request,"rail",row,"down")
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BACK -> hideMenu()
+                    KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_BUTTON_A -> {
+                        event(request,"rail",row,"select")
+                        hideMenu()
+                    }
+                }
+                return
+            }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> menuIndex = (menuIndex - 1).coerceAtLeast(0)
                 KeyEvent.KEYCODE_DPAD_DOWN -> menuIndex = (menuIndex + 1).coerceAtMost(menu.lastIndex)
@@ -546,11 +611,11 @@ internal class HybridHome(
             val screen = activity.resources.displayMetrics
             val frame = FrameLayout(activity)
             frame.contentDescription = if (isDetail) "Title details" else "Native Home"
-            if (sharedHero) {
+            if (sharedHero || standardRail) {
                 sheet.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
                 sheet.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 viewport.setBackgroundColor(Color.TRANSPARENT)
-                copy.visibility = View.INVISIBLE
+                copy.visibility = if (sharedHero) View.INVISIBLE else View.GONE
             } else {
             frame.setBackgroundColor(base)
             frame.addView(banner, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -634,7 +699,7 @@ internal class HybridHome(
                 pill.addView(entryBox, -2, side)
             }
             highlight()
-            pill.visibility = if (docked) View.VISIBLE else View.GONE
+            pill.visibility = if (docked && !standardRail) View.VISIBLE else View.GONE
             pill.alpha = if (docked) .8f else 1f
             frame.addView(pill, FrameLayout.LayoutParams(-2,-2,Gravity.START or Gravity.CENTER_VERTICAL))
             sheet.setContentView(frame)
@@ -650,6 +715,12 @@ internal class HybridHome(
             }
             sheet.setOnKeyListener { _, code, key ->
                 if (active != request) return@setOnKeyListener false
+                if (code == KeyEvent.KEYCODE_BACK && !gridMode && !isDetail) {
+                    if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                        if (menuOpen) hideMenu() else openMenu()
+                    }
+                    return@setOnKeyListener true
+                }
                 val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_BUTTON_A
                 if (!ok && key.action == KeyEvent.ACTION_DOWN) cancelPress()
                 if (ok && !menuOpen) {
@@ -673,7 +744,7 @@ internal class HybridHome(
                     if (up || expanded && (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                         expanded = up
                         event(request, "carousel", row, if (expanded) "full" else "rows")
-                        copy.layoutParams = copy.layoutParams.apply { height = (screen.heightPixels * (if (expanded) .80 else .47)).toInt() }
+                        copy.layoutParams = copy.layoutParams.apply { height = (screen.heightPixels * (if (expanded) .80 else if (first.wide) (720-114-(wideWidth-16)*9/16).coerceIn(388,466)/720.0 else .47)).toInt() }
                         if (up) return@setOnKeyListener true
                     }
                 }
@@ -738,6 +809,7 @@ internal class HybridHome(
                 message.text("error") == "true" -> retry
                 else -> empty
             }
+            readyLabels[slot] = message.text("readyLabel")
             data[slot] = ShelfData(read(message).orEmpty(), message.text("more") == "true", status)
             if (carousel && slot == row - 1) preceding.render(slot, false)
             if (slot == row) first.render(slot, true)
@@ -764,12 +836,15 @@ internal class HybridHome(
             data.keys.retainAll((row - 1..row + 2).toSet())
             first.render(row, true)
             second.render(row + 1, false)
-            event(request, "focus", row, "")
+            val room = (720 - 114 - (wideWidth-16)*9/16).coerceIn(388,466)
+            val reserve = if (first.wide && !isDetail) room else if (carousel) 338 else if (heroMode == "corner") 324 else 396
+            if (sharedHero && !carousel) copy.layoutParams = copy.layoutParams.apply {height = dp(reserve)}
+            event(request, "focus", row, reserve.toString())
             if (carousel) {
                 if (row > 0) expanded = false
                 val scrolled = row > 0
                 copy.layoutParams = copy.layoutParams.apply {
-                    height = if (scrolled) 0 else dp(if (expanded) 576 else 338)
+                    height = if (scrolled) 0 else dp(if (expanded) 576 else reserve)
                 }
                 event(request,"carousel",row,when { scrolled -> "shelves"; expanded -> "full"; else -> "rows" })
                 if (scrolled) {
@@ -804,13 +879,13 @@ internal class HybridHome(
             var cards = emptyList<HybridCard>()
             var focused = false
             val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
-            fun shelfHeight() = dp(if (wide) 264 + gap else 340 + gap)
+            fun shelfHeight() = dp(if (wide) (wideWidth-16)*9/16 + 54 + gap else 340 + gap)
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
             // Reserve space for heading, both lines, progress, outline and TV overscan.
             val artLimit: Int get() {
-                if (gridMode) return dp(300)
+                if (gridMode || (wide && !isDetail)) return dp(300)
                 val screen = activity.resources.displayMetrics.heightPixels
-                val heroSpace = if (carousel) dp(338) else if (copy.visibility == View.GONE) 0 else copy.layoutParams?.height ?: 0
+                val heroSpace = if (carousel) dp(338) else if (copy.visibility == View.GONE) 0 else if (sharedHero) dp(if (heroMode == "corner") 324 else 396) else copy.layoutParams?.height ?: 0
                 return (screen - heroSpace - dp(148)).coerceIn(dp(96),dp(300))
             }
             val stride: Int get() {
@@ -832,7 +907,6 @@ internal class HybridHome(
                     holder.tile.resize(wide,stride,artLimit,gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
-                    if (carousel) holder.tile.previewCard(if (wide && holder.tile.isSelected) card else null)
                 }
             }
             init {
@@ -893,6 +967,12 @@ internal class HybridHome(
                 val status = data[slot]?.status ?: loading
                 val suffix = if (card == null) status else "${index + 1} / ${cards.size}"
                 heading.text = if (card == null) "${names[slot]}    ·    $suffix" else names[slot]
+                readyLabels[slot]?.takeIf { it.isNotBlank() && card != null }?.let { label ->
+                    heading.append(android.text.SpannableString("  $label").apply {
+                        setSpan(android.text.style.RelativeSizeSpan(.72f),0,length,0)
+                        setSpan(android.text.style.ForegroundColorSpan(0xff4ade80.toInt()),0,length,0)
+                    })
+                }
                 val category = (labels?.getOrNull(slot) as? JsonPrimitive)?.contentOrNull.orEmpty()
                 if (category.isNotEmpty() && card != null) {
                     heading.append(android.text.SpannableString("  $category   ›").apply {
@@ -903,7 +983,6 @@ internal class HybridHome(
                 for (i in 0 until list.childCount) {
                     val tile = list.getChildAt(i)
                     val selected = focused && list.getChildAdapterPosition(tile) == index
-                    if (carousel && tile is Tile && tile.isSelected != selected) tile.previewCard(if (wide && selected) card else null)
                     tile.isSelected = selected
                 }
                 if (!focused) return
@@ -950,6 +1029,7 @@ private class RailGlyph(id: String) : android.graphics.drawable.Drawable() {
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
     private val shape = androidx.core.graphics.PathParser.createPathFromPathData(when (id) {
+        "pin" -> "M14 3 L21 10 L18 11 L13 16 L13 20 L4 11 L8 11 L13 6 Z M8 16 L2 22"
         "home" -> "M2 12 L12 2 22 12 M5 10 V21 H19 V10"
         "search" -> "M18 10 A8 8 0 1 1 2 10 A8 8 0 1 1 18 10 M16 16 L22 22"
         "discover" -> "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M16 8 L13 13 8 16 11 11 Z"

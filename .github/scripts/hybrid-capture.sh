@@ -27,10 +27,12 @@ fi
 grep -q 'Native Home' captures/start.xml
 snap native
 key 21; snap menu; key 22; key 22; snap right
-key 4; snap web 6
-launch reference
+key 4; snap back-menu; key 22; dump stayed
+grep -q 'Native Home' captures/stayed.xml
+launch web.plain
+snap web 5
+launch web.reference
 SECONDS=0
-key 4
 reference(){
   local delay=$(( $2 - SECONDS ))
   if ((delay > 0)); then sleep "$delay"; fi
@@ -45,7 +47,7 @@ for mode in rotate follow corner personal; do
   launch "$mode"
   snap native-$mode
   if [[ $mode == personal ]]; then key 20; snap native-pinned; fi
-  key 4; snap web-$mode 6
+  launch "web.$mode"; snap web-$mode 5
   if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
 done
 launch rotate
