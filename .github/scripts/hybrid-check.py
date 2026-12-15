@@ -20,7 +20,7 @@ for name in ['plain','rotate','follow','corner','personal','pinned','details','s
         preview.paste(im.resize((640,360)),(640*i,0))
     preview.save(d/('compare-'+name+'.png'))
 assert ImageChops.difference(read('native'),read('right')).getbbox(), 'focus did not move'
-for name in ['episodes','keyboard','menu','library-focus','returned','compact-series','compact-episodes','trailer','trailer-move']:read(name)
+for name in ['episodes','keyboard','menu','back-menu','library-focus','returned','compact-series','compact-episodes','trailer','trailer-move']:read(name)
 print(json.dumps(report,indent=2))
 (d/'measurements.json').write_text(json.dumps(report,indent=2))
 

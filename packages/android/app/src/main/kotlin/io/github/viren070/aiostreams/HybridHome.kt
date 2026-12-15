@@ -199,7 +199,7 @@ internal class HybridHome(
             setPadding(dp(12),0,dp(12),dp(12))
         }
         private var landscape = false
-        private val overlay = LinearLayout(activity).apply {
+        private val cardCaption = LinearLayout(activity).apply {
             orientation = VERTICAL
             gravity = Gravity.BOTTOM
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -254,13 +254,13 @@ internal class HybridHome(
                 addView(fallback, MATCH_PARENT, MATCH_PARENT)
                 background = GradientDrawable().apply { setColor(0xff101010.toInt()); cornerRadius=dp(10).toFloat() }
                 clipToOutline = true
-                overlay.addView(cardTitle,MATCH_PARENT,dp(24))
-                overlay.addView(LinearLayout(activity).apply {
+                cardCaption.addView(cardTitle,MATCH_PARENT,dp(24))
+                cardCaption.addView(LinearLayout(activity).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(subtitle,LinearLayout.LayoutParams(0,-2,1f))
                     addView(time,LinearLayout.LayoutParams(-2,-2).apply {marginStart=dp(6)})
                 }, MATCH_PARENT,dp(24))
-                addView(overlay,FrameLayout.LayoutParams(MATCH_PARENT,dp(112),Gravity.BOTTOM))
+                addView(cardCaption,FrameLayout.LayoutParams(MATCH_PARENT,dp(112),Gravity.BOTTOM))
                 addView(bar,FrameLayout.LayoutParams(MATCH_PARENT,dp(7),Gravity.BOTTOM))
                 addView(LinearLayout(activity).apply {
                     addView(heart,dp(26),dp(26))
@@ -298,7 +298,7 @@ internal class HybridHome(
             caption.text = card.title
             caption.visibility = if (!landscape && (prefs == null || "title" in prefs.captions)) VISIBLE else GONE
             year.visibility = if (!landscape && (prefs == null || "year" in prefs.captions)) VISIBLE else GONE
-            overlay.visibility = if (landscape) VISIBLE else GONE
+            cardCaption.visibility = if (landscape) VISIBLE else GONE
             cardTitle.text = card.title
             subtitle.text = card.detail
             subtitle.visibility = if (card.detail.isBlank() && card.corner.isBlank()) GONE else VISIBLE
