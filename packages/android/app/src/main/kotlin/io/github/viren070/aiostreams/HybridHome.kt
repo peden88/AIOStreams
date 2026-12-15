@@ -349,7 +349,15 @@ internal class HybridHome(
         switchScope(message)
         close()
         active = request
-        val sheet = Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        val sheet = object : Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen) {
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onBackPressed() {
+                val surface = home
+                if (surface != null && !surface.gridMode && !surface.isDetail) {
+                    if (surface.menuOpen) surface.hideMenu() else surface.openMenu()
+                } else super.onBackPressed()
+            }
+        }
         dialog = sheet
         accent = colour(message.text("accent"), 0xffa396ff.toInt())
         home = HomeSurface(sheet, message, names).also { it.show() }

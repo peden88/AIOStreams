@@ -46,19 +46,20 @@ reference library 86
 for mode in rotate follow corner personal; do
   launch "$mode"
   snap native-$mode
-  if [[ $mode == personal ]]; then key 20; snap native-pinned; fi
+  if [[ $mode == personal ]]; then key 20; snap native-pinned; dump badges; fi
+  if [[ $mode == corner ]]; then key 21; key 20; snap auto-menu; key 22; fi
   launch "web.$mode"; snap web-$mode 5
   if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
 done
 launch rotate
-key 22; key 23; snap details 6; dump title
+key 22; key 23; snap details 13; dump title
 key 4; snap returned 5; dump returned
 launch rotate
-key 22; key 22; key 23; snap series 6; dump series
+key 22; key 22; key 23; snap series 13; dump series
 key 20; key 20; key 20; snap episodes
 key 4; sleep 2
 launch rotate
-key 21; key 20; key 23; snap discover 4
+key 21; key 20; key 23; snap discover 12
 launch rotate
 key 21; key 20; key 20; key 23; sleep 6
 # Put the cursor in the real Search box, including on voice-first TV layouts.
@@ -74,7 +75,7 @@ if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then key
 snap search 5
 dump search
 launch rotate
-key 21; key 20; key 20; key 20; key 23; snap library 4
+key 21; key 20; key 20; key 20; key 23; snap library 12
 key 20; snap library-focus
 launch compact
 key 22; key 22; key 23; snap compact-series 5; dump compact

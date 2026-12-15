@@ -21,6 +21,8 @@ native.write_text(native.read_text().replace('.data(url)', '.data("file:///andro
 for name in ['app/home/page.tsx','app/home/native-home.tsx']:
     patch('packages/web/src/'+name,'= useSetting(settings.interface.heroMode);',"""= [(globalThis as any).fixtureHero];""")
 patch('packages/web/src/components/media/hero.tsx','const [seconds] = useSetting(settings.interface.heroSeconds);','const seconds = 120;')
+patch('packages/web/src/components/shell/layout.tsx','const [railShape] = useSetting(settings.interface.railShape);',"""const [savedShape] = useSetting(settings.interface.railShape);
+  const railShape = (globalThis as any).fixtureHero==='corner' ? 'auto-hide' : savedShape;""")
 patch('packages/web/src/app/home/native-home.tsx','const [rail] = useSetting(settings.interface.railShape);',"""const [configuredRail] = useSetting(settings.interface.railShape);
   const rail = (globalThis as any).fixtureHero === 'corner' ? 'auto-hide' : configuredRail;""")
 patch('packages/web/src/app/home/native-home.tsx','const [compactPages] = useSetting(settings.performance.compactNativePages);',"""const compactPages = (globalThis as any).aiostreamsApp.version.endsWith('.compact');""")
@@ -44,7 +46,17 @@ window.fetch = async (input, init) => {
 };
 if (scenario==='reference') setTimeout(()=>{setTimeout(()=>{location.hash='/item/movie1'},6000);setTimeout(()=>{location.hash='/item/movie2'},23000);setTimeout(()=>{location.hash='/search?q=Blue'},40000);setTimeout(()=>{location.hash='/discover/lib0'},57000);setTimeout(()=>{location.hash='/favourites'},74000)},18000);
 setupTv();""")
-patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""return { pins:(window as any).aiostreamsApp.version.endsWith('.personal') ? [(globalThis as any).sampleItems[2] as typeof pins[number]] : pins, schedules: result.data, loading: result.isFetching };""")
+patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""if ((window as any).aiostreamsApp.version.endsWith('.personal')) {
+    const examples = (globalThis as any).sampleItems.slice(2,5).map((s:any)=>({...s,Type:'Series'}));
+    const schedules = examples.map((series:any,i:number)=>({series,offset:{series,days:0},episodes:[{
+      Id:series.Id+'-11', Type:'Episode', SeriesId:series.Id, SeriesName:series.Name, Name:'The long road home',
+      IndexNumber:11,ParentIndexNumber:1,RunTimeTicks:36000000000,
+      PremiereDate:new Date(Date.now()+(i===2?1:-1)*86400000).toISOString(),
+      UserData:i===0?{PlaybackPositionTicks:12000000000,PlayedPercentage:33}:{}
+    }]}));
+    return {pins:examples,schedules,loading:false};
+  }
+  return { pins, schedules: result.data, loading: result.isFetching };""")
 
 # Geometric calibration plates are deliberately fixed across test runs.
 from PIL import Image, ImageDraw, ImageFont
@@ -68,6 +80,7 @@ for i,name in enumerate(names):
 # Only the unsigned test checkout opts into previews and logs the player transitions.
 patch('packages/web/src/components/media/hero.tsx',"const on = useTrailersOn('hero');","const on = useTrailersOn('hero') || (globalThis as any).aiostreamsApp.version.endsWith('.preview');")
 activity='packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt'
+patch('packages/web/src/components/media/release-status-badge.tsx','const app=enhanced&&','const app=(enhanced||(globalThis as any).aiostreamsApp.version.endsWith(".personal"))&&')
 patch(activity,'if (hybrid != null && !inlineTrailer)', '''android.util.Log.i("HybridTest", "inline=$inlineTrailer")
             if (hybrid != null && !inlineTrailer)''')
 patch(activity,'screen.keepAwake(playing)','''if (session.isPlaying) android.util.Log.i("HybridTest", "playing")

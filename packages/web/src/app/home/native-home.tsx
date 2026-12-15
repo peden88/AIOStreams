@@ -203,7 +203,13 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     <div ref={heroRoot} style={{'--native-room':room ? (room/7.2)+'dvh' : undefined} as React.CSSProperties}>
     <style>{`
       [data-ui="tv-rail"][data-hybrid-open] { transform:none!important; }
-      [data-hybrid-selected] { box-shadow:inset 0 0 0 3px var(--ring)!important; color:white!important; }
+      /* The Android dialog retains window focus while we navigate the real rail. */
+      [data-hybrid-open] > .opacity-0 { opacity:1!important; clip-path:none!important; }
+      [data-hybrid-open] > [aria-hidden="true"] { opacity:0!important; }
+      [data-hybrid-open] button[data-ui="nav-item"] { width:100%!important; }
+      [data-hybrid-open][data-shape="floating"] span.opacity-0 { opacity:1!important; }
+      [data-hybrid-open][data-shape="floating"] > div:has(span.opacity-0) { width:14rem!important; }
+      [data-hybrid-open] [data-hybrid-selected] { box-shadow:inset 0 0 0 3px var(--ring)!important; color:white!important; }
       [data-hybrid-carousel][data-rows] [data-ui="hero"] { height:var(--native-room,47dvh); }
       [data-hybrid-carousel][data-rows] [data-ui="hero-content"] { padding-bottom:1rem; }
       [data-hybrid-carousel][data-rows] [data-ui="hero-logo"] { max-height:4rem; }
