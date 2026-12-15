@@ -767,10 +767,10 @@ function TvWideSettings({
                     data-state={!searching && selected === s.id ? 'active' : 'inactive'}
                     data-nav-start={!searching && selected === s.id || undefined}
                     tabIndex={selected === s.id ? 0 : -1}
-                    className="flex h-9 w-full items-center justify-start rounded-lg border-0 px-3 text-start text-base data-[state=active]:bg-[--subtle] data-[state=active]:text-white focus-visible:!bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[--ring]"
+                    className="flex min-h-9 w-full items-center justify-start rounded-lg border-0 px-3 py-2 text-start text-base leading-5 data-[state=active]:bg-[--subtle] data-[state=active]:text-white focus-visible:!bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[--ring]"
                     onFocus={() => { if (!searching && selectedRef.current !== s.id) choose(s.id); }}
                     onClick={() => enter(s.id)}>
-                    <s.icon className="me-3 shrink-0 text-xl" />{s.label}
+                    <s.icon className="me-3 shrink-0 text-xl" /><span className="min-w-0 whitespace-normal break-words">{s.label}</span>
                   </button>
                 ))}
               </Card>
