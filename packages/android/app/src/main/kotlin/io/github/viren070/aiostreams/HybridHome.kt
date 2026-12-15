@@ -62,7 +62,7 @@ internal class HybridHome(
     private var dialog: Dialog? = null
     private var active: String? = null
     private var scope = ""
-    private var accent = 0xff80ebd6.toInt()
+    private var accent = 0xffa396ff.toInt()
     private fun colour(value: String, fallback: Int): Int =
         if (value.matches(Regex("#?[0-9a-fA-F]{6}"))) Color.parseColor("#" + value.removePrefix("#")) else fallback
 
@@ -122,7 +122,7 @@ internal class HybridHome(
             val card = cards.getOrNull(index) ?: return
             heading.text = "$name    ·    ${index + 1} / ${cards.size}"
             title.text = card.title
-            info.text = listOf(card.detail, card.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
+            info.text = listOf(card.detail.takeUnless { it == card.year }.orEmpty(), card.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
         }
         describe(0)
         root.addView(heading)
@@ -246,7 +246,7 @@ internal class HybridHome(
         active = request
         val sheet = Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen)
         dialog = sheet
-        accent = colour(message.text("accent"), 0xff80ebd6.toInt())
+        accent = colour(message.text("accent"), 0xffa396ff.toInt())
         home = HomeSurface(sheet, message, names).also { it.show() }
     }
 
@@ -282,6 +282,12 @@ internal class HybridHome(
         var menuOpen = false
         var menuIndex = 0
         val isDetail = ids.firstOrNull()?.startsWith("title:") == true
+        val playLabel = message.text("play")
+        val versionsLabel = message.text("versions")
+        val moreLabel = message.text("moreLabel")
+        val movie = isDetail && message.text("movie") == "true"
+        var actionIndex = 0
+        val actions = LinearLayout(activity)
         var row = ids.indexOf(lastShelf).coerceAtLeast(0)
         var first = Rail()
         var second = Rail()
@@ -332,6 +338,18 @@ internal class HybridHome(
                 picture = load(card.backdrop, 1280, 720, banner)
                 mark = load(card.logo, 480, 144, logo)
             }.also { root.postDelayed(it, 190) }
+        }
+
+        fun paintActions() {
+            for (i in 0 until actions.childCount) {
+                val action = actions.getChildAt(i) as TextView
+                action.setTextColor(if (i == 0) Color.BLACK else Color.WHITE)
+                action.background = GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(if (i == 0) Color.WHITE else 0xff232323.toInt())
+                    if (i == actionIndex) setStroke(dp(3), accent)
+                }
+            }
         }
 
         fun highlight() {
@@ -390,6 +408,7 @@ internal class HybridHome(
             root.orientation = LinearLayout.VERTICAL
             val screen = activity.resources.displayMetrics
             val frame = FrameLayout(activity)
+            frame.contentDescription = if (isDetail) "Title details" else "Native Home"
             frame.setBackgroundColor(base)
             frame.addView(banner, FrameLayout.LayoutParams((screen.widthPixels * .76).toInt(),
                 (screen.heightPixels * .72).toInt(), Gravity.END))
@@ -409,7 +428,29 @@ internal class HybridHome(
                 addView(metadata)
                 addView(description)
             }
-            root.addView(copy, (screen.widthPixels * .51).toInt(), (screen.heightPixels * (if (heroMode == "corner") .45 else .51)).toInt())
+            if (movie) {
+                title.textSize = 48f
+                metadata.setPadding(0,dp(12),0,dp(16))
+                description.setPadding(0,dp(8),0,dp(16))
+                copy.gravity = Gravity.CENTER_VERTICAL
+                for (name in listOf("▶  " + playLabel, "☷", "•••")) {
+                    val button = label(16,1,Color.WHITE).apply {
+                        text = name
+                        gravity = Gravity.CENTER
+                        contentDescription = when (actions.childCount) {
+                            1 -> versionsLabel
+                            2 -> moreLabel
+                            else -> playLabel
+                        }
+                    }
+                    actions.addView(button, LinearLayout.LayoutParams(if (actions.childCount == 0) dp(104) else dp(46),dp(46)).apply { marginEnd=dp(10) })
+                }
+                copy.addView(actions)
+                paintActions()
+            }
+            root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
+                (screen.heightPixels * (if (heroMode == "corner") .45 else .51)).toInt())
+            if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
             viewport.clipChildren = true
             root.addView(viewport, MATCH_PARENT, (screen.heightPixels * 1.055).toInt())
@@ -418,10 +459,10 @@ internal class HybridHome(
             pill.orientation = LinearLayout.VERTICAL
             pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(0xb3000000.toInt(), 0x33000000)).apply { cornerRadius = dp(32).toFloat() }
-            pill.setPadding(dp(4),dp(8),dp(4),dp(8))
+            pill.setPadding(dp(if (docked) 12 else 4),dp(8),dp(4),dp(8))
             val icons = mapOf("home" to "⌂", "search" to "⚲", "discover" to "◈", "live" to "▣",
                 "activity" to "◷", "favourites" to "♥", "calendar" to "▦", "downloads" to "↓", "settings" to "⚙")
-            val side = minOf(dp(44), (screen.heightPixels - dp(32)) / menu.size.coerceAtLeast(1))
+            val side = minOf(dp(52), (screen.heightPixels - dp(32)) / menu.size.coerceAtLeast(1))
             menu.forEach { entry ->
                 pill.addView(label(23,1,Color.WHITE).apply {
                     text = icons[entry.text("id")]
@@ -449,6 +490,16 @@ internal class HybridHome(
                     menuKey(code)
                     return@setOnKeyListener true
                 }
+                if (movie && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    actionIndex = (actionIndex + 1).coerceAtMost(2)
+                    paintActions()
+                    return@setOnKeyListener true
+                }
+                if (movie && code == KeyEvent.KEYCODE_DPAD_LEFT && actionIndex > 0) {
+                    actionIndex--
+                    paintActions()
+                    return@setOnKeyListener true
+                }
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> move(-1)
                     KeyEvent.KEYCODE_DPAD_DOWN -> move(1)
@@ -466,7 +517,7 @@ internal class HybridHome(
                             val card = data[row]?.cards?.getOrNull(first.index)
                             if (card != null) {
                                 close()
-                                event(request, "select", row, card.id)
+                                event(request, if (movie && actionIndex == 2) "full" else if (movie && actionIndex == 1) "options" else "select", row, card.id)
                             } else event(request, "more", row, "")
                         }
                     }
@@ -539,7 +590,7 @@ internal class HybridHome(
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
                     holder.tile.resize(wide)
-                    holder.tile.bind(if (columns == 4 && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
+                    holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                 }
             }

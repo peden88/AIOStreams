@@ -74,6 +74,8 @@ jobs:
             adb shell am start -n io.github.viren070.aiostreams.hybrid.debug/io.github.viren070.aiostreams.MainActivity
             sleep 24
             adb exec-out screencap -p > captures/native.png
+            adb shell uiautomator dump /sdcard/start.xml
+            adb pull /sdcard/start.xml captures/start.xml
             adb shell input keyevent 21
             sleep 1
             adb exec-out screencap -p > captures/menu.png
@@ -89,7 +91,13 @@ jobs:
             adb shell input keyevent 4
             sleep 10
             adb exec-out screencap -p > captures/web.png
+            adb shell input keyevent 22
+            sleep 1
+            adb shell input keyevent 23
+            sleep 3
+            adb exec-out screencap -p > captures/web-details.png
             adb logcat -d -s AndroidRuntime chromium | tail -35
+            grep -q 'Native Home' captures/start.xml
       - if: always()
         uses: actions/upload-artifact@v7
         with:

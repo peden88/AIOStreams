@@ -58,7 +58,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
     id:'title:'+details.Id, title:show ? t`Series` : t`Movie`, items:[title],
     select(item) {
       if (show || item.LocationType === 'Virtual') navigate(itemPath(item));
-      else picker.open(item, { startMs:ticksToMs(item.UserData?.PlaybackPositionTicks) });
+      else picker.play(item, { startMs:ticksToMs(item.UserData?.PlaybackPositionTicks) });
     }
   }, ...(seasons.data?.Items ?? []).filter(season => !!season.Id && show).map(season=>({
       id:'episodes:'+season.Id, title:season.Name || t`Episodes`, season, show
@@ -94,7 +94,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
         setWindow({ request, row: m.row });
       }
     });
-    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
+    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -192,7 +192,7 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
   React.useEffect(() => appBridge()?.subscribe(m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'more') more?.();
-    if (m.action !== 'select' && m.action !== 'options') return;
+    if (m.action !== 'select' && m.action !== 'options' && m.action !== 'full') return;
     const item = items.find(candidate => candidate.Id === m.item);
     if (inspect && item && !document.hidden && m.action === 'select' &&
         (item.Type === 'Movie' || item.Type === 'Series')) {
@@ -201,6 +201,7 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
     }
     leave();
     if (!item || document.hidden) return;
+    if (m.action === 'full') { navigate(itemPath(item)); return; }
     if (m.action === 'options') {
       if (item.Type === 'Movie' && item.LocationType !== 'Virtual')
         picker.open(item, { startMs: ticksToMs(item.UserData?.PlaybackPositionTicks) });

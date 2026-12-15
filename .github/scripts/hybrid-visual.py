@@ -8,7 +8,7 @@ def patch(path,old,new):
 patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt', 'private fun onTv() =','private fun onTv() = true ||')
 patch('packages/web/src/app.tsx','{__STANDALONE__ ? <Standalone /> : <Served />}','<Session base="https://fixture.invalid" />')
 patch('packages/web/src/app.tsx','useSessionPhase(base, askAll);', '''React.useMemo(() => ({phase:{kind:'ready',user:{Id:'test',Name:'Test'},client:new JellyfinClient(base,'sample')}}), [base]) as any;''')
-patch('packages/web/src/app/home/page.tsx','override ?? nativeDefault','override ?? true')
+patch('packages/web/src/app/home/page.tsx','(override ?? nativeDefault) && views.isSuccess','(override ?? true) && views.isSuccess')
 patch('packages/web/src/main.tsx','setupTv();',"""const realFetch = window.fetch;
 window.fetch = async (input, init) => {
  const url = String(input);
