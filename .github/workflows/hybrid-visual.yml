@@ -1,0 +1,88 @@
+name: Hybrid visual
+on:
+  push:
+    branches: [AIOS_hybrid]
+    paths: ['.github/workflows/hybrid-visual.yml', '.github/scripts/hybrid-visual.py']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          persist-credentials: false
+      - name: Prepare debug-only sample session
+        working-directory: source
+        run: python3 .github/scripts/hybrid-visual.py
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: source/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: source
+        run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      - run: pnpm -F @aiostreams/core build
+        working-directory: source
+      - name: Standalone web production build
+        working-directory: source
+        run: pnpm -F @aiostreams/web build:standalone
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk,cargo-about@0.9.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: source/packages/android/natives/rust
+      - name: Install Android SDK, NDK and CMake
+        working-directory: source
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
+          "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)" >/dev/null
+      - working-directory: source/packages/android
+        run: bash gradlew :app:assembleDebug -Paiostreams.hybridNightly=true -Paiostreams.version=0.22.0-nightly.hybrid.visual
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir captures
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install $(find source/packages/android/app/build/outputs/apk/debug -name '*x86_64*.apk' | head -1)
+            adb shell wm size 1280x720
+            adb shell wm density 160
+            adb shell am start -n io.github.viren070.aiostreams.hybrid.debug/io.github.viren070.aiostreams.MainActivity
+            sleep 24
+            adb exec-out screencap -p > captures/native.png
+            adb shell input keyevent 22
+            sleep 2
+            adb exec-out screencap -p > captures/right.png
+            adb shell input keyevent 4
+            sleep 10
+            adb exec-out screencap -p > captures/web.png
+            adb logcat -d -s AndroidRuntime chromium | tail -35
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hybrid-screens
+          path: captures/
