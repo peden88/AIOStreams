@@ -6,7 +6,8 @@ import { appBridge } from '@/lib/hosts/shell/bridge';
 import { arrangeNavigation, parseNavigation } from '@/lib/navigation-items';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
-import { useSearch } from '@/lib/jellyfin/queries';
+import { futurePremiere } from '@/lib/jellyfin/continue-watching';
+import { useItem, useSeasons, useEpisodes, useSearch } from '@/lib/jellyfin/queries';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { ticksToMs } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
@@ -20,15 +21,24 @@ import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 export type NativeShelf = { id: string; title: string } & (
-  { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
+  {season: BaseItemDto; show: string} | { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
-type Slot = { request: string; row: number; focused: boolean; leave: () => void };
+type Slot = { inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
 export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[]; leave: () => void }) {
   const { client, user } = useSession();
   const [mode, setMode] = React.useState('home');
+  const [details, setDetails] = React.useState<BaseItemDto>();
+  const resolved = useItem(details?.Id ?? '', { page:true });
+  const title = resolved.data ?? details;
+  const show = title?.Type === 'Series' ? title.Id ?? '' : '';
+  const seasons = useSeasons(show, !!show);
+  const picker = useVersionPicker();
   const [term, setTerm] = React.useState('');
+  const [rail] = useSetting(settings.interface.railShape);
+  const [hero] = useSetting(settings.interface.heroMode);
+  const [colors] = useSetting(settings.theme.colors);
   const [nav] = useSetting(settings.interface.navigationItems);
   const { hidden } = useHiddenTitles();
   const results = useSearch(term, 'Movie,Series', mode === 'search');
@@ -40,10 +50,19 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   ], parseNavigation(nav)), {id:'settings',label:t`Settings`}]);
   const library = original.filter(s => s.id.startsWith('personal-list:') || s.id.startsWith('smart:') || s.id==='pinned-shows');
   const catalogues = original.filter(s => 'view' in s);
-  const shelves: NativeShelf[] = mode === 'search' ? [{ id:'search:'+term, title:t`Search`+' · '+term,
+  const browse: NativeShelf[] = mode === 'search' ? [{ id:'search:'+term, title:t`Search`+' · '+term,
     items:(results.data?.Items ?? []).filter(item => !isHiddenTitle(item, hidden)), select:item=>navigate(itemPath(item)) }]
     : mode === 'discover' && catalogues.length ? catalogues
     : mode === 'favourites' ? [{id:'favourites',title:t`Favourites`,favourites:true},...library] : original;
+  const shelves: NativeShelf[] = details && title ? [{
+    id:'title:'+details.Id, title:show ? t`Series` : t`Movie`, items:[title],
+    select(item) {
+      if (show || item.LocationType === 'Virtual') navigate(itemPath(item));
+      else picker.open(item, { startMs:ticksToMs(item.UserData?.PlaybackPositionTicks) });
+    }
+  }, ...(seasons.data?.Items ?? []).filter(season => !!season.Id && show).map(season=>({
+      id:'episodes:'+season.Id, title:season.Name || t`Episodes`, season, show
+  }))] : browse;
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
   const scope = JSON.stringify([client.base, user.Id]);
@@ -59,11 +78,13 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
       if (m.action === 'close') {
-        if (mode !== 'home') setMode('home');
+        if (details) setDetails(undefined);
+        else if (mode !== 'home') setMode('home');
         else exit.current();
       }
-      if (m.action === 'search') { setTerm(m.item); setMode('search'); }
+      if (m.action === 'search') { setDetails(undefined); setTerm(m.item); setMode('search'); }
       if (m.action === 'route') {
+        setDetails(undefined);
         const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
         if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
@@ -73,7 +94,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
         setWindow({ request, row: m.row });
       }
     });
-    bridge.send({ type: 'native-home-open', request, scope, mode, menu:JSON.parse(menu), cache: enabled && art,
+    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -82,14 +103,16 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, scope, enabled, art, menu, mode]);
+  }, [names, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background]);
 
   // No WebView cards or hero video behind the native surface. Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
   if (!window) return null;
   return <>{shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
-    const slot = { request: window.request, row, focused: row === window.row, leave };
+    const inspect = !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
+    const slot = { request: window.request, row, focused: row === window.row, leave, inspect };
+    if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
       <SendRow {...slot} items={items} loading={loading} select={item => navigate(itemPath(item))} />}>
@@ -132,7 +155,19 @@ function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favo
     more={more} hasMore={!!pages.hasNextPage || items.length > limit} />;
 }
 
-function SendRow({ request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseItemDto}) {
+  const query = useEpisodes(show, season.Id ?? undefined);
+  const picker = useVersionPicker();
+  const { hidden } = useHiddenTitles();
+  return <SendRow {...slot} items={(query.data?.Items ?? []).filter(item => !isHiddenTitle(item,hidden))}
+    loading={query.isLoading} error={query.isError} more={() => { void query.refetch(); }}
+    select={item => {
+      if (item.LocationType === 'Virtual' || futurePremiere(item,Date.now())) navigate(itemPath(item));
+      else picker.open(item,{startMs:ticksToMs(item.UserData?.PlaybackPositionTicks)});
+    }} />;
+}
+
+function SendRow({ inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
   loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
@@ -146,6 +181,7 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',
     meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : '', ...(item.Genres ?? []).slice(0,2)].filter(Boolean).join('   ·   '),
     wide: landscapeUrl(client, item, { maxWidth: 320 }),
+    year: item.ProductionYear,
     badge: (item as BaseItemDto & {nativeBadge?: string}).nativeBadge,
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
   })), [items, client]);
@@ -158,6 +194,11 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
     if (m.action === 'more') more?.();
     if (m.action !== 'select' && m.action !== 'options') return;
     const item = items.find(candidate => candidate.Id === m.item);
+    if (inspect && item && !document.hidden && m.action === 'select' &&
+        (item.Type === 'Movie' || item.Type === 'Series')) {
+      inspect(item);
+      return;
+    }
     leave();
     if (!item || document.hidden) return;
     if (m.action === 'options') {

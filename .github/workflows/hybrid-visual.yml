@@ -74,9 +74,18 @@ jobs:
             adb shell am start -n io.github.viren070.aiostreams.hybrid.debug/io.github.viren070.aiostreams.MainActivity
             sleep 24
             adb exec-out screencap -p > captures/native.png
+            adb shell input keyevent 21
+            sleep 1
+            adb exec-out screencap -p > captures/menu.png
+            adb shell input keyevent 22
             adb shell input keyevent 22
             sleep 2
             adb exec-out screencap -p > captures/right.png
+            adb shell input keyevent 23
+            sleep 3
+            adb exec-out screencap -p > captures/details.png
+            adb shell input keyevent 4
+            sleep 2
             adb shell input keyevent 4
             sleep 10
             adb exec-out screencap -p > captures/web.png
