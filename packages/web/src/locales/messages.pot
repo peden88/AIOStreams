@@ -9267,3 +9267,11 @@ msgstr ""
 #: src/app/settings/performance.tsx
 msgid "No titles"
 msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Compact native pages"
+msgstr ""
+
+#: src/app/settings/performance.tsx
+msgid "Use simplified title, search, Discover and library screens from Native Home. Leave off for full controls, seasons and filters."
+msgstr ""

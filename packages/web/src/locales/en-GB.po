@@ -9268,3 +9268,11 @@ msgstr "Open native TV rows on Home. Press Back to return to standard Home and a
 #: src/app/settings/performance.tsx
 msgid "No titles"
 msgstr "No titles"
+
+#: src/app/settings/performance.tsx
+msgid "Compact native pages"
+msgstr "Compact native pages"
+
+#: src/app/settings/performance.tsx
+msgid "Use simplified title, search, Discover and library screens from Native Home. Leave off for full controls, seasons and filters."
+msgstr "Use simplified title, search, Discover and library screens from Native Home. Leave off for full controls, seasons and filters."
