@@ -215,6 +215,7 @@ export function usePlayer(
   );
   const latestServers = useLatest(servers);
   const fileFor = (from: number): EngineFile => ({
+    inlineTrailer: opts.inlineTrailer,
     url,
     headers: opts.headers,
     startMs: from,

@@ -35,6 +35,7 @@ export interface EngineTrack extends Track {
 }
 
 export interface EngineFile {
+  inlineTrailer?: boolean;
   url: string;
   headers?: Record<string, string>;
   startMs: number;

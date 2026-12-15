@@ -139,6 +139,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     const prefs = file?.prefs ?? {};
     const live = !!played.source.IsInfiniteStream;
     send('player-load', {
+      ...(!external && !live && !append && file?.inlineTrailer && { inlineTrailer: true }),
       url: played.url,
       headers: live ? liveHeaders(played.headers) : played.headers,
       startMs: played.startMs,

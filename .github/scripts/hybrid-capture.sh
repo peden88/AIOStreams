@@ -14,9 +14,12 @@ launch(){
   sleep 18
 }
 dump(){ adb shell uiautomator dump /sdcard/current.xml; adb pull /sdcard/current.xml "captures/$1.xml"; }
+# Keep emulator launcher failures distinct from the test activity.
+sleep 5
 launch plain
 dump start
 if ! grep -q 'Native Home' captures/start.xml; then
+  if grep -q "Pixel Launcher isn't responding" captures/start.xml; then key 4; fi
   echo "Cold launch missed native handoff; retrying once"
   launch plain
   dump start
@@ -72,8 +75,28 @@ key 20; snap library-focus
 launch compact
 key 22; key 22; key 23; snap compact-series 5; dump compact
 key 20; snap compact-episodes
+mkdir -p "$RUNNER_TEMP/media"
+"$RUNNER_TEMP/screen/bin/pip" install imageio-ffmpeg==0.6.0
+encoder=$("$RUNNER_TEMP/screen/bin/python" -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())')
+"$encoder" -loglevel error -f lavfi -i testsrc2=size=480x270:rate=15 -t 50 -c:v libx264 -preset ultrafast -movflags +faststart "$RUNNER_TEMP/media/clip.mp4"
+python3 -m http.server 18654 --bind 127.0.0.1 --directory "$RUNNER_TEMP/media" &
+server=$!
+trap 'kill "$server" || true' EXIT
+adb reverse tcp:18654 tcp:18654
+adb logcat -c
+launch preview
+snap trailer
+dump trailer
+key 22
+snap trailer-move 1
+dump moved
+adb logcat -d -s HybridTest > captures/trailer.log
+cat captures/trailer.log | tail -20
 adb logcat -d -s AndroidRuntime | tail -40
 grep -q 'Native Home' captures/start.xml
 grep -q 'Native Home' captures/returned.xml
 grep -q 'Title details' captures/compact.xml
 grep -q 'Season 1' captures/compact.xml
+grep -q 'inline=true' captures/trailer.log
+grep -q 'Native Home' captures/trailer.xml
+grep -q 'Native Home' captures/moved.xml

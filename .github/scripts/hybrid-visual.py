@@ -25,10 +25,10 @@ patch('packages/web/src/app/home/native-home.tsx','const [rail] = useSetting(set
   const rail = (globalThis as any).fixtureHero === 'corner' ? 'auto-hide' : configuredRail;""")
 patch('packages/web/src/app/home/native-home.tsx','const [compactPages] = useSetting(settings.performance.compactNativePages);',"""const compactPages = (globalThis as any).aiostreamsApp.version.endsWith('.compact');""")
 patch('packages/web/src/main.tsx','setupTv();',"""const scenario = (window as any).aiostreamsApp.version.split('.').pop();
-(globalThis as any).fixtureHero = ['follow','corner'].includes(scenario) ? scenario : 'rotate';
+(globalThis as any).fixtureHero = scenario==='preview' ? 'follow' : ['follow','corner'].includes(scenario) ? scenario : 'rotate';
 const realFetch = window.fetch;
 const names = ['Blue Harbour','The Crossing','Northbound','Winter Sun','The Signal','Wild Coast','After Midnight','Deep Water'];
-const items = names.map((Name,i)=>({Id:'movie'+i,Name,Type:i===2?'Series':'Movie',ProductionYear:2025,OfficialRating:'PG',CommunityRating:8.1,Overview:'A journey along a remote coast uncovers a family secret and brings two old friends together.',Genres:['Drama','Mystery'],ImageTags:scenario==='plain'?{}:{Primary:'p',Thumb:'t',Logo:'l'},BackdropImageTags:scenario==='plain'?[]:['b'],UserData:{IsFavorite:i===1,Played:i===5}}));
+const items = names.map((Name,i)=>({Id:'movie'+i,Name,Type:i===2?'Series':'Movie',RemoteTrailers: scenario==='preview' ? [{Name:'Local sample',Url:'http://127.0.0.1:18654/clip.mp4'}] : [],ProductionYear:2025,OfficialRating:'PG',CommunityRating:8.1,Overview:'A journey along a remote coast uncovers a family secret and brings two old friends together.',Genres:['Drama','Mystery'],ImageTags:scenario==='plain'?{}:{Primary:'p',Thumb:'t',Logo:'l'},BackdropImageTags:scenario==='plain'?[]:['b'],UserData:{IsFavorite:i===1,Played:i===5}}));
 (globalThis as any).sampleItems=items;
 window.fetch = async (input, init) => {
  const url = String(input);
@@ -63,3 +63,11 @@ for i,name in enumerate(names):
             font=ImageFont.truetype('DejaVuSans-Bold.ttf',int(w*.088))
             draw.text((w*.055,h*.55),name,fill='white',font=font,anchor='lm')
         im.save(dest/(f'movie{i}-{kind}.png'))
+
+# Only the unsigned test checkout opts into previews and logs the player transitions.
+patch('packages/web/src/components/media/hero.tsx',"const on = useTrailersOn('hero');","const on = useTrailersOn('hero') || (globalThis as any).aiostreamsApp.version.endsWith('.preview');")
+activity='packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt'
+patch(activity,'if (hybrid != null && !inlineTrailer)', '''android.util.Log.i("HybridTest", "inline=$inlineTrailer")
+            if (hybrid != null && !inlineTrailer)''')
+patch(activity,'screen.keepAwake(playing)','''if (session.isPlaying) android.util.Log.i("HybridTest", "playing")
+        screen.keepAwake(playing)''')

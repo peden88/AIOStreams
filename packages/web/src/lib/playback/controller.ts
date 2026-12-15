@@ -187,6 +187,8 @@ export interface QueuedItem {
 }
 
 export interface PlayerOptions {
+  /** A trailer embedded in the current page, never full-screen playback. */
+  inlineTrailer?: boolean;
   client: JellyfinClient;
   item: BaseItemDto;
   source: SourceInfo;

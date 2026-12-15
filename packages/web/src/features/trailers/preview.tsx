@@ -466,6 +466,7 @@ function PlayedPreview({
     fit: full ? undefined : 'crop',
     muted,
     previewVolumePercent,
+    inlineTrailer: !full,
     thumbnails: full,
   });
   const { started, error } = player.state;
