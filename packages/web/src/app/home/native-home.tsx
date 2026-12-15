@@ -3,6 +3,10 @@ import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { appBridge } from '@/lib/hosts/shell/bridge';
+import { arrangeNavigation, parseNavigation } from '@/lib/navigation-items';
+import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
+import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
+import { useSearch } from '@/lib/jellyfin/queries';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { ticksToMs } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
@@ -16,13 +20,30 @@ import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 export type NativeShelf = { id: string; title: string } & (
-  { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
+  { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
 type Slot = { request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
-export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: () => void }) {
+export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[]; leave: () => void }) {
   const { client, user } = useSession();
+  const [mode, setMode] = React.useState('home');
+  const [term, setTerm] = React.useState('');
+  const [nav] = useSetting(settings.interface.navigationItems);
+  const { hidden } = useHiddenTitles();
+  const results = useSearch(term, 'Movie,Series', mode === 'search');
+  const menu = JSON.stringify([...arrangeNavigation([
+    {id:'home',label:t`Home`},{id:'search',label:t`Search`},{id:'discover',label:t`Discover`},
+    {id:'favourites',label:t`Favourites`},{id:'live',label:t`Live TV`},
+    {id:'calendar',label:t`Calendar`},{id:'activity',label:t`Activity`},
+    {id:'downloads',label:t`Downloads`},
+  ], parseNavigation(nav)), {id:'settings',label:t`Settings`}]);
+  const library = original.filter(s => s.id.startsWith('personal-list:') || s.id.startsWith('smart:') || s.id==='pinned-shows');
+  const catalogues = original.filter(s => 'view' in s);
+  const shelves: NativeShelf[] = mode === 'search' ? [{ id:'search:'+term, title:t`Search`+' · '+term,
+    items:(results.data?.Items ?? []).filter(item => !isHiddenTitle(item, hidden)), select:item=>navigate(itemPath(item)) }]
+    : mode === 'discover' && catalogues.length ? catalogues
+    : mode === 'favourites' ? [{id:'favourites',title:t`Favourites`,favourites:true},...library] : original;
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
   const scope = JSON.stringify([client.base, user.Id]);
@@ -37,13 +58,22 @@ export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: 
     const timeout = setTimeout(() => exit.current(), 3000);
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
-      if (m.action === 'close') exit.current();
+      if (m.action === 'close') {
+        if (mode !== 'home') setMode('home');
+        else exit.current();
+      }
+      if (m.action === 'search') { setTerm(m.item); setMode('search'); }
+      if (m.action === 'route') {
+        const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
+        if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
+        else setMode(m.item);
+      }
       if (m.action === 'focus') {
         clearTimeout(timeout);
         setWindow({ request, row: m.row });
       }
     });
-    bridge.send({ type: 'native-home-open', request, scope, cache: enabled && art,
+    bridge.send({ type: 'native-home-open', request, scope, mode, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -52,7 +82,7 @@ export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: 
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, scope, enabled, art]);
+  }, [names, scope, enabled, art, menu, mode]);
 
   // No WebView cards or hero video behind the native surface. Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
@@ -60,24 +90,25 @@ export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: 
   return <>{shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const slot = { request: window.request, row, focused: row === window.row, leave };
+    if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
       <SendRow {...slot} items={items} loading={loading} select={item => navigate(itemPath(item))} />}>
       {shelf.content}</NativeTitles.Provider>;
     return 'view' in shelf
       ? <Library key={shelf.id} {...slot} view={shelf.view} />
-      : <SendRow key={shelf.id} {...slot} items={shelf.items} select={shelf.select} />;
+      : <SendRow key={shelf.id} {...slot} items={shelf.items} loading={mode === 'search' && results.isFetching} error={mode === 'search' && results.isError} select={shelf.select} />;
   })}</>;
 }
 
-function Library({ view, ...slot }: Slot & { view: BaseItemDto }) {
+function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favourites?: boolean }) {
   const { stock } = useServerInfo();
   const [enabled] = useSetting(settings.cache.enabled);
   const [home] = useSetting(settings.cache.categories.home);
   const [snapshots] = useSetting(settings.performance.snapshots);
   const [size] = useSetting(settings.performance.snapshotCount);
-  const count = enabled && home && snapshots ? size : 0;
-  const options = useItemPagesOptions(view.Id!, {
-    types: libraryTypes(view), recursive: true, pageSize: 20, snapshotCount: count || undefined,
+  const count = !favourites && enabled && home && snapshots ? size : 0;
+  const options = useItemPagesOptions(view.Id ?? "", {
+    ...(favourites ? {filter:"favorite" as const, types:"Movie,Series"} : {types:libraryTypes(view)}), recursive: true, pageSize: 20, snapshotCount: count || undefined,
     ...(stock && { sortBy: NEWEST, descending: true }),
   });
   const snap = useSnapshot(options.queryKey, count, slot.focused, true);
@@ -89,7 +120,7 @@ function Library({ view, ...slot }: Slot & { view: BaseItemDto }) {
   const more = () => {
     if (pages.isFetching) return;
     if (!pages.data) void pages.refetch();
-    else if (items.length >= limit) { slot.leave(); navigate(to.discover(view.Id!)); }
+    else if (items.length >= limit) { slot.leave(); navigate(favourites ? to.favourites() : to.discover(view.Id!)); }
     else if (pages.hasNextPage) void pages.fetchNextPage({ cancelRefetch: false });
   };
   React.useEffect(() => {

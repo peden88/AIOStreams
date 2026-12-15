@@ -258,6 +258,10 @@ internal class HybridHome(
         val title = label(32, 2, Color.WHITE).apply { setTypeface(null, 1) }
         val description = label(15, 3, 0xffc1c8d1.toInt())
         val viewport = LinearLayout(activity)
+        val mode = message.text("mode")
+        val menu = (message["menu"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val pill = LinearLayout(activity)
+        var menuIndex = 0
         var row = ids.indexOf(lastShelf).coerceAtLeast(0)
         var first = Rail()
         var second = Rail()
@@ -309,6 +313,51 @@ internal class HybridHome(
             }.also { root.postDelayed(it, 190) }
         }
 
+        fun highlight() {
+            for (i in menu.indices) {
+                val icon = pill.getChildAt(i) as TextView
+                icon.background = if (i == menuIndex) GradientDrawable().apply {
+                    cornerRadius = dp(30).toFloat()
+                    setStroke(dp(2), 0xff80ebd6.toInt())
+                } else null
+                icon.alpha = if (i == menuIndex) 1f else .7f
+            }
+        }
+        fun openMenu() {
+            if (menu.isEmpty()) return
+            menuIndex = menu.indexOfFirst { it.text("id") == mode }.coerceAtLeast(0)
+            highlight()
+            pill.visibility = View.VISIBLE
+            pill.translationX = -dp(60).toFloat()
+            pill.animate().translationX(0f).setDuration(140).start()
+        }
+        fun menuKey(code: Int) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> menuIndex = (menuIndex - 1).coerceAtLeast(0)
+                KeyEvent.KEYCODE_DPAD_DOWN -> menuIndex = (menuIndex + 1).coerceAtMost(menu.lastIndex)
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A -> {
+                    pill.visibility = View.GONE
+                    val destination = menu[menuIndex].text("id")
+                    if (destination == "search") {
+                        val input = EditText(activity).apply { setSingleLine(true) }
+                        val search = AlertDialog.Builder(activity).setTitle(menu[menuIndex].text("label"))
+                            .setView(input).setPositiveButton(android.R.string.ok) { _, _ ->
+                                val term = input.text.toString().trim().take(128)
+                                if (term.length >= 2 && active == request) event(request, "search", row, term)
+                            }.setNegativeButton(android.R.string.cancel, null).show()
+                        input.setOnEditorActionListener { _, _, _ ->
+                            search.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                            true
+                        }
+                        input.requestFocus()
+                        search.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+                    } else event(request, "route", row, destination)
+                }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_RIGHT -> pill.visibility = View.GONE
+            }
+            highlight()
+        }
+
         fun show() {
             root.orientation = LinearLayout.VERTICAL
             val screen = activity.resources.displayMetrics
@@ -338,6 +387,22 @@ internal class HybridHome(
             root.addView(viewport, MATCH_PARENT, (screen.heightPixels * .88).toInt())
             viewport.addView(first.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            pill.orientation = LinearLayout.VERTICAL
+            pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xb3000000.toInt(), 0x33000000)).apply { cornerRadius = dp(32).toFloat() }
+            pill.setPadding(dp(4),dp(8),dp(4),dp(8))
+            val icons = mapOf("home" to "⌂", "search" to "⚲", "discover" to "◈", "live" to "▣",
+                "activity" to "◷", "favourites" to "♥", "calendar" to "▦", "downloads" to "↓", "settings" to "⚙")
+            val side = minOf(dp(44), (screen.heightPixels - dp(32)) / menu.size.coerceAtLeast(1))
+            menu.forEach { entry ->
+                pill.addView(label(23,1,Color.WHITE).apply {
+                    text = icons[entry.text("id")]
+                    contentDescription = entry.text("label")
+                    gravity = Gravity.CENTER
+                }, side, side)
+            }
+            pill.visibility = View.GONE
+            frame.addView(pill, FrameLayout.LayoutParams(-2,-2,Gravity.START or Gravity.CENTER_VERTICAL))
             sheet.setContentView(frame)
             sheet.setOnCancelListener { if (active == request) event(request, "close", row, "") }
             sheet.setOnDismissListener {
@@ -351,11 +416,15 @@ internal class HybridHome(
             }
             sheet.setOnKeyListener { _, code, key ->
                 if (active != request || key.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                if (pill.visibility == View.VISIBLE) {
+                    menuKey(code)
+                    return@setOnKeyListener true
+                }
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_UP -> move(-1)
                     KeyEvent.KEYCODE_DPAD_DOWN -> move(1)
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (first.index > 0) first.step(-1)
-                        else if (key.repeatCount == 0) sheet.cancel()
+                        else if (key.repeatCount == 0) openMenu()
                     KeyEvent.KEYCODE_DPAD_RIGHT -> first.step(1)
                     KeyEvent.KEYCODE_MENU -> {
                         if (key.repeatCount == 0) data[row]?.cards?.getOrNull(first.index)?.let { card ->
