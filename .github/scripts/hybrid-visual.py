@@ -5,7 +5,7 @@ def patch(path,old,new):
     s=p.read_text()
     assert old in s,old
     p.write_text(s.replace(old,new,1))
-patch('undefined', 'private fun onTv() =','private fun onTv() = true ||')
+patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt', 'private fun onTv() =','private fun onTv() = true ||')
 patch('packages/web/src/app.tsx','{__STANDALONE__ ? <Standalone /> : <Served />}','<Session base="https://fixture.invalid" />')
 patch('packages/web/src/app.tsx','useSessionPhase(base, askAll);', '''React.useMemo(() => ({phase:{kind:'ready',user:{Id:'test',Name:'Test'},client:new JellyfinClient(base,'sample')}}), [base]) as any;''')
 patch('packages/web/src/app/home/page.tsx','override ?? nativeDefault','override ?? true')

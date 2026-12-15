@@ -28,7 +28,7 @@ import java.security.MessageDigest
 
 private data class HybridCard(
     val title: String, val detail: String, val overview: String,
-    val poster: String, val progress: Int, val id: String,
+    val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String,
 )
 
 private fun JsonObject.text(key: String) =
@@ -69,7 +69,7 @@ internal class HybridHome(
             val row = it as? JsonObject ?: return null
             HybridCard(row.text("title").take(160), row.text("detail").take(160),
                 row.text("overview").take(500), row.text("poster").take(2048),
-                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"))
+                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"))
         }
     }
 
@@ -185,7 +185,7 @@ internal class HybridHome(
             orientation = VERTICAL
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
-                    setColor(0xff193d3a.toInt())
+                    setColor(Color.TRANSPARENT)
                     setStroke(dp(2), 0xff80ebd6.toInt())
                     cornerRadius = dp(7).toFloat()
                 })
@@ -196,6 +196,8 @@ internal class HybridHome(
             addView(caption, MATCH_PARENT, dp(25))
         }
         fun fitRail() {
+            art.background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xff111827.toInt()) }
+            art.clipToOutline = true
             art.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
         }
         fun bind(card: HybridCard, cache: Boolean) {
@@ -253,26 +255,90 @@ internal class HybridHome(
         val retry = message.text("retry")
         val data = mutableMapOf<Int, ShelfData>()
         val root = LinearLayout(activity)
-        val title = label(26, 1, Color.WHITE)
-        val description = label(14, 2, 0xffc1c8d1.toInt())
+        val title = label(32, 2, Color.WHITE).apply { setTypeface(null, 1) }
+        val description = label(15, 3, 0xffc1c8d1.toInt())
         val viewport = LinearLayout(activity)
         var row = ids.indexOf(lastShelf).coerceAtLeast(0)
         var first = Rail()
         var second = Rail()
 
+        val banner = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        val logo = ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_START }
+        val metadata = label(14, 1, 0xffd2d5db.toInt())
+        var pending: Runnable? = null
+        var current: HybridCard? = null
+        var picture: coil.request.Disposable? = null
+        var mark: coil.request.Disposable? = null
+
+        fun feature(card: HybridCard?) {
+            if (current == card && card != null) return
+            current = card
+            pending?.let { root.removeCallbacks(it) }
+            picture?.dispose()
+            mark?.dispose()
+            logo.visibility = View.GONE
+            title.visibility = View.VISIBLE
+            metadata.text = card?.meta.orEmpty()
+            if (card == null) { banner.setImageDrawable(null); return }
+            val policy = if (cache) CachePolicy.ENABLED else CachePolicy.DISABLED
+            pending = Runnable {
+                if (active != request || current != card) return@Runnable
+                fun load(url: String, width: Int, height: Int, target: ImageView): coil.request.Disposable? {
+                    if (!url.startsWith("https://") && !url.startsWith("http://")) {
+                        target.setImageDrawable(null)
+                        return null
+                    }
+                    val hash = android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256")
+                        .digest("$scope|$width|$url".toByteArray()), android.util.Base64.NO_WRAP)
+                    return HybridImages.get(activity).enqueue(ImageRequest.Builder(activity)
+                        .data(url).size(width, height).diskCacheKey(hash).memoryCacheKey(hash)
+                        .diskCachePolicy(policy).memoryCachePolicy(policy)
+                        .target(onError = { if (current == card) target.setImageDrawable(null) },
+                            onSuccess = { drawable ->
+                                if (current == card && active == request) {
+                                    target.setImageDrawable(drawable)
+                                    if (target === logo) title.visibility = View.GONE
+                                    target.visibility = View.VISIBLE
+                                    target.alpha = 0.5f
+                                    target.animate().alpha(1f).setDuration(160).start()
+                                }
+                            }).build())
+                }
+                picture = load(card.backdrop, 1280, 720, banner)
+                mark = load(card.logo, 480, 144, logo)
+            }.also { root.postDelayed(it, 190) }
+        }
+
         fun show() {
             root.orientation = LinearLayout.VERTICAL
-            root.setBackgroundColor(0xff0c1016.toInt())
-            root.setPadding(dp(32), dp(12), dp(32), dp(6))
-            root.addView(title)
-            description.minLines = 2
-            root.addView(description)
+            val screen = activity.resources.displayMetrics
+            val frame = FrameLayout(activity)
+            val base = 0xff09090b.toInt()
+            frame.setBackgroundColor(base)
+            frame.addView(banner, FrameLayout.LayoutParams((screen.widthPixels * .76).toInt(),
+                (screen.heightPixels * .72).toInt(), Gravity.END))
+            fun shade(direction: GradientDrawable.Orientation, colors: IntArray) {
+                frame.addView(View(activity).apply { background = GradientDrawable(direction, colors) })
+            }
+            shade(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(base, 0xcc09090b.toInt(), Color.TRANSPARENT))
+            shade(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x3309090b, Color.TRANSPARENT, base, base))
+            frame.addView(root, MATCH_PARENT, MATCH_PARENT)
+            root.setPadding(dp(40), 0, dp(20), 0)
+            val copy = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(logo, dp(320), dp(76))
+                addView(title)
+                addView(metadata)
+                addView(description)
+            }
+            root.addView(copy, (screen.widthPixels * .51).toInt(), (screen.heightPixels * .45).toInt())
             viewport.orientation = LinearLayout.VERTICAL
             viewport.clipChildren = true
-            root.addView(viewport, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            root.addView(viewport, MATCH_PARENT, (screen.heightPixels * .88).toInt())
             viewport.addView(first.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            sheet.setContentView(root)
+            sheet.setContentView(frame)
             sheet.setOnCancelListener { if (active == request) event(request, "close", row, "") }
             sheet.setOnDismissListener {
                 if (dialog === sheet) {
@@ -345,7 +411,7 @@ internal class HybridHome(
 
         inner class Rail {
             val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-            val heading = label(15, 1, 0xffb3d9d0.toInt())
+            val heading = label(18, 1, Color.WHITE).apply { setTypeface(null, 1) }
             val layout = LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
             val list = RecyclerView(activity)
             var index = 0
@@ -415,13 +481,14 @@ internal class HybridHome(
                 val card = cards.getOrNull(index)
                 val status = data[slot]?.status ?: loading
                 val suffix = if (card == null) status else "${index + 1} / ${cards.size}"
-                heading.text = "${names[slot]}    ·    $suffix"
+                heading.text = if (card == null) "${names[slot]}    ·    $suffix" else names[slot]
                 for (i in 0 until list.childCount) {
                     val tile = list.getChildAt(i)
                     tile.isSelected = focused && list.getChildAdapterPosition(tile) == index
                 }
                 if (!focused) return
                 if (card != null) positions[ids[slot]] = card.id to index
+                feature(card)
                 title.text = card?.title ?: names[slot]
                 description.text = if (card == null) status else
                     listOf(card.detail, card.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
@@ -434,6 +501,7 @@ internal class HybridHome(
     fun close(message: JsonObject? = null) {
         if (message != null && message.text("request") != active) return
         active = null
+        home?.let { it.picture?.dispose(); it.mark?.dispose() }
         home = null
         dialog?.dismiss()
         dialog = null

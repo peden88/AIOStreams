@@ -8,7 +8,7 @@ import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { useSnapshot } from '@/lib/performance/use-snapshot';
 import { settings, useSetting } from '@/lib/settings';
 import { itemTitle, itemSubtitle, progressOf } from '@/lib/format';
-import { posterUrl, landscapeUrl } from '@/lib/artwork/urls';
+import { posterUrl, landscapeUrl, backdropUrl, logoUrl } from '@/lib/artwork/urls';
 import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
@@ -104,6 +104,9 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
     id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
     detail: (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
     progress: Math.round(progressOf(item) ?? 0),
+    backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
+    logo: logoUrl(client, item, { maxWidth: 384 }) || '',
+    meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : '', ...(item.Genres ?? []).slice(0,2)].filter(Boolean).join('   ·   '),
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
   })), [items, client]);
   React.useEffect(() => {
