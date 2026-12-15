@@ -75,7 +75,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   }))] : browse;
   const follow = mode === 'home' && !details && hero !== 'rotate';
   const rotate = mode === 'home' && !details && hero === 'rotate';
-  const stage = React.useRef<HTMLDivElement>(null);
+  const [stage, setStage] = React.useState('full');
   const heroRoot = React.useRef<HTMLDivElement>(null);
   const carousel = rotate && featured.some(i=>!!backdropUrl(client,i));
   const [enabled] = useSetting(settings.cache.enabled);
@@ -105,16 +105,14 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         setDetails(undefined);
         const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
         if (!compactPages) {
+          routes.search = to.search();
           routes.discover = to.discover();
           routes.favourites = to.favourites();
         }
         if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
       }
-      if (m.action === 'carousel' && stage.current) {
-        stage.current.style.transform = m.item === 'shelves' ? 'translateY(-82dvh)' : '';
-        stage.current.toggleAttribute('data-rows',m.item === 'rows');
-      }
+      if (m.action === 'carousel') setStage(m.item);
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
         clearTimeout(timeout);
@@ -133,7 +131,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     probe.remove();
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
       density === 'large' ? [224,384,48] : [184,320,40];
-    bridge.send({ type: 'native-home-open', follow, carousel, posterWidth, wideWidth, gap, railNames,
+    bridge.send({ type: 'native-home-open', compactPages, follow, carousel, posterWidth, wideWidth, gap, railNames,
       watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, detailLabel:t`More info`, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
@@ -175,7 +173,8 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       [data-hybrid-carousel][data-rows] [data-ui="hero-title"] { font-size:2rem; }
     `}</style>
     {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
-    {carousel && <div data-hybrid-carousel ref={stage}><Hero items={featured} loading={false}/></div>}
+    {carousel && <div data-hybrid-carousel data-rows={stage === 'rows' ? '' : undefined}
+      style={{transform:stage === 'shelves' ? 'translateY(-82dvh)' : undefined}}><Hero items={featured} loading={false}/></div>}
     </div>
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
@@ -228,7 +227,7 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
   const query = useEpisodes(show, season.Id ?? undefined);
   const picker = useVersionPicker();
   const { hidden } = useHiddenTitles();
-  return <SendRow {...slot} items={(query.data?.Items ?? []).filter(item => !isHiddenTitle(item,hidden))}
+  return <SendRow {...slot} episodeShelf items={(query.data?.Items ?? []).filter(item => !isHiddenTitle(item,hidden))}
     loading={query.isLoading} error={query.isError} more={() => { void query.refetch(); }}
     select={item => {
       if (item.LocationType === 'Virtual' || futurePremiere(item,Date.now())) navigate(itemPath(item));
@@ -236,17 +235,17 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
     }} />;
 }
 
-function SendRow({ preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function SendRow({ episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
-  loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
+  episodeShelf?: boolean; loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
   const played = useSetPlayed();
   const favourite = useSetFavorite();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
-    id: item.Id, title: ((item.Type === 'Episode' && item.Name) || itemTitle(item) || item.Name || '—').slice(0, 160),
-    detail: itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
+    id: item.Id, title: ((episodeShelf && itemSubtitle(item)) || itemTitle(item) || item.Name || '—').slice(0, 160),
+    detail: episodeShelf || itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
     progress: Math.round(progressOf(item) ?? 0),
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',
@@ -257,7 +256,7 @@ function SendRow({ preview, inspect, request, row, items, select, leave, loading
     year: item.ProductionYear,
     badge: (item as BaseItemDto & {nativeBadge?: string}).nativeBadge,
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
-  })), [items, client]);
+  })), [items, client, episodeShelf]);
   React.useEffect(() => {
     appBridge()?.send({ type: 'native-home-row', request, row, rows: cards,
       loading: !!loading, error: !!error, more: !!hasMore });

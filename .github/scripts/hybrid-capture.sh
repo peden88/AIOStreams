@@ -26,12 +26,18 @@ snap native
 key 21; snap menu; key 22; key 22; snap right
 key 4; snap web 6
 launch reference
-key 4; sleep 7
-snap web-details 9
-snap web-series 7
-snap web-search 7
-snap web-discover 8
-snap web-library 8
+SECONDS=0
+key 4
+reference(){
+  local delay=$(( $2 - SECONDS ))
+  if ((delay > 0)); then sleep "$delay"; fi
+  snap "web-$1" 0
+}
+reference details 18
+reference series 35
+reference search 52
+reference discover 69
+reference library 86
 for mode in rotate follow corner personal; do
   launch "$mode"
   snap native-$mode
@@ -49,20 +55,17 @@ key 4; sleep 2
 launch rotate
 key 21; key 20; key 23; snap discover 4
 launch rotate
-key 21; key 20; key 20; key 23; snap keyboard
+key 21; key 20; key 20; key 23; sleep 6
+# Put the cursor in the real Search box, including on voice-first TV layouts.
+adb shell input tap "$(( ${SIZE%x*} / 4 ))" "$(( ${SIZE#*x} * 120 / 720 ))"
+snap keyboard 4
 adb shell input text Blue
-sleep 2
+sleep 3
 key 66
 sleep 4
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then key 4; fi
+snap search 5
 dump search
-if grep -q 'android.widget.EditText' captures/search.xml; then
-  # Some software keyboards consume Enter to commit a composing word.
-  key 66
-  sleep 4
-  dump search
-fi
-
-snap search
 launch rotate
 key 21; key 20; key 20; key 20; key 23; snap library 4
 key 20; snap library-focus

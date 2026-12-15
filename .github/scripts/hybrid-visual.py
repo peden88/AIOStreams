@@ -44,7 +44,7 @@ window.fetch = async (input, init) => {
 };
 setupTv();""")
 patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""return { pins:(window as any).aiostreamsApp.version.endsWith('.personal') ? [(globalThis as any).sampleItems[2] as typeof pins[number]] : pins, schedules: result.data, loading: result.isFetching };""")
-patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); if (!(window as any).aiostreamsApp.version.endsWith('.reference')) return; setTimeout(()=>{location.hash='/item/movie1'},12500);setTimeout(()=>{location.hash='/item/movie2'},19500);setTimeout(()=>{location.hash='/search?q=Blue'},27000);setTimeout(()=>{location.hash='/discover/lib0'},34500);setTimeout(()=>{location.hash='/favourites'},42000)}}""")
+patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); if (!(window as any).aiostreamsApp.version.endsWith('.reference')) return; setTimeout(()=>{location.hash='/item/movie1'},6000);setTimeout(()=>{location.hash='/item/movie2'},23000);setTimeout(()=>{location.hash='/search?q=Blue'},40000);setTimeout(()=>{location.hash='/discover/lib0'},57000);setTimeout(()=>{location.hash='/favourites'},74000)}}""")
 # Geometric calibration plates are deliberately fixed across test runs.
 from PIL import Image, ImageDraw, ImageFont
 dest=Path('packages/web/public/testart')

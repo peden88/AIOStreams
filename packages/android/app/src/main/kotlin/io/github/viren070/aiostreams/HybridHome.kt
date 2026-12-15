@@ -366,6 +366,7 @@ internal class HybridHome(
         val genres = label(13,1,Color.WHITE)
         val moreLabel = message.text("moreLabel")
         var listMode = false
+        val compactPages = message.text("compactPages") == "true"
         val gridMode = !isDetail && mode != "home"
         val detailLabel = message.text("detailLabel")
         val movie = isDetail && message.text("movie") == "true"
@@ -515,7 +516,7 @@ internal class HybridHome(
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                     hideMenu()
                     val destination = menu[menuIndex].text("id")
-                    if (destination == "search") {
+                    if (destination == "search" && compactPages) {
                         val input = EditText(activity).apply {
                             setSingleLine(true)
                             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
