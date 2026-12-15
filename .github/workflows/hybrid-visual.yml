@@ -72,7 +72,7 @@ jobs:
             adb shell wm size 1280x720
             adb shell wm density 160
             adb shell am start -n io.github.viren070.aiostreams.hybrid.debug/io.github.viren070.aiostreams.MainActivity
-            sleep 24
+            sleep 26
             adb exec-out screencap -p > captures/native.png
             adb shell uiautomator dump /sdcard/start.xml
             adb pull /sdcard/start.xml captures/start.xml

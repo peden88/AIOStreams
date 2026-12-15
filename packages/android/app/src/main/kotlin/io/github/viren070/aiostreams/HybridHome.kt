@@ -29,7 +29,7 @@ import java.security.MessageDigest
 
 private data class HybridCard(
     val title: String, val detail: String, val overview: String,
-    val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String, val year: String,
+    val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String, val year: String, val genres: String, val played: Boolean, val favourite: Boolean,
 )
 
 private fun JsonObject.text(key: String) =
@@ -73,7 +73,7 @@ internal class HybridHome(
             val row = it as? JsonObject ?: return null
             HybridCard(row.text("title").take(160), row.text("detail").take(160),
                 row.text("overview").take(500), row.text("poster").take(2048),
-                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"))
+                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"), row.text("genres"), row.text("played") == "true", row.text("favourite") == "true")
         }
     }
 
@@ -182,6 +182,10 @@ internal class HybridHome(
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(0xff222a35.toInt())
         }
+        private val fallback = label(14,2,0xff888888.toInt()).apply {
+            gravity = Gravity.BOTTOM
+            setPadding(dp(12),0,dp(12),dp(12))
+        }
         private val year = label(12, 1, 0xffa1a1aa.toInt())
         private val caption = label(14, 1, Color.WHITE).apply { gravity = Gravity.CENTER }
         private val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
@@ -196,7 +200,10 @@ internal class HybridHome(
                 })
             }
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            addView(art, MATCH_PARENT, dp(160))
+            addView(FrameLayout(activity).apply {
+                addView(art, MATCH_PARENT, MATCH_PARENT)
+                addView(fallback, MATCH_PARENT, MATCH_PARENT)
+            }, MATCH_PARENT, dp(160))
             addView(bar, MATCH_PARENT, dp(4))
             addView(caption, MATCH_PARENT, dp(25))
         }
@@ -206,10 +213,10 @@ internal class HybridHome(
             addView(year, MATCH_PARENT, dp(16))
             art.background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xff101010.toInt()) }
             art.clipToOutline = true
-            art.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(252))
+            getChildAt(0).layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(252))
         }
         fun resize(wide: Boolean) {
-            art.layoutParams.height = minOf(dp(if (wide) 171 else 252), (activity.resources.displayMetrics.heightPixels * .35).toInt())
+            getChildAt(0).layoutParams.height = minOf(dp(if (wide) 171 else 252), (activity.resources.displayMetrics.heightPixels * .35).toInt())
             requestLayout()
         }
         fun bind(card: HybridCard, cache: Boolean) {
@@ -220,6 +227,7 @@ internal class HybridHome(
             bar.progress = card.progress
             bar.visibility = if (card.progress > 0) VISIBLE else INVISIBLE
             val url = card.poster
+            fallback.text = if (url.isBlank()) card.title else ""
             if (!url.startsWith("https://") && !url.startsWith("http://")) return
             val key = MessageDigest.getInstance("SHA-256").digest("$scope\n$url".toByteArray())
                 .let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE) }
@@ -284,6 +292,9 @@ internal class HybridHome(
         val isDetail = ids.firstOrNull()?.startsWith("title:") == true
         val playLabel = message.text("play")
         val versionsLabel = message.text("versions")
+        val watchedLabel = message.text("watchedLabel")
+        val favouriteLabel = message.text("favouriteLabel")
+        val genres = label(13,1,Color.WHITE)
         val moreLabel = message.text("moreLabel")
         val movie = isDetail && message.text("movie") == "true"
         var actionIndex = 0
@@ -310,6 +321,9 @@ internal class HybridHome(
             logo.visibility = View.GONE
             title.visibility = View.VISIBLE
             metadata.text = card?.meta.orEmpty()
+            genres.text = card?.genres.orEmpty()
+            genres.visibility = if (genres.text.isEmpty()) View.GONE else View.VISIBLE
+            if (movie) paintActions()
             if (card == null) { banner.setImageDrawable(null); return }
             val policy = if (cache) CachePolicy.ENABLED else CachePolicy.DISABLED
             pending = Runnable {
@@ -343,7 +357,8 @@ internal class HybridHome(
         fun paintActions() {
             for (i in 0 until actions.childCount) {
                 val action = actions.getChildAt(i) as TextView
-                action.setTextColor(if (i == 0) Color.BLACK else Color.WHITE)
+                val marked = (i == 2 && current?.played == true) || (i == 3 && current?.favourite == true)
+                action.setTextColor(if (i == 0) Color.BLACK else if (marked) accent else Color.WHITE)
                 action.background = GradientDrawable().apply {
                     cornerRadius = dp(24).toFloat()
                     setColor(if (i == 0) Color.WHITE else 0xff232323.toInt())
@@ -426,24 +441,29 @@ internal class HybridHome(
                 addView(logo, dp(320), dp(76))
                 addView(title)
                 addView(metadata)
+                addView(genres)
                 addView(description)
             }
             if (movie) {
                 title.textSize = 48f
-                metadata.setPadding(0,dp(12),0,dp(16))
+                metadata.setPadding(0,dp(10),0,dp(17))
+                genres.setPadding(0,dp(4),0,dp(10))
                 description.setPadding(0,dp(8),0,dp(16))
                 copy.gravity = Gravity.CENTER_VERTICAL
-                for (name in listOf("▶  " + playLabel, "☷", "•••")) {
+                copy.setPadding(dp(8),0,0,(screen.heightPixels * .20).toInt())
+                for (name in listOf("▶  " + playLabel, "☷", "✓", "♡", "•••")) {
                     val button = label(16,1,Color.WHITE).apply {
                         text = name
                         gravity = Gravity.CENTER
                         contentDescription = when (actions.childCount) {
                             1 -> versionsLabel
-                            2 -> moreLabel
+                            2 -> watchedLabel
+                            3 -> favouriteLabel
+                            4 -> moreLabel
                             else -> playLabel
                         }
                     }
-                    actions.addView(button, LinearLayout.LayoutParams(if (actions.childCount == 0) dp(104) else dp(46),dp(46)).apply { marginEnd=dp(10) })
+                    actions.addView(button, LinearLayout.LayoutParams(if (actions.childCount == 0) dp(94) else dp(40),dp(40)).apply { marginEnd=dp(10) })
                 }
                 copy.addView(actions)
                 paintActions()
@@ -492,7 +512,7 @@ internal class HybridHome(
                     return@setOnKeyListener true
                 }
                 if (movie && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    actionIndex = (actionIndex + 1).coerceAtMost(2)
+                    actionIndex = (actionIndex + 1).coerceAtMost(actions.childCount - 1)
                     paintActions()
                     return@setOnKeyListener true
                 }
@@ -517,8 +537,15 @@ internal class HybridHome(
                         if (key.repeatCount == 0) {
                             val card = data[row]?.cards?.getOrNull(first.index)
                             if (card != null) {
-                                close()
-                                event(request, if (movie && actionIndex == 2) "full" else if (movie && actionIndex == 1) "options" else "select", row, card.id)
+                                val action = if (!movie) "select" else when (actionIndex) {
+                                    1 -> "options"
+                                    2 -> "played"
+                                    3 -> "favourite"
+                                    4 -> "full"
+                                    else -> "select"
+                                }
+                                if (action != "played" && action != "favourite") close()
+                                event(request, action, row, card.id)
                             } else event(request, "more", row, "")
                         }
                     }

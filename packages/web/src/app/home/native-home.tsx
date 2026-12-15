@@ -8,6 +8,7 @@ import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { futurePremiere } from '@/lib/jellyfin/continue-watching';
 import { useItem, useSeasons, useEpisodes, useSearch } from '@/lib/jellyfin/queries';
+import { useSetFavorite, useSetPlayed } from '@/lib/jellyfin/watch-state';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { ticksToMs } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
@@ -95,7 +96,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
         setWindow({ request, row: m.row });
       }
     });
-    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
+    bridge.send({ type: 'native-home-open', request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:colors.accent, background:colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -174,13 +175,17 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
+  const played = useSetPlayed();
+  const favourite = useSetFavorite();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
     id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
     detail: itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
     progress: Math.round(progressOf(item) ?? 0),
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',
-    meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : '', ...(item.Genres ?? []).slice(0,2)].filter(Boolean).join('   ·   '),
+    played:!!item.UserData?.Played, favourite:!!item.UserData?.IsFavorite,
+    genres:(item.Genres ?? []).slice(0,3).join('     '),
+    meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : ''].filter(Boolean).join('   ·   '),
     wide: landscapeUrl(client, item, { maxWidth: 320 }),
     year: item.ProductionYear,
     badge: (item as BaseItemDto & {nativeBadge?: string}).nativeBadge,
@@ -193,6 +198,13 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
   React.useEffect(() => appBridge()?.subscribe(m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'more') more?.();
+    if (m.action === 'played' || m.action === 'favourite') {
+      const target = items.find(i => i.Id === m.item && i.Type === 'Movie');
+      if (!target?.Id || document.hidden || played.isPending || favourite.isPending) return;
+      if (m.action === 'played') played.mutate({itemId:target.Id,played:!target.UserData?.Played});
+      else favourite.mutate({itemId:target.Id,favorite:!target.UserData?.IsFavorite});
+      return;
+    }
     if (m.action !== 'select' && m.action !== 'options' && m.action !== 'full') return;
     const item = items.find(candidate => candidate.Id === m.item);
     if (inspect && item && !document.hidden && m.action === 'select' &&
