@@ -5,7 +5,7 @@ import { showLiveNavigation } from '@/features/live-tv/guide-policy';
 import { Hero, HybridHero } from '@/components/media/hero';
 import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { arrangeNavigation, parseNavigation } from '@/lib/navigation-items';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -15,23 +15,27 @@ import { useItem, useSeasons, useEpisodes, useSearch, useLiveTvView } from '@/li
 import { useSetFavorite, useSetPlayed } from '@/lib/jellyfin/watch-state';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { isPinnedShow, episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
+import { isPinnedShow, pinnedIdentity, movePinnedShowFirst, episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
 import { releaseChip, useReleaseChecks } from '@/components/media/release-status-badge';
 import { ticksToMs, remainingMs, duration, dayLabel } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
 import { libraryTypes, NEWEST, useItemPagesOptions } from '@/lib/jellyfin/queries';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
-import { useSnapshot } from '@/lib/performance/use-snapshot';
+import { useSnapshot, countSnapshot } from '@/lib/performance/use-snapshot';
+import { noteHomeMotion, whenHomeIdle } from '@/lib/performance/home-idle';
+import { useLimits } from '@/lib/performance/resources';
+import { noteCatalogMotion } from '@/lib/performance/compositor';
+import { shouldWarmNativeSnapshot } from '@/lib/performance/hybrid-policy';
 import { settings, useSetting } from '@/lib/settings';
-import { libraryLabel, itemTitle, itemSubtitle, progressOf } from '@/lib/format';
+import { libraryLabel, itemTitle, itemSubtitle, progressOf, pickable } from '@/lib/format';
 import { posterUrl, landscapeUrl, backdropUrl, logoUrl } from '@/lib/artwork/urls';
 import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
-export type NativeShelf = { id: string; title: string; readyLabel?: string } & (
+export type NativeShelf = { id: string; title: string; readyLabel?: string; chooseVersion?: (item: BaseItemDto) => void } & (
   {season: BaseItemDto; show: string} | { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
-type Slot = { shelfId?: string; readyLabel?: string; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
+type Slot = { shelfId?: string; readyLabel?: string; chooseVersion?: (item: BaseItemDto) => void; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
 // Non-interactive compositor animation while the native dialog hands back to the WebView.
@@ -49,7 +53,7 @@ function beginHybridHandoff(router: AnyRouter) {
     borderRadius:'3px',willChange:'transform'});
   strip.append(bar);
   document.body.append(strip);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined :
     bar.animate([{transform:'translateX(-100%)'}, {transform:'translateX(360%)'}],
       {duration:1050,iterations:Infinity,easing:'ease-in-out'});
   let done = false;
@@ -65,6 +69,7 @@ function beginHybridHandoff(router: AnyRouter) {
     observer.disconnect();
     unsubscribe();
     document.removeEventListener('visibilitychange', hidden);
+    animation?.cancel();
     strip.remove();
     if (finishHandoff === finish) finishHandoff = undefined;
   }
@@ -74,7 +79,7 @@ function beginHybridHandoff(router: AnyRouter) {
   document.addEventListener('visibilitychange', hidden);
 }
 
-export function NativeHome({ featured, shelves: original, leave }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void }) {
+export function NativeHome({ featured, shelves: original, leave, unavailable }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void; unavailable: () => void }) {
   const { client, user } = useSession();
   const router = useRouter();
   const liveServer = !!useLiveTvView().data;
@@ -136,15 +141,27 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const [window, setWindow] = React.useState<{ request: string; row: number }>();
   const exit = React.useRef(leave);
   exit.current = leave;
+  const failed = React.useRef(unavailable);
+  failed.current = unavailable;
+  const requestRef = React.useRef('');
+  const focusedRow = React.useRef(-1);
+  const [resumeEpoch, setResumeEpoch] = React.useState(0);
+  React.useEffect(() => appBridge()?.subscribe(message => {
+    if (message.type === 'app-resumed') setResumeEpoch(value => value + 1);
+  }), []);
   React.useEffect(() => {
     finishHandoff?.();
     const bridge = appBridge();
-    if (!bridge) { exit.current(); return; }
+    if (!bridge) { failed.current(); return; }
     setPicked(undefined);
+    setWindow(undefined);
+    focusedRow.current = -1;
     const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const timeout = setTimeout(() => exit.current(), 8000);
+    requestRef.current = request;
+    const timeout = setTimeout(() => failed.current(), 8000);
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
+      if (m.action === 'motion') { noteHomeMotion(); noteCatalogMotion(180); return; }
       if (m.action === 'rail') {
         const nav = document.querySelector<HTMLElement>('[data-ui="tv-rail"]');
         const entries = Array.from(nav?.querySelectorAll<HTMLButtonElement>('button[data-ui="nav-item"]:not(:disabled)') ?? []);
@@ -199,8 +216,10 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
         clearTimeout(timeout);
+        if (focusedRow.current !== m.row) noteHomeMotion();
+        focusedRow.current = m.row;
         setRoom(Number(m.item)||0);
-        setWindow({ request, row: m.row });
+        setWindow(old => old?.request === request && old.row === m.row ? old : { request, row: m.row });
       }
     });
     // Resolve CSS variables after the active theme and custom CSS are applied.
@@ -216,12 +235,13 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
       density === 'large' ? [224,384,48] : [184,344,40];
     bridge.send({ type: 'native-home-open', standardRail:navigation==='rail', compactPages, follow, carousel, posterWidth, wideWidth, gap, railNames,
-      watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, detailLabel:t`More info`, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
+      watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, detailLabel:t`More info`, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, pinFirstLabel:t`Move to front of pin order`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
     return () => {
       clearTimeout(timeout);
+      if (requestRef.current === request) requestRef.current = '';
       heroRoot.current?.removeAttribute('data-menu-visible');
       const selected = document.querySelector<HTMLElement>('[data-hybrid-selected]');
       if (selected) { selected.blur(); delete selected.dataset.hybridSelected; }
@@ -229,7 +249,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, navigation, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames, router, liveServer]);
+  }, [names, navigation, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames, router, liveServer, resumeEpoch]);
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
@@ -250,7 +270,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     observer.observe(root);
     return () => observer.disconnect();
   }, [window, rail, follow, carousel, picked]);
-  if (!window) return null;
+  if (!window || window.request !== requestRef.current) return null;
   return <>
     <div ref={heroRoot} style={{'--native-room':room ? (room/7.2)+'dvh' : undefined} as React.CSSProperties}>
     <style>{`
@@ -274,13 +294,14 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       style={{transform:stage === 'shelves' ? 'translateY(-82dvh)' : undefined}}><Hero items={featured} loading={false}/></div>}
     </div>
     {shelves.map((shelf, row) => {
-    if (row < window.row - 1 || row > window.row + 2) return null;
+    if (row < window.row - 1 || row > window.row + 2)
+      return mode === 'home' && !details && 'view' in shelf ? <NativeCatalogWarmup key={shelf.id} view={shelf.view} /> : null;
     const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
-    const slot = { shelfId:shelf.id, readyLabel:shelf.readyLabel, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave: handoff, inspect };
+    const slot = { shelfId:shelf.id, readyLabel:shelf.readyLabel, chooseVersion:shelf.chooseVersion, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave: handoff, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
-    if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
-      <SendRow {...slot} items={items} loading={loading} select={item => navigate(itemPath(item))} />}>
+    if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading, select) =>
+      <SendRow {...slot} items={items} loading={loading} select={select ?? (item => navigate(itemPath(item)))} />}>
       {shelf.content}</NativeTitles.Provider>;
     return 'view' in shelf
       ? <Library key={shelf.id} {...slot} view={shelf.view} />
@@ -288,7 +309,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   })}</>;
 }
 
-function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favourites?: boolean }) {
+function useNativeLibraryOptions(view: BaseItemDto, favourites?: boolean) {
   const { stock } = useServerInfo();
   const [enabled] = useSetting(settings.cache.enabled);
   const [home] = useSetting(settings.cache.categories.home);
@@ -299,11 +320,57 @@ function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favo
     ...(favourites ? {filter:"favorite" as const, types:"Movie,Series"} : {types:libraryTypes(view)}), recursive: true, pageSize: 20, snapshotCount: count || undefined,
     ...(stock && { sortBy: NEWEST, descending: true }),
   });
+  return {options, count};
+}
+
+/** Warm metadata for the complete Home, without rendering offscreen cards.
+ * Uses the same profile-scoped query keys and serial idle queue as standard Home. */
+function NativeCatalogWarmup({view}: {view: BaseItemDto}) {
+  const { options, count } = useNativeLibraryOptions(view);
+  const limits = useLimits();
+  const enabled = !!count && limits.rows > 0;
+  const client = useQueryClient();
+  const snap = useSnapshot(options.queryKey, enabled ? count : 0, false, enabled);
+  const key = JSON.stringify(options.queryKey);
+  const latest = React.useRef(options);
+  latest.current = options;
+  React.useEffect(() => {
+    if (!enabled || !snap.ready) return;
+    return whenHomeIdle(async () => {
+      const opts = latest.current;
+      const state = client.getQueryState(opts.queryKey);
+      const data = client.getQueryData(opts.queryKey);
+      if (!shouldWarmNativeSnapshot({
+        fetching: state?.fetchStatus === 'fetching',
+        pages: data?.pages.length ?? 0,
+        updatedAt: state?.dataUpdatedAt ?? 0,
+        invalidated: !!state?.isInvalidated,
+        refreshAt: snap.refreshAt,
+      })) return;
+      countSnapshot('fills');
+      await client.prefetchInfiniteQuery({...opts, staleTime: 0, pages: 1, retry: false});
+    });
+  }, [enabled, key, snap.ready, snap.refreshAt, snap.ttl, client]);
+  return null;
+}
+
+function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favourites?: boolean }) {
+  const { options, count } = useNativeLibraryOptions(view, favourites);
   const snap = useSnapshot(options.queryKey, count, slot.focused, true);
+  const queryClient = useQueryClient();
+  const cached = queryClient.getQueryData(options.queryKey);
   const pages = useInfiniteQuery({
-    ...options, enabled: !count || snap.ready,
-    staleTime: count ? snap.ttl : options.staleTime,
+    ...options, enabled: !count || (snap.ready && (!cached || (slot.focused && snap.settled))),
+    staleTime: count ? query => query.state.dataUpdatedAt < snap.refreshAt ? 0 : snap.ttl : options.staleTime,
   });
+  const refreshed = React.useRef(0);
+  React.useEffect(() => {
+    if (count && slot.focused && snap.settled && snap.refreshAt > pages.dataUpdatedAt &&
+        snap.refreshAt > refreshed.current && !pages.isFetching) {
+      refreshed.current = snap.refreshAt;
+      void pages.refetch();
+    }
+  }, [count, slot.focused, snap.settled, snap.refreshAt, pages.dataUpdatedAt, pages.isFetching, pages.refetch]);
   const items = React.useMemo(() => pages.data?.pages.flatMap(p => p.Items ?? []) ?? [], [pages.data]);
   const more = () => {
     if (pages.isFetching) return;
@@ -312,9 +379,9 @@ function Library({ view, favourites, ...slot }: Slot & { view: BaseItemDto; favo
     else if (pages.hasNextPage) void pages.fetchNextPage({ cancelRefetch: false });
   };
   React.useEffect(() => {
-    if (pages.hasNextPage && !pages.isFetching && !pages.isError && !items.length)
+    if (slot.focused && pages.hasNextPage && !pages.isFetching && !pages.isError && !items.length)
       void pages.fetchNextPage({ cancelRefetch: false });
-  }, [pages.hasNextPage, pages.isFetching, pages.isError, pages.fetchNextPage, items.length]);
+  }, [slot.focused, pages.hasNextPage, pages.isFetching, pages.isError, pages.fetchNextPage, items.length]);
   return <SendRow {...slot} items={items} select={item => navigate(itemPath(item))}
     loading={pages.isFetching || (!pages.data && !pages.isError)} error={pages.isError}
     more={more} hasMore={!!pages.hasNextPage || items.length > limit} />;
@@ -332,7 +399,7 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
     }} />;
 }
 
-function SendRow({ shelfId, readyLabel, episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function SendRow({ shelfId, readyLabel, chooseVersion, episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
   episodeShelf?: boolean; loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
@@ -340,16 +407,18 @@ function SendRow({ shelfId, readyLabel, episodeShelf, preview, inspect, request,
   const picker = useVersionPicker();
   const played = useSetPlayed();
   const favourite = useSetFavorite();
-  const {pins} = usePinnedShows();
+  const {pins, setPinned, update: updatePins} = usePinnedShows();
   const [showPin] = useSetting(settings.interface.posterPinned);
   const [showCount] = useSetting(settings.interface.posterUnwatched);
   const {app,checks} = useReleaseChecks();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => {
-    const extra = item as BaseItemDto & { nativeDetail?: string; nativeBadge?: string; nativeProgress?: number; nativeGreen?: boolean; nativePlay?: boolean };
-    const premiere = shelfId==='premieres' || (shelfId==='resume' && futurePremiere(item,Date.now()));
+    const extra = item as BaseItemDto & { nativeDetail?: string; nativeBadge?: string; nativeProgress?: number; nativeGreen?: boolean; nativePlay?: boolean; nativeWide?: string };
+    const premiere = shelfId==='premieres' || shelfId==='upcoming' || (shelfId==='resume' && futurePremiere(item,Date.now()));
     const chip = premiere ? releaseChip(episodeReleaseStatus(item,Date.now()),{app,checks}) : undefined;
     const left = remainingMs(item);
     const count = (item.UserData as {UnplayedItemCount?:number}|undefined)?.UnplayedItemCount;
+    const pinned = isPinnedShow(item,pins);
+    const canPin = !!pinnedIdentity(item);
     return {
     id: item.Id, title: ((episodeShelf && itemSubtitle(item)) || itemTitle(item) || item.Name || '—').slice(0, 160),
     detail: extra.nativeDetail ?? (episodeShelf || itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160)), overview: (item.Overview || '').slice(0, 500),
@@ -359,24 +428,39 @@ function SendRow({ shelfId, readyLabel, episodeShelf, preview, inspect, request,
     played:!!item.UserData?.Played, favourite:!!item.UserData?.IsFavorite,
     genres:(item.Genres ?? []).slice(0,3).join('     '),
     meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : ''].filter(Boolean).join('   ·   '),
-    wide: landscapeUrl(client, item, { maxWidth: 320 }),
+    wide: extra.nativeWide ?? landscapeUrl(client, item, { maxWidth: 320 }),
     year: item.ProductionYear,
     badge: extra.nativeBadge ?? chip?.text,
     green: extra.nativeGreen ?? chip?.green, playable:extra.nativePlay,
-    pinned:showPin && shelfId!=='pinned-shows' && isPinnedShow(item,pins),
+    pinned:showPin && shelfId!=='pinned-shows' && pinned,
+    pinAction:canPin ? (pinned ? t`Unpin show` : t`Pin show`) : '',
+    pinFirst:shelfId==='pinned-shows' && pinned && !!pins.length && !isPinnedShow(item,[pins[0]!]),
     behind:showCount && !item.UserData?.Played && count && count>0 ? count : undefined,
     corner:premiere && item.PremiereDate ? dayLabel(item.PremiereDate) :
       shelfId==='resume' && left>0 && progressOf(item) ? duration(left)+' left' : undefined,
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
   };}), [items, client, episodeShelf, pins, showPin, showCount, shelfId, app, checks]);
+  const lastSent = React.useRef('');
   React.useEffect(() => {
-    appBridge()?.send({ type: 'native-home-row', request, row, readyLabel, rows: cards,
-      loading: !!loading, error: !!error, more: !!hasMore });
+    const message = { type: 'native-home-row', request, row, readyLabel, rows: cards,
+      loading: !!loading, error: !!error, more: !!hasMore };
+    const signature = JSON.stringify(message);
+    if (signature === lastSent.current) return;
+    lastSent.current = signature;
+    appBridge()?.send(message);
   }, [request, row, readyLabel, cards, loading, error, hasMore]);
-  React.useEffect(() => appBridge()?.subscribe(m => {
+  const handle = React.useRef<(m: import('@/lib/hosts/shell/bridge').ShellMessage) => void>(() => {});
+  handle.current = m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'preview') { preview?.(items.find(i=>i.Id===m.item)); return; }
     if (m.action === 'more') more?.();
+    if (m.action === 'pin' || m.action === 'pin-first') {
+      const target = items.find(i => i.Id === m.item);
+      if (!target || !pinnedIdentity(target) || document.hidden) return;
+      if (m.action === 'pin') setPinned(target, !isPinnedShow(target,pins));
+      else updatePins(current => movePinnedShowFirst(current,target));
+      return;
+    }
     if (m.action === 'played' || m.action === 'favourite') {
       const target = items.find(i => i.Id === m.item && (i.Type === 'Movie' || i.Type === 'Series'));
       if (!target?.Id || document.hidden || played.isPending || favourite.isPending) return;
@@ -395,12 +479,14 @@ function SendRow({ shelfId, readyLabel, episodeShelf, preview, inspect, request,
     if (!item || document.hidden) return;
     if (m.action === 'full') { navigate(itemPath(item)); return; }
     if (m.action === 'options') {
-      if (item.Type === 'Movie' && item.LocationType !== 'Virtual')
+      if (chooseVersion) { chooseVersion(item); return; }
+      if ((item.Type === 'Movie' || item.Type === 'Episode') && pickable(item) && !futurePremiere(item,Date.now()) && shelfId !== 'upcoming')
         picker.open(item, { startMs: ticksToMs(item.UserData?.PlaybackPositionTicks) });
       else navigate(itemPath(item));
       return;
     }
     select(item);
-  }));
+  };
+  React.useEffect(() => appBridge()?.subscribe(m => handle.current(m)), [request, row]);
   return null;
 }

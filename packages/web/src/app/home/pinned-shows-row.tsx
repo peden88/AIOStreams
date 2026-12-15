@@ -179,6 +179,9 @@ export function useNativePins(enabled: boolean) {
       return {pin, schedule, series:schedule?.series ?? pin, status:pinnedStatus(schedule,offsets,now)};
     }), sort);
     const ready = ordered.filter(c=>c.status.kind==='ready').length;
+    // The enriched series can have a different identifier from the persisted pin.
+    const currentStatus = (series: BaseItemDto) => pinnedStatus(
+      byId.get(ordered.find(entry => entry.series.Id === series.Id)?.pin.Id ?? series.Id), offsets, Date.now());
     return { id:'pinned-shows', title:t`Pinned Shows`, readyLabel: ready || (!loading && schedules?.length === pins.length) ? t`${ready} ready` : '',
       items: ordered.map(({series,status,schedule,pin}) => {
         const summary = completion && schedule ? completionSummary(series as BaseItemDto & {Status?:string|null}, schedule.episodes, (findOffset(offsets, series) ?? findOffset(offsets,pin))?.days ?? 0, now) : undefined;
@@ -188,8 +191,13 @@ export function useNativePins(enabled: boolean) {
           nativeProgress:status.episode ? progressOf(status.episode) ?? 0 : 0,
           nativeDetail:[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series),summary?.kind==='completed'?t`Completed`:summary?.kind==='caught-up'?t`Caught up`:remaining>0?t`${remaining} released unwatched`:undefined].filter(Boolean).join(' · ')};
       }),
+      chooseVersion(series: BaseItemDto) {
+        const status = currentStatus(series);
+        if (status.kind !== 'ready') return navigate(itemPath(series));
+        picker.open(status.episode,{startMs:ticksToMs(status.episode.UserData?.PlaybackPositionTicks)});
+      },
       select(series: BaseItemDto) {
-        const status = pinnedStatus(byId.get(series.Id), offsets, Date.now());
+        const status = currentStatus(series);
         if (status.kind !== 'ready') return navigate(itemPath(series));
         const startMs = ticksToMs(status.episode.UserData?.PlaybackPositionTicks);
         if (straight(status.episode, startMs)) picker.play(status.episode,{startMs});

@@ -293,6 +293,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.TIVI_NIGHTLY || openingGuide || isFinishing) return
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         openingGuide = true
+        bridge.send(buildJsonObject { put("type", "tiviate-state"); put("open", true) })
         hybrid?.suspendHome()
         playback.stopMultiscreen()
         if (player.hasFile) player.handle("player-stop", buildJsonObject {})
@@ -303,6 +304,7 @@ class MainActivity : ComponentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (_: ActivityNotFoundException) {
             openingGuide = false
+            bridge.send(buildJsonObject { put("type", "tiviate-state"); put("open", false) })
             bridge.send(buildJsonObject { put("type", "tiviate-unavailable") })
         }
     }
@@ -322,7 +324,10 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (type == "hybrid-close") hybrid?.close(message)
                 else if (type == "hybrid-warm") hybrid?.warm(message)
-                else if (!isFinishing && !isDestroyed && hasWindowFocus()) hybrid?.open(message)
+                else if (!openingGuide && !isFinishing && !isDestroyed && hasWindowFocus()) hybrid?.open(message)
+                else message["request"]?.jsonPrimitive?.contentOrNull?.let { request ->
+                    bridge.send(buildJsonObject { put("type", "hybrid-selection"); put("request", request); put("index", -2) })
+                }
             }
             return
         }
@@ -804,7 +809,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val returningFromGuide = openingGuide
         openingGuide = false
+        if (started && returningFromGuide) bridge.send(buildJsonObject { put("type", "tiviate-state"); put("open", false) })
         if (started) {
             updater.onResume()
             // WebView visibility alone is not guaranteed to track activity resume.

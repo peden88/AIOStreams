@@ -48,6 +48,8 @@ export function HybridBrowse({ items, title, select }: {
       },
       open() {
         if (!shell || !entries.length) return;
+        const previous = pending.current;
+        if (previous) shell.send({ type: 'hybrid-close', request: previous.request });
         const request = unique();
         const message = { type: 'hybrid-open', request, heading: title, scope, key, cache: enabled && art };
         const sendRows = () => shell.send({ ...message, rows: rows() });

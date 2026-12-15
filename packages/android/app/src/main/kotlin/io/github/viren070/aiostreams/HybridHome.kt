@@ -31,6 +31,7 @@ private data class HybridCard(
     val title: String, val detail: String, val overview: String,
     val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String, val year: String, val genres: String, val played: Boolean, val favourite: Boolean,
     val green:Boolean, val playable:Boolean, val pinned:Boolean, val behind:String, val corner:String,
+    val pinAction:String, val pinFirst:Boolean,
 )
 
 private fun JsonObject.text(key: String) =
@@ -76,7 +77,8 @@ internal class HybridHome(
                 row.text("overview").take(500), row.text("poster").take(2048),
                 (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"), row.text("genres"), row.text("played") == "true", row.text("favourite") == "true",
                 row.text("green") == "true", row.text("playable") == "true",
-                row.text("pinned") == "true", row.text("behind").take(5), row.text("corner").take(36))
+                row.text("pinned") == "true", row.text("behind").take(5), row.text("corner").take(36),
+                row.text("pinAction").take(80), row.text("pinFirst") == "true")
         }
     }
 
@@ -94,6 +96,7 @@ internal class HybridHome(
     fun warm(message: JsonObject) {
         val key = message.text("key")
         if (key.isBlank()) return
+        if (active != null && scope != message.text("scope")) return
         switchScope(message)
         read(message)?.let { snapshots.put(key, it) }
     }
@@ -160,7 +163,9 @@ internal class HybridHome(
         }
         root.addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         sheet.setContentView(root)
+        sheet.setOnCancelListener { if (active == request) result(request, -2) }
         sheet.setOnDismissListener {
+            for (i in 0 until grid.childCount) (grid.getChildAt(i) as? Tile)?.releaseArtwork()
             grid.adapter = null
             if (dialog === sheet) {
                 dialog = null
@@ -240,6 +245,13 @@ internal class HybridHome(
             addView(fill,MATCH_PARENT,MATCH_PARENT)
         }
         private var job: coil.request.Disposable? = null
+        private var artworkIdentity: String? = null
+        fun releaseArtwork() {
+            job?.dispose()
+            job = null
+            artworkIdentity = null
+            art.setImageDrawable(null)
+        }
         init {
             orientation = VERTICAL
             background = StateListDrawable().apply {
@@ -292,8 +304,6 @@ internal class HybridHome(
             requestLayout()
         }
         fun bind(card: HybridCard, cache: Boolean) {
-            job?.dispose()
-            art.setImageDrawable(null)
             year.text = card.year
             val prefs = home
             caption.text = card.title
@@ -326,19 +336,41 @@ internal class HybridHome(
             bar.visibility = if (card.progress > 0) VISIBLE else GONE
             val url = card.poster
             fallback.text = if (url.isBlank()) card.title else ""
-            if (!url.startsWith("https://") && !url.startsWith("http://")) return
-            val key = MessageDigest.getInstance("SHA-256").digest("$scope\n$url".toByteArray())
+            if (!url.startsWith("https://") && !url.startsWith("http://")) {
+                releaseArtwork()
+                return
+            }
+            val width = if (landscape) 480 else 320
+            val height = if (landscape) 270 else 480
+            val identity = "$scope|$width|$height|$cache|$url"
+            if (identity == artworkIdentity) return
+            releaseArtwork()
+            artworkIdentity = identity
+            val key = MessageDigest.getInstance("SHA-256").digest("$scope\n$width\n$height\n$url".toByteArray())
                 .let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE) }
             val policy = if (cache) CachePolicy.ENABLED else CachePolicy.DISABLED
             job = HybridImages.get(activity).enqueue(ImageRequest.Builder(activity)
-                .data(url).size(320, 480).target(art)
+                .data(url).size(width, height)
+                .target(onError = {
+                    if (artworkIdentity == identity) {
+                        artworkIdentity = null
+                        fallback.text = card.title
+                    }
+                }, onSuccess = { drawable ->
+                    if (artworkIdentity == identity) {
+                        fallback.text = ""
+                        art.setImageDrawable(drawable)
+                    }
+                })
                 .diskCacheKey(key).memoryCacheKey(key)
                 .diskCachePolicy(policy).memoryCachePolicy(policy).build())
         }
     }
 
     private var home: HomeSurface? = null
-    private val positions = mutableMapOf<String, Pair<String, Int>>()
+    private val positions = object : LinkedHashMap<String, Pair<String, Int>>(256, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, Int>>?) = size > 256
+    }
     private var lastShelf = ""
 
     fun showHome(message: JsonObject) {
@@ -412,6 +444,7 @@ internal class HybridHome(
         val versionsLabel = message.text("versions")
         val watchedLabel = message.text("watchedLabel")
         val favouriteLabel = message.text("favouriteLabel")
+        val pinFirstLabel = message.text("pinFirstLabel")
         val genres = label(13,1,Color.WHITE)
         val moreLabel = message.text("moreLabel")
         var listMode = false
@@ -421,10 +454,11 @@ internal class HybridHome(
         val movie = isDetail && message.text("movie") == "true"
         var actionIndex = 0
         val actions = LinearLayout(activity)
-        var row = ids.indexOf(lastShelf).coerceAtLeast(0)
+        var row = if (mode == "home" && !isDetail) ids.indexOf(lastShelf).coerceAtLeast(0) else 0
         var first = Rail()
         var second = Rail()
-        private val preceding by lazy { Rail() }
+        private val precedingRail = lazy { Rail() }
+        private val preceding by precedingRail
 
         val banner = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val logo = ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_START }
@@ -505,12 +539,37 @@ internal class HybridHome(
         }
 
         var actionsDialog: AlertDialog? = null
+        private var searchDialog: AlertDialog? = null
+        private var disposed = false
+        fun dispose() {
+            if (disposed) return
+            disposed = true
+            cancelPress()
+            pending?.let { root.removeCallbacks(it) }
+            pending = null
+            actionsDialog?.dismiss()
+            actionsDialog = null
+            searchDialog?.dismiss()
+            searchDialog = null
+            picture?.dispose()
+            mark?.dispose()
+            root.animate().cancel()
+            viewport.animate().cancel()
+            pill.animate().cancel()
+            banner.animate().cancel()
+            logo.animate().cancel()
+            first.dispose()
+            second.dispose()
+            if (precedingRail.isInitialized()) preceding.dispose()
+        }
         private var pressing: String? = null
         private val longPress = Runnable {
             val card = data[row]?.cards?.getOrNull(first.index)
             if (pressing != null && card?.id == pressing && active == request && card != null) {
                 pressing = null
                 val options = mutableListOf("full" to moreLabel, "options" to versionsLabel)
+                if (card.pinAction.isNotBlank()) options += "pin" to card.pinAction
+                if (card.pinFirst && pinFirstLabel.isNotBlank()) options += "pin-first" to pinFirstLabel
                 if (ids[row].startsWith("view:") || (isDetail && row == 0) || mode == "search" || mode == "favourites") {
                     options += "played" to (if (card.played) "✓ $watchedLabel" else watchedLabel)
                     options += "favourite" to (if (card.favourite) "✓ $favouriteLabel" else favouriteLabel)
@@ -543,6 +602,7 @@ internal class HybridHome(
         val standardRail = message.text("standardRail") == "true" && !gridMode && !isDetail
         fun openMenu() {
             if (standardRail) {
+                if (sharedHero && !carousel) feature(null)
                 menuOpen = true
                 // The standard menu sits in the WebView behind the native shelves.
                 val railSpace = when (railNames) {
@@ -571,6 +631,7 @@ internal class HybridHome(
                 menuOpen = false
                 root.animate().translationX(0f).alpha(1f).setDuration(125).start()
                 event(request,"rail",row,"close")
+                if (sharedHero && !carousel) first.refresh()
                 return
             }
             menuOpen = false
@@ -607,6 +668,7 @@ internal class HybridHome(
                                 val term = input.text.toString().trim().take(128)
                                 if (term.length >= 2 && active == request) event(request, "search", row, term)
                             }.setNegativeButton(android.R.string.cancel, null).show()
+                        searchDialog = search
                         input.setOnEditorActionListener { _, _, key ->
                             if (key == null || key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
                                 search.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -725,8 +787,7 @@ internal class HybridHome(
                     dialog = null
                     active = null
                     home = null
-                    picture?.dispose()
-                    mark?.dispose()
+                    dispose()
                 }
             }
             sheet.setOnKeyListener { _, code, key ->
@@ -833,7 +894,16 @@ internal class HybridHome(
             if (slot == row + 1) second.render(slot, false)
         }
 
+        private var lastMotion = 0L
+        fun noteMotion() {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastMotion < 100) return
+            lastMotion = now
+            event(request, "motion", row, "")
+        }
+
         fun move(delta: Int) {
+            noteMotion()
             if (row + delta !in names.indices) return
             row += delta
             // Reuse the common rail, including its decoded images and scroll position.
@@ -849,8 +919,10 @@ internal class HybridHome(
         }
 
         fun display() {
-            if (!isDetail) lastShelf = ids[row]
-            data.keys.retainAll((row - 1..row + 2).toSet())
+            if (mode == "home" && !isDetail) lastShelf = ids[row]
+            val window = (row - 1..row + 2).toSet()
+            data.keys.retainAll(window)
+            readyLabels.keys.retainAll(window)
             first.render(row, true)
             second.render(row + 1, false)
             val room = (720 - 114 - (wideWidth-16)*9/16).coerceIn(388,466)
@@ -895,7 +967,7 @@ internal class HybridHome(
             var slot = -1
             var cards = emptyList<HybridCard>()
             var focused = false
-            val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
+            val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows","upcoming","live")
             fun shelfHeight() = dp(if (wide) (wideWidth-16)*9/16 + 54 + gap else 340 + gap)
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
             // Reserve space for heading, both lines, progress, outline and TV overscan.
@@ -918,6 +990,10 @@ internal class HybridHome(
                     tile.layoutParams = RecyclerView.LayoutParams(stride, ViewGroup.LayoutParams.WRAP_CONTENT)
                     return PosterHolder(tile)
                 }
+                override fun onViewRecycled(holder: PosterHolder) {
+                    holder.tile.releaseArtwork()
+                    super.onViewRecycled(holder)
+                }
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
@@ -937,27 +1013,48 @@ internal class HybridHome(
                 box.addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             }
 
+            fun dispose() {
+                list.stopScroll()
+                for (i in 0 until list.childCount) (list.getChildAt(i) as? Tile)?.releaseArtwork()
+                list.adapter = null
+                list.recycledViewPool.clear()
+                cards = emptyList()
+            }
+
             fun render(next: Int, selected: Boolean) {
                 box.visibility = if ((isDetail && next == 0) || (gridMode && !selected)) View.GONE else if (next in names.indices) View.VISIBLE else View.INVISIBLE
                 if (next !in names.indices) return
                 val shelf = data[next]
                 val fresh = shelf?.cards.orEmpty()
-                val changed = next != slot || cards != fresh
+                val sameShelf = next == slot
+                val old = cards
+                val changed = !sameShelf || old != fresh
                 slot = next
                 focused = selected
                 if (changed) {
-                    list.stopScroll()
+                    val previousIndex = index
                     cards = fresh
                     val saved = positions[ids[slot]]
                     val anchor = cards.indexOfFirst { it.id == saved?.first }
                     index = if (anchor >= 0) anchor else (saved?.second ?: 0).coerceIn(0, cards.lastIndex.coerceAtLeast(0))
-                    adapter.notifyDataSetChanged()
-                    layout.scrollToPositionWithOffset(if(gridMode) index else index.coerceIn(0, (cards.size - columns).coerceAtLeast(0)), 0)
+                    if (sameShelf && old.size == fresh.size && old.indices.all { old[it].id == fresh[it].id }) {
+                        old.indices.filter { old[it] != fresh[it] }.forEach { adapter.notifyItemChanged(it) }
+                    } else if (sameShelf && fresh.size > old.size && fresh.subList(0, old.size) == old) {
+                        adapter.notifyItemRangeInserted(old.size, fresh.size - old.size)
+                    } else {
+                        list.stopScroll()
+                        adapter.notifyDataSetChanged()
+                    }
+                    if (!sameShelf || previousIndex != index || old.isEmpty()) {
+                        list.stopScroll()
+                        layout.scrollToPositionWithOffset(if(gridMode) index else index.coerceIn(0, (cards.size - columns).coerceAtLeast(0)), 0)
+                    }
                 }
                 refresh()
             }
 
             fun step(delta: Int) {
+                noteMotion()
                 if (index + delta !in cards.indices) {
                     if (delta > 0 && data[row]?.more == true) event(request, "more", row, "")
                     return
@@ -1019,14 +1116,16 @@ internal class HybridHome(
     fun close(message: JsonObject? = null) {
         if (message != null && message.text("request") != active) return
         active = null
-        home?.let { it.cancelPress(); it.actionsDialog?.dismiss(); it.picture?.dispose(); it.mark?.dispose() }
+        home?.dispose()
         home = null
         dialog?.dismiss()
         dialog = null
     }
 
     fun suspendHome() {
-        home?.let { event(it.request, "close", it.row, "") }
+        val surface = home
+        if (surface != null) event(surface.request, "close", surface.row, "")
+        else active?.let { result(it, -2) }
         close()
     }
 

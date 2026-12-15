@@ -1,5 +1,5 @@
 import { openLiveGuide } from '@/features/live-tv/open-guide';
-import { useExtraShelves, SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
+import { NativeTitles, useExtraShelves, SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
 import { useNativePins, PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
@@ -25,7 +25,7 @@ import {
   useViews,
   useWatchedTitleWarmup,
 } from '@/lib/jellyfin/queries';
-import { landscapeUrls } from '@/lib/artwork/urls';
+import { landscapeUrls, posterUrl } from '@/lib/artwork/urls';
 import {
   dayLabel,
   libraryLabel,
@@ -49,6 +49,8 @@ import { ChannelCard } from '@/features/live-tv/channel-card';
 import {
   FAVOURITES,
   RECENT,
+  airedShare,
+  airingAt,
   useChannelPages,
   useLiveTvShown,
   setLineup,
@@ -77,6 +79,7 @@ import { monitorHome } from '@/lib/performance/home-idle';
 import { background as snapshotQueue } from '@/lib/performance';
 import { getLimits as snapshotLimits } from '@/lib/performance/resources';
 import { noteHomeFrame } from '@/lib/performance/startup-metrics';
+import { nativeHomeEligible, canResumeNativeHome } from '@/lib/performance/hybrid-policy';
 import { StableMediaRow } from './stable-media-row';
 import { homeRowsForHost, supportsHomeRows, visiblePremierePlacement, type HomeRow } from '@/lib/home-rows';
 import { episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
@@ -172,17 +175,18 @@ export function HomePage() {
   // A ready cached candidate is useful while other sources still load.
   const heroLoading = waitingForHero && (!tv || !(heroItems.length || (follow && continueItems.length)));
   const visible = usePageShown();
+  const [guideOpen, setGuideOpen] = React.useState(false);
   const [pauseTasks] = useSetting(settings.performance.pauseHomeTasks);
   const [snapshots] = useSetting(settings.performance.snapshots);
   const [rest] = useSetting(settings.performance.snapshotRest);
   const [cacheOn] = useSetting(settings.cache.enabled);
   const [homeOn] = useSetting(settings.cache.categories.home);
   React.useEffect(() => {
-    if (!tv || !visible || !snapshots || !cacheOn || !homeOn) return;
+    if (!tv || !visible || guideOpen || !snapshots || !cacheOn || !homeOn) return;
     return monitorHome(rest, () => !document.hidden && navigator.onLine && isReachable() &&
       !document.documentElement.classList.contains('playing') &&
       snapshotLimits().concurrency > 0, () => snapshotQueue.refresh(),pauseTasks);
-  }, [tv,visible,snapshots,cacheOn,homeOn,rest,pauseTasks]);
+  }, [tv,visible,guideOpen,snapshots,cacheOn,homeOn,rest,pauseTasks]);
   const dataReady = views.isSuccess && !heroLoading && (noCatalogs || heroItems.length > 0 || continueItems.length > 0 || !waitingForHero);
   React.useEffect(() => {
     if (!tv || !visible) return;
@@ -193,17 +197,26 @@ export function HomePage() {
   const [nativeDefault] = useSetting(settings.performance.nativeHome);
   const playback = usePlayback();
   const [handoff, setHandoff] = React.useState(false);
+  const [nativeFailed, setNativeFailed] = React.useState(false);
+  const nativeLive = useLiveTvShown(true);
+  React.useEffect(() => appBridge()?.subscribe(message => {
+    if (message.type === 'tiviate-state') setGuideOpen(message.open);
+    if (message.type === 'app-resumed') { setGuideOpen(false); setNativeFailed(false); }
+  }), []);
+  React.useEffect(() => { setNativeFailed(false); }, [visible, nativeDefault]);
   React.useEffect(() => {
     if (!handoff) return;
     if (!visible || playback) { setHandoff(false); return; }
-    // Return to the configured renderer after an in-place picker or cancelled playback.
+    if (guideOpen) return;
+    // Do not reopen over a picker, a context menu, or a paused WebView.
     const timer = setInterval(() => {
-      if (!document.hidden && !document.querySelector('[data-ui="dialog"],[role="dialog"],[aria-modal="true"]'))
+      if (canResumeNativeHome(guideOpen, document.hidden,
+          !!document.querySelector('[data-ui="dialog"],[role="dialog"],[aria-modal="true"],[role="menu"]')))
         setHandoff(false);
-    }, 650);
+    }, 350);
     return () => clearInterval(timer);
-  }, [handoff,visible,playback]);
-  const supported = !playback && tv && appBridge()?.version.includes('-nightly.hybrid.');
+  }, [handoff,visible,playback,guideOpen]);
+  const supported = nativeHomeEligible(tv, !!appBridge()?.version.includes('-nightly.hybrid.'), !!playback, nativeFailed);
   const selectResume = useEpisodeSelection(true, placement === 'continue' ? premiereIds : undefined);
   const selectNext = useEpisodeSelection(false);
   const selectPremiere = useEpisodeSelection(true, premiereIds);
@@ -220,13 +233,15 @@ export function HomePage() {
         shelves.push({ id, title: t`Next up`, items: nextItems, select: selectNext });
       if (id === 'premieres' && placement === 'row' && premiereItems?.length)
         shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere });
+      if (id === 'live' && nativeLive) shelves.push({ id, title: t`Live TV`, content: <LiveRow /> });
+      if (id === 'upcoming' && !noCatalogs) shelves.push({ id, title: t`Upcoming`, content: <UpcomingRow premieres={selectedPremieres} series={series} /> });
     }
     shelves.push(...extras.after);
     for (const view of onHome) {
       if (view.Id) shelves.push({ id: 'view:' + view.Id, title: view.Name ?? '', view });
     }
-    if (handoff) return null;
-    if (shelves.length) return <NativeHome featured={heroItems} shelves={shelves} leave={() => setHandoff(true)} />;
+    if (handoff || guideOpen) return null;
+    if (shelves.length) return <NativeHome featured={heroItems} shelves={shelves} leave={() => setHandoff(true)} unavailable={() => setNativeFailed(true)} />;
   }
 
   const builtInRows: Record<HomeRow, React.ReactNode> = {
@@ -450,6 +465,8 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
   const now = useNow(30_000, app && shown && !!upcoming.data?.Items?.length);
   const items = upcoming.data?.Items?.filter(item =>
     !premieres.some(premiere => samePremiereEpisode(item, premiere, series)));
+  const native = React.useContext(NativeTitles);
+  if (native) return <>{native(items ?? EMPTY_ITEMS, upcoming.isLoading)}</>;
   return (
     <MediaRow
       id="upcoming"
@@ -500,6 +517,9 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
 /** Favourite channels, then those played here lately, with what is on. */
 function LiveRow() {
   const enabled = useLiveTvShown(true);
+  const native = React.useContext(NativeTitles);
+  const { client } = useSession();
+  const picker = useVersionPicker();
   const favourites = useChannelPages(FAVOURITES, {
     pageSize: ROW_PAGE,
     enabled,
@@ -516,6 +536,13 @@ function LiveRow() {
   const schedules = useSchedules([channels.map((c) => c.Id!)], { enabled: visible });
   const now = useNow(30_000, visible);
   if (!enabled) return null;
+  if (native) return <>{native(channels.map(channel => {
+    const programme = (schedules.get(channel.Id!) && airingAt(schedules.get(channel.Id!)!, now)) ??
+      (channel.CurrentProgram && airingAt([channel.CurrentProgram], now));
+    return { ...channel, nativeDetail: programme?.Name ?? '', nativeBadge: String(channel.ChannelNumber ?? ''),
+      nativeProgress: programme ? airedShare(programme, now) * 100 : 0,
+      nativeWide: programme ? posterUrl(client, programme, {maxWidth: 480}) : posterUrl(client, channel, {maxWidth: 240}) };
+  }), favourites.isLoading || recent.isLoading, channel => { const original = channels.find(item => item.Id === channel.Id); if (original) { setLineup(channels); picker.play(original); } })}</>;
   return (
     <MediaRow
       id="live"

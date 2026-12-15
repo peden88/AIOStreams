@@ -22,7 +22,7 @@ import { PosterCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
 import { CardPreviewHost } from '@/components/media/card-preview';
 
-export const NativeTitles = React.createContext<null | ((items: BaseItemDto[], loading: boolean) => React.ReactNode)>(null);
+export const NativeTitles = React.createContext<null | ((items: BaseItemDto[], loading: boolean, select?: (item: BaseItemDto) => void) => React.ReactNode)>(null);
 
 function TitleRow({id, title, items, loading, waiting, rowRef}: {
   id: string; title: string; items: BaseItemDto[]; loading: boolean; waiting?: boolean;

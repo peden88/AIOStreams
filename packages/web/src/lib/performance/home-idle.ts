@@ -14,6 +14,17 @@ export const homeRestRemaining = () => Math.max(0,Math.ceil(until-performance.no
 export const homeMoving = () => performance.now() < until;
 export const homeQueueStats = () => ({ pending:pending(), active, moving:homeMoving() });
 let quietUntil = 0;
+let nativeMotion: (() => void) | undefined;
+/** Native D-pad input is consumed by Android and never reaches the DOM key listener. */
+const nativeMotionListeners = new Set<() => void>();
+export const subscribeNativeHomeMotion = (listener: () => void) => {
+  nativeMotionListeners.add(listener);
+  return () => { nativeMotionListeners.delete(listener); };
+};
+export const noteHomeMotion = () => {
+  nativeMotion?.();
+  nativeMotionListeners.forEach(listener => listener());
+};
 function schedule() {
   if (!allowed || timer || active || !pending()) return;
   timer = setTimeout(async ()=>{
@@ -44,13 +55,14 @@ export function monitorHome(delay:number, canRun:()=>boolean, resume:()=>void, s
   allowed = canRun;
   quietUntil = performance.now()+1800;
   let rest:ReturnType<typeof setTimeout> | undefined;
-  const move = (event:KeyboardEvent) => {
-    if (!event.key.startsWith('Arrow')) return;
+  const motion = () => {
     until = performance.now()+delay;
     if (pause) quietUntil = until+900;
     clearTimeout(rest);
     rest = setTimeout(()=>{ until=0; resume(); },delay);
   };
+  const move = (event:KeyboardEvent) => { if (event.key.startsWith('Arrow')) motion(); };
+  nativeMotion = motion;
   window.addEventListener('keydown',move,true);
   schedule();
   return () => {
@@ -58,6 +70,7 @@ export function monitorHome(delay:number, canRun:()=>boolean, resume:()=>void, s
     clearTimeout(rest);
     if (allowed !== canRun) return;
     allowed = undefined;
+    if (nativeMotion === motion) nativeMotion = undefined;
     clearTimeout(timer);
     timer = undefined;
     until = 0;

@@ -6,7 +6,7 @@ import { readQuery } from '@/lib/cache/store';
 import { settings, useSetting } from '@/lib/settings';
 import type { BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { snapshotFresh, validRow } from './snapshot-policy';
-import { homeMoving } from './home-idle';
+import { homeMoving, subscribeNativeHomeMotion } from './home-idle';
 
 const refresh = createLive({scope:'', at:0});
 export function refreshSnapshots(base:string,user:string) {
@@ -87,7 +87,8 @@ export function useSnapshot(key:QueryKey, count:number, focused:boolean, shown:b
     };
     reset();
     window.addEventListener('keydown',reset,true);
-    return ()=>{clearTimeout(timer);window.removeEventListener('keydown',reset,true);};
+    const stopNative = subscribeNativeHomeMotion(() => reset());
+    return ()=>{clearTimeout(timer);window.removeEventListener('keydown',reset,true);stopNative();};
   },[focused,shown,id,rest]);
   return {refreshAt,ready:ready===id, settled:focused && settled, rest, ttl:hours*3600000};
 }
