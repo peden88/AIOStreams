@@ -31,7 +31,7 @@ for mode in rotate follow corner personal; do
   snap native-$mode
   if [[ $mode == personal ]]; then key 20; snap native-pinned; fi
   key 4; snap web-$mode 6
-  if [[ $mode == personal ]]; then key 20; key 20; snap web-pinned; fi
+  if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
 done
 launch plain
 key 22; key 22; key 23; snap series 4

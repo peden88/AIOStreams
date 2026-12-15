@@ -1147,11 +1147,13 @@ export function FollowHero({
 export function HybridHero({item,corner}: {item?:BaseItemDto;corner:boolean}) {
   const trailer = useHeroTrailer(item ?? null, true);
   useArtBackground(item);
-  return <div className={cn('pointer-events-none relative isolate flex flex-col justify-end',
-    corner ? 'h-[45dvh] [--hero-h:45dvh]' : 'h-[55dvh] [--hero-h:55dvh]')}>
+  return <div className={cn('pointer-events-none relative z-[1] -mt-[var(--top-bar,0px)] flex h-dvh flex-col',
+    corner ? '[--hero-h:calc(45dvh+var(--top-bar,0px)*0.3)]' : '[--hero-h:calc(55dvh+var(--top-bar,0px)*0.3)]')}>
     <FollowBackdrop item={item} corner={corner} trailer={trailer}/>
-    <div data-ui="hero-content" className={cn('max-w-3xl space-y-4 pb-4 pe-10',corner && 'lg:max-w-[40vw]')}>
-      {item && <FollowDetails item={item}/>}
-    </div>
+    <section data-ui="hero" data-follow className="flex h-[var(--hero-h)] flex-none flex-col justify-end">
+      <div data-ui="hero-content" className={cn('max-w-3xl space-y-4 pb-4 pe-10',corner && 'lg:max-w-[40vw]')}>
+        {item && <FollowDetails item={item}/>}
+      </div>
+    </section>
   </div>;
 }

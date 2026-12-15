@@ -74,6 +74,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   }))] : browse;
   const follow = mode === 'home' && !details && hero !== 'rotate';
   const rotate = mode === 'home' && !details && hero === 'rotate';
+  const stage = React.useRef<HTMLDivElement>(null);
   const carousel = rotate && featured.some(i=>!!backdropUrl(client,i));
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
@@ -101,6 +102,9 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
         if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
+      }
+      if (m.action === 'carousel' && stage.current) {
+        stage.current.style.transform = m.item === 'full' ? '' : 'translateY(-33dvh)';
       }
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
@@ -137,7 +141,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   if (!window) return null;
   return <>
     {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
-    {carousel && <Hero items={featured} loading={false}/>}
+    {carousel && <div ref={stage}><Hero items={featured} loading={false}/></div>}
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;

@@ -195,6 +195,11 @@ internal class HybridHome(
             gravity = Gravity.BOTTOM
             setPadding(dp(12),0,dp(12),dp(12))
         }
+        private val heart = label(17,1,0xfffb7185.toInt()).apply {
+            text = "♥"
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xda000000.toInt()) }
+        }
         private val badges = label(12,1,Color.WHITE).apply {
             setPadding(dp(6),dp(3),dp(6),dp(3))
             background = GradientDrawable().apply { setColor(0xcc000000.toInt()); cornerRadius=dp(10).toFloat() }
@@ -216,6 +221,7 @@ internal class HybridHome(
             addView(FrameLayout(activity).apply {
                 addView(art, MATCH_PARENT, MATCH_PARENT)
                 addView(fallback, MATCH_PARENT, MATCH_PARENT)
+                addView(heart,FrameLayout.LayoutParams(dp(28),dp(28),Gravity.START or Gravity.TOP).apply { topMargin=dp(8); marginStart=dp(8) })
                 addView(badges,FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.TOP).apply { topMargin=dp(6); marginEnd=dp(6) })
             }, MATCH_PARENT, dp(160))
             addView(bar, MATCH_PARENT, dp(4))
@@ -249,8 +255,9 @@ internal class HybridHome(
             caption.visibility = if (prefs == null || "title" in prefs.captions) VISIBLE else GONE
             year.visibility = if (prefs == null || "year" in prefs.captions) VISIBLE else GONE
             badges.text = listOfNotNull(card.badge.takeIf { it.isNotBlank() },
-                "✓".takeIf { card.played && prefs?.watched != false },
-                "♡".takeIf { card.favourite && prefs?.favourites != false }).joinToString("  ")
+                "✓".takeIf { card.played && prefs?.watched != false }).joinToString("  ")
+            heart.visibility = if (card.favourite && prefs?.favourites != false) VISIBLE else GONE
+            (badges.background as GradientDrawable).setColor(if (badges.text.toString() == "✓") accent else 0xcc000000.toInt())
             badges.visibility = if (badges.text.isEmpty()) GONE else VISIBLE
             bar.progressTintList = android.content.res.ColorStateList.valueOf(accent)
             bar.progress = card.progress
@@ -509,7 +516,7 @@ internal class HybridHome(
             if (sharedHero) {
                 sheet.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
                 sheet.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                viewport.setBackgroundColor(base)
+                viewport.setBackgroundColor(Color.TRANSPARENT)
                 copy.visibility = View.INVISIBLE
             } else {
             frame.setBackgroundColor(base)
@@ -558,7 +565,7 @@ internal class HybridHome(
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .48 else if (sharedHero) .58 else .51)).toInt())
+                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .484 else if (sharedHero) .584 else .51)).toInt())
             if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
@@ -624,6 +631,7 @@ internal class HybridHome(
                     val up = code == KeyEvent.KEYCODE_DPAD_UP && row == 0
                     if (up || expanded && (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                         expanded = up
+                        event(request, "carousel", row, if (expanded) "full" else "rows")
                         copy.layoutParams = copy.layoutParams.apply { height = (screen.heightPixels * (if (expanded) .80 else .47)).toInt() }
                         if (up) return@setOnKeyListener true
                     }
@@ -733,7 +741,7 @@ internal class HybridHome(
             var focused = false
             val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
-            val stride: Int get() = if (gridMode) (list.width / span).coerceAtLeast(dp(posterWidth)) else dp(if (wide) wideWidth else posterWidth)
+            val stride: Int get() = if (gridMode) (list.width / span).coerceAtLeast(dp(posterWidth)) else dp(if (wide) wideWidth else if (sharedHero && !carousel && heroMode != "corner") minOf(157,posterWidth) else posterWidth)
             val adapter = object : RecyclerView.Adapter<PosterHolder>() {
                 override fun getItemCount() = cards.size
                 override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PosterHolder {
@@ -745,7 +753,7 @@ internal class HybridHome(
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
-                    holder.tile.resize(wide,stride,dp(if (sharedHero && !carousel && heroMode != "corner") 208 else 300),gridMode && listMode)
+                    holder.tile.resize(wide,stride,dp(if (sharedHero && !carousel && heroMode != "corner") 212 else 300),gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                 }
