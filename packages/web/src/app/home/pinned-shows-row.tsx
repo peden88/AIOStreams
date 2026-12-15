@@ -162,3 +162,30 @@ export function PinnedShowsRow() {
     </StableMediaRow>
   );
 }
+
+export function useNativePins(enabled: boolean) {
+  const [sort] = useSetting(settings.interface.pinnedSort);
+  const { pins, schedules } = usePinnedSchedules(enabled);
+  const { offsets } = useReleaseOffsets();
+  const now = useNow(30_000, enabled && pins.length > 0);
+  const picker = useVersionPicker();
+  const straight = useStraightPlay();
+  return React.useMemo(() => {
+    const byId = new Map(schedules?.map(s => [s.offset.series.Id, s]));
+    const ordered = sortPinnedShows(pins.map(pin => {
+      const schedule = byId.get(pin.Id);
+      return {pin, schedule, series:schedule?.series ?? pin, status:pinnedStatus(schedule,offsets,now)};
+    }), sort);
+    return { id:'pinned-shows', title:t`Pinned Shows`,
+      items: ordered.map(({series,status}) => ({...series,
+        nativeBadge: status.kind === 'countdown' ? status.days + 'd' : status.kind === 'ready' ? '▶' : ''})),
+      select(series: BaseItemDto) {
+        const status = pinnedStatus(byId.get(series.Id), offsets, Date.now());
+        if (status.kind !== 'ready') return navigate(itemPath(series));
+        const startMs = ticksToMs(status.episode.UserData?.PlaybackPositionTicks);
+        if (straight(status.episode, startMs)) picker.play(status.episode,{startMs});
+        else navigate(versionsPath(status.episode));
+      }
+    };
+  }, [pins,schedules,sort,offsets,now,picker,straight]);
+}

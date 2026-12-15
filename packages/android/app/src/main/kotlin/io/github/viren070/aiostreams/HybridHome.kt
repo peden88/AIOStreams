@@ -28,7 +28,7 @@ import java.security.MessageDigest
 
 private data class HybridCard(
     val title: String, val detail: String, val overview: String,
-    val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String,
+    val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String,
 )
 
 private fun JsonObject.text(key: String) =
@@ -69,7 +69,7 @@ internal class HybridHome(
             val row = it as? JsonObject ?: return null
             HybridCard(row.text("title").take(160), row.text("detail").take(160),
                 row.text("overview").take(500), row.text("poster").take(2048),
-                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"))
+                (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"))
         }
     }
 
@@ -203,7 +203,7 @@ internal class HybridHome(
         fun bind(card: HybridCard, cache: Boolean) {
             job?.dispose()
             art.setImageDrawable(null)
-            caption.text = card.title
+            caption.text = listOf(card.badge,card.title).filter { it.isNotBlank() }.joinToString("  ")
             bar.progress = card.progress
             bar.visibility = if (card.progress > 0) VISIBLE else INVISIBLE
             val url = card.poster
@@ -418,16 +418,19 @@ internal class HybridHome(
             var slot = -1
             var cards = emptyList<HybridCard>()
             var focused = false
+            val columns: Int get() = if (ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")) 4 else 7
             val adapter = object : RecyclerView.Adapter<PosterHolder>() {
                 override fun getItemCount() = cards.size
                 override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PosterHolder {
                     val tile = Tile()
                     tile.fitRail()
-                    tile.layoutParams = RecyclerView.LayoutParams((parent.width / 6).coerceAtLeast(1), MATCH_PARENT)
+                    tile.layoutParams = RecyclerView.LayoutParams((parent.width / columns).coerceAtLeast(1), MATCH_PARENT)
                     return PosterHolder(tile)
                 }
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
-                    holder.tile.bind(cards[position], cache)
+                    val card = cards[position]
+                    holder.tile.layoutParams.width = (list.width / columns).coerceAtLeast(1)
+                    holder.tile.bind(if (columns == 4 && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                 }
             }
@@ -457,7 +460,7 @@ internal class HybridHome(
                     val anchor = cards.indexOfFirst { it.id == saved?.first }
                     index = if (anchor >= 0) anchor else (saved?.second ?: 0).coerceIn(0, cards.lastIndex.coerceAtLeast(0))
                     adapter.notifyDataSetChanged()
-                    layout.scrollToPositionWithOffset((index - 2).coerceIn(0, (cards.size - 6).coerceAtLeast(0)), 0)
+                    layout.scrollToPositionWithOffset(index.coerceIn(0, (cards.size - columns).coerceAtLeast(0)), 0)
                 }
                 refresh()
             }
@@ -468,9 +471,9 @@ internal class HybridHome(
                     return
                 }
                 index += delta
-                val target = (index - 2).coerceIn(0, (cards.size - 6).coerceAtLeast(0))
+                val target = index.coerceIn(0, (cards.size - columns).coerceAtLeast(0))
                 list.stopScroll()
-                val distance = target * (list.width / 6) - list.computeHorizontalScrollOffset()
+                val distance = target * (list.width / columns) - list.computeHorizontalScrollOffset()
                 if (distance != 0) list.smoothScrollBy(distance, 0, null, 95)
                 refresh()
                 if (index >= cards.size - 3 && cards.size < 100 && data[row]?.more == true)

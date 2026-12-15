@@ -22,11 +22,15 @@ import { PosterCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
 import { CardPreviewHost } from '@/components/media/card-preview';
 
+export const NativeTitles = React.createContext<null | ((items: BaseItemDto[], loading: boolean) => React.ReactNode)>(null);
+
 function TitleRow({id, title, items, loading, waiting, rowRef}: {
   id: string; title: string; items: BaseItemDto[]; loading: boolean; waiting?: boolean;
   rowRef: React.Ref<HTMLElement>;
 }) {
   const {client} = useSession();
+  const native = React.useContext(NativeTitles);
+  if (native) return <>{native(items, loading)}</>;
   const landscape = items.length > 0 && items.filter(item => cardShape(item) === 'landscape').length > items.length / 2;
   return <CardPreviewHost>
     <MediaRow id={id} rowRef={rowRef} title={title} shape={landscape ? "wide" : "poster"} stableCards loading={loading} waiting={waiting}>
@@ -46,7 +50,8 @@ function SmartShelf({row}: {row: SmartRow}) {
   const {hidden} = useHiddenTitles();
   const {pins} = usePinnedShows();
   const shown = usePageShown();
-  const [ref, near] = useNear<HTMLElement>('400px', false);
+  const [ref, visible] = useNear<HTMLElement>('400px', false);
+  const near = !!React.useContext(NativeTitles) || visible;
   const pinned = row.source === 'pinned';
   const favourite = row.source === 'favourites';
   const [lists] = usePersonalLists();
@@ -100,7 +105,8 @@ export function RecommendationsRow({known}: {known: BaseItemDto[]}) {
 }
 function RecommendationShelf({known}: {known: BaseItemDto[]}) {
   const {hidden} = useHiddenTitles();
-  const [ref, near] = useNear<HTMLElement>('400px', false);
+  const [ref, visible] = useNear<HTMLElement>('400px', false);
+  const near = !!React.useContext(NativeTitles) || visible;
   const shown = usePageShown();
   const active = near && shown;
   const history = useOwnHistory(active);
@@ -125,7 +131,8 @@ function RecommendationShelf({known}: {known: BaseItemDto[]}) {
 }
 
 function PersonalShelf({list}:{list:PersonalList}){
-  const [ref,near]=useNear<HTMLElement>('400px',false);
+  const [ref, visible] = useNear<HTMLElement>('400px', false);
+  const near = !!React.useContext(NativeTitles) || visible;
   const shown=usePageShown();
   const {hidden}=useHiddenTitles();
   const result=useListItems(list.items,near&&shown);
@@ -136,4 +143,17 @@ function PersonalShelf({list}:{list:PersonalList}){
 export function PersonalHomeRows(){
   const [lists]=usePersonalLists();
   return <>{lists.filter(l=>l.home&&l.items.length>0).map(list=><PersonalShelf key={list.id} list={list}/>)}</>;
+}
+
+export function useExtraShelves(known: BaseItemDto[]) {
+  const { rows } = useSmartRows();
+  const [lists] = usePersonalLists();
+  const [recommend] = useSetting(settings.interface.personalRecommendations);
+  const smart = (placement: SmartRow['placement']) => rows.filter(row => row.enabled && row.placement === placement)
+    .map(row => ({id:'smart:'+row.id, title:row.name, content:<SmartShelf row={row}/>}));
+  const after = smart('after');
+  for (const list of lists.filter(l=>l.home && l.items.length))
+    after.push({id:'personal-list:'+list.id, title:list.name, content:<PersonalShelf list={list}/>});
+  if (recommend) after.push({id:'personal-recommendations', title:t`Recommended for you`, content:<RecommendationShelf known={known}/>});
+  return { before: smart('before'), after };
 }

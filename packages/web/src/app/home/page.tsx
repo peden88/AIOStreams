@@ -1,5 +1,5 @@
-import { SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
-import { PinnedShowsRow } from './pinned-shows-row';
+import { useExtraShelves, SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
+import { useNativePins, PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
@@ -195,10 +195,13 @@ export function HomePage() {
   const selectNext = useEpisodeSelection(false);
   const selectPremiere = useEpisodeSelection(true, premiereIds);
   React.useEffect(() => { if (!visible) setOverride(null); }, [visible]);
+  const pins = useNativePins(!!supported && visible && !!(override ?? nativeDefault) && !homePrefs.hidden.includes('pinned-shows'));
+  const extras = useExtraShelves(warmTargets);
   if (supported && visible && (override ?? nativeDefault) && views.isSuccess) {
-    const shelves: NativeShelf[] = [];
+    const shelves: NativeShelf[] = [...extras.before];
     for (const id of homePrefs.order) {
       if (homePrefs.hidden.includes(id)) continue;
+      if (id === 'pinned-shows' && pins.items.length) shelves.push(pins);
       if (id === 'resume' && continueItems.length)
         shelves.push({ id, title: t`Continue watching`, items: continueItems, select: selectResume });
       if (id === 'next-up' && !mergeNextUp && nextItems?.length)
@@ -206,6 +209,7 @@ export function HomePage() {
       if (id === 'premieres' && placement === 'row' && premiereItems?.length)
         shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere });
     }
+    shelves.push(...extras.after);
     for (const view of onHome) {
       if (view.Id) shelves.push({ id: 'view:' + view.Id, title: view.Name ?? '', view });
     }

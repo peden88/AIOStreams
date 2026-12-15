@@ -1,4 +1,5 @@
 import React from 'react';
+import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { appBridge } from '@/lib/hosts/shell/bridge';
@@ -13,7 +14,7 @@ import { navigate, itemPath, to } from '@/lib/paths';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 export type NativeShelf = { id: string; title: string } & (
-  { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
+  { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
 type Slot = { request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
@@ -57,6 +58,9 @@ export function NativeHome({ shelves, leave }: { shelves: NativeShelf[]; leave: 
   return <>{shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const slot = { request: window.request, row, focused: row === window.row, leave };
+    if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
+      <SendRow {...slot} items={items} loading={loading} select={item => navigate(itemPath(item))} />}>
+      {shelf.content}</NativeTitles.Provider>;
     return 'view' in shelf
       ? <Library key={shelf.id} {...slot} view={shelf.view} />
       : <SendRow key={shelf.id} {...slot} items={shelf.items} select={shelf.select} />;
@@ -107,6 +111,8 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',
     meta: [item.ProductionYear, item.OfficialRating, item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : '', ...(item.Genres ?? []).slice(0,2)].filter(Boolean).join('   ·   '),
+    wide: landscapeUrl(client, item, { maxWidth: 320 }),
+    badge: (item as BaseItemDto & {nativeBadge?: string}).nativeBadge,
     poster: posterUrl(client, item, { maxWidth: 184 }) || landscapeUrl(client, item, { maxWidth: 184 }) || '',
   })), [items, client]);
   React.useEffect(() => {
