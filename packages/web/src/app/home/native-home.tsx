@@ -30,6 +30,7 @@ const limit = 100;
 
 export function NativeHome({ featured, shelves: original, leave }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void }) {
   const { client, user } = useSession();
+  const [compactPages] = useSetting(settings.performance.compactNativePages);
   const [mode, setMode] = React.useState('home');
   const [details, setDetails] = React.useState<BaseItemDto>();
   const resolved = useItem(details?.Id ?? '', { page:true });
@@ -96,10 +97,16 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         else if (mode !== 'home') setMode('home');
         else exit.current();
       }
-      if (m.action === 'search') { setDetails(undefined); setTerm(m.item); setMode('search'); }
+      if (m.action === 'search') {
+        if (!compactPages) { exit.current(); navigate(to.search(m.item)); return; }
+        setDetails(undefined); setTerm(m.item); setMode('search'); }
       if (m.action === 'route') {
         setDetails(undefined);
         const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
+        if (!compactPages) {
+          routes.discover = to.discover();
+          routes.favourites = to.favourites();
+        }
         if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
       }
@@ -134,7 +141,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
+  }, [names, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
@@ -144,7 +151,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     {carousel && <div ref={stage}><Hero items={featured} loading={false}/></div>}
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
-    const inspect = !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
+    const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
     const slot = { preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
@@ -210,7 +217,7 @@ function SendRow({ preview, inspect, request, row, items, select, leave, loading
   const played = useSetPlayed();
   const favourite = useSetFavorite();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
-    id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
+    id: item.Id, title: ((item.Type === 'Episode' && item.Name) || itemTitle(item) || item.Name || '—').slice(0, 160),
     detail: itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
     progress: Math.round(progressOf(item) ?? 0),
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',

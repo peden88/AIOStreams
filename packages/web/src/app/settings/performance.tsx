@@ -38,6 +38,7 @@ function SnapshotCard() {
   const [home] = useSetting(settings.cache.categories.home);
   const [art] = useSetting(settings.cache.categories.artwork);
   const p = settings.performance;
+  const [compactPages,setCompactPages] = useSetting(p.compactNativePages);
   const [nativeHome,setNativeHome] = useSetting(p.nativeHome);
   const [hybrid,setHybrid] = useSetting(p.hybridBrowse);
   const [enabled,setEnabled] = useSetting(p.snapshots);
@@ -54,6 +55,9 @@ function SnapshotCard() {
       <Switch side="right" label={t`Native Home`}
         help={t`Open native TV rows on Home. Press Back to return to standard Home and all features.`}
         value={nativeHome} onValueChange={setNativeHome}/>
+      <Switch side="right" label={t`Compact native pages`}
+        help={t`Use simplified title, search, Discover and library screens from Native Home. Leave off for full controls, seasons and filters.`}
+        value={compactPages} onValueChange={setCompactPages}/>
       <Switch side="right" label={t`Native quick browse`}
         help={t`Show a native poster grid for up to 100 loaded titles in Continue Watching and Home catalogues.`}
         value={hybrid} onValueChange={setHybrid}/>
