@@ -11,12 +11,18 @@ snap(){ sleep "${2:-2}"; adb exec-out screencap -p > "captures/$1.png"; }
 launch(){
   adb shell pm clear "$app"
   adb shell am start -W -n "$app/io.github.viren070.aiostreams.MainActivity" --es fixture "$1"
-  sleep 15
+  sleep 18
 }
 dump(){ adb shell uiautomator dump /sdcard/current.xml; adb pull /sdcard/current.xml "captures/$1.xml"; }
 launch plain
-snap native
 dump start
+if ! grep -q 'Native Home' captures/start.xml; then
+  echo "Cold launch missed native handoff; retrying once"
+  launch plain
+  dump start
+fi
+grep -q 'Native Home' captures/start.xml
+snap native
 key 21; snap menu; key 22; key 22; snap right
 key 23; snap details 4; dump title
 key 4; sleep 2; key 4

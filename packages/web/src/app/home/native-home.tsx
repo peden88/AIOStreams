@@ -88,7 +88,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     if (!bridge) { exit.current(); return; }
     setPicked(undefined);
     const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const timeout = setTimeout(() => exit.current(), 3000);
+    const timeout = setTimeout(() => exit.current(), 8000);
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
       if (m.action === 'close') {
@@ -104,7 +104,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         else setMode(m.item);
       }
       if (m.action === 'carousel' && stage.current) {
-        stage.current.style.transform = m.item === 'full' ? '' : 'translateY(-33dvh)';
+        stage.current.style.transform = m.item === 'full' ? '' : m.item === 'shelves' ? 'translateY(-82dvh)' : 'translateY(-33dvh)';
       }
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {

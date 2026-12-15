@@ -195,6 +195,27 @@ internal class HybridHome(
             gravity = Gravity.BOTTOM
             setPadding(dp(12),0,dp(12),dp(12))
         }
+        private val preview = label(12,6,Color.WHITE).apply {
+            visibility = GONE
+            gravity = Gravity.BOTTOM
+            setPadding(dp(18),dp(6),dp(18),dp(16))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.TRANSPARENT,0x99000000.toInt(),0xf5000000.toInt()))
+        }
+        private val reveal = Runnable { if (isSelected && isAttachedToWindow) preview.visibility = VISIBLE }
+        fun previewCard(card: HybridCard?) {
+            removeCallbacks(reveal)
+            preview.visibility = GONE
+            if (card == null) return
+            val lines = listOf(card.title,card.meta,card.genres,card.overview).filter { it.isNotBlank() }
+            preview.text = android.text.SpannableString(lines.joinToString("\n")).apply {
+                if (card.title.isNotBlank()) {
+                    setSpan(android.text.style.RelativeSizeSpan(1.35f),0,card.title.length,0)
+                    setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,card.title.length,0)
+                }
+            }
+            postDelayed(reveal,450)
+        }
         private val heart = label(17,1,0xfffb7185.toInt()).apply {
             text = "♥"
             gravity = Gravity.CENTER
@@ -221,6 +242,7 @@ internal class HybridHome(
             addView(FrameLayout(activity).apply {
                 addView(art, MATCH_PARENT, MATCH_PARENT)
                 addView(fallback, MATCH_PARENT, MATCH_PARENT)
+                addView(preview,MATCH_PARENT,MATCH_PARENT)
                 addView(heart,FrameLayout.LayoutParams(dp(28),dp(28),Gravity.START or Gravity.TOP).apply { topMargin=dp(8); marginStart=dp(8) })
                 addView(badges,FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.TOP).apply { topMargin=dp(6); marginEnd=dp(6) })
             }, MATCH_PARENT, dp(160))
@@ -351,6 +373,7 @@ internal class HybridHome(
         var row = ids.indexOf(lastShelf).coerceAtLeast(0)
         var first = Rail()
         var second = Rail()
+        private val preceding by lazy { Rail() }
 
         val banner = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val logo = ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_START }
@@ -696,6 +719,7 @@ internal class HybridHome(
                 else -> empty
             }
             data[slot] = ShelfData(read(message).orEmpty(), message.text("more") == "true", status)
+            if (carousel && slot == row - 1) preceding.render(slot, false)
             if (slot == row) first.render(slot, true)
             if (slot == row + 1) second.render(slot, false)
         }
@@ -707,7 +731,7 @@ internal class HybridHome(
             val previous = first
             first = second
             second = previous
-            viewport.removeViewAt(0)
+            viewport.removeView(second.box)
             viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             display()
             viewport.animate().cancel()
@@ -721,6 +745,26 @@ internal class HybridHome(
             first.render(row, true)
             second.render(row + 1, false)
             event(request, "focus", row, "")
+            if (carousel) {
+                if (row > 0) expanded = false
+                val scrolled = row > 0
+                copy.layoutParams = copy.layoutParams.apply {
+                    height = if (scrolled) 0 else dp(if (expanded) 576 else 338)
+                }
+                event(request,"carousel",row,when { scrolled -> "shelves"; expanded -> "full"; else -> "rows" })
+                if (scrolled) {
+                    preceding.render(row - 1, false)
+                    val h = preceding.shelfHeight()
+                    val above = if (first.wide) 258 else 166
+                    val params = LinearLayout.LayoutParams(MATCH_PARENT,h).apply { topMargin = dp(above) - h }
+                    if (preceding.box.parent == null) viewport.addView(preceding.box,0,params)
+                    else preceding.box.layoutParams = params
+                } else if (viewport.childCount == 3) {
+                    viewport.removeView(preceding.box)
+                }
+                first.box.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT,first.shelfHeight())
+                second.box.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT,second.shelfHeight())
+            }
         }
 
         inner class Rail {
@@ -740,6 +784,7 @@ internal class HybridHome(
             var cards = emptyList<HybridCard>()
             var focused = false
             val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
+            fun shelfHeight() = dp(if (wide) 264 + gap else 340 + gap)
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
             val stride: Int get() = if (gridMode) (list.width / span).coerceAtLeast(dp(posterWidth)) else dp(if (wide) wideWidth else if (sharedHero && !carousel && heroMode != "corner") minOf(157,posterWidth) else posterWidth)
             val adapter = object : RecyclerView.Adapter<PosterHolder>() {
@@ -756,6 +801,7 @@ internal class HybridHome(
                     holder.tile.resize(wide,stride,dp(if (sharedHero && !carousel && heroMode != "corner") 212 else 300),gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
+                    if (carousel) holder.tile.previewCard(if (wide && holder.tile.isSelected) card else null)
                 }
             }
             init {
@@ -827,7 +873,9 @@ internal class HybridHome(
                 }
                 for (i in 0 until list.childCount) {
                     val tile = list.getChildAt(i)
-                    tile.isSelected = focused && list.getChildAdapterPosition(tile) == index
+                    val selected = focused && list.getChildAdapterPosition(tile) == index
+                    if (carousel && tile is Tile && tile.isSelected != selected) tile.previewCard(if (wide && selected) card else null)
+                    tile.isSelected = selected
                 }
                 if (!focused) return
                 if (card != null) positions[ids[slot]] = card.id to index
