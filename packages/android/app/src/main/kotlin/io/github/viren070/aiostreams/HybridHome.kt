@@ -512,14 +512,19 @@ internal class HybridHome(
                     hideMenu()
                     val destination = menu[menuIndex].text("id")
                     if (destination == "search") {
-                        val input = EditText(activity).apply { setSingleLine(true) }
+                        val input = EditText(activity).apply {
+                            setSingleLine(true)
+                            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        }
                         val search = AlertDialog.Builder(activity).setTitle(menu[menuIndex].text("label"))
                             .setView(input).setPositiveButton(android.R.string.ok) { _, _ ->
                                 val term = input.text.toString().trim().take(128)
                                 if (term.length >= 2 && active == request) event(request, "search", row, term)
                             }.setNegativeButton(android.R.string.cancel, null).show()
-                        input.setOnEditorActionListener { _, _, _ ->
-                            search.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                        input.setOnEditorActionListener { _, _, key ->
+                            if (key == null || key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                                search.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                            }
                             true
                         }
                         input.requestFocus()

@@ -47,7 +47,19 @@ launch plain
 key 21; key 20; key 23; snap discover 4
 key 21; key 20; key 23; snap keyboard
 adb shell input text Blue
-key 66; snap search 5
+sleep 2
+key 66
+sleep 4
+dump search
+if ! grep -q 'Search · Blue' captures/search.xml && grep -q 'android.widget.EditText' captures/search.xml; then
+  # Some software keyboards consume Enter to commit a composing word.
+  key 66
+  sleep 4
+  dump search
+fi
+grep -q 'Search · Blue' captures/search.xml
+grep -q 'Blue Harbour' captures/search.xml
+snap search
 launch plain
 key 21; key 20; key 20; key 20; key 23; snap library 4
 key 82; snap list
