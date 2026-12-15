@@ -61,12 +61,14 @@ launch rotate
 key 21; key 20; key 20; key 23; sleep 6
 # Put the cursor in the real Search box, including on voice-first TV layouts.
 adb shell input tap "$(( ${SIZE%x*} / 4 ))" "$(( ${SIZE#*x} * 120 / 720 ))"
+sleep 1
+if ! adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then key 23; fi
 snap keyboard 4
 adb shell input text Blue
 sleep 3
 key 66
 sleep 4
-if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then key 4; fi
+if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then key 4; fi
 snap search 5
 dump search
 launch rotate

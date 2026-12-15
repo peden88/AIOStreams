@@ -30,3 +30,19 @@ for page in ['details','series']:
 from xml.etree import ElementTree
 assert any(node.get('text')=='♥' and node.get('selected')=='true'
     for node in ElementTree.parse(d/'returned.xml').iter('node')), 'Back lost the selected movie'
+
+# Sample the selected outline along both straight edges in the fixed test theme.
+scale=expected[0]/1280
+def ring(rgb): return max(abs(c-ref) for c,ref in zip(rgb,(159,146,255))) < 8
+for page in ['native-corner','native-follow','native-rotate','native-personal','returned']:
+    im=read(page)
+    x=round((48 if page=='native-corner' else 88)*scale)+1
+    edge=[y for y in range(im.height) if ring(im.getpixel((x,y)))]
+    assert len(edge)>150*scale, page+' incomplete vertical outline'
+    bottom=[y for y in range(max(edge),im.height) if ring(im.getpixel((x+round(50*scale),y)))]
+    assert bottom and max(bottom)<im.height-24*scale, page+' clipped bottom edge'
+    print(page,'bottom clearance',round((im.height-1-max(bottom))/scale))
+
+# A decoded frame from testsrc2 carries saturated colour bars absent in the fixture art.
+clip=read("trailer").resize((320,180)).crop((160,8,318,82))
+assert sum(1 for r,g,b in clip.get_flattened_data() if r>180 and b>180 and g<100)>60, 'no test video in hero'

@@ -350,7 +350,7 @@ internal class HybridHome(
         val docked = message.text("rail") in listOf("docked", "floating")
         val carousel = message.text("carousel") == "true"
         val sharedHero = message.text("follow") == "true" || carousel
-        var expanded = carousel && positions[ids.first()] == null
+        var expanded = false
         val heroMode = message.text("hero")
         val copy = LinearLayout(activity)
         val base = colour(message.text("background"), 0xff090909.toInt())
@@ -606,7 +606,7 @@ internal class HybridHome(
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (isDetail) .50 else if (carousel) .80 else if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
+                (screen.heightPixels * (if (isDetail) .50 else if (carousel) .47 else if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
             if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
