@@ -2,11 +2,21 @@ name: Hybrid visual
 on:
   push:
     branches: [AIOS_hybrid]
-    paths: ['.github/workflows/hybrid-visual.yml', '.github/scripts/hybrid-visual.py']
+    paths: ['.github/workflows/hybrid-visual.yml', '.github/scripts/hybrid-visual.py', '.github/scripts/hybrid-capture.sh', '.github/scripts/hybrid-check.py']
 permissions:
   contents: read
 jobs:
   compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {size: 1280x720, density: 160}
+          - {size: 1920x1080, density: 240}
+          - {size: 3840x2160, density: 480}
+    env:
+      SIZE: ${{ matrix.size }}
+      DENSITY: ${{ matrix.density }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -16,7 +26,10 @@ jobs:
           persist-credentials: false
       - name: Prepare debug-only sample session
         working-directory: source
-        run: python3 .github/scripts/hybrid-visual.py
+        run: |
+          python3 -m venv "$RUNNER_TEMP/screen"
+          "$RUNNER_TEMP/screen/bin/pip" install Pillow
+          "$RUNNER_TEMP/screen/bin/python" .github/scripts/hybrid-visual.py
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: source/package.json
@@ -32,7 +45,10 @@ jobs:
         working-directory: source
       - name: Standalone web production build
         working-directory: source
-        run: pnpm -F @aiostreams/web build:standalone
+        run: |
+          pnpm -F @aiostreams/web build:standalone
+          mkdir -p packages/web/dist-standalone/testart
+          cp packages/web/public/testart/*.png packages/web/dist-standalone/testart/
       - name: Package Inter for native text
         working-directory: source
         run: |
@@ -73,39 +89,11 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          script: |
-            adb install $(find source/packages/android/app/build/outputs/apk/debug -name '*x86_64*.apk' | head -1)
-            adb shell wm size 1280x720
-            adb shell wm density 160
-            adb shell am start -n io.github.viren070.aiostreams.hybrid.debug/io.github.viren070.aiostreams.MainActivity
-            sleep 26
-            adb exec-out screencap -p > captures/native.png
-            adb shell uiautomator dump /sdcard/start.xml
-            adb pull /sdcard/start.xml captures/start.xml
-            adb shell input keyevent 21
-            sleep 1
-            adb exec-out screencap -p > captures/menu.png
-            adb shell input keyevent 22
-            adb shell input keyevent 22
-            sleep 2
-            adb exec-out screencap -p > captures/right.png
-            adb shell input keyevent 23
-            sleep 3
-            adb exec-out screencap -p > captures/details.png
-            adb shell uiautomator dump /sdcard/title.xml
-            adb pull /sdcard/title.xml captures/title.xml
-            adb shell input keyevent 4
-            sleep 2
-            adb shell input keyevent 4
-            sleep 10
-            adb exec-out screencap -p > captures/web.png
-            sleep 9
-            adb exec-out screencap -p > captures/web-details.png
-            adb logcat -d -s AndroidRuntime chromium | tail -35
-            grep -q 'Native Home' captures/start.xml
-            grep -q 'The Crossing' captures/title.xml
+          script: bash source/.github/scripts/hybrid-capture.sh
+      - name: Compare paired screens
+        run: '"$RUNNER_TEMP/screen/bin/python" source/.github/scripts/hybrid-check.py'
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: hybrid-screens
+          name: hybrid-screens-${{ matrix.size }}
           path: captures/

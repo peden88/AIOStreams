@@ -9,17 +9,53 @@ patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainAc
 patch('packages/web/src/app.tsx','{__STANDALONE__ ? <Standalone /> : <Served />}','<Session base="https://fixture.invalid" />')
 patch('packages/web/src/app.tsx','useSessionPhase(base, askAll);', '''React.useMemo(() => ({phase:{kind:'ready',user:{Id:'test',Name:'Test'},client:new JellyfinClient(base,'sample')}}), [base]) as any;''')
 patch('packages/web/src/app/home/page.tsx','(override ?? nativeDefault) && views.isSuccess','(override ?? true) && views.isSuccess')
-patch('packages/web/src/main.tsx','setupTv();',"""const realFetch = window.fetch;
+# Keep the renderer and shell unchanged. Feed both renderers the same local images.
+patch('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/MainActivity.kt','            BuildConfig.VERSION_NAME,','            BuildConfig.VERSION_NAME + "." + intent.getStringExtra("fixture"),')
+patch('packages/web/src/lib/jellyfin/client.ts','  url(path: string, query?: Query): string {',"""  url(path: string, query?: Query): string {
+    if(path.includes('/Images/')) {
+      const [, , id, , kind] = path.split('/');
+      return location.origin + '/testart/' + id + '-' + kind + '.png';
+    }""")
+native=Path('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/HybridHome.kt')
+native.write_text(native.read_text().replace('.data(url)', '.data("file:///android_asset/web/testart/" + url.substringAfterLast("/"))'))
+for name in ['app/home/page.tsx','app/home/native-home.tsx']:
+    patch('packages/web/src/'+name,'= useSetting(settings.interface.heroMode);',"""= [(globalThis as any).fixtureHero];""")
+patch('packages/web/src/main.tsx','setupTv();',"""const scenario = (window as any).aiostreamsApp.version.split('.').pop();
+(globalThis as any).fixtureHero = ['follow','corner'].includes(scenario) ? scenario : 'rotate';
+const realFetch = window.fetch;
+const names = ['Blue Harbour','The Crossing','Northbound','Winter Sun','The Signal','Wild Coast','After Midnight','Deep Water'];
+const items = names.map((Name,i)=>({Id:'movie'+i,Name,Type:i===2?'Series':'Movie',ProductionYear:2025,OfficialRating:'PG',CommunityRating:8.1,Overview:'A journey along a remote coast uncovers a family secret and brings two old friends together.',Genres:['Drama','Mystery'],ImageTags:scenario==='plain'?{}:{Primary:'p',Thumb:'t',Logo:'l'},BackdropImageTags:scenario==='plain'?[]:['b'],UserData:{IsFavorite:i===1,Played:i===5}}));
+(globalThis as any).sampleItems=items;
 window.fetch = async (input, init) => {
  const url = String(input);
  if(!url.startsWith('https://fixture.invalid')) return realFetch(input,init);
- const names = ['Blue Harbour','The Crossing','Northbound','Winter Sun','The Signal','Wild Coast','After Midnight','Deep Water'];
  const views = ['Popular movies','New releases','Recently added'].map((Name,i)=>({Name,Id:'lib'+i,CollectionType:'movies',Type:'CollectionFolder'}));
- const items = names.map((Name,i)=>({Id:'movie'+i,Name,Type:'Movie',ProductionYear:2025,OfficialRating:'PG',CommunityRating:8.1,Overview:'A journey along a remote coast uncovers a family secret and brings two old friends together.',Genres:['Drama','Mystery']}));
  const ids = new URL(url).searchParams.get('Ids')?.split(',');
- const Items = ids ? items.filter(item=>ids.includes(item.Id)) : url.includes('/UserViews') ? views : url.includes('/Items?') ? items : [];
- const detail = items.find(item=>url.includes('/Items/'+item.Id));
- return Response.json(detail || {Items,TotalRecordCount:Items.length});
+ const Items = ids ? items.filter(item=>ids.includes(item.Id)) : url.includes('/UserViews') ? views :
+   url.includes('/UserItems/Resume') && scenario==='personal' ? [0,1].map(i=>({...items[i],RunTimeTicks:36000000000,UserData:{PlayedPercentage:28+i*30,PlaybackPositionTicks:10000000000}})) :
+   url.includes('/Seasons') ? [{Id:'season1',Type:'Season',Name:'Season 1',IndexNumber:1}] :
+   url.includes('/Episodes') ? items.map((i,index)=>({...i,Type:'Episode',SeriesId:'movie2',IndexNumber:index+1,ParentIndexNumber:1})) :
+   url.includes('/Items?') ? items : [];
+ return Response.json({Items,TotalRecordCount:Items.length});
 };
 setupTv();""")
-patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); setTimeout(()=>{location.hash='/item/movie1'},13000)}}""")
+patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""return { pins:(window as any).aiostreamsApp.version.endsWith('.personal') ? [(globalThis as any).sampleItems[2] as typeof pins[number]] : pins, schedules: result.data, loading: result.isFetching };""")
+patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); setTimeout(()=>{location.hash='/item/movie1'},12500);setTimeout(()=>{location.hash='/item/movie2'},19500);setTimeout(()=>{location.hash='/search?q=Blue'},27000);setTimeout(()=>{location.hash='/discover/lib0'},34500);setTimeout(()=>{location.hash='/favourites'},42000)}}""")
+# Geometric calibration plates are deliberately fixed across test runs.
+from PIL import Image, ImageDraw, ImageFont
+dest=Path('packages/web/public/testart')
+dest.mkdir(parents=True,exist_ok=True)
+names=['Blue Harbour','The Crossing','Northbound','Winter Sun','The Signal','Wild Coast','After Midnight','Deep Water']
+for i,name in enumerate(names):
+    for kind,w,h in [('Primary',336,504),('Thumb',640,360),('Logo',600,130),('Backdrop',1280,720)]:
+        im=Image.new('RGBA',(w,h))
+        draw=ImageDraw.Draw(im)
+        if kind!='Logo':
+            for y in range(h):
+                draw.line((0,y,w,y),fill=(20+i*13,40+int(100*y/h),95+i*14))
+            draw.ellipse((w*.52,h*.15,w*.52+h*.27,h*.42),fill='#f8c981')
+            draw.polygon([(0,h*.74),(w*.35,h*.41),(w,h*.84),(w,h),(0,h)],fill='#173340')
+        if kind in ('Logo','Primary'):
+            font=ImageFont.truetype('DejaVuSans-Bold.ttf',int(w*.088))
+            draw.text((w*.055,h*.55),name,fill='white',font=font,anchor='lm')
+        im.save(dest/(f'movie{i}-{kind}.png'))
