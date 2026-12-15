@@ -35,10 +35,16 @@ val hybridNightly = providers.gradleProperty("aiostreams.hybridNightly")
     .map(String::toBoolean).getOrElse(false)
 val performanceNightly = hybridNightly || providers.gradleProperty("aiostreams.performanceNightly")
     .map(String::toBoolean).getOrElse(false)
+// Hybrid embeds Tiviate only when the pinned local Maven repository is supplied.
+// Visual/debug builds may exercise the existing hybrid UI without the guide.
+val tiviEmbedded = hybridNightly && providers.gradleProperty("aiostreams.tiviRepo").isPresent
 require(!(combinedNightly && performanceNightly)) { "Choose exactly one isolated distribution" }
 
 android {
     namespace = "io.github.viren070.aiostreams"
+    sourceSets.getByName("main").kotlin.srcDir(
+        if (tiviEmbedded) "src/tivi/kotlin" else "src/standard/kotlin"
+    )
 
     defaultConfig {
         applicationId = when {
@@ -59,6 +65,7 @@ android {
         buildConfigField("boolean", "COMBINED_NIGHTLY", combinedNightly.toString())
         buildConfigField("boolean", "PERFORMANCE_NIGHTLY", performanceNightly.toString())
         buildConfigField("boolean", "HYBRID_NIGHTLY", hybridNightly.toString())
+        buildConfigField("boolean", "TIVI_NIGHTLY", tiviEmbedded.toString())
         resValue("string", "app_name", when {
             hybridNightly -> "AIOStreams Hybrid"
             performanceNightly -> "AIOStreams Performance"
@@ -119,6 +126,9 @@ androidComponents {
 }
 
 dependencies {
+    if (tiviEmbedded) {
+        implementation("app.tiviate.embedded:app:0.9.0-aio1")
+    }
     implementation(project(":bridge"))
     implementation(project(":logs"))
     implementation(project(":playback"))

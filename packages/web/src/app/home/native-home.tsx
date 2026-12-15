@@ -1,4 +1,7 @@
 import React from 'react';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { openLiveGuide } from '@/features/live-tv/open-guide';
+import { showLiveNavigation } from '@/features/live-tv/guide-policy';
 import { Hero, HybridHero } from '@/components/media/hero';
 import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
@@ -8,7 +11,7 @@ import { arrangeNavigation, parseNavigation } from '@/lib/navigation-items';
 import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { futurePremiere } from '@/lib/jellyfin/continue-watching';
-import { useItem, useSeasons, useEpisodes, useSearch } from '@/lib/jellyfin/queries';
+import { useItem, useSeasons, useEpisodes, useSearch, useLiveTvView } from '@/lib/jellyfin/queries';
 import { useSetFavorite, useSetPlayed } from '@/lib/jellyfin/watch-state';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
@@ -31,8 +34,51 @@ export type NativeShelf = { id: string; title: string; readyLabel?: string } & (
 type Slot = { shelfId?: string; readyLabel?: string; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
+// Non-interactive compositor animation while the native dialog hands back to the WebView.
+// A committed route or opened picker ends it immediately; the timeout is only a safety cap.
+let finishHandoff: (() => void) | undefined;
+function beginHybridHandoff(router: AnyRouter) {
+  finishHandoff?.();
+  if (document.hidden || !document.body) return;
+  const strip = document.createElement('div');
+  strip.setAttribute('aria-hidden', 'true');
+  Object.assign(strip.style, {position:'fixed',top:'0',left:'0',right:'0',height:'3px',
+    overflow:'hidden',pointerEvents:'none',zIndex:'2147483647',background:'rgba(255,255,255,.09)'});
+  const bar = document.createElement('div');
+  Object.assign(bar.style, {width:'28%',height:'100%',background:'var(--ring, #a396ff)',
+    borderRadius:'3px',willChange:'transform'});
+  strip.append(bar);
+  document.body.append(strip);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    bar.animate([{transform:'translateX(-100%)'}, {transform:'translateX(360%)'}],
+      {duration:1050,iterations:Infinity,easing:'ease-in-out'});
+  let done = false;
+  const observer = new MutationObserver(() => {
+    if (document.querySelector('[data-ui="dialog"],[aria-modal="true"]')) finish();
+  });
+  const unsubscribe = router.subscribe('onResolved', () => finish());
+  const timeout = window.setTimeout(() => finish(), 3000);
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timeout);
+    observer.disconnect();
+    unsubscribe();
+    document.removeEventListener('visibilitychange', hidden);
+    strip.remove();
+    if (finishHandoff === finish) finishHandoff = undefined;
+  }
+  function hidden() { if (document.hidden) finish(); }
+  finishHandoff = finish;
+  observer.observe(document.body, {subtree:true,childList:true});
+  document.addEventListener('visibilitychange', hidden);
+}
+
 export function NativeHome({ featured, shelves: original, leave }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void }) {
   const { client, user } = useSession();
+  const router = useRouter();
+  const liveServer = !!useLiveTvView().data;
+  const handoff = () => { beginHybridHandoff(router); leave(); };
   const [compactPages] = useSetting(settings.performance.compactNativePages);
   const [mode, setMode] = React.useState('home');
   const [details, setDetails] = React.useState<BaseItemDto>();
@@ -59,7 +105,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const results = useSearch(term, 'Movie,Series', mode === 'search');
   const menu = JSON.stringify([...arrangeNavigation([
     {id:'home',label:t`Home`},{id:'search',label:t`Search`},{id:'discover',label:t`Discover`},
-    {id:'favourites',label:t`Favourites`},...(live === 'nav' ? [{id:'live',label:t`Live TV`}] : []),
+    {id:'favourites',label:t`Favourites`},...(showLiveNavigation(live, !!appBridge()?.tiviate, liveServer) ? [{id:'live',label:t`Live TV`}] : []),
     {id:'calendar',label:t`Calendar`},{id:'activity',label:t`Activity`},
     {id:'downloads',label:t`Downloads`},
   ], parseNavigation(nav)), {id:'settings',label:t`Settings`}]);
@@ -91,6 +137,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const exit = React.useRef(leave);
   exit.current = leave;
   React.useEffect(() => {
+    finishHandoff?.();
     const bridge = appBridge();
     if (!bridge) { exit.current(); return; }
     setPicked(undefined);
@@ -109,6 +156,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
           nav?.removeAttribute('data-hybrid-open');
           entries[index]?.blur();
           if (m.item==='select' && entries[index] && entries[index].dataset.name!=='home') {
+            beginHybridHandoff(router);
             bridge.send({type:'hybrid-close',request});
             entries[index].click();
             exit.current();
@@ -131,17 +179,18 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         else exit.current();
       }
       if (m.action === 'search') {
-        if (!compactPages) { exit.current(); navigate(to.search(m.item)); return; }
+        if (!compactPages) { beginHybridHandoff(router); exit.current(); navigate(to.search(m.item)); return; }
         setDetails(undefined); setTerm(m.item); setMode('search'); }
       if (m.action === 'route') {
         setDetails(undefined);
-        const routes: Record<string,string> = {live:to.live(), activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
+        if (m.item === 'live') { beginHybridHandoff(router); exit.current(); openLiveGuide(liveServer); return; }
+        const routes: Record<string,string> = { activity:to.history, calendar:to.calendar(), settings:to.settings(), downloads:to.downloads};
         if (!compactPages) {
           routes.search = to.search();
           routes.discover = to.discover();
           routes.favourites = to.favourites();
         }
-        if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
+        if (routes[m.item]) { beginHybridHandoff(router); exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
       }
       if (m.action === 'carousel') setStage(m.item);
@@ -177,7 +226,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, navigation, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
+  }, [names, navigation, compactPages, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames, router, liveServer]);
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
@@ -222,7 +271,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
-    const slot = { shelfId:shelf.id, readyLabel:shelf.readyLabel, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave, inspect };
+    const slot = { shelfId:shelf.id, readyLabel:shelf.readyLabel, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave: handoff, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>

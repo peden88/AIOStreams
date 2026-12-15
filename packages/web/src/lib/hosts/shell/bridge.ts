@@ -33,6 +33,7 @@ export type VideoOutput = 'mpv' | 'system' | 'compatibility';
 export type ShellMessage =
   | { type: 'native-home-event'; request: string; action: string; row: number; item: string }
   | { type: 'hybrid-selection'; request: string; index: number }
+  | { type: 'tiviate-unavailable' }
   | {type:'multiscreen-state';request:string;status:'loading'|'ready'|'closed'|'failed'}
   | {
       type: 'youtube-resolved';
@@ -165,6 +166,7 @@ export type ShellMessage =
       channel: 'stable' | 'nightly' | null;
       combinedNightly?: boolean;
       performanceNightly?: boolean;
+      tiviNightly?: boolean;
       automaticAllowed?: boolean;
       version: string | null;
       error: string | null;
@@ -237,6 +239,8 @@ interface ShellBridge {
   pip?: boolean;
   /** The app can draw its video small over the page, with `player-frame`. */
   miniPlayer?: boolean;
+  /** The Tivi distribution can open the embedded Android guide. */
+  tiviate?: boolean;
   /** The app streams torrents with its own engine. */
   torrents?: boolean;
   /** The app streams usenet releases with its own engine. */

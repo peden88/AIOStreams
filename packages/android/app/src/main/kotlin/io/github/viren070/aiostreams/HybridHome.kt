@@ -167,6 +167,7 @@ internal class HybridHome(
                 active = null
             }
         }
+        sheet.window?.setWindowAnimations(R.style.HybridWindowAnimation)
         sheet.show()
         sheet.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
         grid.requestFocus()
@@ -804,6 +805,7 @@ internal class HybridHome(
                 }
                 true
             }
+            sheet.window?.setWindowAnimations(R.style.HybridWindowAnimation)
             sheet.show()
             sheet.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
             display()

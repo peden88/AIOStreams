@@ -107,10 +107,12 @@ build)
     previous=$(jq -r '.signingSha256 // ""' "$temp/current.json")
     [[ -z "$previous" || "$previous" == "$expected_fingerprint" ]] || die "Configured signing certificate differs from last published build. Refusing to publish an incompatible update."
   fi
+  guide_repo="$GITHUB_WORKSPACE/guide/embedded-repo"
+  [[ -d "$guide_repo" ]] || die "Missing compiled pinned Tiviate repository."
   log="$temp/gradle.log"
   for attempt in 1 2 3; do
     if ./gradlew --no-configuration-cache :app:assembleRelease \
-      "-Paiostreams.hybridNightly=true" "-Paiostreams.version=$VERSION" "-Paiostreams.versionCode=$CODE" 2>&1 | tee "$log"; then
+      "-Paiostreams.hybridNightly=true" "-Paiostreams.tiviRepo=$guide_repo" "-Paiostreams.version=$VERSION" "-Paiostreams.versionCode=$CODE" 2>&1 | tee "$log"; then
       break
     elif (( attempt == 3 )) || ! grep -Eiq '429|Too Many Requests|503 Service|502 Bad Gateway|timed? out|connection reset|temporarily unavailable|Read timed out' "$log"; then
       die "Android assembly failed."
@@ -180,11 +182,13 @@ publish)
     printf 'AIOStreams Hybrid — %s\n\n' "$VERSION"
     printf 'Source: %s\n\n' "$SOURCE"
     printf 'This signed app installs alongside official AIOStreams and updates only from this fork.\n\n'
+    printf 'Includes Tiviate by Amit Kumar and contributors (GPL-3.0), modified for embedding. See the accompanying source archives and packages/android/tivi for the pinned integration and patches. AIOStreams is AGPL-3.0.\n\n'
     for abi in armeabi-v7a arm64-v8a x86_64; do
       printf -- '- [%s APK](%s/%s/aiostreams-hybrid-%s.apk)\n' "$abi" "$base" "$tag" "$abi"
     done
   } > "$notes"
-  gh release create "$tag" "$out"/*.apk "$out/update.json" "$out/SHA256SUMS" --target "$SOURCE" --prerelease --latest=false --title "Hybrid $VERSION" --notes-file "$notes"
+  test -s "$out/tiviate-source.tar.gz" && test -s "$out/aiostreams-source.tar.gz" || die "Missing corresponding source archives."
+  gh release create "$tag" "$out"/*.apk "$out/update.json" "$out/SHA256SUMS" "$out/tiviate-source.tar.gz" "$out/aiostreams-source.tar.gz" --target "$SOURCE" --prerelease --latest=false --title "Hybrid $VERSION" --notes-file "$notes"
   # Validate actual uploaded asset names, sizes and completed state before changing the feed.
   gh release view "$tag" --json assets > "$temp/assets.json"
   python3 - "$out/update.json" "$temp/assets.json" <<'PY'
@@ -194,7 +198,7 @@ assets={x['name']:x for x in a['assets']}
 for apk in m['apks'].values():
     x=assets.get(apk['name'])
     assert x and x['size']==apk['size'], f"Missing or incomplete upload: {apk['name']}"
-assert 'update.json' in assets and 'SHA256SUMS' in assets
+assert all(name in assets and assets[name]['size'] > 0 for name in ('update.json', 'SHA256SUMS', 'tiviate-source.tar.gz', 'aiostreams-source.tar.gz'))
 PY
   if gh release view "$feed" >/dev/null 2>&1; then
     gh release edit "$feed" --prerelease --title "AIOStreams Hybrid — latest" --notes-file "$notes"

@@ -6892,6 +6892,38 @@ msgid "These settings apply to this TV only. Select a preset, then adjust any se
 msgstr ""
 
 #: src/app/settings/apps.tsx
+msgid "Tivi"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives Tivi updates."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Use Tiviate for Live TV"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Tiviate uses a separate playlist on this device. Turn this off to open the AIOStreams guide by default. Home channel cards still use AIOStreams."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Add a playlist in Tiviate. The AIOStreams guide becomes available when your server provides channels."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Open AIOStreams guide"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Open Tiviate"
+msgstr ""
+
+#: src/features/live-tv/open-guide.ts
+msgid "Tiviate could not open. Opening the AIOStreams guide."
+msgstr ""
+
+#: src/app/settings/apps.tsx
 msgid "This installation only receives Performance updates."
 msgstr ""
 

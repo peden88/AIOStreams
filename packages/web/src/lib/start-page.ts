@@ -1,3 +1,4 @@
+import { appBridge } from './hosts/shell/bridge';
 import { currentHost } from './hosts';
 import { to } from './paths';
 import { settings, type StartPage } from './settings';
@@ -5,7 +6,10 @@ import { settings, type StartPage } from './settings';
 const PATHS: Record<StartPage, () => string> = {
   home: () => to.home,
   discover: () => to.discover(),
-  live: () => to.live(),
+  live: () =>
+    appBridge()?.tiviate && settings.interface.nativeLiveGuide.read()
+      ? to.live({ view: 'tiviate' })
+      : to.live(),
   favourites: () => to.favourites(),
   calendar: () => to.calendar(),
   activity: () => to.history,

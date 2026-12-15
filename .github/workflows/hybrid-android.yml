@@ -11,7 +11,7 @@ jobs:
   build:
     if: github.repository == 'peden88/AIOStreams' && github.event.deleted == false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,13 +60,37 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/inter"
           "$RUNNER_TEMP/inter/bin/pip" install fonttools==4.58.0 brotli==1.1.0
           "$RUNNER_TEMP/inter/bin/python" .github/scripts/hybrid-fonts.py
+      - name: Read pinned Tiviate source
+        id: guide
+        working-directory: source
+        run: echo "pin=$(python3 packages/android/tivi/prepare.py --pin)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: Amitk2108/tiviate
+          ref: ${{ steps.guide.outputs.pin }}
+          path: guide
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+      - name: Compile pinned Tiviate and run native guide tests
+        working-directory: source
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-36' 'build-tools;35.0.0'
+          mkdir -p "$RUNNER_TEMP/hybrid/out"
+          git -C "$GITHUB_WORKSPACE/guide" archive --format=tar.gz --prefix=tiviate/ HEAD > "$RUNNER_TEMP/hybrid/out/tiviate-source.tar.gz"
+          git archive --format=tar.gz --prefix=aiostreams/ HEAD > "$RUNNER_TEMP/hybrid/out/aiostreams-source.tar.gz"
+          python3 packages/android/tivi/prepare.py "$GITHUB_WORKSPACE/guide"
+          cd "$GITHUB_WORKSPACE/guide"
+          bash gradlew --no-daemon --max-workers=3 :core:publish :app:publish
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android

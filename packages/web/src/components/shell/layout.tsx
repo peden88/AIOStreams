@@ -30,7 +30,10 @@ import { Sidebar, type SidebarItem } from '@aiostreams/ui/shared/sidebar';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { useSession } from '@/lib/jellyfin/session';
-import { useLiveTvShown } from '@/features/live-tv/live-tv';
+import { useLiveTvView } from '@/lib/jellyfin/queries';
+import { appBridge } from '@/lib/hosts/shell/bridge';
+import { openLiveGuide, useGuideFallback } from '@/features/live-tv/open-guide';
+import { showLiveNavigation } from '@/features/live-tv/guide-policy';
 import { useCanSwitch } from '@/lib/profiles';
 import { navigate, to } from '@/lib/paths';
 import { currentHost } from '@/lib/hosts';
@@ -198,13 +201,18 @@ export function WebLayout() {
   React.useEffect(() => {
     document.documentElement.dataset.nav = nav;
   }, [nav]);
-  const live: SidebarItem | null = useLiveTvShown()
+  useGuideFallback();
+  const [livePlace] = useSetting(settings.interface.liveTv);
+  const liveServer = !!useLiveTvView().data;
+  const live: SidebarItem | null = showLiveNavigation(
+    livePlace, !!appBridge()?.tiviate, liveServer
+  )
     ? {
         id: 'live',
         name: t`Live TV`,
         iconType: BiTv,
         isCurrent: pathname.startsWith('/live'),
-        onClick: () => navigate(to.live()),
+        onClick: () => openLiveGuide(liveServer),
       }
     : null;
   const calendar: SidebarItem = {

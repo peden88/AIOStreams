@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
             hours24 = DateFormat.is24HourFormat(this),
             torrents = true,
             usenet = true,
+            tiviate = BuildConfig.TIVI_NIGHTLY,
         )
         bridge = AppBridge(web, app.origins, identity, ::onMessage)
         if (BuildConfig.HYBRID_NIGHTLY && onTv()) {
@@ -285,11 +286,32 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private var openingGuide = false
+
+    /** A fixed internal destination. No URL, provider login or session crosses the bridge. */
+    private fun openTiviate() {
+        if (!BuildConfig.TIVI_NIGHTLY || openingGuide || isFinishing) return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        openingGuide = true
+        hybrid?.suspendHome()
+        playback.stopMultiscreen()
+        if (player.hasFile) player.handle("player-stop", buildJsonObject {})
+        else playback.engine.stop() // Do not leave a failed or idle native load holding a provider connection.
+        pip.update(false, androidx.media3.common.VideoSize.UNKNOWN)
+        try {
+            startActivity(Intent().setClassName(this, "app.tiviate.TiviateActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } catch (_: ActivityNotFoundException) {
+            openingGuide = false
+            bridge.send(buildJsonObject { put("type", "tiviate-unavailable") })
+        }
+    }
+
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
         if (type == "native-home-open" || type == "native-home-row") {
             runOnUiThread {
-                if (!isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                if (!openingGuide && !isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     if (type == "native-home-open") hybrid?.showHome(message)
                     else hybrid?.updateRow(message)
                 }
@@ -312,6 +334,7 @@ class MainActivity : ComponentActivity() {
             if (hybrid != null && !inlineTrailer) runOnUiThread { hybrid?.suspendHome() }
             primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
             if (primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(LiveDiagnosticSource::remember)
+            if (BuildConfig.TIVI_NIGHTLY && primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(TiviReference::remember)
             if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
         }
         if(type=="now-playing"&&message["item"] !is JsonObject&&playback.changingPrimary)return
@@ -387,6 +410,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 AppLog.i("page", pageText(message))
             }
+            "tiviate-open" -> openTiviate()
             "exit" -> moveTaskToBack(true)
             "splash-shown" -> removeSplash()
             "links-ready" -> {
@@ -780,6 +804,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        openingGuide = false
         if (started) {
             updater.onResume()
             // WebView visibility alone is not guaranteed to track activity resume.
@@ -791,7 +816,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (started) pip.onUserLeaveHint()
+        if (started && !openingGuide) pip.onUserLeaveHint()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
