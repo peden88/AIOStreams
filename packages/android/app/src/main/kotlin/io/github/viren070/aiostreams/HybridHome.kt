@@ -230,8 +230,14 @@ internal class HybridHome(
             art.clipToOutline = true
             getChildAt(0).layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(252))
         }
-        fun resize(wide: Boolean, stride: Int, maxHeight: Int) {
-            getChildAt(0).layoutParams.height = minOf((stride - dp(16)) * (if (wide) 9 else 3) / (if (wide) 16 else 2), maxHeight.coerceAtLeast(dp(60)))
+        fun resize(wide: Boolean, stride: Int, maxHeight: Int, line: Boolean) {
+            orientation = if (line) HORIZONTAL else VERTICAL
+            getChildAt(0).layoutParams.width = if (line) dp(72) else MATCH_PARENT
+            caption.layoutParams.width = if (line) dp(820) else MATCH_PARENT
+            year.layoutParams.width = if (line) dp(110) else MATCH_PARENT
+            bar.layoutParams.width = if (line) dp(12) else MATCH_PARENT
+            gravity = if (line) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
+            getChildAt(0).layoutParams.height = if (line) dp(108) else minOf((stride - dp(16)) * (if (wide) 9 else 3) / (if (wide) 16 else 2), maxHeight.coerceAtLeast(dp(60)))
             requestLayout()
         }
         fun bind(card: HybridCard, cache: Boolean) {
@@ -329,6 +335,8 @@ internal class HybridHome(
         val favouriteLabel = message.text("favouriteLabel")
         val genres = label(13,1,Color.WHITE)
         val moreLabel = message.text("moreLabel")
+        var listMode = false
+        val gridMode = !isDetail && mode != "home"
         val movie = isDetail && message.text("movie") == "true"
         var actionIndex = 0
         val actions = LinearLayout(activity)
@@ -410,9 +418,35 @@ internal class HybridHome(
             }
         }
 
+        var actionsDialog: AlertDialog? = null
+        private var pressing: String? = null
+        private val longPress = Runnable {
+            val card = data[row]?.cards?.getOrNull(first.index)
+            if (pressing != null && card?.id == pressing && active == request && card != null) {
+                pressing = null
+                val options = mutableListOf("full" to moreLabel, "options" to versionsLabel)
+                if (ids[row].startsWith("view:") || movie || mode == "search" || mode == "favourites") {
+                    options += "played" to (if (card.played) "✓ $watchedLabel" else watchedLabel)
+                    options += "favourite" to (if (card.favourite) "✓ $favouriteLabel" else favouriteLabel)
+                }
+                actionsDialog = AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(card.title).setItems(options.map { it.second }.toTypedArray()) { _, at ->
+                        if (request == active && data[row]?.cards?.getOrNull(first.index)?.id == card.id) {
+                            val choice = options[at].first
+                            if (choice == "full" || choice == "options") close()
+                            event(request,choice,row,card.id)
+                        }
+                    }.show()
+            }
+        }
+        fun cancelPress() {
+            root.removeCallbacks(longPress)
+            pressing = null
+        }
         fun highlight() {
             for (i in menu.indices) {
-                val icon = pill.getChildAt(i)
+                val icon = pill.getChildAt(i) as LinearLayout
+                icon.getChildAt(1).visibility = if (menuOpen && railNames != "never") View.VISIBLE else View.GONE
                 icon.background = if (i == menuIndex && menuOpen) GradientDrawable().apply {
                     cornerRadius = dp(30).toFloat()
                     setStroke(dp(2), accent)
@@ -426,6 +460,7 @@ internal class HybridHome(
             menuOpen = true
             menuIndex = menu.indexOfFirst { it.text("id") == mode }.coerceAtLeast(0)
             highlight()
+            pill.animate().cancel()
             pill.visibility = View.VISIBLE
             pill.alpha = 1f
             pill.translationX = if (docked) 0f else -dp(60).toFloat()
@@ -434,8 +469,8 @@ internal class HybridHome(
         fun hideMenu() {
             menuOpen = false
             if (sharedHero) first.refresh()
-            pill.visibility = if (docked) View.VISIBLE else View.GONE
-            pill.alpha = if (docked) .92f else 1f
+            if (!docked) pill.animate().translationX(-dp(68).toFloat()).alpha(0f).setDuration(110).withEndAction { if (!menuOpen) pill.visibility = View.GONE }.start()
+            else pill.alpha = .92f
         }
         fun menuKey(code: Int) {
             when (code) {
@@ -522,14 +557,15 @@ internal class HybridHome(
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
                 (screen.heightPixels * (if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
+            if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
             viewport.clipChildren = true
-            root.addView(viewport, MATCH_PARENT, dp(2 * (340 + gap)))
+            root.addView(viewport, MATCH_PARENT, if (gridMode) MATCH_PARENT else dp(2 * (340 + gap)))
             viewport.addView(first.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             pill.orientation = LinearLayout.VERTICAL
-            if (!docked) pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(0xb3000000.toInt(), 0x33000000)).apply { cornerRadius = dp(32).toFloat() }
             pill.setPadding(dp(if (docked) 12 else 4),dp(8),dp(4),dp(8))
             val side = minOf(dp(52), (screen.heightPixels - dp(32)) / menu.size.coerceAtLeast(1))
@@ -540,7 +576,12 @@ internal class HybridHome(
                     val inset = (side - dp(22)).coerceAtLeast(0) / 2
                     setPadding(inset, inset, inset, inset)
                 }
-                pill.addView(button, side, side)
+                val entryBox = LinearLayout(activity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(button, side, side)
+                    addView(label(16,1,Color.WHITE).apply { text = entry.text("label") },dp(166),-2)
+                }
+                pill.addView(entryBox, -2, side)
             }
             highlight()
             pill.visibility = if (docked) View.VISIBLE else View.GONE
@@ -558,7 +599,21 @@ internal class HybridHome(
                 }
             }
             sheet.setOnKeyListener { _, code, key ->
-                if (active != request || key.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                if (active != request) return@setOnKeyListener false
+                val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_BUTTON_A
+                if (!ok && key.action == KeyEvent.ACTION_DOWN) cancelPress()
+                if (ok && !menuOpen) {
+                    if (key.action == KeyEvent.ACTION_DOWN) {
+                        if (key.repeatCount == 0) {
+                            pressing = data[row]?.cards?.getOrNull(first.index)?.id ?: ""
+                            root.postDelayed(longPress, 550)
+                        }
+                        return@setOnKeyListener true
+                    }
+                    val pressed = pressing
+                    cancelPress()
+                    if (key.isCanceled || pressed != (data[row]?.cards?.getOrNull(first.index)?.id ?: "")) return@setOnKeyListener true
+                } else if (key.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 if (menuOpen) {
                     menuKey(code)
                     return@setOnKeyListener true
@@ -574,13 +629,17 @@ internal class HybridHome(
                     return@setOnKeyListener true
                 }
                 when (code) {
-                    KeyEvent.KEYCODE_DPAD_UP -> move(-1)
-                    KeyEvent.KEYCODE_DPAD_DOWN -> move(1)
+                    KeyEvent.KEYCODE_DPAD_UP -> if (gridMode && first.index >= first.span) first.step(-first.span) else move(-1)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> if (gridMode && first.index + first.span < first.cards.size) first.step(first.span) else move(1)
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (first.index > 0) first.step(-1)
                         else if (key.repeatCount == 0) openMenu()
                     KeyEvent.KEYCODE_DPAD_RIGHT -> first.step(1)
                     KeyEvent.KEYCODE_MENU -> {
-                        if (key.repeatCount == 0) data[row]?.cards?.getOrNull(first.index)?.let { card ->
+                        if (gridMode && key.repeatCount == 0) {
+                            listMode = !listMode
+                            first.reflow()
+                            second.reflow()
+                        } else if (!gridMode && key.repeatCount == 0) data[row]?.cards?.getOrNull(first.index)?.let { card ->
                             close()
                             event(request, "options", row, card.id)
                         }
@@ -654,7 +713,14 @@ internal class HybridHome(
         inner class Rail {
             val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             val heading = label(20, 1, Color.WHITE).apply { font(20,600); setPadding(dp(8),0,0,dp(6)) }
-            val layout = LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
+            val span: Int get() = if (listMode) 1 else (1192 / posterWidth).coerceAtLeast(3)
+            val layout = if (gridMode) androidx.recyclerview.widget.GridLayoutManager(activity, span)
+                else LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
+            fun reflow() {
+                (layout as? androidx.recyclerview.widget.GridLayoutManager)?.spanCount = span
+                adapter.notifyDataSetChanged()
+                layout.scrollToPositionWithOffset(index,0)
+            }
             val list = RecyclerView(activity)
             var index = 0
             var slot = -1
@@ -662,7 +728,7 @@ internal class HybridHome(
             var focused = false
             val wide get() = isDetail || ids.getOrNull(slot) in listOf("resume","next-up","premieres","pinned-shows")
             val columns: Int get() = (list.width / stride).coerceAtLeast(1)
-            val stride: Int get() = dp(if (wide) wideWidth else posterWidth)
+            val stride: Int get() = if (gridMode) (list.width / span).coerceAtLeast(dp(posterWidth)) else dp(if (wide) wideWidth else posterWidth)
             val adapter = object : RecyclerView.Adapter<PosterHolder>() {
                 override fun getItemCount() = cards.size
                 override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PosterHolder {
@@ -674,7 +740,7 @@ internal class HybridHome(
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
-                    holder.tile.resize(wide,stride,dp(300))
+                    holder.tile.resize(wide,stride,dp(300),gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                 }
@@ -691,7 +757,7 @@ internal class HybridHome(
             }
 
             fun render(next: Int, selected: Boolean) {
-                box.visibility = if (next in names.indices) View.VISIBLE else View.INVISIBLE
+                box.visibility = if (gridMode && !selected) View.GONE else if (next in names.indices) View.VISIBLE else View.INVISIBLE
                 if (next !in names.indices) return
                 val shelf = data[next]
                 val fresh = shelf?.cards.orEmpty()
@@ -705,7 +771,7 @@ internal class HybridHome(
                     val anchor = cards.indexOfFirst { it.id == saved?.first }
                     index = if (anchor >= 0) anchor else (saved?.second ?: 0).coerceIn(0, cards.lastIndex.coerceAtLeast(0))
                     adapter.notifyDataSetChanged()
-                    layout.scrollToPositionWithOffset(index.coerceIn(0, (cards.size - columns).coerceAtLeast(0)), 0)
+                    layout.scrollToPositionWithOffset(if(gridMode) index else index.coerceIn(0, (cards.size - columns).coerceAtLeast(0)), 0)
                 }
                 refresh()
             }
@@ -716,6 +782,13 @@ internal class HybridHome(
                     return
                 }
                 index += delta
+                if (gridMode) {
+                    if (index !in layout.findFirstCompletelyVisibleItemPosition()..layout.findLastCompletelyVisibleItemPosition())
+                        list.smoothScrollToPosition(index)
+                    refresh()
+                    if (index >= cards.size - span && cards.size < 100 && data[row]?.more == true) event(request,"more",row,"")
+                    return
+                }
                 val target = index.coerceIn(0, (cards.size - columns).coerceAtLeast(0))
                 list.stopScroll()
                 val distance = target * stride - list.computeHorizontalScrollOffset()
@@ -745,6 +818,7 @@ internal class HybridHome(
                 }
                 if (!focused) return
                 if (card != null) positions[ids[slot]] = card.id to index
+                if (gridMode) return
                 val selected = rotating ?: card
                 feature(selected)
                 title.text = selected?.title ?: names[slot]
@@ -759,7 +833,7 @@ internal class HybridHome(
     fun close(message: JsonObject? = null) {
         if (message != null && message.text("request") != active) return
         active = null
-        home?.let { it.picture?.dispose(); it.mark?.dispose() }
+        home?.let { it.cancelPress(); it.actionsDialog?.dismiss(); it.picture?.dispose(); it.mark?.dispose() }
         home = null
         dialog?.dismiss()
         dialog = null

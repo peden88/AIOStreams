@@ -236,7 +236,7 @@ function SendRow({ preview, inspect, request, row, items, select, leave, loading
     if (m.action === 'preview') { preview?.(items.find(i=>i.Id===m.item)); return; }
     if (m.action === 'more') more?.();
     if (m.action === 'played' || m.action === 'favourite') {
-      const target = items.find(i => i.Id === m.item && i.Type === 'Movie');
+      const target = items.find(i => i.Id === m.item && (i.Type === 'Movie' || i.Type === 'Series'));
       if (!target?.Id || document.hidden || played.isPending || favourite.isPending) return;
       if (m.action === 'played') played.mutate({itemId:target.Id,played:!target.UserData?.Played});
       else favourite.mutate({itemId:target.Id,favorite:!target.UserData?.IsFavorite});
