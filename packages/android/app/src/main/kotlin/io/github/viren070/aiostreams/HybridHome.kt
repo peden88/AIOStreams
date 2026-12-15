@@ -313,6 +313,8 @@ internal class HybridHome(
         val railNames = message.text("railNames")
         val mode = message.text("mode")
         val docked = message.text("rail") == "docked"
+        val sharedHero = message.text("follow") == "true"
+        var rotating: HybridCard? = null
         val heroMode = message.text("hero")
         val copy = LinearLayout(activity)
         val base = colour(message.text("background"), 0xff090909.toInt())
@@ -344,6 +346,16 @@ internal class HybridHome(
 
         fun feature(card: HybridCard?) {
             if (current == card && card != null) return
+            if (sharedHero) {
+                current = card
+                pending?.let { root.removeCallbacks(it) }
+                event(request, "quiet", row, "")
+                if (card != null) pending = Runnable {
+                    if (active == request && !menuOpen && card == current)
+                        event(request,"preview",row,card.id)
+                }.also { root.postDelayed(it, 180) }
+                return
+            }
             copy.visibility = if (!isDetail && heroMode == "rotate" && card?.backdrop.isNullOrEmpty()) View.GONE else View.VISIBLE
             current = card
             pending?.let { root.removeCallbacks(it) }
@@ -410,6 +422,7 @@ internal class HybridHome(
         }
         fun openMenu() {
             if (menu.isEmpty()) return
+            if (sharedHero) feature(null)
             menuOpen = true
             menuIndex = menu.indexOfFirst { it.text("id") == mode }.coerceAtLeast(0)
             highlight()
@@ -420,6 +433,7 @@ internal class HybridHome(
         }
         fun hideMenu() {
             menuOpen = false
+            if (sharedHero) first.refresh()
             pill.visibility = if (docked) View.VISIBLE else View.GONE
             pill.alpha = if (docked) .92f else 1f
         }
@@ -455,6 +469,12 @@ internal class HybridHome(
             val screen = activity.resources.displayMetrics
             val frame = FrameLayout(activity)
             frame.contentDescription = if (isDetail) "Title details" else "Native Home"
+            if (sharedHero) {
+                sheet.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                sheet.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                viewport.setBackgroundColor(base)
+                copy.visibility = View.INVISIBLE
+            } else {
             frame.setBackgroundColor(base)
             frame.addView(banner, FrameLayout.LayoutParams((screen.widthPixels * .76).toInt(),
                 (screen.heightPixels * .72).toInt(), Gravity.END))
@@ -463,6 +483,7 @@ internal class HybridHome(
             }
             shade(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(base, (base and 0xffffff) or 0xcc000000.toInt(), Color.TRANSPARENT))
             shade(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf((base and 0xffffff) or 0x33000000, Color.TRANSPARENT, base, base))
+            }
             frame.addView(root, MATCH_PARENT, MATCH_PARENT)
             root.setPadding(dp(if (docked) 72 else 32), dp(10), 0, 0)
             copy.apply {
@@ -500,7 +521,7 @@ internal class HybridHome(
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (heroMode == "corner") .45 else .51)).toInt())
+                (screen.heightPixels * (if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
             viewport.clipChildren = true
@@ -591,6 +612,11 @@ internal class HybridHome(
 
         fun update(message: JsonObject) {
             val slot = message.text("row").toIntOrNull() ?: return
+            if (slot == -1) {
+                val next = read(message)?.firstOrNull()
+                if (next != rotating) { rotating = next; first.refresh() }
+                return
+            }
             if (slot !in row - 1..row + 2 || slot !in names.indices) return
             val status = when {
                 message.text("loading") == "true" -> loading
@@ -719,10 +745,11 @@ internal class HybridHome(
                 }
                 if (!focused) return
                 if (card != null) positions[ids[slot]] = card.id to index
-                feature(card)
-                title.text = card?.title ?: names[slot]
-                description.text = if (card == null) status else
-                    listOf(card.detail, card.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
+                val selected = rotating ?: card
+                feature(selected)
+                title.text = selected?.title ?: names[slot]
+                description.text = if (selected == null) status else
+                    listOf(selected.detail, selected.overview).filter { it.isNotBlank() }.joinToString("   ·   ")
             }
         }
     }

@@ -1142,3 +1142,16 @@ export function FollowHero({
     </FollowContext.Provider>
   );
 }
+
+/** Only the stationary hero lives here. The TV owns focus, movement and cards. */
+export function HybridHero({item,corner}: {item?:BaseItemDto;corner:boolean}) {
+  const trailer = useHeroTrailer(item ?? null, true);
+  useArtBackground(item);
+  return <div className={cn('pointer-events-none relative isolate flex flex-col justify-end',
+    corner ? 'h-[45dvh] [--hero-h:45dvh]' : 'h-[55dvh] [--hero-h:55dvh]')}>
+    <FollowBackdrop item={item} corner={corner} trailer={trailer}/>
+    <div data-ui="hero-content" className={cn('max-w-3xl space-y-4 pb-4 pe-10',corner && 'lg:max-w-[40vw]')}>
+      {item && <FollowDetails item={item}/>}
+    </div>
+  </div>;
+}

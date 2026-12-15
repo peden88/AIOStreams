@@ -1,4 +1,5 @@
 import React from 'react';
+import { HybridHero } from '@/components/media/hero';
 import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -24,10 +25,10 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
 export type NativeShelf = { id: string; title: string } & (
   {season: BaseItemDto; show: string} | { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
-type Slot = { inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
+type Slot = { preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
-export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[]; leave: () => void }) {
+export function NativeHome({ featured, shelves: original, leave }: { featured: BaseItemDto[]; shelves: NativeShelf[]; leave: () => void }) {
   const { client, user } = useSession();
   const [mode, setMode] = React.useState('home');
   const [details, setDetails] = React.useState<BaseItemDto>();
@@ -43,6 +44,8 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   const [favourites] = useSetting(settings.interface.posterFavourite);
   const [railNames] = useSetting(settings.interface.railNames);
   const [rail] = useSetting(settings.interface.railShape);
+  const [seconds] = useSetting(settings.interface.heroSeconds);
+  const [picked,setPicked] = React.useState<BaseItemDto>();
   const [hero] = useSetting(settings.interface.heroMode);
   const [colors] = useSetting(settings.theme.colors);
   const [live] = useSetting(settings.interface.liveTv);
@@ -70,6 +73,15 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   }, ...(seasons.data?.Items ?? []).filter(season => !!season.Id && show).map(season=>({
       id:'episodes:'+season.Id, title:season.Name || t`Episodes`, season, show
   }))] : browse;
+  const follow = mode === 'home' && !details && hero !== 'rotate';
+  const rotate = mode === 'home' && !details && hero === 'rotate';
+  const [slide, setSlide] = React.useState(0);
+  const slides = featured.filter(i=>!!backdropUrl(client,i));
+  React.useEffect(()=>{
+    if (!rotate || slides.length < 2) return;
+    const tick = setInterval(()=>setSlide(i=>(i+1)%slides.length),seconds*1000);
+    return ()=>clearInterval(tick);
+  },[rotate,seconds,slides.length]);
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
   const scope = JSON.stringify([client.base, user.Id]);
@@ -80,6 +92,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   React.useEffect(() => {
     const bridge = appBridge();
     if (!bridge) { exit.current(); return; }
+    setPicked(undefined);
     const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
     const timeout = setTimeout(() => exit.current(), 3000);
     const stop = bridge.subscribe(m => {
@@ -96,6 +109,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
         if (routes[m.item]) { exit.current(); navigate(routes[m.item]!); }
         else setMode(m.item);
       }
+      if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
         clearTimeout(timeout);
         setWindow({ request, row: m.row });
@@ -113,7 +127,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
     probe.remove();
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
       density === 'large' ? [224,384,48] : [184,320,40];
-    bridge.send({ type: 'native-home-open', posterWidth, wideWidth, gap, railNames,
+    bridge.send({ type: 'native-home-open', follow, posterWidth, wideWidth, gap, railNames,
       watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
@@ -125,13 +139,17 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
     };
   }, [names, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
 
-  // No WebView cards or hero video behind the native surface. Keep only the
+  // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
   if (!window) return null;
-  return <>{shelves.map((shelf, row) => {
+  return <>
+    {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
+    {rotate && slides.length>0 && <SendRow request={window.request} row={-1} focused={false}
+      items={[slides[slide%slides.length]]} select={()=>{}} leave={leave}/>}
+    {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
-    const slot = { request: window.request, row, focused: row === window.row, leave, inspect };
+    const slot = { preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading) =>
@@ -187,7 +205,7 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
     }} />;
 }
 
-function SendRow({ inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function SendRow({ preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
   loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
@@ -215,6 +233,7 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
   }, [request, row, cards, loading, error, hasMore]);
   React.useEffect(() => appBridge()?.subscribe(m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
+    if (m.action === 'preview') { preview?.(items.find(i=>i.Id===m.item)); return; }
     if (m.action === 'more') more?.();
     if (m.action === 'played' || m.action === 'favourite') {
       const target = items.find(i => i.Id === m.item && i.Type === 'Movie');

@@ -223,7 +223,7 @@ export function HomePage() {
     for (const view of onHome) {
       if (view.Id) shelves.push({ id: 'view:' + view.Id, title: view.Name ?? '', view });
     }
-    if (shelves.length) return <NativeHome shelves={shelves} leave={() => setOverride(false)} />;
+    if (shelves.length) return <NativeHome featured={heroItems} shelves={shelves} leave={() => setOverride(false)} />;
   }
 
   const builtInRows: Record<HomeRow, React.ReactNode> = {
