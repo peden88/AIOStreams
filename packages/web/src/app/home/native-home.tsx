@@ -3,6 +3,8 @@ import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { appBridge } from '@/lib/hosts/shell/bridge';
+import { useVersionPicker } from '@/features/versions/version-picker';
+import { ticksToMs } from '@/lib/format';
 import { useSession } from '@/lib/jellyfin/session';
 import { libraryTypes, NEWEST, useItemPagesOptions } from '@/lib/jellyfin/queries';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
@@ -104,6 +106,7 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
   loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
   const { client } = useSession();
+  const picker = useVersionPicker();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
     id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
     detail: (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
@@ -122,10 +125,17 @@ function SendRow({ request, row, items, select, leave, loading, error, more, has
   React.useEffect(() => appBridge()?.subscribe(m => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'more') more?.();
-    if (m.action !== 'select') return;
+    if (m.action !== 'select' && m.action !== 'options') return;
     const item = items.find(candidate => candidate.Id === m.item);
     leave();
-    if (item && !document.hidden) select(item);
+    if (!item || document.hidden) return;
+    if (m.action === 'options') {
+      if (item.Type === 'Movie' && item.LocationType !== 'Virtual')
+        picker.open(item, { startMs: ticksToMs(item.UserData?.PlaybackPositionTicks) });
+      else navigate(itemPath(item));
+      return;
+    }
+    select(item);
   }));
   return null;
 }

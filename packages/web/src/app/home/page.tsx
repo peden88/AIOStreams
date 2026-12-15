@@ -63,6 +63,7 @@ import {
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
+import { usePlayback } from '@/lib/playback/session';
 import { NativeHome, type NativeShelf } from './native-home';
 import { HybridBrowse } from '@/components/media/hybrid-browse';
 import { appBridge } from '@/lib/hosts/shell/bridge';
@@ -190,7 +191,16 @@ export function HomePage() {
 
   const [nativeDefault] = useSetting(settings.performance.nativeHome);
   const [override, setOverride] = React.useState<boolean | null>(null);
-  const supported = tv && appBridge()?.version.includes('-nightly.hybrid.');
+  const playback = usePlayback();
+  const handedOff = React.useRef(false);
+  React.useEffect(() => {
+    if (playback) handedOff.current = true;
+    else if (handedOff.current) {
+      handedOff.current = false;
+      if (visible && nativeDefault) setOverride(null);
+    }
+  }, [playback, visible, nativeDefault]);
+  const supported = !playback && tv && appBridge()?.version.includes('-nightly.hybrid.');
   const selectResume = useEpisodeSelection(true, placement === 'continue' ? premiereIds : undefined);
   const selectNext = useEpisodeSelection(false);
   const selectPremiere = useEpisodeSelection(true, premiereIds);

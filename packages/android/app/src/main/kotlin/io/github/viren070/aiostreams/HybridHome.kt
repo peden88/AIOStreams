@@ -345,6 +345,8 @@ internal class HybridHome(
                     dialog = null
                     active = null
                     home = null
+                    picture?.dispose()
+                    mark?.dispose()
                 }
             }
             sheet.setOnKeyListener { _, code, key ->
@@ -355,6 +357,12 @@ internal class HybridHome(
                     KeyEvent.KEYCODE_DPAD_LEFT -> if (first.index > 0) first.step(-1)
                         else if (key.repeatCount == 0) sheet.cancel()
                     KeyEvent.KEYCODE_DPAD_RIGHT -> first.step(1)
+                    KeyEvent.KEYCODE_MENU -> {
+                        if (key.repeatCount == 0) data[row]?.cards?.getOrNull(first.index)?.let { card ->
+                            close()
+                            event(request, "options", row, card.id)
+                        }
+                    }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                         if (key.repeatCount == 0) {
                             val card = data[row]?.cards?.getOrNull(first.index)

@@ -305,6 +305,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if(type=="player-load"){
+            if (hybrid != null) runOnUiThread { hybrid?.suspendHome() }
             primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
             if (primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(LiveDiagnosticSource::remember)
             if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
