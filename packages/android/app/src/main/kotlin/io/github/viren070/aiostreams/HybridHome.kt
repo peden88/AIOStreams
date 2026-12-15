@@ -319,8 +319,9 @@ internal class HybridHome(
         val railNames = message.text("railNames")
         val mode = message.text("mode")
         val docked = message.text("rail") == "docked"
-        val sharedHero = message.text("follow") == "true"
-        var rotating: HybridCard? = null
+        val carousel = message.text("carousel") == "true"
+        val sharedHero = message.text("follow") == "true" || carousel
+        var expanded = carousel
         val heroMode = message.text("hero")
         val copy = LinearLayout(activity)
         val base = colour(message.text("background"), 0xff090909.toInt())
@@ -353,6 +354,7 @@ internal class HybridHome(
         var mark: coil.request.Disposable? = null
 
         fun feature(card: HybridCard?) {
+            if (gridMode || carousel) return
             if (current == card && card != null) return
             if (sharedHero) {
                 current = card
@@ -556,7 +558,7 @@ internal class HybridHome(
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
+                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .48 else if (sharedHero) .58 else .51)).toInt())
             if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
@@ -618,6 +620,14 @@ internal class HybridHome(
                     menuKey(code)
                     return@setOnKeyListener true
                 }
+                if (carousel && !menuOpen && key.action == KeyEvent.ACTION_DOWN) {
+                    val up = code == KeyEvent.KEYCODE_DPAD_UP && row == 0
+                    if (up || expanded && (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                        expanded = up
+                        copy.layoutParams = copy.layoutParams.apply { height = (screen.heightPixels * (if (expanded) .80 else .47)).toInt() }
+                        if (up) return@setOnKeyListener true
+                    }
+                }
                 if (movie && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     actionIndex = (actionIndex + 1).coerceAtMost(actions.childCount - 1)
                     paintActions()
@@ -671,11 +681,6 @@ internal class HybridHome(
 
         fun update(message: JsonObject) {
             val slot = message.text("row").toIntOrNull() ?: return
-            if (slot == -1) {
-                val next = read(message)?.firstOrNull()
-                if (next != rotating) { rotating = next; first.refresh() }
-                return
-            }
             if (slot !in row - 1..row + 2 || slot !in names.indices) return
             val status = when {
                 message.text("loading") == "true" -> loading
@@ -740,7 +745,7 @@ internal class HybridHome(
                 override fun onBindViewHolder(holder: PosterHolder, position: Int) {
                     val card = cards[position]
                     holder.tile.layoutParams.width = stride
-                    holder.tile.resize(wide,stride,dp(300),gridMode && listMode)
+                    holder.tile.resize(wide,stride,dp(if (sharedHero && !carousel && heroMode != "corner") 208 else 300),gridMode && listMode)
                     holder.tile.bind(if (wide && card.wide.isNotBlank()) card.copy(poster = card.wide) else card, cache)
                     holder.tile.isSelected = focused && index == position
                 }
@@ -819,7 +824,7 @@ internal class HybridHome(
                 if (!focused) return
                 if (card != null) positions[ids[slot]] = card.id to index
                 if (gridMode) return
-                val selected = rotating ?: card
+                val selected = card
                 feature(selected)
                 title.text = selected?.title ?: names[slot]
                 description.text = if (selected == null) status else

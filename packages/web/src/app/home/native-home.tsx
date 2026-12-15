@@ -1,5 +1,5 @@
 import React from 'react';
-import { HybridHero } from '@/components/media/hero';
+import { Hero, HybridHero } from '@/components/media/hero';
 import { NativeTitles } from './personalised-rows';
 import { t } from '@lingui/core/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -44,7 +44,6 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   const [favourites] = useSetting(settings.interface.posterFavourite);
   const [railNames] = useSetting(settings.interface.railNames);
   const [rail] = useSetting(settings.interface.railShape);
-  const [seconds] = useSetting(settings.interface.heroSeconds);
   const [picked,setPicked] = React.useState<BaseItemDto>();
   const [hero] = useSetting(settings.interface.heroMode);
   const [colors] = useSetting(settings.theme.colors);
@@ -75,13 +74,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   }))] : browse;
   const follow = mode === 'home' && !details && hero !== 'rotate';
   const rotate = mode === 'home' && !details && hero === 'rotate';
-  const [slide, setSlide] = React.useState(0);
-  const slides = featured.filter(i=>!!backdropUrl(client,i));
-  React.useEffect(()=>{
-    if (!rotate || slides.length < 2) return;
-    const tick = setInterval(()=>setSlide(i=>(i+1)%slides.length),seconds*1000);
-    return ()=>clearInterval(tick);
-  },[rotate,seconds,slides.length]);
+  const carousel = rotate && featured.some(i=>!!backdropUrl(client,i));
   const [enabled] = useSetting(settings.cache.enabled);
   const [art] = useSetting(settings.cache.categories.artwork);
   const scope = JSON.stringify([client.base, user.Id]);
@@ -127,7 +120,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     probe.remove();
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
       density === 'large' ? [224,384,48] : [184,320,40];
-    bridge.send({ type: 'native-home-open', follow, posterWidth, wideWidth, gap, railNames,
+    bridge.send({ type: 'native-home-open', follow, carousel, posterWidth, wideWidth, gap, railNames,
       watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
@@ -137,15 +130,14 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
       stop();
       bridge.send({ type: 'hybrid-close', request });
     };
-  }, [names, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
+  }, [names, carousel, scope, enabled, art, menu, mode, rail, hero, colors.accent, colors.background, density, lines, watched, favourites, railNames]);
 
   // Keep only the
   // current shelf, its predecessor and two following shelves subscribed.
   if (!window) return null;
   return <>
     {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
-    {rotate && slides.length>0 && <SendRow request={window.request} row={-1} focused={false}
-      items={[slides[slide%slides.length]]} select={()=>{}} leave={leave}/>}
+    {carousel && <Hero items={featured} loading={false}/>}
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;
     const inspect = !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;

@@ -2,12 +2,14 @@
 set -euo pipefail
 app=io.github.viren070.aiostreams.hybrid.debug
 adb install "$(find source/packages/android/app/build/outputs/apk/debug -name '*x86_64*.apk' | head -1)"
-adb shell wm size "$SIZE"
+adb shell wm size
+if ! adb shell wm size | grep -q "$SIZE"; then adb shell wm size "$SIZE"; fi
+adb shell wm size
 adb shell wm density "$DENSITY"
 key(){ adb shell input keyevent "$1"; sleep .6; }
 snap(){ sleep "${2:-2}"; adb exec-out screencap -p > "captures/$1.png"; }
 launch(){
-  adb shell am force-stop "$app"
+  adb shell pm clear "$app"
   adb shell am start -W -n "$app/io.github.viren070.aiostreams.MainActivity" --es fixture "$1"
   sleep 15
 }
@@ -29,18 +31,18 @@ for mode in rotate follow corner personal; do
   snap native-$mode
   if [[ $mode == personal ]]; then key 20; snap native-pinned; fi
   key 4; snap web-$mode 6
-  if [[ $mode == personal ]]; then key 20; snap web-pinned; fi
+  if [[ $mode == personal ]]; then key 20; key 20; snap web-pinned; fi
 done
-launch rotate
+launch plain
 key 22; key 22; key 23; snap series 4
 key 20; snap episodes
 key 4; sleep 2
-launch rotate
+launch plain
 key 21; key 20; key 23; snap discover 4
 key 21; key 20; key 23; snap keyboard
 adb shell input text Blue
 key 66; snap search 5
-launch rotate
+launch plain
 key 21; key 20; key 20; key 20; key 23; snap library 4
 key 82; snap list
 adb logcat -d -s AndroidRuntime | tail -40

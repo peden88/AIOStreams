@@ -89,6 +89,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.size }}
           script: bash source/.github/scripts/hybrid-capture.sh
       - name: Compare paired screens
         run: '"$RUNNER_TEMP/screen/bin/python" source/.github/scripts/hybrid-check.py'

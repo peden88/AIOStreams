@@ -20,6 +20,7 @@ native=Path('packages/android/app/src/main/kotlin/io/github/viren070/aiostreams/
 native.write_text(native.read_text().replace('.data(url)', '.data("file:///android_asset/web/testart/" + url.substringAfterLast("/"))'))
 for name in ['app/home/page.tsx','app/home/native-home.tsx']:
     patch('packages/web/src/'+name,'= useSetting(settings.interface.heroMode);',"""= [(globalThis as any).fixtureHero];""")
+patch('packages/web/src/components/media/hero.tsx','const [seconds] = useSetting(settings.interface.heroSeconds);','const seconds = 120;')
 patch('packages/web/src/main.tsx','setupTv();',"""const scenario = (window as any).aiostreamsApp.version.split('.').pop();
 (globalThis as any).fixtureHero = ['follow','corner'].includes(scenario) ? scenario : 'rotate';
 const realFetch = window.fetch;
