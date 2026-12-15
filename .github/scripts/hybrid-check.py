@@ -14,12 +14,12 @@ for name in ['plain','rotate','follow','corner','personal','pinned','details','s
     left,right=read(a),read(b)
     diff=ImageChops.difference(left,right)
     error=round(sum(ImageStat.Stat(diff).mean)/3,2)
-    report[name]={'mean_abs_channel_error_0_255':error}
+    report[name]={'comparison':'shared page via native navigation' if name in ('details','series','search','discover','library') else 'native shelves vs web','mean_abs_channel_error_0_255':error}
     preview=Image.new('RGB',(1920,360))
     for i,im in enumerate([left,right,diff]):
         preview.paste(im.resize((640,360)),(640*i,0))
     preview.save(d/('compare-'+name+'.png'))
 assert ImageChops.difference(read('native'),read('right')).getbbox(), 'focus did not move'
-for name in ['episodes','keyboard','menu','list']:read(name)
+for name in ['episodes','keyboard','menu','library-focus','returned']:read(name)
 print(json.dumps(report,indent=2))
 (d/'measurements.json').write_text(json.dumps(report,indent=2))

@@ -24,9 +24,9 @@ fi
 grep -q 'Native Home' captures/start.xml
 snap native
 key 21; snap menu; key 22; key 22; snap right
-key 23; snap details 4; dump title
-key 4; sleep 2; key 4
-snap web 7
+key 4; snap web 6
+launch reference
+key 4; sleep 7
 snap web-details 9
 snap web-series 7
 snap web-search 7
@@ -39,30 +39,37 @@ for mode in rotate follow corner personal; do
   key 4; snap web-$mode 6
   if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
 done
-launch plain
-key 22; key 22; key 23; snap series 4
+launch rotate
+key 22; key 23; snap details 6; dump title
+key 4; snap returned 5; dump returned
+launch rotate
+key 22; key 22; key 23; snap series 6; dump series
 key 20; snap episodes
 key 4; sleep 2
-launch plain
+launch rotate
 key 21; key 20; key 23; snap discover 4
-key 21; key 20; key 23; snap keyboard
+launch rotate
+key 21; key 20; key 20; key 23; snap keyboard
 adb shell input text Blue
 sleep 2
 key 66
 sleep 4
 dump search
-if ! grep -q 'Search · Blue' captures/search.xml && grep -q 'android.widget.EditText' captures/search.xml; then
+if ! grep -q 'Blue Harbour' captures/search.xml && grep -q 'android.widget.EditText' captures/search.xml; then
   # Some software keyboards consume Enter to commit a composing word.
   key 66
   sleep 4
   dump search
 fi
-grep -q 'Search · Blue' captures/search.xml
-grep -q 'Blue Harbour' captures/search.xml
+
 snap search
-launch plain
+launch rotate
 key 21; key 20; key 20; key 20; key 23; snap library 4
-key 82; snap list
+key 20; snap library-focus
 adb logcat -d -s AndroidRuntime | tail -40
 grep -q 'Native Home' captures/start.xml
 grep -q 'The Crossing' captures/title.xml
+grep -q 'Native Home' captures/returned.xml
+grep -q 'Northbound' captures/series.xml
+grep -q 'Season 1' captures/series.xml
+grep -q 'Blue Harbour' captures/search.xml

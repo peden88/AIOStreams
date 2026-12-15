@@ -21,6 +21,8 @@ native.write_text(native.read_text().replace('.data(url)', '.data("file:///andro
 for name in ['app/home/page.tsx','app/home/native-home.tsx']:
     patch('packages/web/src/'+name,'= useSetting(settings.interface.heroMode);',"""= [(globalThis as any).fixtureHero];""")
 patch('packages/web/src/components/media/hero.tsx','const [seconds] = useSetting(settings.interface.heroSeconds);','const seconds = 120;')
+patch('packages/web/src/app/home/native-home.tsx','const [rail] = useSetting(settings.interface.railShape);',"""const [configuredRail] = useSetting(settings.interface.railShape);
+  const rail = (globalThis as any).fixtureHero === 'corner' ? 'auto-hide' : configuredRail;""")
 patch('packages/web/src/main.tsx','setupTv();',"""const scenario = (window as any).aiostreamsApp.version.split('.').pop();
 (globalThis as any).fixtureHero = ['follow','corner'].includes(scenario) ? scenario : 'rotate';
 const realFetch = window.fetch;
@@ -41,7 +43,7 @@ window.fetch = async (input, init) => {
 };
 setupTv();""")
 patch('packages/web/src/lib/jellyfin/use-pinned-shows.ts','return { pins, schedules: result.data, loading: result.isFetching };',"""return { pins:(window as any).aiostreamsApp.version.endsWith('.personal') ? [(globalThis as any).sampleItems[2] as typeof pins[number]] : pins, schedules: result.data, loading: result.isFetching };""")
-patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); setTimeout(()=>{location.hash='/item/movie1'},12500);setTimeout(()=>{location.hash='/item/movie2'},19500);setTimeout(()=>{location.hash='/search?q=Blue'},27000);setTimeout(()=>{location.hash='/discover/lib0'},34500);setTimeout(()=>{location.hash='/favourites'},42000)}}""")
+patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); if (!(window as any).aiostreamsApp.version.endsWith('.reference')) return; setTimeout(()=>{location.hash='/item/movie1'},12500);setTimeout(()=>{location.hash='/item/movie2'},19500);setTimeout(()=>{location.hash='/search?q=Blue'},27000);setTimeout(()=>{location.hash='/discover/lib0'},34500);setTimeout(()=>{location.hash='/favourites'},42000)}}""")
 # Geometric calibration plates are deliberately fixed across test runs.
 from PIL import Image, ImageDraw, ImageFont
 dest=Path('packages/web/public/testart')
