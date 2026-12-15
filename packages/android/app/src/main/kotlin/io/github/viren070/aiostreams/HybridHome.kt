@@ -350,7 +350,7 @@ internal class HybridHome(
         val docked = message.text("rail") in listOf("docked", "floating")
         val carousel = message.text("carousel") == "true"
         val sharedHero = message.text("follow") == "true" || carousel
-        var expanded = carousel
+        var expanded = carousel && positions[ids.first()] == null
         val heroMode = message.text("hero")
         val copy = LinearLayout(activity)
         val base = colour(message.text("background"), 0xff090909.toInt())
@@ -367,6 +367,7 @@ internal class HybridHome(
         val moreLabel = message.text("moreLabel")
         var listMode = false
         val gridMode = !isDetail && mode != "home"
+        val detailLabel = message.text("detailLabel")
         val movie = isDetail && message.text("movie") == "true"
         var actionIndex = 0
         val actions = LinearLayout(activity)
@@ -406,7 +407,10 @@ internal class HybridHome(
             metadata.text = card?.meta.orEmpty()
             genres.text = card?.genres.orEmpty()
             genres.visibility = if (genres.text.isEmpty()) View.GONE else View.VISIBLE
-            if (movie) paintActions()
+            if (isDetail) {
+                actions.visibility = if (row == 0) View.VISIBLE else View.GONE
+                paintActions()
+            }
             if (card == null) { banner.setImageDrawable(null); return }
             val policy = if (cache) CachePolicy.ENABLED else CachePolicy.DISABLED
             pending = Runnable {
@@ -440,7 +444,7 @@ internal class HybridHome(
         fun paintActions() {
             for (i in 0 until actions.childCount) {
                 val action = actions.getChildAt(i) as TextView
-                val marked = (i == 2 && current?.played == true) || (i == 3 && current?.favourite == true)
+                val marked = (i == (if (movie) 2 else 1) && current?.played == true) || (i == (if (movie) 3 else 2) && current?.favourite == true)
                 action.setTextColor(if (i == 0) Color.BLACK else if (marked) accent else Color.WHITE)
                 action.background = GradientDrawable().apply {
                     cornerRadius = dp(24).toFloat()
@@ -457,7 +461,7 @@ internal class HybridHome(
             if (pressing != null && card?.id == pressing && active == request && card != null) {
                 pressing = null
                 val options = mutableListOf("full" to moreLabel, "options" to versionsLabel)
-                if (ids[row].startsWith("view:") || movie || mode == "search" || mode == "favourites") {
+                if (ids[row].startsWith("view:") || (isDetail && row == 0) || mode == "search" || mode == "favourites") {
                     options += "played" to (if (card.played) "✓ $watchedLabel" else watchedLabel)
                     options += "favourite" to (if (card.favourite) "✓ $favouriteLabel" else favouriteLabel)
                 }
@@ -548,13 +552,12 @@ internal class HybridHome(
                 copy.visibility = View.INVISIBLE
             } else {
             frame.setBackgroundColor(base)
-            frame.addView(banner, FrameLayout.LayoutParams((screen.widthPixels * .76).toInt(),
-                (screen.heightPixels * .72).toInt(), Gravity.END))
+            frame.addView(banner, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             fun shade(direction: GradientDrawable.Orientation, colors: IntArray) {
                 frame.addView(View(activity).apply { background = GradientDrawable(direction, colors) })
             }
-            shade(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(base, (base and 0xffffff) or 0xcc000000.toInt(), Color.TRANSPARENT))
-            shade(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf((base and 0xffffff) or 0x33000000, Color.TRANSPARENT, base, base))
+            shade(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(base, (base and 0xffffff) or 0xc0000000.toInt(), Color.TRANSPARENT))
+            shade(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf((base and 0xffffff) or 0x33000000, Color.TRANSPARENT, (base and 0xffffff) or 0xb0000000.toInt(), base))
             }
             frame.addView(root, MATCH_PARENT, MATCH_PARENT)
             root.setPadding(dp(if (docked) 88 else 48), dp(10), dp(40), dp(26))
@@ -575,11 +578,20 @@ internal class HybridHome(
                 description.setPadding(0,dp(8),0,dp(16))
                 copy.gravity = Gravity.CENTER_VERTICAL
                 copy.setPadding(dp(8),0,0,(screen.heightPixels * .20).toInt())
-                for (name in listOf("▶  " + playLabel, "☷", "✓", "♡", "•••")) {
+            } else if (isDetail) {
+                title.font(38,700)
+                metadata.setPadding(0,dp(8),0,dp(6))
+                description.setPadding(0,dp(6),0,dp(14))
+                description.maxLines = 3
+            }
+            if (isDetail) {
+                val buttons = if (movie) listOf("▶  " + playLabel, "☷", "✓", "♡", "•••")
+                    else listOf(detailLabel, "✓", "♡")
+                for (name in buttons) {
                     val button = label(16,1,Color.WHITE).apply {
                         text = name
                         gravity = Gravity.CENTER
-                        contentDescription = when (actions.childCount) {
+                        contentDescription = if (!movie) listOf(detailLabel, watchedLabel, favouriteLabel)[actions.childCount] else when (actions.childCount) {
                             1 -> versionsLabel
                             2 -> watchedLabel
                             3 -> favouriteLabel
@@ -587,13 +599,13 @@ internal class HybridHome(
                             else -> playLabel
                         }
                     }
-                    actions.addView(button, LinearLayout.LayoutParams(if (actions.childCount == 0) dp(94) else dp(40),dp(40)).apply { marginEnd=dp(10) })
+                    actions.addView(button, LinearLayout.LayoutParams(if (actions.childCount == 0) dp(if (movie) 110 else 158) else dp(40),dp(40)).apply { marginEnd=dp(10) })
                 }
                 copy.addView(actions)
                 paintActions()
             }
             root.addView(copy, (screen.widthPixels * .59).toInt(), if (movie) MATCH_PARENT else
-                (screen.heightPixels * (if (carousel) .80 else if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
+                (screen.heightPixels * (if (isDetail) .50 else if (carousel) .80 else if (heroMode == "corner") .45 else if (sharedHero) .55 else .51)).toInt())
             if (gridMode) copy.visibility = View.GONE
             if (movie) viewport.visibility = View.GONE
             viewport.orientation = LinearLayout.VERTICAL
@@ -664,12 +676,12 @@ internal class HybridHome(
                         if (up) return@setOnKeyListener true
                     }
                 }
-                if (movie && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (isDetail && row == 0 && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     actionIndex = (actionIndex + 1).coerceAtMost(actions.childCount - 1)
                     paintActions()
                     return@setOnKeyListener true
                 }
-                if (movie && code == KeyEvent.KEYCODE_DPAD_LEFT && actionIndex > 0) {
+                if (isDetail && row == 0 && code == KeyEvent.KEYCODE_DPAD_LEFT && actionIndex > 0) {
                     actionIndex--
                     paintActions()
                     return@setOnKeyListener true
@@ -694,7 +706,9 @@ internal class HybridHome(
                         if (key.repeatCount == 0) {
                             val card = data[row]?.cards?.getOrNull(first.index)
                             if (card != null) {
-                                val action = if (!movie) "select" else when (actionIndex) {
+                                val action = if (!isDetail || row != 0) "select"
+                                else if (!movie) listOf("full", "played", "favourite")[actionIndex]
+                                else when (actionIndex) {
                                     1 -> "options"
                                     2 -> "played"
                                     3 -> "favourite"
@@ -795,7 +809,7 @@ internal class HybridHome(
             val artLimit: Int get() {
                 if (gridMode) return dp(300)
                 val screen = activity.resources.displayMetrics.heightPixels
-                val heroSpace = if (carousel) dp(338) else copy.layoutParams?.height ?: 0
+                val heroSpace = if (carousel) dp(338) else if (copy.visibility == View.GONE) 0 else copy.layoutParams?.height ?: 0
                 return (screen - heroSpace - dp(148)).coerceIn(dp(96),dp(300))
             }
             val stride: Int get() {
@@ -832,7 +846,7 @@ internal class HybridHome(
             }
 
             fun render(next: Int, selected: Boolean) {
-                box.visibility = if (gridMode && !selected) View.GONE else if (next in names.indices) View.VISIBLE else View.INVISIBLE
+                box.visibility = if ((isDetail && next == 0) || (gridMode && !selected)) View.GONE else if (next in names.indices) View.VISIBLE else View.INVISIBLE
                 if (next !in names.indices) return
                 val shelf = data[next]
                 val fresh = shelf?.cards.orEmpty()
@@ -877,9 +891,7 @@ internal class HybridHome(
                 val card = cards.getOrNull(index)
                 val status = data[slot]?.status ?: loading
                 val suffix = if (card == null) status else "${index + 1} / ${cards.size}"
-                heading.text = if (isDetail && slot == 0 && card != null)
-                    if (names.size > 1) "▼  ${names[slot]}    ·    OK  ›" else "▶  ${names[slot]}    ·    OK  ›"
-                else if (card == null) "${names[slot]}    ·    $suffix" else names[slot]
+                heading.text = if (card == null) "${names[slot]}    ·    $suffix" else names[slot]
                 val category = (labels?.getOrNull(slot) as? JsonPrimitive)?.contentOrNull.orEmpty()
                 if (category.isNotEmpty() && card != null) {
                     heading.append(android.text.SpannableString("  $category   ›").apply {

@@ -20,6 +20,13 @@ for name in ['plain','rotate','follow','corner','personal','pinned','details','s
         preview.paste(im.resize((640,360)),(640*i,0))
     preview.save(d/('compare-'+name+'.png'))
 assert ImageChops.difference(read('native'),read('right')).getbbox(), 'focus did not move'
-for name in ['episodes','keyboard','menu','library-focus','returned']:read(name)
+for name in ['episodes','keyboard','menu','library-focus','returned','compact-series','compact-episodes']:read(name)
 print(json.dumps(report,indent=2))
 (d/'measurements.json').write_text(json.dumps(report,indent=2))
+
+# The original title controls and poster must be present after native handoff.
+for page in ['details','series']:
+    assert report[page]['mean_abs_channel_error_0_255'] < 8, page+' does not match reference'
+from xml.etree import ElementTree
+assert any(node.get('text')=='♥' and node.get('selected')=='true'
+    for node in ElementTree.parse(d/'returned.xml').iter('node')), 'Back lost the selected movie'

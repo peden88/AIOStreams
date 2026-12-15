@@ -112,7 +112,8 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
         else setMode(m.item);
       }
       if (m.action === 'carousel' && stage.current) {
-        stage.current.style.transform = m.item === 'full' ? '' : m.item === 'shelves' ? 'translateY(-82dvh)' : 'translateY(-33dvh)';
+        stage.current.style.transform = m.item === 'shelves' ? 'translateY(-82dvh)' : '';
+        stage.current.toggleAttribute('data-rows',m.item === 'rows');
       }
       if (m.action === 'quiet') setPicked(undefined);
       if (m.action === 'focus') {
@@ -133,7 +134,7 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
     const [posterWidth, wideWidth, gap] = density === 'compact' ? [144,240,24] :
       density === 'large' ? [224,384,48] : [184,320,40];
     bridge.send({ type: 'native-home-open', follow, carousel, posterWidth, wideWidth, gap, railNames,
-      watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
+      watched, favourites, captions:lines.join(','), labels:JSON.parse(names).map((p:string[])=>p[2] || ''), request, scope, mode, rail, hero, detailLabel:t`More info`, movie:details?.Type === 'Movie', play:t`Play`, versions:t`Versions`, moreLabel:t`More`, watchedLabel:t`Watched`, favouriteLabel:t`Favourite`, accent:ring ?? colors.accent, background:base ?? colors.background, menu:JSON.parse(menu), cache: enabled && art,
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
@@ -166,9 +167,15 @@ export function NativeHome({ featured, shelves: original, leave }: { featured: B
   if (!window) return null;
   return <>
     <div ref={heroRoot}>
-    <style>{'[data-ui="tv-rail"] { visibility: hidden !important; }'}</style>
+    <style>{`
+      [data-ui="tv-rail"] { visibility: hidden !important; }
+      [data-hybrid-carousel][data-rows] [data-ui="hero"] { height:47dvh; }
+      [data-hybrid-carousel][data-rows] [data-ui="hero-content"] { padding-bottom:1rem; }
+      [data-hybrid-carousel][data-rows] [data-ui="hero-logo"] { max-height:4rem; }
+      [data-hybrid-carousel][data-rows] [data-ui="hero-title"] { font-size:2rem; }
+    `}</style>
     {follow && <HybridHero item={picked} corner={hero==='corner'}/>}
-    {carousel && <div ref={stage}><Hero items={featured} loading={false}/></div>}
+    {carousel && <div data-hybrid-carousel ref={stage}><Hero items={featured} loading={false}/></div>}
     </div>
     {shelves.map((shelf, row) => {
     if (row < window.row - 1 || row > window.row + 2) return null;

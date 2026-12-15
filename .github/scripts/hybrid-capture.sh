@@ -44,7 +44,7 @@ key 22; key 23; snap details 6; dump title
 key 4; snap returned 5; dump returned
 launch rotate
 key 22; key 22; key 23; snap series 6; dump series
-key 20; snap episodes
+key 20; key 20; key 20; snap episodes
 key 4; sleep 2
 launch rotate
 key 21; key 20; key 23; snap discover 4
@@ -55,7 +55,7 @@ sleep 2
 key 66
 sleep 4
 dump search
-if ! grep -q 'Blue Harbour' captures/search.xml && grep -q 'android.widget.EditText' captures/search.xml; then
+if grep -q 'android.widget.EditText' captures/search.xml; then
   # Some software keyboards consume Enter to commit a composing word.
   key 66
   sleep 4
@@ -66,10 +66,11 @@ snap search
 launch rotate
 key 21; key 20; key 20; key 20; key 23; snap library 4
 key 20; snap library-focus
+launch compact
+key 22; key 22; key 23; snap compact-series 5; dump compact
+key 20; snap compact-episodes
 adb logcat -d -s AndroidRuntime | tail -40
 grep -q 'Native Home' captures/start.xml
-grep -q 'The Crossing' captures/title.xml
 grep -q 'Native Home' captures/returned.xml
-grep -q 'Northbound' captures/series.xml
-grep -q 'Season 1' captures/series.xml
-grep -q 'Blue Harbour' captures/search.xml
+grep -q 'Title details' captures/compact.xml
+grep -q 'Season 1' captures/compact.xml

@@ -23,6 +23,7 @@ for name in ['app/home/page.tsx','app/home/native-home.tsx']:
 patch('packages/web/src/components/media/hero.tsx','const [seconds] = useSetting(settings.interface.heroSeconds);','const seconds = 120;')
 patch('packages/web/src/app/home/native-home.tsx','const [rail] = useSetting(settings.interface.railShape);',"""const [configuredRail] = useSetting(settings.interface.railShape);
   const rail = (globalThis as any).fixtureHero === 'corner' ? 'auto-hide' : configuredRail;""")
+patch('packages/web/src/app/home/native-home.tsx','const [compactPages] = useSetting(settings.performance.compactNativePages);',"""const compactPages = (globalThis as any).aiostreamsApp.version.endsWith('.compact');""")
 patch('packages/web/src/main.tsx','setupTv();',"""const scenario = (window as any).aiostreamsApp.version.split('.').pop();
 (globalThis as any).fixtureHero = ['follow','corner'].includes(scenario) ? scenario : 'rotate';
 const realFetch = window.fetch;
