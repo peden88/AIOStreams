@@ -16,8 +16,10 @@ window.fetch = async (input, init) => {
  const names = ['Blue Harbour','The Crossing','Northbound','Winter Sun','The Signal','Wild Coast','After Midnight','Deep Water'];
  const views = ['Popular movies','New releases','Recently added'].map((Name,i)=>({Name,Id:'lib'+i,CollectionType:'movies',Type:'CollectionFolder'}));
  const items = names.map((Name,i)=>({Id:'movie'+i,Name,Type:'Movie',ProductionYear:2025,OfficialRating:'PG',CommunityRating:8.1,Overview:'A journey along a remote coast uncovers a family secret and brings two old friends together.',Genres:['Drama','Mystery']}));
- const Items = url.includes('/UserViews') ? views : url.includes('/Items?') ? items : [];
+ const ids = new URL(url).searchParams.get('Ids')?.split(',');
+ const Items = ids ? items.filter(item=>ids.includes(item.Id)) : url.includes('/UserViews') ? views : url.includes('/Items?') ? items : [];
  const detail = items.find(item=>url.includes('/Items/'+item.Id));
  return Response.json(detail || {Items,TotalRecordCount:Items.length});
 };
 setupTv();""")
+patch('packages/web/src/app/home/page.tsx','leave={() => setOverride(false)}',"""leave={() => {setOverride(false); setTimeout(()=>{location.hash='/item/movie1'},13000)}}""")

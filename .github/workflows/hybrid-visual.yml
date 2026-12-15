@@ -86,18 +86,18 @@ jobs:
             adb shell input keyevent 23
             sleep 3
             adb exec-out screencap -p > captures/details.png
+            adb shell uiautomator dump /sdcard/title.xml
+            adb pull /sdcard/title.xml captures/title.xml
             adb shell input keyevent 4
             sleep 2
             adb shell input keyevent 4
             sleep 10
             adb exec-out screencap -p > captures/web.png
-            adb shell input keyevent 22
-            sleep 1
-            adb shell input keyevent 23
-            sleep 3
+            sleep 9
             adb exec-out screencap -p > captures/web-details.png
             adb logcat -d -s AndroidRuntime chromium | tail -35
             grep -q 'Native Home' captures/start.xml
+            grep -q 'The Crossing' captures/title.xml
       - if: always()
         uses: actions/upload-artifact@v7
         with:

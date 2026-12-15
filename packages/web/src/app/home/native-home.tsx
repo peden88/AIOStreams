@@ -31,7 +31,7 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   const [mode, setMode] = React.useState('home');
   const [details, setDetails] = React.useState<BaseItemDto>();
   const resolved = useItem(details?.Id ?? '', { page:true });
-  const title = resolved.data ?? details;
+  const title = resolved.data?.Id && resolved.data.Id === details?.Id ? resolved.data : details;
   const show = title?.Type === 'Series' ? title.Id ?? '' : '';
   const seasons = useSeasons(show, !!show);
   const picker = useVersionPicker();
@@ -39,12 +39,13 @@ export function NativeHome({ shelves: original, leave }: { shelves: NativeShelf[
   const [rail] = useSetting(settings.interface.railShape);
   const [hero] = useSetting(settings.interface.heroMode);
   const [colors] = useSetting(settings.theme.colors);
+  const [live] = useSetting(settings.interface.liveTv);
   const [nav] = useSetting(settings.interface.navigationItems);
   const { hidden } = useHiddenTitles();
   const results = useSearch(term, 'Movie,Series', mode === 'search');
   const menu = JSON.stringify([...arrangeNavigation([
     {id:'home',label:t`Home`},{id:'search',label:t`Search`},{id:'discover',label:t`Discover`},
-    {id:'favourites',label:t`Favourites`},{id:'live',label:t`Live TV`},
+    {id:'favourites',label:t`Favourites`},...(live === 'nav' ? [{id:'live',label:t`Live TV`}] : []),
     {id:'calendar',label:t`Calendar`},{id:'activity',label:t`Activity`},
     {id:'downloads',label:t`Downloads`},
   ], parseNavigation(nav)), {id:'settings',label:t`Settings`}]);
@@ -175,7 +176,7 @@ function SendRow({ inspect, request, row, items, select, leave, loading, error, 
   const picker = useVersionPicker();
   const cards = React.useMemo(() => items.filter(item => !!item.Id).slice(0, limit).map(item => ({
     id: item.Id, title: (itemTitle(item) || item.Name || '—').slice(0, 160),
-    detail: (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
+    detail: itemSubtitle(item) === String(item.ProductionYear) ? '' : (itemSubtitle(item) || '').slice(0, 160), overview: (item.Overview || '').slice(0, 500),
     progress: Math.round(progressOf(item) ?? 0),
     backdrop: backdropUrl(client, item, { maxWidth: 1280 }) || landscapeUrl(client, item, { maxWidth: 1280 }) || '',
     logo: logoUrl(client, item, { maxWidth: 384 }) || '',

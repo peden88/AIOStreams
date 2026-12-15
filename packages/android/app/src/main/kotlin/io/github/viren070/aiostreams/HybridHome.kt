@@ -209,7 +209,7 @@ internal class HybridHome(
             art.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(252))
         }
         fun resize(wide: Boolean) {
-            art.layoutParams.height = minOf(dp(if (wide) 171 else 252), (activity.resources.displayMetrics.heightPixels * .34).toInt())
+            art.layoutParams.height = minOf(dp(if (wide) 171 else 252), (activity.resources.displayMetrics.heightPixels * .35).toInt())
             requestLayout()
         }
         fun bind(card: HybridCard, cache: Boolean) {
@@ -354,12 +354,12 @@ internal class HybridHome(
 
         fun highlight() {
             for (i in menu.indices) {
-                val icon = pill.getChildAt(i) as TextView
+                val icon = pill.getChildAt(i)
                 icon.background = if (i == menuIndex && menuOpen) GradientDrawable().apply {
                     cornerRadius = dp(30).toFloat()
                     setStroke(dp(2), accent)
-                } else null
-                icon.alpha = if (i == menuIndex) 1f else .7f
+                } else if (i == menuIndex && docked) GradientDrawable().apply { cornerRadius = dp(30).toFloat(); setColor(0xff242424.toInt()) } else null
+                icon.alpha = if (i == menuIndex) 1f else .82f
             }
         }
         fun openMenu() {
@@ -375,7 +375,7 @@ internal class HybridHome(
         fun hideMenu() {
             menuOpen = false
             pill.visibility = if (docked) View.VISIBLE else View.GONE
-            pill.alpha = if (docked) .8f else 1f
+            pill.alpha = if (docked) .92f else 1f
         }
         fun menuKey(code: Int) {
             when (code) {
@@ -422,7 +422,7 @@ internal class HybridHome(
             copy.apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.BOTTOM
-                setPadding(dp(8),0,0,dp(18))
+                setPadding(dp(8),0,0,if (movie) 0 else dp(18))
                 addView(logo, dp(320), dp(76))
                 addView(title)
                 addView(metadata)
@@ -457,19 +457,20 @@ internal class HybridHome(
             viewport.addView(first.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             viewport.addView(second.box, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             pill.orientation = LinearLayout.VERTICAL
-            pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            if (!docked) pill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(0xb3000000.toInt(), 0x33000000)).apply { cornerRadius = dp(32).toFloat() }
             pill.setPadding(dp(if (docked) 12 else 4),dp(8),dp(4),dp(8))
-            val icons = mapOf("home" to "⌂", "search" to "⚲", "discover" to "◈", "live" to "▣",
-                "activity" to "◷", "favourites" to "♥", "calendar" to "▦", "downloads" to "↓", "settings" to "⚙")
             val side = minOf(dp(52), (screen.heightPixels - dp(32)) / menu.size.coerceAtLeast(1))
             menu.forEach { entry ->
-                pill.addView(label(23,1,Color.WHITE).apply {
-                    text = icons[entry.text("id")]
+                val button = ImageView(activity).apply {
+                    setImageDrawable(RailGlyph(entry.text("id")))
                     contentDescription = entry.text("label")
-                    gravity = Gravity.CENTER
-                }, side, side)
+                    val inset = (side - dp(22)).coerceAtLeast(0) / 2
+                    setPadding(inset, inset, inset, inset)
+                }
+                pill.addView(button, side, side)
             }
+            highlight()
             pill.visibility = if (docked) View.VISIBLE else View.GONE
             pill.alpha = if (docked) .8f else 1f
             frame.addView(pill, FrameLayout.LayoutParams(-2,-2,Gravity.START or Gravity.CENTER_VERTICAL))
@@ -681,4 +682,37 @@ internal class HybridHome(
         close()
         snapshots.evictAll()
     }
+}
+
+/** Vector outlines keep focus icons monochrome on TVs with emoji fonts. */
+private class RailGlyph(id: String) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.85f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private val shape = androidx.core.graphics.PathParser.createPathFromPathData(when (id) {
+        "home" -> "M2 12 L12 2 22 12 M5 10 V21 H19 V10"
+        "search" -> "M18 10 A8 8 0 1 1 2 10 A8 8 0 1 1 18 10 M16 16 L22 22"
+        "discover" -> "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M16 8 L13 13 8 16 11 11 Z"
+        "live" -> "M2 6 H22 V20 H2 Z M8 2 L12 6 16 2"
+        "favourites" -> "M12 21 L4 13 C-3 6 6 -1 12 6 C18 -1 27 6 20 13 Z"
+        "calendar" -> "M3 5 H21 V21 H3 Z M3 10 H21 M7 2 V7 M17 2 V7"
+        "activity" -> "M3 12 A9 9 0 1 1 6 19 M1 9 L3 13 7 10 M12 7 V12 L16 15"
+        "downloads" -> "M12 3 V16 M6 10 L12 16 18 10 M3 17 V21 H21 V17"
+        else -> "M9 2 H15 L16 5 19 5 22 10 20 12 22 15 19 20 16 19 15 22 9 22 8 19 5 20 2 15 4 12 2 10 5 5 8 5 Z M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12"
+    })
+    override fun draw(canvas: android.graphics.Canvas) {
+        val save = canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        canvas.scale(bounds.width()/24f, bounds.height()/24f)
+        shape?.let { canvas.drawPath(it,paint) }
+        canvas.restoreToCount(save)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
