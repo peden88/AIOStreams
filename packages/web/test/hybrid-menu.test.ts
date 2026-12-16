@@ -93,3 +93,36 @@ test('a slow frame never traps input or revives a dismissed menu', async () => {
   backdrop.frame('late');
   assert.deepEqual(events, [true,false]);
 });
+
+test('decoded rows paint below the menu before native input transfers, then clear on Back', async t => {
+  const events: string[] = [];
+  const frames: Array<() => void> = [];
+  const globals = globalThis as Record<string, unknown>;
+  for (const [name, value] of Object.entries({
+    Image: class {
+      style = {};
+      setAttribute() {}
+      removeAttribute() {}
+      decode() { return Promise.resolve(); }
+      remove() { events.push('removed'); }
+    },
+    document: { hidden:false, getElementById: () => ({append() { events.push('mounted'); }}) },
+    requestAnimationFrame: (fn: () => void) => frames.push(fn),
+  })) {
+    const old = Object.getOwnPropertyDescriptor(globals, name);
+    Object.defineProperty(globals, name, {value, configurable:true});
+    t.after(() => { if (old) Object.defineProperty(globals,name,old); else delete globals[name]; });
+  }
+  const backdrop = menuBackdrop(open => events.push(open ? 'menu' : 'home'));
+  backdrop.prepare();
+  backdrop.frame('sample');
+  await Promise.resolve();
+  assert.deepEqual(events, []);
+  backdrop.overlay(true);
+  assert.deepEqual(events, ['mounted']);
+  frames.shift()!();
+  frames.shift()!();
+  assert.deepEqual(events, ['mounted','menu']);
+  backdrop.overlay(false);
+  assert.deepEqual(events, ['mounted','menu','removed','home']);
+});

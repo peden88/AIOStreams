@@ -12,14 +12,18 @@ for menu in ('item-menu','pinned-menu'):
     assert ImageChops.difference(read(menu),read(menu+'-next')).getbbox(), menu+' did not move'
     # Look for the focused card's purple outline in the same position while
     # the standard menu owns focus. Ignore the menu itself and the side rail.
-    def outline(im):
+    def outline(im, brightness):
         sample=im.resize((1280,720)).crop((80,0,500,700))
-        return {i for i,(r,g,b) in enumerate(sample.getdata())
-                if b>108 and b-r>39 and b-g>45 and abs(r-g)<26}
-    before=outline(read(menu+'-return'))
+        # Sample only the known theme ring. Poster gradients also contain
+        # purple, and their highlights disappear when the backdrop dims.
+        target=tuple(round(c*brightness) for c in (159,146,255))
+        tolerance=14 if brightness==1 else 28
+        return {i for i,pixel in enumerate(sample.get_flattened_data())
+                if max(abs(a-b) for a,b in zip(pixel,target))<tolerance}
+    before=outline(read(menu+'-return'),1)
     assert len(before)>160, menu+' lost its return focus'
     for capture in (menu,menu+'-next'):
-        retained=len(outline(read(capture)) & before)/len(before)
+        retained=len(outline(read(capture),.67) & before)/len(before)
         print(capture,'focus outline retained',round(retained,3))
         assert retained>.45, capture+' missing the native shelf behind the menu'
 report={}
