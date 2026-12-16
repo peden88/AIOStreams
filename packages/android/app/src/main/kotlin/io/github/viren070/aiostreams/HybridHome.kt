@@ -3,7 +3,14 @@ package io.github.viren070.aiostreams
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.view.PixelCopy
+import java.io.ByteArrayOutputStream
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
@@ -555,6 +562,7 @@ internal class HybridHome(
         fun dispose() {
             if (disposed) return
             disposed = true
+            frameGeneration++
             cancelPress()
             pending?.let { root.removeCallbacks(it) }
             pending = null
@@ -576,9 +584,58 @@ internal class HybridHome(
         fun setCovered(value: Boolean) {
             if (disposed || covered == value) return
             covered = value
+            if (!value) frameGeneration++
             cancelPress()
             // hide() retains the RecyclerViews, scroll anchors and artwork.
             if (value) sheet.hide() else sheet.show()
+        }
+
+        // Copy only our transparent dialog. The hero, player and system windows
+        // are separate surfaces. PixelCopy also handles hardware-backed Coil art.
+        private var frameGeneration = 0
+        @Suppress("DEPRECATION")
+        private fun captureRows() {
+            val generation = ++frameGeneration
+            val window = sheet.window
+            val sourceRow = row
+            fun deliver(encoded: String) {
+                if (!disposed && active == request && generation == frameGeneration)
+                    event(request, "menu-frame", sourceRow, encoded)
+            }
+            if (Build.VERSION.SDK_INT < 26 || window == null || root.width < 1 || root.height < 1)
+                return deliver("")
+            val scale = minOf(1f, 1280f / root.width, 720f / root.height)
+            val image = try {
+                Bitmap.createBitmap((root.width * scale).toInt().coerceAtLeast(1),
+                    (root.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            } catch (_: OutOfMemoryError) { return deliver("") }
+            val main = Handler(Looper.getMainLooper())
+            try {
+                PixelCopy.request(window, image, { status ->
+                    if (status != PixelCopy.SUCCESS || disposed || generation != frameGeneration) {
+                        image.recycle()
+                        deliver("")
+                    } else {
+                        // Compress off the UI thread. Bound bridge traffic even for
+                        // unusually noisy images and never write a frame to disk.
+                        java.util.concurrent.ForkJoinPool.commonPool().execute {
+                            val encoded = try {
+                                val bytes = ByteArrayOutputStream()
+                                if (image.compress(Bitmap.CompressFormat.WEBP, 86, bytes) &&
+                                    bytes.size() <= 384 * 1024)
+                                    Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+                                else ""
+                            } catch (_: RuntimeException) { "" }
+                              catch (_: OutOfMemoryError) { "" }
+                              finally { image.recycle() }
+                            main.post { deliver(encoded) }
+                        }
+                    }
+                }, main)
+            } catch (_: IllegalArgumentException) {
+                image.recycle()
+                deliver("")
+            }
         }
 
         private var pressing: String? = null
@@ -590,6 +647,7 @@ internal class HybridHome(
                 // A stale row or missing target must never strand the user.
                 consumedPress = pressTime
                 event(request, "context", row, card.id)
+                captureRows()
             }
         }
         fun cancelPress() {

@@ -4,6 +4,7 @@ import { openLiveGuide } from '@/features/live-tv/open-guide';
 import { showLiveNavigation } from '@/features/live-tv/guide-policy';
 import { noteRemoteInput } from '@/lib/input/dispatch';
 import { useOpenItemMenu } from '@/components/media/item-menu';
+import { menuBackdrop } from './menu-backdrop';
 import { watchNativeOverlays, nativeOverlayOpen } from './native-overlays';
 import { Hero, HybridHero } from '@/components/media/hero';
 import { NativeTitles } from './personalised-rows';
@@ -168,8 +169,13 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
     const request = Date.now().toString(36) + Math.random().toString(36).slice(2);
     requestRef.current = request;
     const timeout = setTimeout(() => failed.current(), 8000);
+    const backdrop = menuBackdrop(open => {
+      if (requestRef.current === request) bridge.send({type:'native-home-overlay', request, open});
+    });
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
+      if (m.action === 'context') backdrop.prepare();
+      if (m.action === 'menu-frame') { backdrop.frame(m.item); return; }
       if (m.action === 'motion') { noteHomeMotion(); noteCatalogMotion(180); return; }
       if (m.action === 'rail') {
         const nav = document.querySelector<HTMLElement>('[data-ui="tv-rail"]');
@@ -249,11 +255,10 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
       ids: JSON.parse(names).map((pair: string[]) => pair[0]),
       shelves: JSON.parse(names).map((pair: string[]) => pair[1]),
       loading: t`Loading…`, empty: t`No titles`, retry: t`Retry` });
-    const disconnect = watchNativeOverlays(covered, open => {
-      if (requestRef.current === request) bridge.send({type:'native-home-overlay', request, open});
-    });
+    const disconnect = watchNativeOverlays(covered, backdrop.overlay);
     return () => {
       disconnect();
+      backdrop.dispose();
       clearTimeout(timeout);
       if (requestRef.current === request) requestRef.current = '';
       heroRoot.current?.removeAttribute('data-menu-visible');

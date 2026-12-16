@@ -10,7 +10,18 @@ def read(name):
     return im
 for menu in ('item-menu','pinned-menu'):
     assert ImageChops.difference(read(menu),read(menu+'-next')).getbbox(), menu+' did not move'
-    read(menu+'-return')
+    # Look for the focused card's purple outline in the same position while
+    # the standard menu owns focus. Ignore the menu itself and the side rail.
+    def outline(im):
+        sample=im.resize((1280,720)).crop((80,0,500,700))
+        return {i for i,(r,g,b) in enumerate(sample.getdata())
+                if b>108 and b-r>39 and b-g>45 and abs(r-g)<26}
+    before=outline(read(menu+'-return'))
+    assert len(before)>160, menu+' lost its return focus'
+    for capture in (menu,menu+'-next'):
+        retained=len(outline(read(capture)) & before)/len(before)
+        print(capture,'focus outline retained',round(retained,3))
+        assert retained>.45, capture+' missing the native shelf behind the menu'
 report={}
 for name in ['plain','rotate','follow','corner','personal','pinned','details','series','search','discover','library']:
     a,b={'plain':('native','web'),'details':('details','web-details')}.get(name,((name if name in ['series','search','discover','library'] else 'native-'+name),'web-'+name))

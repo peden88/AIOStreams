@@ -65,3 +65,31 @@ test('menu to picker transfer, visibility and disposal retain a single native su
   await settle();
   assert.deepEqual(events, [true, false, true]);
 });
+
+import { menuBackdrop } from '../src/app/home/menu-backdrop.ts';
+
+test('a missing snapshot immediately yields focus and closing resets the next hold', () => {
+  const events: boolean[] = [];
+  const backdrop = menuBackdrop(open => events.push(open));
+  backdrop.prepare();
+  backdrop.overlay(true);
+  assert.deepEqual(events, []);
+  backdrop.frame('');
+  backdrop.overlay(false);
+  backdrop.prepare();
+  backdrop.frame('X'.repeat(524289));
+  backdrop.overlay(true);
+  backdrop.overlay(false);
+  assert.deepEqual(events, [true,false,true,false]);
+});
+
+test('a slow frame never traps input or revives a dismissed menu', async () => {
+  const events: boolean[] = [];
+  const backdrop = menuBackdrop(open => events.push(open));
+  backdrop.prepare();
+  backdrop.overlay(true);
+  await new Promise(resolve => setTimeout(resolve, 165));
+  backdrop.overlay(false);
+  backdrop.frame('late');
+  assert.deepEqual(events, [true,false]);
+});
