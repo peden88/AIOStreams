@@ -72,13 +72,13 @@ test('a missing snapshot immediately yields focus and closing resets the next ho
   const events: boolean[] = [];
   const backdrop = menuBackdrop(open => events.push(open));
   backdrop.prepare();
-  backdrop.overlay(true);
+  backdrop.open(() => backdrop.overlay(true));
   assert.deepEqual(events, []);
   backdrop.frame('');
   backdrop.overlay(false);
   backdrop.prepare();
   backdrop.frame('X'.repeat(524289));
-  backdrop.overlay(true);
+  backdrop.open(() => backdrop.overlay(true));
   backdrop.overlay(false);
   assert.deepEqual(events, [true,false,true,false]);
 });
@@ -87,8 +87,8 @@ test('a slow frame never traps input or revives a dismissed menu', async () => {
   const events: boolean[] = [];
   const backdrop = menuBackdrop(open => events.push(open));
   backdrop.prepare();
-  backdrop.overlay(true);
-  await new Promise(resolve => setTimeout(resolve, 165));
+  backdrop.open(() => backdrop.overlay(true));
+  await new Promise(resolve => setTimeout(resolve, 330));
   backdrop.overlay(false);
   backdrop.frame('late');
   assert.deepEqual(events, [true,false]);
@@ -118,19 +118,30 @@ test('decoded rows paint below the menu before native input transfers, then clea
   backdrop.frame('sample');
   await Promise.resolve();
   assert.deepEqual(events, []);
-  backdrop.overlay(true);
+  backdrop.open(() => { events.push('open'); backdrop.overlay(true); });
   assert.deepEqual(events, ['mounted']);
   frames.shift()!();
+  assert.deepEqual(events, ['mounted']);
   frames.shift()!();
-  assert.deepEqual(events, ['mounted','menu']);
+  assert.deepEqual(events, ['mounted','open','menu']);
   backdrop.overlay(false);
-  assert.deepEqual(events, ['mounted','menu','removed','home']);
+  assert.deepEqual(events, ['mounted','open','menu','removed','home']);
 });
 
 test('releasing before a long press discards the frame without transferring focus', () => {
   const events: boolean[] = [];
   const backdrop = menuBackdrop(open => events.push(open));
   backdrop.prepare();
+  backdrop.dispose();
+  backdrop.frame('late');
+  assert.deepEqual(events, []);
+});
+
+test('Back while waiting for the still cancels the queued menu', () => {
+  const events: string[] = [];
+  const backdrop = menuBackdrop(() => events.push('transfer'));
+  backdrop.prepare();
+  backdrop.open(() => events.push('opened'));
   backdrop.dispose();
   backdrop.frame('late');
   assert.deepEqual(events, []);

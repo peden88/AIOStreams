@@ -583,6 +583,7 @@ internal class HybridHome(
         private var covered = false
         fun setCovered(value: Boolean) {
             if (disposed || covered == value) return
+            awaitingMenu = false
             covered = value
             if (!value) frameGeneration++
             cancelPress()
@@ -639,6 +640,7 @@ internal class HybridHome(
         }
 
         private var pressing: String? = null
+        private var awaitingMenu = false
         private var warmingMenu = false
         private val prepareMenu = Runnable {
             if (!disposed && !warmingMenu && active == request && pressing != null &&
@@ -657,6 +659,7 @@ internal class HybridHome(
                 pressing = null
                 // Leave the sheet in place until the WebView has mounted its menu.
                 // A stale row or missing target must never strand the user.
+                awaitingMenu = true
                 consumedPress = pressTime
                 event(request, "context", row, card.id)
             }
@@ -875,6 +878,12 @@ internal class HybridHome(
             }
             sheet.setOnKeyListener { _, code, key ->
                 if (active != request) return@setOnKeyListener false
+                if (awaitingMenu && key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+                    awaitingMenu = false
+                    frameGeneration++
+                    event(request, "cancel-menu", row, "")
+                    if (code == KeyEvent.KEYCODE_BACK) return@setOnKeyListener true
+                }
                 if (code == KeyEvent.KEYCODE_BACK && !gridMode && !isDetail) {
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
                         if (menuOpen) hideMenu() else openMenu()

@@ -45,7 +45,9 @@ type MenuContext = {
 export type NativeShelf = MenuContext & { id: string; title: string; readyLabel?: string; chooseVersion?: (item: BaseItemDto) => void } & (
   {season: BaseItemDto; show: string} | { favourites: true } | { content: React.ReactNode } | { view: BaseItemDto } | { items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void }
 );
-type Slot = MenuContext & { shelfId?: string; readyLabel?: string; chooseVersion?: (item: BaseItemDto) => void; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
+type Slot = MenuContext & {
+  backdropRef: React.RefObject<ReturnType<typeof menuBackdrop> | null>;
+  shelfId?: string; readyLabel?: string; chooseVersion?: (item: BaseItemDto) => void; preview?: (item?: BaseItemDto) => void; inspect?: (item: BaseItemDto) => void; request: string; row: number; focused: boolean; leave: () => void };
 const limit = 100;
 
 // Non-interactive compositor animation while the native dialog hands back to the WebView.
@@ -153,6 +155,7 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
   exit.current = leave;
   const failed = React.useRef(unavailable);
   failed.current = unavailable;
+  const backdropRef = React.useRef<ReturnType<typeof menuBackdrop> | null>(null);
   const requestRef = React.useRef('');
   const focusedRow = React.useRef(-1);
   const [resumeEpoch, setResumeEpoch] = React.useState(0);
@@ -172,6 +175,7 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
     const backdrop = menuBackdrop(open => {
       if (requestRef.current === request) bridge.send({type:'native-home-overlay', request, open});
     });
+    backdropRef.current = backdrop;
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
       if (m.action === 'prepare-menu') { backdrop.prepare(); return; }
@@ -259,6 +263,7 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
     const disconnect = watchNativeOverlays(covered, backdrop.overlay);
     return () => {
       disconnect();
+      backdropRef.current = null;
       backdrop.dispose();
       clearTimeout(timeout);
       if (requestRef.current === request) requestRef.current = '';
@@ -317,7 +322,7 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
     if (row < window.row - 1 || row > window.row + 2)
       return mode === 'home' && !details && 'view' in shelf ? <NativeCatalogWarmup key={shelf.id} view={shelf.view} /> : null;
     const inspect = compactPages && !details && ('view' in shelf || 'content' in shelf || 'favourites' in shelf || mode === 'search') ? setDetails : undefined;
-    const slot = { shelfId:shelf.id, dropSeriesIds:shelf.dropSeriesIds, pinnedActions:shelf.pinnedActions, readyLabel:shelf.readyLabel, chooseVersion:shelf.chooseVersion, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave: handoff, inspect };
+    const slot = { backdropRef, shelfId:shelf.id, dropSeriesIds:shelf.dropSeriesIds, pinnedActions:shelf.pinnedActions, readyLabel:shelf.readyLabel, chooseVersion:shelf.chooseVersion, preview:follow ? setPicked : undefined, request: window.request, row, focused: row === window.row, leave: handoff, inspect };
     if ('season' in shelf) return <Episodes key={shelf.id} {...slot} show={shelf.show} season={shelf.season} />;
     if ('favourites' in shelf) return <Library {...slot} key={shelf.id} view={{}} favourites />;
     if ('content' in shelf) return <NativeTitles.Provider key={shelf.id} value={(items, loading, select) =>
@@ -419,7 +424,7 @@ function Episodes({ show, season, ...slot }: Slot & {show: string; season: BaseI
     }} />;
 }
 
-function SendRow({ shelfId, dropSeriesIds, pinnedActions, readyLabel, chooseVersion, episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
+function SendRow({ backdropRef, shelfId, dropSeriesIds, pinnedActions, readyLabel, chooseVersion, episodeShelf, preview, inspect, request, row, items, select, leave, loading, error, more, hasMore }: Slot & {
   items: readonly BaseItemDto[]; select: (item: BaseItemDto) => void;
   episodeShelf?: boolean; loading?: boolean; error?: boolean; more?: () => void; hasMore?: boolean;
 }) {
@@ -467,11 +472,21 @@ function SendRow({ shelfId, dropSeriesIds, pinnedActions, readyLabel, chooseVers
     lastSent.current = signature;
     appBridge()?.send(message);
   }, [request, row, readyLabel, cards, loading, error, hasMore]);
-  const handle = React.useRef<(m: import('@/lib/hosts/shell/bridge').ShellMessage) => void>(() => {});
-  handle.current = m => {
+  const mounted = React.useRef(false);
+  const handle = React.useRef<(m: import('@/lib/hosts/shell/bridge').ShellMessage, painted?: boolean) => void>(() => {});
+  handle.current = (m, painted) => {
     if (m.type !== 'native-home-event' || m.request !== request || m.row !== row) return;
     if (m.action === 'preview') { preview?.(items.find(i=>i.Id===m.item)); return; }
     if (m.action === 'more') more?.();
+    if (m.action === 'context' && !painted) {
+      // Read the latest row again after the frame is painted. A removed
+      // card or a replaced renderer must not open a stale context menu.
+      const owner = backdropRef.current;
+      owner?.open(() => {
+        if (mounted.current && backdropRef.current === owner) handle.current(m, true);
+      });
+      return;
+    }
     if (m.action === 'context') {
       if (!openMenu || !m.item || document.hidden || nativeOverlayOpen()) return;
       const item = items.find(candidate => candidate.Id === m.item);
@@ -510,6 +525,10 @@ function SendRow({ shelfId, dropSeriesIds, pinnedActions, readyLabel, chooseVers
     }
     select(item);
   };
-  React.useEffect(() => appBridge()?.subscribe(m => handle.current(m)), [request, row]);
+  React.useEffect(() => {
+    mounted.current = true;
+    const stop = appBridge()?.subscribe(m => handle.current(m));
+    return () => { mounted.current = false; stop?.(); };
+  }, [request, row]);
   return null;
 }
