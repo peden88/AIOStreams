@@ -17,13 +17,13 @@ for menu in ('item-menu','pinned-menu'):
         # Sample only the known theme ring. Poster gradients also contain
         # purple, and their highlights disappear when the backdrop dims.
         target=tuple(round(c*brightness) for c in (159,146,255))
-        tolerance=14 if brightness==1 else 28
+        tolerance=14 if brightness==1 else 50
         return {i for i,pixel in enumerate(sample.get_flattened_data())
-                if max(abs(a-b) for a,b in zip(pixel,target))<tolerance}
+                if pixel[2]-pixel[1]>23 and max(abs(a-b) for a,b in zip(pixel,target))<tolerance}
     before=outline(read(menu+'-return'),1)
     assert len(before)>160, menu+' lost its return focus'
     for capture in (menu,menu+'-next'):
-        retained=len(outline(read(capture),.67) & before)/len(before)
+        retained=len(outline(read(capture),.72) & before)/len(before)
         print(capture,'focus outline retained',round(retained,3))
         assert retained>.45, capture+' missing the native shelf behind the menu'
 report={}

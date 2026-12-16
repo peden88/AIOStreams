@@ -126,3 +126,12 @@ test('decoded rows paint below the menu before native input transfers, then clea
   backdrop.overlay(false);
   assert.deepEqual(events, ['mounted','menu','removed','home']);
 });
+
+test('releasing before a long press discards the frame without transferring focus', () => {
+  const events: boolean[] = [];
+  const backdrop = menuBackdrop(open => events.push(open));
+  backdrop.prepare();
+  backdrop.dispose();
+  backdrop.frame('late');
+  assert.deepEqual(events, []);
+});

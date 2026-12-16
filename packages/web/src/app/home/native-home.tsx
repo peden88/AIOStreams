@@ -174,7 +174,8 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
     });
     const stop = bridge.subscribe(m => {
       if (m.type !== 'native-home-event' || m.request !== request) return;
-      if (m.action === 'context') backdrop.prepare();
+      if (m.action === 'prepare-menu') { backdrop.prepare(); return; }
+      if (m.action === 'cancel-menu') { backdrop.dispose(); return; }
       if (m.action === 'menu-frame') { backdrop.frame(m.item); return; }
       if (m.action === 'motion') { noteHomeMotion(); noteCatalogMotion(180); return; }
       if (m.action === 'rail') {

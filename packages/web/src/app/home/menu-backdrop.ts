@@ -57,8 +57,8 @@ export function menuBackdrop(cover: (open: boolean) => void) {
       still.setAttribute('aria-hidden', 'true');
       Object.assign(still.style, {
         position:'fixed', inset:'0', width:'100vw', height:'100dvh',
-        maxWidth:'none', pointerEvents:'none', background:'rgba(0,0,0,.24)',
-        filter:'brightness(.67)', zIndex:'10',
+        maxWidth:'none', pointerEvents:'none', background:'rgba(0,0,0,.42)',
+        opacity:'.72', willChange:'opacity', zIndex:'10',
       });
       still.src = 'data:image/webp;base64,' + data;
       void still.decode().then(() => {

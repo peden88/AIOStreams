@@ -639,18 +639,35 @@ internal class HybridHome(
         }
 
         private var pressing: String? = null
+        private var warmingMenu = false
+        private val prepareMenu = Runnable {
+            if (!disposed && !warmingMenu && active == request && pressing != null &&
+                pressing == data[row]?.cards?.getOrNull(first.index)?.id) {
+                warmingMenu = true
+                event(request, "prepare-menu", row, "")
+                captureRows()
+            }
+        }
         private val longPress = Runnable {
             val card = data[row]?.cards?.getOrNull(first.index)
             if (pressing != null && card?.id == pressing && active == request && card != null) {
+                root.removeCallbacks(prepareMenu)
+                prepareMenu.run() // Some remotes report a hold before the timer.
+                warmingMenu = false
                 pressing = null
                 // Leave the sheet in place until the WebView has mounted its menu.
                 // A stale row or missing target must never strand the user.
                 consumedPress = pressTime
                 event(request, "context", row, card.id)
-                captureRows()
             }
         }
         fun cancelPress() {
+            root.removeCallbacks(prepareMenu)
+            if (warmingMenu) {
+                warmingMenu = false
+                frameGeneration++
+                if (!disposed) event(request, "cancel-menu", row, "")
+            }
             root.removeCallbacks(longPress)
             pressing = null
         }
@@ -871,6 +888,8 @@ internal class HybridHome(
                         if (key.repeatCount == 0) {
                             pressTime = key.downTime
                             pressing = data[row]?.cards?.getOrNull(first.index)?.id ?: ""
+                            // Warm only sustained presses. Do not delay ordinary selection.
+                            root.postDelayed(prepareMenu, 275)
                             root.postDelayed(longPress, 550)
                         } else if (key.isLongPress && pressing != null) {
                             // Honour the platform hold event too. Some remotes
