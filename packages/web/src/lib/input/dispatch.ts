@@ -146,6 +146,13 @@ let inputs = 0;
 /** Grows with every press, click or turn of the wheel: someone is there. */
 export const inputCount = () => inputs;
 
+/** A native TV dialog consumed the key before it reached the WebView. */
+export function noteRemoteInput(): void {
+  inputs++;
+  keys = true;
+  markPointerFocus(false);
+}
+
 export function noteInput(): void {
   inputs++;
 }

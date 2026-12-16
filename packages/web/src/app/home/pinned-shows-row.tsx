@@ -172,6 +172,8 @@ export function useNativePins(enabled: boolean) {
   const now = useNow(30_000, enabled && pins.length > 0);
   const picker = useVersionPicker();
   const straight = useStraightPlay();
+  // The menu can outlive a schedule refresh or removal of the row.
+  const latest = useLatest({ pins, schedules, offsets });
   return React.useMemo(() => {
     const byId = new Map(schedules?.map(s => [s.offset.series.Id, s]));
     const ordered = sortPinnedShows(pins.map(pin => {
@@ -191,6 +193,25 @@ export function useNativePins(enabled: boolean) {
           nativeProgress:status.episode ? progressOf(status.episode) ?? 0 : 0,
           nativeDetail:[status.episode ? itemSubtitle(status.episode) : itemSubtitle(series),summary?.kind==='completed'?t`Completed`:summary?.kind==='caught-up'?t`Caught up`:remaining>0?t`${remaining} released unwatched`:undefined].filter(Boolean).join(' · ')};
       }),
+      pinnedActions(series: BaseItemDto) {
+        const pin = ordered.find(entry => entry.series.Id === series.Id)?.pin;
+        if (!pin) return;
+        return {
+          pin,
+          next() {
+            const current = latest.current;
+            if (!current.pins.some(saved => saved.Id === pin.Id)) return;
+            const schedule = current.schedules?.find(s => s.offset.series.Id === pin.Id);
+            const status = pinnedStatus(schedule, current.offsets, Date.now());
+            return status.kind === 'ready' ? status.episode : undefined;
+          },
+          play(episode: BaseItemDto, versions = false) {
+            const startMs = ticksToMs(episode.UserData?.PlaybackPositionTicks);
+            if (!versions && straight(episode, startMs)) picker.play(episode, { startMs });
+            else navigate(versionsPath(episode));
+          },
+        };
+      },
       chooseVersion(series: BaseItemDto) {
         const status = currentStatus(series);
         if (status.kind !== 'ready') return navigate(itemPath(series));
@@ -204,5 +225,5 @@ export function useNativePins(enabled: boolean) {
         else navigate(versionsPath(status.episode));
       }
     };
-  }, [pins,schedules,sort,offsets,now,picker,straight,app,checks,loading,completion]);
+  }, [pins,schedules,sort,offsets,now,picker,straight,app,checks,loading,completion,latest]);
 }

@@ -79,6 +79,7 @@ import { monitorHome } from '@/lib/performance/home-idle';
 import { background as snapshotQueue } from '@/lib/performance';
 import { getLimits as snapshotLimits } from '@/lib/performance/resources';
 import { noteHomeFrame } from '@/lib/performance/startup-metrics';
+import { watchNativeOverlays } from './native-overlays';
 import { nativeHomeEligible, canResumeNativeHome } from '@/lib/performance/hybrid-policy';
 import { StableMediaRow } from './stable-media-row';
 import { homeRowsForHost, supportsHomeRows, visiblePremierePlacement, type HomeRow } from '@/lib/home-rows';
@@ -209,12 +210,9 @@ export function HomePage() {
     if (!visible || playback) { setHandoff(false); return; }
     if (guideOpen) return;
     // Do not reopen over a picker, a context menu, or a paused WebView.
-    const timer = setInterval(() => {
-      if (canResumeNativeHome(guideOpen, document.hidden,
-          !!document.querySelector('[data-ui="dialog"],[role="dialog"],[aria-modal="true"],[role="menu"]')))
-        setHandoff(false);
+    return watchNativeOverlays(true, open => {
+      if (canResumeNativeHome(guideOpen, document.hidden, open)) setHandoff(false);
     }, 350);
-    return () => clearInterval(timer);
   }, [handoff,visible,playback,guideOpen]);
   const supported = nativeHomeEligible(tv, !!appBridge()?.version.includes('-nightly.hybrid.'), !!playback, nativeFailed);
   const selectResume = useEpisodeSelection(true, placement === 'continue' ? premiereIds : undefined);
@@ -228,11 +226,11 @@ export function HomePage() {
       if (homePrefs.hidden.includes(id)) continue;
       if (id === 'pinned-shows' && pins.items.length) shelves.push(pins);
       if (id === 'resume' && continueItems.length)
-        shelves.push({ id, title: t`Continue watching`, items: continueItems, select: selectResume });
+        shelves.push({ id, title: t`Continue watching`, items: continueItems, select: selectResume, dropSeriesIds });
       if (id === 'next-up' && !mergeNextUp && nextItems?.length)
-        shelves.push({ id, title: t`Next up`, items: nextItems, select: selectNext });
+        shelves.push({ id, title: t`Next up`, items: nextItems, select: selectNext, dropSeriesIds });
       if (id === 'premieres' && placement === 'row' && premiereItems?.length)
-        shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere });
+        shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere, dropSeriesIds });
       if (id === 'live' && nativeLive) shelves.push({ id, title: t`Live TV`, content: <LiveRow /> });
       if (id === 'upcoming' && !noCatalogs) shelves.push({ id, title: t`Upcoming`, content: <UpcomingRow premieres={selectedPremieres} series={series} /> });
     }

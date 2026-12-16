@@ -31,7 +31,6 @@ private data class HybridCard(
     val title: String, val detail: String, val overview: String,
     val poster: String, val progress: Int, val id: String, val backdrop: String, val logo: String, val meta: String, val wide: String, val badge: String, val year: String, val genres: String, val played: Boolean, val favourite: Boolean,
     val green:Boolean, val playable:Boolean, val pinned:Boolean, val behind:String, val corner:String,
-    val pinAction:String, val pinFirst:Boolean,
 )
 
 private fun JsonObject.text(key: String) =
@@ -77,8 +76,7 @@ internal class HybridHome(
                 row.text("overview").take(500), row.text("poster").take(2048),
                 (row.text("progress").toIntOrNull() ?: 0).coerceIn(0, 100), row.text("id"), row.text("backdrop"), row.text("logo"), row.text("meta"), row.text("wide"), row.text("badge"), row.text("year"), row.text("genres"), row.text("played") == "true", row.text("favourite") == "true",
                 row.text("green") == "true", row.text("playable") == "true",
-                row.text("pinned") == "true", row.text("behind").take(5), row.text("corner").take(36),
-                row.text("pinAction").take(80), row.text("pinFirst") == "true")
+                row.text("pinned") == "true", row.text("behind").take(5), row.text("corner").take(36))
         }
     }
 
@@ -396,6 +394,20 @@ internal class HybridHome(
         home = HomeSurface(sheet, message, names).also { it.show() }
     }
 
+    // Window focus can change before the repeat/up events of the opening key.
+    private var consumedPress = -1L
+    fun consumesMenuKey(key: KeyEvent): Boolean {
+        if (key.downTime != consumedPress || key.keyCode !in
+            intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A)) return false
+        if (key.action == KeyEvent.ACTION_UP) consumedPress = -1L
+        return true
+    }
+
+    fun overlay(message: JsonObject) {
+        if (active != message.text("request")) return
+        home?.setCovered(message.text("open") == "true")
+    }
+
     fun updateRow(message: JsonObject) {
         if (active != message.text("request")) return
         home?.update(message)
@@ -407,6 +419,7 @@ internal class HybridHome(
         val sheet: Dialog, message: JsonObject, val names: List<String>,
     ) {
         val request = message.text("request")
+        private val initiallyCovered = message.text("covered") == "true"
         val ids = (message["ids"] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }
             ?.takeIf { it.size == names.size } ?: names
         val cache = message.text("cache") == "true"
@@ -444,7 +457,6 @@ internal class HybridHome(
         val versionsLabel = message.text("versions")
         val watchedLabel = message.text("watchedLabel")
         val favouriteLabel = message.text("favouriteLabel")
-        val pinFirstLabel = message.text("pinFirstLabel")
         val genres = label(13,1,Color.WHITE)
         val moreLabel = message.text("moreLabel")
         var listMode = false
@@ -538,7 +550,6 @@ internal class HybridHome(
             }
         }
 
-        var actionsDialog: AlertDialog? = null
         private var searchDialog: AlertDialog? = null
         private var disposed = false
         fun dispose() {
@@ -547,8 +558,6 @@ internal class HybridHome(
             cancelPress()
             pending?.let { root.removeCallbacks(it) }
             pending = null
-            actionsDialog?.dismiss()
-            actionsDialog = null
             searchDialog?.dismiss()
             searchDialog = null
             picture?.dispose()
@@ -562,26 +571,25 @@ internal class HybridHome(
             second.dispose()
             if (precedingRail.isInitialized()) preceding.dispose()
         }
+        private var pressTime = -1L
+        private var covered = false
+        fun setCovered(value: Boolean) {
+            if (disposed || covered == value) return
+            covered = value
+            cancelPress()
+            // hide() retains the RecyclerViews, scroll anchors and artwork.
+            if (value) sheet.hide() else sheet.show()
+        }
+
         private var pressing: String? = null
         private val longPress = Runnable {
             val card = data[row]?.cards?.getOrNull(first.index)
             if (pressing != null && card?.id == pressing && active == request && card != null) {
                 pressing = null
-                val options = mutableListOf("full" to moreLabel, "options" to versionsLabel)
-                if (card.pinAction.isNotBlank()) options += "pin" to card.pinAction
-                if (card.pinFirst && pinFirstLabel.isNotBlank()) options += "pin-first" to pinFirstLabel
-                if (ids[row].startsWith("view:") || (isDetail && row == 0) || mode == "search" || mode == "favourites") {
-                    options += "played" to (if (card.played) "✓ $watchedLabel" else watchedLabel)
-                    options += "favourite" to (if (card.favourite) "✓ $favouriteLabel" else favouriteLabel)
-                }
-                actionsDialog = AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle(card.title).setItems(options.map { it.second }.toTypedArray()) { _, at ->
-                        if (request == active && data[row]?.cards?.getOrNull(first.index)?.id == card.id) {
-                            val choice = options[at].first
-                            if (choice == "full" || choice == "options") close()
-                            event(request,choice,row,card.id)
-                        }
-                    }.show()
+                // Leave the sheet in place until the WebView has mounted its menu.
+                // A stale row or missing target must never strand the user.
+                consumedPress = pressTime
+                event(request, "context", row, card.id)
             }
         }
         fun cancelPress() {
@@ -803,6 +811,7 @@ internal class HybridHome(
                 if (ok && !menuOpen) {
                     if (key.action == KeyEvent.ACTION_DOWN) {
                         if (key.repeatCount == 0) {
+                            pressTime = key.downTime
                             pressing = data[row]?.cards?.getOrNull(first.index)?.id ?: ""
                             root.postDelayed(longPress, 550)
                         }
@@ -876,6 +885,7 @@ internal class HybridHome(
             sheet.window?.setWindowAnimations(R.style.HybridWindowAnimation)
             sheet.show()
             sheet.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+            setCovered(initiallyCovered)
             display()
         }
 

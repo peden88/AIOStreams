@@ -36,6 +36,9 @@ window.fetch = async (input, init) => {
  const url = String(input);
  if(!url.startsWith('https://fixture.invalid')) return realFetch(input,init);
  const views = ['Popular movies','New releases','Recently added'].map((Name,i)=>({Name,Id:'lib'+i,CollectionType:'movies',Type:'CollectionFolder'}));
+ // A single-item request returns the item itself, including its preview URL.
+ const detail = items.find(item => new URL(url).pathname.endsWith('/Items/'+item.Id));
+ if(detail) return Response.json(detail);
  const ids = new URL(url).searchParams.get('Ids')?.split(',');
  const Items = ids ? items.filter(item=>ids.includes(item.Id)) : url.includes('/UserViews') ? views :
    url.includes('/UserItems/Resume') && scenario==='personal' ? [0,1].map(i=>({...items[i],RunTimeTicks:36000000000,UserData:{PlayedPercentage:28+i*30,PlaybackPositionTicks:10000000000}})) :

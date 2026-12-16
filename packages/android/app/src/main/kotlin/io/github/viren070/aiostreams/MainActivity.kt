@@ -311,10 +311,11 @@ class MainActivity : ComponentActivity() {
 
     private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
-        if (type == "native-home-open" || type == "native-home-row") {
+        if (type == "native-home-open" || type == "native-home-row" || type == "native-home-overlay") {
             runOnUiThread {
                 if (!openingGuide && !isFinishing && !isDestroyed && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     if (type == "native-home-open") hybrid?.showHome(message)
+                    else if (type == "native-home-overlay") hybrid?.overlay(message)
                     else hybrid?.updateRow(message)
                 }
             }
@@ -830,7 +831,7 @@ class MainActivity : ComponentActivity() {
         (started && mini.onTouch(event)) || super.dispatchTouchEvent(event)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        (started && buttons.handle(event)) || super.dispatchKeyEvent(event)
+        hybrid?.consumesMenuKey(event) == true || (started && buttons.handle(event)) || super.dispatchKeyEvent(event)
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)

@@ -29,6 +29,17 @@ snap native
 key 21; snap menu; key 22; key 22; snap right
 key 4; snap back-menu; key 22; dump stayed
 grep -q 'Native Home' captures/stayed.xml
+# Android input --longpress can release at 500 ms, before the 550 ms TV hold.
+# Use an explicit duration on emulator images that expose it.
+if adb shell input help 2>&1 | grep -- '--duration' >/dev/null; then
+  adb shell input keyevent --duration 900 23
+  snap item-menu
+  dump item-menu
+  if grep -q 'Native Home' captures/item-menu.xml; then echo 'Menu did not take focus'; exit 1; fi
+  key 20; snap item-menu-next 1
+  key 4; snap item-menu-return 1; dump item-menu-return
+  grep -q 'Native Home' captures/item-menu-return.xml
+fi
 launch web.plain
 snap web 5
 launch web.reference
@@ -102,6 +113,6 @@ grep -q 'Native Home' captures/start.xml
 grep -q 'Native Home' captures/returned.xml
 grep -q 'Title details' captures/compact.xml
 grep -q 'Season 1' captures/compact.xml
-grep -q 'inline=true' captures/trailer.log
+grep -q 'inline=true' captures/trailer.log || { echo 'No inline trailer load recorded'; exit 1; }
 grep -q 'Native Home' captures/trailer.xml
 grep -q 'Native Home' captures/moved.xml
