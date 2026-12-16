@@ -11,6 +11,9 @@ test('native cards delegate to the standard menu with the original episode and p
   const android = read('../../android/app/src/main/kotlin/io/github/viren070/aiostreams/HybridHome.kt');
   assert.match(android, /event\(request, "context", row, card.id\)/);
   assert.doesNotMatch(android, /actionsDialog/);
+  assert.match(android, /key.isLongPress && pressing != null/);
+  assert.match(page, /liveEnabled && liveRow.channels.length/);
+  assert.match(page, /upcomingItems.some\(item => item.Id\)/);
   assert.match(native, /const openMenu = useOpenItemMenu\(\)/);
   assert.match(native, /dropSeriesId: dropSeriesIds\?\.get\(m.item\)/);
   assert.match(native, /pinnedActions: pinnedActions\?\.\(item\)/);

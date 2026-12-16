@@ -8,6 +8,9 @@ def read(name):
     assert im.size==expected,(name,im.size)
     assert max(ImageStat.Stat(im).stddev)>4, name+' blank'
     return im
+for menu in ('item-menu','pinned-menu'):
+    assert ImageChops.difference(read(menu),read(menu+'-next')).getbbox(), menu+' did not move'
+    read(menu+'-return')
 report={}
 for name in ['plain','rotate','follow','corner','personal','pinned','details','series','search','discover','library']:
     a,b={'plain':('native','web'),'details':('details','web-details')}.get(name,((name if name in ['series','search','discover','library'] else 'native-'+name),'web-'+name))

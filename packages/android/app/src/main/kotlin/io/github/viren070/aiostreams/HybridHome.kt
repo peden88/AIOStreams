@@ -814,6 +814,11 @@ internal class HybridHome(
                             pressTime = key.downTime
                             pressing = data[row]?.cards?.getOrNull(first.index)?.id ?: ""
                             root.postDelayed(longPress, 550)
+                        } else if (key.isLongPress && pressing != null) {
+                            // Honour the platform hold event too. Some remotes
+                            // send it immediately before releasing the key.
+                            root.removeCallbacks(longPress)
+                            longPress.run()
                         }
                         return@setOnKeyListener true
                     }

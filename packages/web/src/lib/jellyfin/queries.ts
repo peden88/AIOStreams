@@ -369,12 +369,13 @@ export function usePersonItems(personId: string, types: string, credits=false) {
 }
 
 /** The next episode of each show the user is caught up on. */
-export function useUpcoming() {
+export function useUpcoming(enabled = true) {
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
   const shown = usePageShown();
   const query = useQueryClient();
   return useQuery({
+    enabled,
     queryKey: [...useKey(), 'upcoming', ...releaseKey(offsets)],
     meta: { cache: 'home' },
     queryFn: async ({ signal }) => {

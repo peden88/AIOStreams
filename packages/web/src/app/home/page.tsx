@@ -72,7 +72,7 @@ import { HybridBrowse } from '@/components/media/hybrid-browse';
 import { appBridge } from '@/lib/hosts/shell/bridge';
 import { currentHost } from '@/lib/hosts';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
-import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
+import { continueKey, futurePremiere, samePremiereEpisode, premiereCount } from '@/lib/jellyfin/continue-watching';
 import { usePageShown } from '@/lib/page-shown';
 import { isReachable } from '@/lib/jellyfin/connection';
 import { monitorHome } from '@/lib/performance/home-idle';
@@ -199,7 +199,14 @@ export function HomePage() {
   const playback = usePlayback();
   const [handoff, setHandoff] = React.useState(false);
   const [nativeFailed, setNativeFailed] = React.useState(false);
-  const nativeLive = useLiveTvShown(true);
+  // A native shelf is a focus destination. Resolve optional feeds before
+  // allocating their slots so an empty row cannot swallow OK or a hold.
+  const liveEnabled = !!useLiveTvShown(true) && !homePrefs.hidden.includes('live');
+  const liveRow = useHomeChannels(liveEnabled);
+  const upcoming = useUpcoming(!homePrefs.hidden.includes('upcoming') && !noCatalogs);
+  const upcomingItems = React.useMemo(() => upcoming.data?.Items?.filter(item =>
+    !selectedPremieres.some(premiere => samePremiereEpisode(item, premiere, series))) ?? EMPTY_ITEMS,
+    [upcoming.data, selectedPremieres, series]);
   React.useEffect(() => appBridge()?.subscribe(message => {
     if (message.type === 'tiviate-state') setGuideOpen(message.open);
     if (message.type === 'app-resumed') { setGuideOpen(false); setNativeFailed(false); }
@@ -231,8 +238,8 @@ export function HomePage() {
         shelves.push({ id, title: t`Next up`, items: nextItems, select: selectNext, dropSeriesIds });
       if (id === 'premieres' && placement === 'row' && premiereItems?.length)
         shelves.push({ id, title: t`Premieres`, items: premiereItems, select: selectPremiere, dropSeriesIds });
-      if (id === 'live' && nativeLive) shelves.push({ id, title: t`Live TV`, content: <LiveRow /> });
-      if (id === 'upcoming' && !noCatalogs) shelves.push({ id, title: t`Upcoming`, content: <UpcomingRow premieres={selectedPremieres} series={series} /> });
+      if (id === 'live' && liveEnabled && liveRow.channels.length) shelves.push({ id, title: t`Live TV`, content: <LiveRow {...liveRow} /> });
+      if (id === 'upcoming' && !noCatalogs && upcomingItems.some(item => item.Id)) shelves.push({ id, title: t`Upcoming`, content: <UpcomingRow items={upcomingItems} loading={upcoming.isLoading} /> });
     }
     shelves.push(...extras.after);
     for (const view of onHome) {
@@ -286,8 +293,8 @@ export function HomePage() {
         dropSeriesIds={dropSeriesIds}
       />
     ),
-    live: <LiveRow />,
-    upcoming: <UpcomingRow premieres={selectedPremieres} series={series} />,
+    live: liveEnabled ? <LiveRow {...liveRow} /> : null,
+    upcoming: <UpcomingRow items={upcomingItems} loading={upcoming.isLoading} />,
   };
   const rows = (
     <HomeRowDensity.Provider value={density}>
@@ -455,22 +462,19 @@ function EpisodeRow({
  * Episodes of shows in progress airing soon, grouped by day. They open their
  * show, having nothing to play yet.
  */
-function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: SeriesLookup }) {
+function UpcomingRow({ items, loading }: { items: BaseItemDto[]; loading: boolean }) {
   const { client } = useSession();
-  const upcoming = useUpcoming();
   const app = supportsHomeRows(currentHost().name);
   const shown = usePageShown();
-  const now = useNow(30_000, app && shown && !!upcoming.data?.Items?.length);
-  const items = upcoming.data?.Items?.filter(item =>
-    !premieres.some(premiere => samePremiereEpisode(item, premiere, series)));
+  const now = useNow(30_000, app && shown && !!items.length);
   const native = React.useContext(NativeTitles);
-  if (native) return <>{native(items ?? EMPTY_ITEMS, upcoming.isLoading)}</>;
+  if (native) return <>{native(items, loading)}</>;
   return (
     <MediaRow
       id="upcoming"
       title={t`Upcoming`}
       shape="wide"
-      loading={upcoming.isLoading}
+      loading={loading}
       action={
         <Button
           size="sm"
@@ -513,11 +517,7 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
 }
 
 /** Favourite channels, then those played here lately, with what is on. */
-function LiveRow() {
-  const enabled = useLiveTvShown(true);
-  const native = React.useContext(NativeTitles);
-  const { client } = useSession();
-  const picker = useVersionPicker();
+function useHomeChannels(enabled: boolean) {
   const favourites = useChannelPages(FAVOURITES, {
     pageSize: ROW_PAGE,
     enabled,
@@ -527,26 +527,32 @@ function LiveRow() {
     const seen = new Set<string>();
     return [favourites.data, recent.data]
       .flatMap((data) => data?.pages.flatMap((p) => p.Items ?? []) ?? [])
-      .filter((c) => !seen.has(c.Id!) && !!seen.add(c.Id!))
+      .filter((c) => !!c.Id && !seen.has(c.Id!) && !!seen.add(c.Id!))
       .slice(0, ROW_PAGE);
   }, [favourites.data, recent.data]);
-  const visible = usePageShown() && enabled && channels.length > 0;
+  return { channels, loading: favourites.isLoading || recent.isLoading };
+}
+
+function LiveRow({ channels, loading }: ReturnType<typeof useHomeChannels>) {
+  const native = React.useContext(NativeTitles);
+  const { client } = useSession();
+  const picker = useVersionPicker();
+  const visible = usePageShown() && channels.length > 0;
   const schedules = useSchedules([channels.map((c) => c.Id!)], { enabled: visible });
   const now = useNow(30_000, visible);
-  if (!enabled) return null;
   if (native) return <>{native(channels.map(channel => {
     const programme = (schedules.get(channel.Id!) && airingAt(schedules.get(channel.Id!)!, now)) ??
       (channel.CurrentProgram && airingAt([channel.CurrentProgram], now));
     return { ...channel, nativeDetail: programme?.Name ?? '', nativeBadge: String(channel.ChannelNumber ?? ''),
       nativeProgress: programme ? airedShare(programme, now) * 100 : 0,
       nativeWide: programme ? posterUrl(client, programme, {maxWidth: 480}) : posterUrl(client, channel, {maxWidth: 240}) };
-  }), favourites.isLoading || recent.isLoading, channel => { const original = channels.find(item => item.Id === channel.Id); if (original) { setLineup(channels); picker.play(original); } })}</>;
+  }), loading, channel => { const original = channels.find(item => item.Id === channel.Id); if (original) { setLineup(channels); picker.play(original); } })}</>;
   return (
     <MediaRow
       id="live"
       title={t`Live TV`}
       shape="wide"
-      loading={favourites.isLoading || recent.isLoading}
+      loading={loading}
       action={
         <Button
           size="sm"

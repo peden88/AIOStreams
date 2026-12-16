@@ -29,17 +29,18 @@ snap native
 key 21; snap menu; key 22; key 22; snap right
 key 4; snap back-menu; key 22; dump stayed
 grep -q 'Native Home' captures/stayed.xml
-# Android input --longpress can release at 500 ms, before the 550 ms TV hold.
-# Use an explicit duration on emulator images that expose it.
-if adb shell input help 2>&1 | grep -- '--duration' >/dev/null; then
-  adb shell input keyevent --duration 900 23
-  snap item-menu
-  dump item-menu
-  if grep -q 'Native Home' captures/item-menu.xml; then echo 'Menu did not take focus'; exit 1; fi
-  key 20; snap item-menu-next 1
-  key 4; snap item-menu-return 1; dump item-menu-return
-  grep -q 'Native Home' captures/item-menu-return.xml
-fi
+# Exercise the platform hold event as well as an ordinary Back.
+check_item_menu(){
+  local name="$1"
+  adb shell input keyevent --longpress 23
+  snap "$name"
+  dump "$name"
+  if grep -q 'Native Home' "captures/$name.xml"; then echo "$name did not take focus"; exit 1; fi
+  key 20; snap "$name-next" 1
+  key 4; snap "$name-return" 1; dump "$name-return"
+  grep -q 'Native Home' "captures/$name-return.xml"
+}
+check_item_menu item-menu
 launch web.plain
 snap web 5
 launch web.reference
@@ -57,7 +58,7 @@ reference library 86
 for mode in rotate follow corner personal; do
   launch "$mode"
   snap native-$mode
-  if [[ $mode == personal ]]; then key 20; snap native-pinned; dump badges; fi
+  if [[ $mode == personal ]]; then key 20; snap native-pinned; dump badges; check_item_menu pinned-menu; fi
   if [[ $mode == corner ]]; then key 21; key 20; snap auto-menu; key 22; snap auto-restored; fi
   launch "web.$mode"; snap web-$mode 5
   if [[ $mode == personal ]]; then key 20; key 20; key 20; snap web-pinned; fi
