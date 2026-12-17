@@ -181,7 +181,6 @@ export function NativeHome({ featured, shelves: original, leave, unavailable }: 
       if (m.action === 'prepare-menu') { backdrop.prepare(); return; }
       if (m.action === 'cancel-menu') { backdrop.dispose(); return; }
       if (m.action === 'menu-frame') { backdrop.frame(m.item); return; }
-      if (m.action === 'menu-restored') { backdrop.restored(); return; }
       if (m.action === 'motion') { noteHomeMotion(); noteCatalogMotion(180); return; }
       if (m.action === 'rail') {
         const nav = document.querySelector<HTMLElement>('[data-ui="tv-rail"]');
