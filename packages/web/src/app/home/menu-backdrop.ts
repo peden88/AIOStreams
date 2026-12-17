@@ -7,6 +7,7 @@ export function menuBackdrop(cover: (open: boolean) => void) {
   let show: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let paint = 0;
+  let restoring = false;
 
   function dispose() {
     clearTimeout(timer);
@@ -14,6 +15,7 @@ export function menuBackdrop(cover: (open: boolean) => void) {
     paint = 0;
     phase = 'idle';
     visible = false;
+    restoring = false;
     show = undefined;
     image?.remove();
     image?.removeAttribute('src');
@@ -32,6 +34,11 @@ export function menuBackdrop(cover: (open: boolean) => void) {
 
   function failed() {
     phase = 'failed';
+    if (paint) cancelAnimationFrame(paint);
+    paint = 0;
+    image?.remove();
+    image?.removeAttribute('src');
+    image = undefined;
     dispatch();
   }
 
@@ -87,20 +94,31 @@ export function menuBackdrop(cover: (open: boolean) => void) {
         dispatch();
         return;
       }
-      // Only a stalled capture uses this escape hatch. A late frame may
-      // still fill in behind the menu until the user dismisses it.
-      timer = setTimeout(dispatch, 300);
+      // A stalled capture must not delay input indefinitely or pop in
+      // behind an already visible menu. Discard late decode/copy results.
+      timer = setTimeout(failed, 300);
       if (phase === 'decoded' && image) mount(image);
     },
     overlay(open: boolean) {
-      if (!open) dispose();
-      else {
+      if (!open) {
+        if (visible && phase === 'ready' && image) {
+          // Android restores its window asynchronously. Leave the already
+          // painted still below it until the native surface is drawn again.
+          visible = false;
+          restoring = true;
+          clearTimeout(timer);
+          timer = setTimeout(dispose, 500);
+        } else dispose();
+      } else {
+        if (restoring) dispose();
         clearTimeout(timer);
         visible = true;
         show = undefined;
-        if (phase === 'decoded' && image) mount(image);
       }
       cover(open);
+    },
+    restored() {
+      if (restoring) dispose();
     },
     dispose,
   };

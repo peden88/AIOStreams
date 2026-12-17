@@ -588,7 +588,16 @@ internal class HybridHome(
             if (!value) frameGeneration++
             cancelPress()
             // hide() retains the RecyclerViews, scroll anchors and artwork.
-            if (value) sheet.hide() else sheet.show()
+            if (value) sheet.hide() else {
+                sheet.show()
+                val generation = frameGeneration
+                root.postOnAnimation {
+                    root.postOnAnimation {
+                        if (!disposed && !covered && active == request && generation == frameGeneration)
+                            event(request, "menu-restored", row, "")
+                    }
+                }
+            }
         }
 
         // Copy only our transparent dialog. The hero, player and system windows
@@ -622,8 +631,13 @@ internal class HybridHome(
                         java.util.concurrent.ForkJoinPool.commonPool().execute {
                             val encoded = try {
                                 val bytes = ByteArrayOutputStream()
-                                if (image.compress(Bitmap.CompressFormat.WEBP, 86, bytes) &&
-                                    bytes.size() <= 384 * 1024)
+                                // Retry detailed artwork once within the existing bridge budget.
+                                var valid = image.compress(Bitmap.CompressFormat.WEBP, 86, bytes)
+                                if (valid && bytes.size() > 384 * 1024) {
+                                    bytes.reset()
+                                    valid = image.compress(Bitmap.CompressFormat.WEBP, 65, bytes)
+                                }
+                                if (valid && bytes.size() <= 384 * 1024)
                                     Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
                                 else ""
                             } catch (_: RuntimeException) { "" }

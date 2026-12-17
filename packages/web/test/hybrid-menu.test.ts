@@ -89,6 +89,8 @@ test('a slow frame never traps input or revives a dismissed menu', async () => {
   backdrop.prepare();
   backdrop.open(() => backdrop.overlay(true));
   await new Promise(resolve => setTimeout(resolve, 330));
+  // A frame arriving while the fallback menu is still open must be ignored.
+  backdrop.frame('late');
   backdrop.overlay(false);
   backdrop.frame('late');
   assert.deepEqual(events, [true,false]);
@@ -125,7 +127,9 @@ test('decoded rows paint below the menu before native input transfers, then clea
   frames.shift()!();
   assert.deepEqual(events, ['mounted','open','menu']);
   backdrop.overlay(false);
-  assert.deepEqual(events, ['mounted','open','menu','removed','home']);
+  assert.deepEqual(events, ['mounted','open','menu','home']);
+  backdrop.restored();
+  assert.deepEqual(events, ['mounted','open','menu','home','removed']);
 });
 
 test('releasing before a long press discards the frame without transferring focus', () => {
@@ -145,4 +149,12 @@ test('Back while waiting for the still cancels the queued menu', () => {
   backdrop.dispose();
   backdrop.frame('late');
   assert.deepEqual(events, []);
+});
+
+test('native restore acknowledgement is wired across the bridge', () => {
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const native = read('../src/app/home/native-home.tsx');
+  const android = read('../../android/app/src/main/kotlin/io/github/viren070/aiostreams/HybridHome.kt');
+  assert.match(native, /m.action === 'menu-restored'/);
+  assert.match(android, /event\(request, "menu-restored", row, ""\)/);
 });
