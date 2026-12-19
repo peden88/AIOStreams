@@ -8,8 +8,15 @@ import {
 import { useLatest } from '@/hooks/use-latest';
 import type { Host } from '..';
 import { androidHost, setupAndroid } from './android';
-import { appBridge, ask, bridgeStore, type ShellAnswer } from './bridge';
+import {
+  appBridge,
+  appKind,
+  ask,
+  bridgeStore,
+  type ShellAnswer,
+} from './bridge';
 import { desktopHost, setupDesktop } from './desktop';
+import { tizenAppHost, webosAppHost } from './tv';
 import { playerSettings,SERIES_SOUND_EVENT } from './player';
 import { engineSettings } from './streams';
 import { onUpscalingChange } from '@/lib/playback/upscaling';
@@ -104,8 +111,12 @@ export function ShellSetup() {
     window.addEventListener(SERIES_SOUND_EVENT,apply);
     window.addEventListener('aiostreams-app-sync-profile-data',apply);
     const unsubscribeUpscaling = onUpscalingChange(apply);
-    const teardown =
-      shell.platform === 'android' ? setupAndroid() : setupDesktop();
+    const kind = appKind();
+    const teardown = kind?.startsWith('android')
+      ? setupAndroid()
+      : kind === 'desktop'
+        ? setupDesktop()
+        : () => {};
     shell.send({ type: 'player-sync' });
     return () => {
       clearTimeout(initialUpdate);
@@ -151,6 +162,10 @@ export function useShellInfo(): ShellInfo | null {
   return info;
 }
 
+export function chooseRenderer(own: boolean): void {
+  appBridge()?.send({ type: 'renderer', own });
+}
+
 /** The `aiostreams://` links the app is opened with, including the one that started it. */
 export function useShellLinks(onLink: (url: string) => void): void {
   const latest = useLatest(onLink);
@@ -187,9 +202,11 @@ export interface CrashReport {
   page?: boolean;
 }
 
-/** How the Android app's last run ended, if it crashed or was closed while in use and nobody has seen it yet. */
+/** How the app's last run ended, if it crashed or was closed while in use and nobody has seen it yet. */
 export function requestCrashReport(): Promise<CrashReport | null> {
-  if (appBridge()?.platform !== 'android') return Promise.resolve(null);
+  const platform = appBridge()?.platform;
+  if (platform !== 'android' && platform !== 'tizen' && platform !== 'webos')
+    return Promise.resolve(null);
   return ask({ type: 'crash-report' }, 'crash-report', {
     timeoutMs: 15000,
   }).then(({ at, summary, details, page }) =>
@@ -205,5 +222,14 @@ export function crashReportSeen(at: number): void {
 export function shellHost(): Host | null {
   const bridge = appBridge();
   if (bridge?.protocol !== 2) return null;
-  return bridge.platform === 'android' ? androidHost : desktopHost;
+  switch (bridge.platform) {
+    case 'android':
+      return androidHost;
+    case 'tizen':
+      return tizenAppHost;
+    case 'webos':
+      return webosAppHost;
+    default:
+      return desktopHost;
+  }
 }

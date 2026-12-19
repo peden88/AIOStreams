@@ -59,7 +59,7 @@ export function MobileNav({
               data-shown={onBar(item) || undefined}
               item={item}
               icon={Icon && <Icon className={named ? 'text-xl' : 'text-2xl'} />}
-              onClick={select(item)}
+              onClick={item.onClick}
               named={named}
               className={tab}
             />

@@ -1,3 +1,4 @@
+import { readSoon } from '@/lib/read-soon';
 import React from 'react';
 import { currentHost } from '@/lib/hosts';
 import { glideShift } from '@/lib/input/glide';
@@ -351,4 +352,12 @@ export function useNear<T extends Element>(
     return stop;
   }, [near, root, row, rootMargin]);
   return [ref, near, sight] as const;
+}
+
+/** Let callers defer a visibility read until the shared layout pass. */
+export function onScreenSoon(el: Element, tell: (shown: boolean) => void) {
+  readSoon(() => {
+    const shown = onScreen(el);
+    return () => tell(shown);
+  });
 }

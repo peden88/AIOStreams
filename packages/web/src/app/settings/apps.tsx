@@ -18,7 +18,9 @@ import {
   applyLabel,
   applyUpdate,
   checkForUpdates,
+  chooseRenderer,
   updateStatus,
+  useShellInfo,
   useUpdateState,
 } from '@/lib/hosts/shell';
 import {
@@ -310,9 +312,26 @@ function LiveNetworkRow() {
   );
 }
 
+function RendererCard() {
+  const renderer = useShellInfo()?.renderer;
+  if (renderer === undefined) return null;
+  return (
+    <SettingsCard name="renderer" holds="local">
+      <Switch
+        side="right"
+        label={t`App's own renderer`}
+        help={t`Draws the app with its own renderer instead of the system's web view, which makes it faster throughout. The app restarts when you change this.`}
+        value={renderer}
+        onValueChange={chooseRenderer}
+      />
+    </SettingsCard>
+  );
+}
+
 export function AndroidSection() {
   return (
     <>
+      <RendererCard />
       <UpdatesCard />
       <SettingsCard name="troubleshooting" title={t`Troubleshooting`}>
         <LiveNetworkRow />

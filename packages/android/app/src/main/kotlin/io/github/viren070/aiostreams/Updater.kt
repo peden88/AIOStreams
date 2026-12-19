@@ -30,6 +30,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.tukaani.xz.XZInputStream
 
 /**
  * Updates from the release feeds, as the desktop app's: each channel's newest
@@ -150,7 +151,7 @@ class Updater(
             val apks = update["apks"]!!.jsonObject
             val abi = Build.SUPPORTED_ABIS.firstOrNull { it in apks }
                 ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
-            val apk = apks[abi]!!.jsonObject
+            val apk = apks[abi]!!.jsonObject.let { if (isolated) it else it["packed"]?.jsonObject ?: it }
             val name = apk["name"]!!.jsonPrimitive.content
             val apkFeed = if (isolated) {
                 val tag = update["releaseTag"]!!.jsonPrimitive.content
@@ -163,8 +164,12 @@ class Updater(
                 "${BuildConfig.UPDATE_FEED}/$tag"
             } else feed
             report("downloading", version)
-            val file = File(folder.apply { mkdirs() }, name)
-            fetch("$apkFeed/$name").use { response -> file.outputStream().use { response.body.byteStream().copyTo(it) } }
+            val file = File(folder.apply { mkdirs() }, name.removeSuffix(XZ))
+            fetch("$apkFeed/$name").use { response ->
+                val body = response.body.byteStream()
+                val bytes = if (name.endsWith(XZ)) XZInputStream(body, MAX_UNPACK_KB) else body
+                file.outputStream().use { bytes.copyTo(it) }
+            }
             if (sha256(file) != apk["sha256"]!!.jsonPrimitive.content) {
                 file.delete()
                 return@execute report("error", error = activity.getString(R.string.update_damaged))
@@ -254,6 +259,8 @@ class Updater(
         const val TAG = "updates"
         const val INSTALLED = "io.github.viren070.aiostreams.UPDATE_INSTALLED"
         const val RECHECK_MS = 6 * 60 * 60 * 1000L
+        const val XZ = ".xz"
+        const val MAX_UNPACK_KB = 32 * 1024
 
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

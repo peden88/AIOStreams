@@ -43,6 +43,8 @@ export function TvRail({
     !floating &&
     !autoHide &&
     'pointer-events-auto w-14 group-focus-within/rail:w-full';
+  // Centres the icon in the docked rail's shut width.
+  const pad = !floating && 'px-4';
   const entry = (item: SidebarItem) => {
     const Icon = item.iconType;
     return (
@@ -50,9 +52,9 @@ export function TvRail({
         key={item.id}
         item={item}
         icon={Icon && <Icon />}
-        onClick={select(item)}
+        onClick={item.onClick}
         labelClassName={label}
-        className={cn('w-full', reach)}
+        className={cn('w-full', reach, pad)}
       />
     );
   };
@@ -98,7 +100,7 @@ export function TvRail({
     <span
       key={item.id}
       className={cn(
-        'flex h-12 flex-none items-center rounded-full px-3.5',
+        'flex h-12 flex-none items-center rounded-full px-4',
         item.isCurrent ? 'bg-white/10 text-white' : 'text-gray-400'
       )}
     >

@@ -9,7 +9,7 @@ import { catalogMoving, paceArtwork } from '@/lib/performance/compositor';
 import { getLimits } from '@/lib/performance/resources';
 import { cn } from '@aiostreams/ui/core/styling';
 import { observeArtworkSize } from '@/lib/artwork/observe-size';
-import { onScreen, RowScroller, useNear, watch } from '@/hooks/use-in-view';
+import { onScreenSoon, RowScroller, useNear, watch } from '@/hooks/use-in-view';
 import {
   artworkKey,
   drawnArtwork,
@@ -137,8 +137,12 @@ export function Artwork({
   const loaded = currentKey ? loadedKey === currentKey : !!early;
   const onLoad = (el: Element | null) => {
     if (!currentKey) return;
-    setUnseen(!!el && !onScreen(el));
-    setLoadedKey(currentKey);
+    const show = (seen: boolean) => {
+      setUnseen(!seen);
+      setLoadedKey(currentKey);
+    };
+    if (el) onScreenSoon(el, show);
+    else show(true);
   };
   const imageClass = cn(
     // A focus's scale keeps up with focus; a loaded image fades in slower.
