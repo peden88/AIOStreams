@@ -9299,3 +9299,7 @@ msgstr "Refresh queued for Home"
 #: src/app/settings/performance.tsx
 msgid "Refresh Home snapshots"
 msgstr "Refresh Home snapshots"
+
+#: src/features/remote/phone-remote-link.tsx
+msgid "Phone remote link"
+msgstr "Phone remote link"
