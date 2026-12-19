@@ -5,6 +5,7 @@ import { t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
 import { Drawer } from '@aiostreams/ui/drawer';
+import { CloseButton } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { useQueryClient } from '@tanstack/react-query';
@@ -410,6 +411,7 @@ export function VersionPickerProvider({
           size="md"
           overlayClass={carouselSheet ? "!bg-transparent" : undefined}
           contentClass={carouselSheet ? carouselContent : "flex flex-col gap-0 overflow-hidden p-0"}
+          closeButton={carouselSheet ? <CloseButton data-version-carousel-close aria-label={t`Close`} /> : undefined}
           closeClass={carouselSheet ? "end-2 top-1 [&_svg]:size-4" : "end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"}
         >
           {versions}

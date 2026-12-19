@@ -30,3 +30,15 @@ test('version selection starts at the playing source, preserves identity through
   assert.equal(versionCarouselStep(4, 1, 1), 2);
   assert.equal(versionCarouselStep(0, 0, 1), 0);
 });
+
+test('the player carousel connects all four navigation directions and includes the drawer close button in its toolbar', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (name: string) => readFile(new URL(`../src/features/versions/${name}`, import.meta.url), 'utf8');
+  const [list, picker, focus] = await Promise.all(['version-list.tsx', 'version-picker.tsx', 'carousel-focus.ts'].map(read));
+  assert.match(list, /data-version-carousel-toolbar=\{carousel \|\| undefined\}/);
+  assert.match(picker, /closeButton=\{carouselSheet \? <CloseButton data-version-carousel-close/);
+  assert.match(focus, /const control = `\$\{toolbar\} button, \[data-version-carousel-close\]`/);
+  for (const direction of ['up', 'down', 'left', 'right']) {
+    assert.ok(list.includes(`useAction('nav.${direction}', () => moveFocus('${direction}')`));
+  }
+});

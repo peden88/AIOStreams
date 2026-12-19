@@ -65,6 +65,7 @@ import { CachedImage } from '@/components/cached-image';
 import { PillRow } from '@/components/pill-row';
 import { BadgeChip, useBadges } from './version-badges';
 import { useQuickFilters } from './quick-filters';
+import { moveVersionCarouselFocus } from './carousel-focus';
 
 export interface Request {
   item: BaseItemDto;
@@ -229,8 +230,12 @@ export function Versions({
     if (next !== at) moveToIndex(next);
     return true;
   };
-  useAction('nav.left', () => step(-1), carouselCards);
-  useAction('nav.right', () => step(1), carouselCards);
+  const moveFocus = (direction: Parameters<typeof moveVersionCarouselFocus>[2]) =>
+    moveVersionCarouselFocus(listRef.current, document.activeElement, direction, focusOn);
+  useAction('nav.up', () => moveFocus('up'), carousel);
+  useAction('nav.down', () => moveFocus('down'), carousel);
+  useAction('nav.left', () => moveFocus('left') || (carouselCards && step(-1)), carousel);
+  useAction('nav.right', () => moveFocus('right') || (carouselCards && step(1)), carousel);
   React.useLayoutEffect(() => {
     const list = listRef.current;
     if (!list?.parentElement) return;
@@ -432,7 +437,7 @@ export function Versions({
           data-ui="versions-header"
           className={cn("flex-none space-y-2 px-3 pb-2", carousel ? "pt-1.5" : "pt-[calc(0.5rem+env(safe-area-inset-top))]")}
         >
-          <div className="flex items-center gap-2 pe-9">
+          <div data-version-carousel-toolbar={carousel || undefined} className="flex items-center gap-2 pe-9">
             {filtering ? (
               <div className="min-w-0 flex-1">
                 <TextInput
