@@ -16,13 +16,6 @@ on:
         description: Rebuild even if this source is already on the Tivi feed
         type: boolean
         default: false
-  workflow_run:
-    workflows: [Performance Android, Performance source update]
-    branches: [main, test/performance]
-    types: [completed]
-  # Also catch missed events, including a Performance push made by GITHUB_TOKEN.
-  schedule:
-    - cron: '18 */6 * * *'
 
 permissions:
   contents: write
@@ -34,12 +27,7 @@ jobs:
   build:
     if: >-
       github.repository == 'peden88/AIOStreams' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/tivi') ||
-       (github.ref == 'refs/heads/main' &&
-        (github.event_name != 'workflow_run' ||
-         (github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.head_repository.full_name == github.repository &&
-          github.event.workflow_run.event != 'pull_request'))))
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
