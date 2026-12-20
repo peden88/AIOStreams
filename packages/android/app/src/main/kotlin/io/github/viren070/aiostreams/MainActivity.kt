@@ -203,7 +203,11 @@ class MainActivity : ComponentActivity() {
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)
-        updater = Updater(this, ::askForNotifications) { page.send(it) }
+        updater = Updater(
+            this,
+            ::askForNotifications,
+            idleForUpdate = { hasWindowFocus() && !player.hasFile },
+        ) { page.send(it) }
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
