@@ -209,6 +209,8 @@ export interface PlayerOptions {
   fit?: VideoFit;
   /** Kept from the saved volume, which it leaves alone. */
   muted?: boolean;
+  /** Gain only for an automatic trailer preview; never persisted. */
+  previewVolumePercent?: number;
   thumbnails?: boolean;
   /** The title's chapters, for an engine that reads none from the file. */
   chapters?: Chapter[];

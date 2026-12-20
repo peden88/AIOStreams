@@ -1,3 +1,9 @@
+import { StableMediaRow } from './stable-media-row';
+import { PinnedShowsRow } from './pinned-shows-row';
+import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
+import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
+import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
+import { usePageShown } from '@/lib/page-shown';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -10,7 +16,6 @@ import { useSession } from '@/lib/jellyfin/session';
 import {
   libraryTypes,
   needsGenre,
-  mergeRows,
   NEWEST,
   useLibraryHeads,
   useNextUp,
@@ -92,16 +97,10 @@ export function HomePage() {
   const views = useViews();
   const [featured] = useSetting(settings.interface.featured);
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
-  const continueItems = React.useMemo(
-    () =>
-      mergeRows(resume.data?.Items, mergeNextUp ? nextUp.data?.Items : null),
-    [resume.data, nextUp.data, mergeNextUp]
-  );
-  const continueLoading = resume.isLoading || (mergeNextUp && nextUp.isLoading);
-  const nextUpIds = React.useMemo(
-    () => new Set(nextUp.data?.Items?.map((item) => item.Id!)),
-    [nextUp.data]
-  );
+  const { placement, options } = usePremierePreferences();
+  const { items: continueItems, loading: continueLoading, premiereIds, premiereItems,
+    premieresLoading, selectedPremieres, nextItems, nextLoading, series, dropSeriesIds } =
+    useContinueWatching(resume, nextUp, mergeNextUp, placement, options);
 
   const all = views.data?.Items ?? [];
   const noCatalogs = views.isSuccess && !all.length;
@@ -154,7 +153,8 @@ export function HomePage() {
         title={t`Continue watching`}
         items={continueItems}
         loading={continueLoading}
-        nextUp={nextUpIds}
+        premiereIds={placement === 'continue' ? premiereIds : undefined}
+        dropSeriesIds={dropSeriesIds}
         action={
           <Button
             size="sm"
@@ -171,13 +171,16 @@ export function HomePage() {
         <EpisodeRow
           id="next-up"
           title={t`Next up`}
-          items={nextUp.data?.Items}
-          loading={nextUp.isLoading}
-          nextUp={nextUpIds}
+          items={nextItems}
+          loading={nextLoading}
+          dropSeriesIds={dropSeriesIds}
         />
       )}
+      {supportsPinnedShows(currentHost().name) && <PinnedShowsRow />}
+      {placement === 'row' && <EpisodeRow id="premieres" title={t`Premieres`}
+        items={premiereItems} loading={premieresLoading} premiereIds={premiereIds} dropSeriesIds={dropSeriesIds} />}
       <LiveRow />
-      <UpcomingRow />
+      <UpcomingRow premieres={selectedPremieres} series={series} />
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
           <NoCatalogs />
@@ -234,21 +237,30 @@ function EpisodeRow({
   title,
   items,
   loading,
-  nextUp,
+  dropSeriesIds,
   action,
+  premiereIds,
 }: {
   id: string;
+  premiereIds?: ReadonlySet<string | undefined | null>;
   action?: React.ReactNode;
   title: string;
   items: BaseItemDto[] | null | undefined;
   loading: boolean;
-  nextUp: ReadonlySet<string>;
+  dropSeriesIds: ReadonlyMap<string, string>;
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
   const straight = useStraightPlay();
+  const [continueAction] = useSetting(settings.interface.continueAction);
+  const [premiereAction] = useSetting(settings.interface.premiereAction);
+  const shown = usePageShown();
+  const stable = id === 'resume' || id === 'premieres';
+  const now = useNow(30_000, shown && !!premiereIds?.size);
   return (
-    <MediaRow
+    <StableMediaRow
+      shown={shown}
+      stableCards={stable}
       id={id}
       title={title}
       shape="wide"
@@ -257,28 +269,44 @@ function EpisodeRow({
     >
       {items?.map((item) => {
         const left = remainingMs(item);
+        const identity = stable ? continueKey(item) : item.Id;
+        const premiere = premiereIds?.has(item.Id);
+        const count = premiere ? premiereCount(item) : 0;
+        const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
+        const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
-          <ItemMenu key={item.Id} item={item} offerDrop={nextUp.has(item.Id!)}>
+          <ItemMenu key={identity} item={item} offerDrop={!!item.Id && dropSeriesIds.get(item.Id) === item.SeriesId && !!item.SeriesId} upcomingPremiere={unaired}>
             <WideCard
+              focusAddress={stable ? `continue:${identity}` : undefined}
+              unavailable={unaired}
               onClick={() => {
                 const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
-                if (straight(item, startMs)) picker.play(item, { startMs });
+                if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
+                else if (stable && cardAction === 'details') navigate(itemPath(item));
+                else if (stable && cardAction === 'versions') picker.open(item, { startMs });
+                else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
+                else if (straight(item, startMs)) picker.play(item, { startMs });
                 else navigate(versionsPath(item));
               }}
+              badge={premiere ? (
+                <Badge size="sm" intent="gray-solid">
+                  {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
+                </Badge>
+              ) : undefined}
               image={(width) =>
                 landscapeUrls(client, item, { maxWidth: width })
               }
               title={itemTitle(item)}
               subtitle={itemSubtitle(item)}
               meta={
-                left && progressOf(item) ? `${duration(left)} left` : undefined
+                premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left && progressOf(item) ? `${duration(left)} left` : undefined
               }
               progress={progressOf(item)}
             />
           </ItemMenu>
         );
       })}
-    </MediaRow>
+    </StableMediaRow>
   );
 }
 
@@ -286,7 +314,7 @@ function EpisodeRow({
  * Episodes of shows in progress airing soon, grouped by day. They open their
  * show, having nothing to play yet.
  */
-function UpcomingRow() {
+function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: SeriesLookup }) {
   const { client } = useSession();
   const upcoming = useUpcoming();
   return (
@@ -307,7 +335,7 @@ function UpcomingRow() {
         </Button>
       }
     >
-      {upcoming.data?.Items?.map((item) => (
+      {upcoming.data?.Items?.filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series))).map((item) => (
         <ItemMenu key={item.Id} item={item}>
           <WideCard
             href={href(itemPath(item))}

@@ -42,6 +42,8 @@ export function MediaRow({
   startIndex,
   action,
   rowRef,
+  stableCards = false,
+  retainFirstCard = false,
   children,
 }: {
   id?: string;
@@ -60,6 +62,8 @@ export function MediaRow({
   startIndex?: number;
   action?: React.ReactNode;
   rowRef?: React.Ref<HTMLElement>;
+  stableCards?: boolean;
+  retainFirstCard?: boolean;
   children?: React.ReactNode;
 }) {
   const restoreKey = useEntryKey(id);
@@ -91,15 +95,17 @@ export function MediaRow({
       </Slide>
     ));
   const card = (child: React.ReactNode, i: number) => {
-    if (!within(drawn, i)) return <Slide key={i} className={width} />;
-    if (rushed && !within([start, start + RUSHED_CARDS], i))
+    const key = stableCards && React.isValidElement(child) ? child.key ?? i : i;
+    const retained = retainFirstCard && i === 0;
+    if (!retained && !within(drawn, i)) return <Slide key={key} className={width} />;
+    if (!retained && rushed && !within([start, start + RUSHED_CARDS], i))
       return (
-        <Slide key={i} className={width}>
+        <Slide key={key} className={width}>
           {placeholder}
         </Slide>
       );
     return (
-      <Slide key={i} className={width} fade={within(fading, i) ? i : undefined}>
+      <Slide key={key} className={width} fade={within(fading, i) ? i : undefined}>
         {child}
       </Slide>
     );

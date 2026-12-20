@@ -1,3 +1,12 @@
+import { episodeCode } from '@/lib/format';
+import { useSession } from '@/lib/jellyfin/session';
+import { currentHost } from '@/lib/hosts';
+import { useQuery } from '@tanstack/react-query';
+import { BiArrowToTop, BiCalendar, BiPin } from 'react-icons/bi';
+import { openReleaseOffset } from './release-offset-dialog';
+import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
+import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
+import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -132,6 +141,12 @@ function DownloadEntry({
   );
 }
 
+interface PinnedActions {
+  pin: BaseItemDto;
+  next(): BaseItemDto | undefined;
+  play(episode: BaseItemDto, versions?: boolean): void;
+}
+
 interface MenuTarget {
   item: BaseItemDto;
   /** Shown on the page the item opens, so it offers no way there. */
@@ -139,6 +154,8 @@ interface MenuTarget {
   /** Opens the item's details, from a card that has them. */
   onDetails?: () => void;
   offerDrop?: boolean;
+  upcomingPremiere?: boolean;
+  pinnedActions?: PinnedActions;
 }
 
 interface Point {
@@ -269,14 +286,70 @@ export function ItemMenu({
   );
 }
 
-function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
+/** The menu is shared by all cards; only a packaged app mounts this entry. */
+function PinShowEntry({ item }: { item: BaseItemDto }) {
+  const { pins, setPinned } = usePinnedShows();
+  const { client, user } = useSession();
+  const series = pinnedIdentity(item)!;
+  const parent = useQuery({
+    queryKey: ['jf', client.base, user.Id, 'release-parent', series.Id],
+    enabled: item.Type === 'Episode',
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => await loadReleaseSeries(client, user.Id!, series.Id!, signal) ?? null,
+  });
+  const target = item.Type === 'Episode' ? parent.data ?? item : item;
+  const pinned = isPinnedShow(target, pins);
+  return (
+    <ContextMenuItem data-name="pin-show" disabled={item.Type === 'Episode' && !pinned && parent.isLoading}
+      onSelect={() => setPinned(target, !pinned)}>
+      <BiPin /> {pinned ? t`Unpin show` : t`Pin show`}
+    </ContextMenuItem>
+  );
+}
+
+/** Pinned row entries act on the displayed next episode, never the entire show.
+ * Revalidate the episode ID before an action if metadata updated while open. */
+function PinnedRowEntries({ actions }: { actions: PinnedActions }) {
+  const { pins, update } = usePinnedShows();
+  const markWatched = useSetPlayed();
+  const episode = actions.next();
+  const at = pins.findIndex(pin => pin.Id === actions.pin.Id);
+  const act = (run: (current: BaseItemDto) => void) => {
+    const current = actions.next();
+    if (!current?.Id || current.Id !== episode?.Id) {
+      toast.info(t`The next episode has changed. Open the menu again.`);
+      return;
+    }
+    run(current);
+  };
+  const code = episodeCode(episode?.ParentIndexNumber, episode?.IndexNumber);
+  return <>
+    {!!episode?.Id && <>
+      <ContextMenuItem data-name="pinned-play" onSelect={() => act(current => actions.play(current))}>
+        <BiPlay /> {ticksToMs(episode.UserData?.PlaybackPositionTicks) > 0 ? t`Resume episode` : t`Play next episode`}
+      </ContextMenuItem>
+      <ContextMenuItem data-name="pinned-version" onSelect={() => act(current => actions.play(current, true))}>
+        <BiListUl /> <Trans>Choose stream</Trans>
+      </ContextMenuItem>
+      <ContextMenuItem data-name="pinned-mark-watched" onSelect={() => act(current => markWatched.mutate({ itemId: current.Id!, played: true }))}>
+        <BiCheck /> {code ? t`Mark ${code} watched` : t`Mark next episode watched`}
+      </ContextMenuItem>
+    </>}
+    {at > 0 && <ContextMenuItem data-name="pinned-move-first" onSelect={() => update(current => movePinnedShowFirst(current, actions.pin))}>
+      <BiArrowToTop /> <Trans>Move to front of pin order</Trans>
+    </ContextMenuItem>}
+  </>;
+}
+
+function ItemMenuContent({ item, onPage, onDetails, offerDrop, pinnedActions, upcomingPremiere }: MenuTarget) {
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
   const setFavorite = useSetFavorite();
   const setDropped = useSetDropped();
   const canDrop = useFeature('dropped');
-  const playable = canPlay(item);
+  const playable = !upcomingPremiere && canPlay(item);
   // A channel keeps no watch state, and has no page or download of its own.
   const channel = item.Type === 'TvChannel';
   const played = !!item.UserData?.Played;
@@ -323,6 +396,13 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
           <BiShuffle /> <Trans>Random episode</Trans>
         </ContextMenuItem>
       )}
+      {(item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId) && (
+        <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
+          <BiCalendar /> <Trans>Release offset</Trans>
+        </ContextMenuItem>
+      )}
+      {supportsPinnedShows(currentHost().name) && pinnedIdentity(item) && <PinShowEntry item={item} />}
+      {pinnedActions && <PinnedRowEntries actions={pinnedActions} />}
       <DownloadEntry item={item} playable={playable && !channel} />
       {!onPage && !channel && (
         <ContextMenuItem

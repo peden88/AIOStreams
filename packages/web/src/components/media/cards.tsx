@@ -498,6 +498,8 @@ export function PosterCard(props: PosterCardProps) {
 
 export interface WideCardProps {
   href?: string;
+  focusAddress?: string;
+  badgeSide?: 'start' | 'end';
   onClick?: () => void;
   image: ArtworkSource;
   title: string;
@@ -565,7 +567,7 @@ export function WideCard(props: WideCardProps) {
         {badge && (
           <div
             data-ui="wide-card-badge"
-            className="absolute start-2 top-2 z-[2]"
+            className={cn("absolute top-2 z-[2]", props.badgeSide === "end" ? "end-2" : "start-2")}
           >
             {badge}
           </div>
@@ -620,6 +622,7 @@ export function WideCard(props: WideCardProps) {
         <Anchor
           href={href}
           data-focus="own"
+          {...(props.focusAddress ? { 'data-href': props.focusAddress } : {})}
           className="group/wide-link block space-y-2"
         >
           {body}
@@ -629,6 +632,7 @@ export function WideCard(props: WideCardProps) {
           type="button"
           onClick={onClick}
           data-focus="own"
+          data-href={props.focusAddress}
           className="group/wide-link block w-full space-y-2 text-start"
         >
           {body}

@@ -36,6 +36,10 @@ msgstr ""
 msgid "{connected} connected, {sending} sending, {known} known"
 msgstr ""
 
+#: src/components/media/release-status-badge.tsx
+msgid "{count, plural, one {# episode available} other {# episodes available}}"
+msgstr ""
+
 #: src/app/settings/playback.tsx
 msgid "{count, plural, one {# minute} other {# minutes}}"
 msgstr ""
@@ -70,6 +74,14 @@ msgstr ""
 
 #: src/app/item/_components/trailers.tsx
 msgid "{count, plural, one {Trailer} other {Trailers}}"
+msgstr ""
+
+#: src/components/media/release-status-badge.tsx
+msgid "{count} ready"
+msgstr ""
+
+#: src/components/media/release-status-badge.tsx
+msgid "{days}D"
 msgstr ""
 
 #: src/lib/streams/index.ts
@@ -258,6 +270,10 @@ msgstr ""
 msgid "{r}×"
 msgstr ""
 
+#: src/app/home/pinned-shows-row.tsx
+msgid "{ready} ready"
+msgstr ""
+
 #: src/lib/streams/index.ts
 msgid "{ready}/{allowed} connected, {articles} articles, {missing} missing, first byte {firstByte}"
 msgstr ""
@@ -274,6 +290,7 @@ msgstr ""
 msgid "{rest, plural, one {# more} other {# more}}"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
 #: src/app/settings/player.tsx
 msgid "{s}%"
 msgstr ""
@@ -417,12 +434,28 @@ msgstr ""
 msgid "12-hour ({twelve})"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "14 days"
+msgstr ""
+
 #: src/app/settings/interface.tsx
 msgid "24-hour ({twentyFour})"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "30 days"
+msgstr ""
+
 #: src/app/settings/audio.tsx
 msgid "5.1 surround"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "60 days"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "7 days"
 msgstr ""
 
 #: src/app/settings/audio.tsx
@@ -642,6 +675,10 @@ msgstr ""
 
 #: src/app/settings/subtitles.tsx
 msgid "Adds a .ttf or .otf font of your own to the fonts above."
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Adjusted release"
 msgstr ""
 
 #: src/app/settings/playback.tsx
@@ -918,12 +955,20 @@ msgstr ""
 msgid "Automatic synchronisation"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Automatic trailer volume"
+msgstr ""
+
 #: src/app/settings/apps.tsx
 msgid "Automatically install updates"
 msgstr ""
 
 #: src/features/player/episode-carousel.tsx
 msgid "Available"
+msgstr ""
+
+#: src/components/media/release-status-badge.tsx
+msgid "Awaiting release"
 msgstr ""
 
 #: src/app/link/page.tsx
@@ -1152,6 +1197,7 @@ msgstr ""
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/app-sync.tsx
 #: src/app/settings/streaming.tsx
+#: src/components/media/release-offset-dialog.tsx
 #: src/components/send-report.tsx
 #: src/features/playlists/playlists.tsx
 #: src/lib/i18n.ts
@@ -1172,6 +1218,10 @@ msgstr ""
 
 #: src/app/discover/page.tsx
 msgid "Catalog"
+msgstr ""
+
+#: src/components/media/release-status-badge.tsx
+msgid "Caught up"
 msgstr ""
 
 #: src/app/settings/downloads.tsx
@@ -1315,6 +1365,10 @@ msgstr ""
 
 #: src/app/settings/player.tsx
 msgid "Choose how versions are presented during video playback."
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Choose stream"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -1639,6 +1693,10 @@ msgstr ""
 msgid "Could not load this playlist."
 msgstr ""
 
+#: src/components/media/release-offset-dialog.tsx
+msgid "Could not load this series. Try again."
+msgstr ""
+
 #: src/app/item/page.tsx
 msgid "Could not load this title"
 msgstr ""
@@ -1788,6 +1846,18 @@ msgstr ""
 msgid "Day"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "days"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Days earlier"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Days later"
+msgstr ""
+
 #: src/app/settings/player.tsx
 msgid "Decodes nearly any video, in software where the device has no decoder for it. Takes your mpv.conf, under mpv below."
 msgstr ""
@@ -1798,6 +1868,10 @@ msgstr ""
 
 #: src/app/settings/about.tsx
 msgid "Decodes what mpv plays."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Dedicated row"
 msgstr ""
 
 #: src/app/settings/theme.tsx
@@ -1918,6 +1992,10 @@ msgstr ""
 
 #: src/components/media/people.tsx
 msgid "Director"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Disabled"
 msgstr ""
 
 #: src/app/settings/app-sync.tsx
@@ -2101,6 +2179,7 @@ msgid "Each filter shows as a pill above the version list. Its search is words t
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
+#: src/app/settings/browsing.tsx
 msgid "Edit"
 msgstr ""
 
@@ -2157,6 +2236,10 @@ msgstr ""
 msgid "Episode {number}"
 msgstr ""
 
+#: src/components/media/release-status-badge.tsx
+msgid "Episode available"
+msgstr ""
+
 #: src/components/media/episodes.tsx
 msgid "Episode details"
 msgstr ""
@@ -2181,6 +2264,10 @@ msgstr ""
 #: src/features/player/episodes.tsx
 #: src/features/player/options.tsx
 msgid "Episodes"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Episodes 1–{count} available"
 msgstr ""
 
 #: src/app/settings/playback.tsx
@@ -2673,6 +2760,10 @@ msgstr ""
 msgid "How long a later version that is ready waits for an earlier one still starting."
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "How long after airing to show premieres, and how far ahead when upcoming premieres are enabled."
+msgstr ""
+
 #: src/app/settings/player.tsx
 msgid "How long the controls stay visible after normal interaction."
 msgstr ""
@@ -2769,6 +2860,10 @@ msgstr ""
 
 #: src/app/item/_components/collection.tsx
 msgid "In this collection"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Include scheduled first episodes that have not aired yet."
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -3121,6 +3216,7 @@ msgid "Live TV controls auto-hide"
 msgstr ""
 
 #: src/components/media/media-row/loading.tsx
+#: src/components/media/release-status-badge.tsx
 #: src/features/party/in-party.tsx
 msgid "Loading"
 msgstr ""
@@ -3181,12 +3277,24 @@ msgstr ""
 msgid "Manage servers"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Manage the release-date adjustments saved on this device."
+msgstr ""
+
 #: src/app/settings/subtitles.tsx
 msgid "Many TVs show subtitles over HDR video far brighter than the picture, so TVs dim them by default."
 msgstr ""
 
+#: src/components/media/item-menu.tsx
+msgid "Mark {code} watched"
+msgstr ""
+
 #: src/features/versions/external-prompt.tsx
 msgid "Mark as watched"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Mark next episode watched"
 msgstr ""
 
 #: src/app/settings/browsing.tsx
@@ -3225,6 +3333,10 @@ msgid "Maximise"
 msgstr ""
 
 #: src/app/settings/browsing.tsx
+msgid "Maximum premiere titles"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
 msgid "Medium"
 msgstr ""
 
@@ -3254,6 +3366,10 @@ msgstr ""
 
 #: src/features/party/in-party.tsx
 msgid "Messages"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Metadata release"
 msgstr ""
 
 #: src/app/settings/theme.tsx
@@ -3331,6 +3447,10 @@ msgstr ""
 #: src/app/settings/_components/version-settings.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Move down"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Move to front of pin order"
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
@@ -3420,6 +3540,14 @@ msgstr ""
 msgid "New playlist"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "New series"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "New series and returning seasons"
+msgstr ""
+
 #: src/features/player/channel-carousel.tsx
 #: src/features/player/controls.tsx
 #: src/features/remote/remote-sheet.tsx
@@ -3457,6 +3585,10 @@ msgstr ""
 
 #: src/app/calendar/page.tsx
 msgid "Next month"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Next release"
 msgstr ""
 
 #: src/lib/input/actions.ts
@@ -3581,6 +3713,10 @@ msgstr ""
 
 #: src/features/player/channel-carousel.tsx
 msgid "No programme information"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "No release offsets set"
 msgstr ""
 
 #: src/features/player/episode-carousel.tsx
@@ -3876,6 +4012,14 @@ msgstr ""
 msgid "One at a time"
 msgstr ""
 
+#: src/components/media/release-offset-dialog.tsx
+msgid "One day earlier"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "One day later"
+msgstr ""
+
 #: src/app/settings/streaming.tsx
 msgid "One network only"
 msgstr ""
@@ -3967,6 +4111,14 @@ msgstr ""
 msgid "Open the app's downloads"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Open title page"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Open versions"
+msgstr ""
+
 #: src/lib/input/actions.ts
 msgid "Opens the menu of what is selected, as a right click does."
 msgstr ""
@@ -4025,6 +4177,10 @@ msgstr ""
 
 #: src/app/settings/audio.tsx
 msgid "Original language"
+msgstr ""
+
+#: src/components/media/release-offset-dialog.tsx
+msgid "Original schedule"
 msgstr ""
 
 #: src/lib/playback/player-choice.ts
@@ -4198,6 +4354,10 @@ msgstr ""
 msgid "People and invite"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Percentage of normal playback volume for automatic previews. Full-screen trailers use normal volume."
+msgstr ""
+
 #: src/app/settings/apps.tsx
 msgid "Performance"
 msgstr ""
@@ -4277,6 +4437,10 @@ msgstr ""
 msgid "PIN or password"
 msgstr ""
 
+#: src/components/media/item-menu.tsx
+msgid "Pin show"
+msgstr ""
+
 #: src/app/settings/_components/gesture-settings.tsx
 msgid "Pinch to fill the screen"
 msgstr ""
@@ -4289,9 +4453,22 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Pinned order"
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+msgid "Pinned Shows"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Pinned Shows order"
+msgstr ""
+
 #: src/app/item/_components/header.tsx
 #: src/app/item/_components/no-details.tsx
 #: src/app/live-tv/_components/channel-details.tsx
+#: src/app/settings/browsing.tsx
 #: src/components/media/hero.tsx
 #: src/components/media/item-menu.tsx
 #: src/components/media/random-pick.tsx
@@ -4347,6 +4524,10 @@ msgstr ""
 
 #: src/app/settings/playback.tsx
 msgid "Play lists the versions to choose from, but resuming goes back to the version you were watching. Hold Play to do the other: start the first version, or list them when resuming."
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "Play next episode"
 msgstr ""
 
 #: src/features/player/next-episode.tsx
@@ -4579,6 +4760,30 @@ msgstr ""
 msgid "Preferred"
 msgstr ""
 
+#: src/app/home/page.tsx
+msgid "Premiere"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere card action"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere placement"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere types"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Premiere visibility window"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Premieres"
+msgstr ""
+
 #: src/app/settings/theme.tsx
 msgid "Presets"
 msgstr ""
@@ -4789,6 +4994,10 @@ msgstr ""
 msgid "Reads and decodes the file itself and draws it on the graphics card, so it also plays formats this browser can't, such as HEVC, Dolby Vision, AC-3, E-AC-3, TrueHD and DTS. A version it can't play goes to this browser's own player."
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Ready first"
+msgstr ""
+
 #: src/lib/format.ts
 msgid "Recap"
 msgstr ""
@@ -4846,6 +5055,15 @@ msgstr ""
 
 #: src/components/media/sort-picker.tsx
 msgid "Release date"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+#: src/components/media/release-offset-dialog.tsx
+msgid "Release offset"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Release offsets"
 msgstr ""
 
 #: src/app/item/_components/details.tsx
@@ -4986,6 +5204,8 @@ msgstr ""
 
 #: src/app/history/page.tsx
 #: src/app/settings/_components/reaction-setting.tsx
+#: src/app/settings/browsing.tsx
+#: src/components/media/release-offset-dialog.tsx
 #: src/features/player/options.tsx
 msgid "Reset"
 msgstr ""
@@ -5074,6 +5294,7 @@ msgstr ""
 #: src/app/downloads/page.tsx
 #: src/components/media/item-menu.tsx
 #: src/components/media/random-pick.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Resume"
 msgstr ""
 
@@ -5083,6 +5304,11 @@ msgstr ""
 
 #: src/app/downloads/page.tsx
 msgid "Resume all"
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+#: src/components/media/release-status-badge.tsx
+msgid "Resume episode"
 msgstr ""
 
 #: src/app/item/_components/header.tsx
@@ -5097,6 +5323,10 @@ msgstr ""
 
 #: src/lib/i18n.ts
 msgid "Retry"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Returning seasons"
 msgstr ""
 
 #: src/features/remote/remote-sheet.tsx
@@ -5145,6 +5375,10 @@ msgstr ""
 msgid "S{s}E{e}"
 msgstr ""
 
+#: src/app/settings/browsing.tsx
+msgid "Same as Continue Watching"
+msgstr ""
+
 #: src/app/settings/about.tsx
 msgid "Samsung TV app"
 msgstr ""
@@ -5156,6 +5390,7 @@ msgstr ""
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/player.tsx
 #: src/app/settings/streaming.tsx
+#: src/components/media/release-offset-dialog.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Save"
 msgstr ""
@@ -5306,6 +5541,10 @@ msgstr ""
 
 #: src/app/settings/player.tsx
 msgid "Season and episode number"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Season premiere"
 msgstr ""
 
 #: src/components/media/item-menu.tsx
@@ -5490,6 +5729,10 @@ msgstr ""
 msgid "Shift"
 msgstr ""
 
+#: src/components/media/release-offset-dialog.tsx
+msgid "Shift this series’ episode release dates on this device. Negative days bring releases forward; positive days delay them. Your watch history is unchanged."
+msgstr ""
+
 #: src/app/settings/page.tsx
 msgid "Shortcuts"
 msgstr ""
@@ -5557,6 +5800,14 @@ msgstr ""
 
 #: src/features/player/controls.tsx
 msgid "Show time played"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show unstarted premieres of followed series in Continue Watching or in their own row."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Show upcoming premieres"
 msgstr ""
 
 #: src/components/shell/unreachable.tsx
@@ -6210,6 +6461,10 @@ msgstr ""
 msgid "Tap when you hear a line and when its subtitle shows, in either order."
 msgstr ""
 
+#: src/components/media/release-status-badge.tsx
+msgid "TBA"
+msgstr ""
+
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/subtitles.tsx
 msgid "Text"
@@ -6403,6 +6658,10 @@ msgstr ""
 
 #: src/app/settings/apps.tsx
 msgid "The movie or show whose page is open."
+msgstr ""
+
+#: src/components/media/item-menu.tsx
+msgid "The next episode has changed. Open the menu again."
 msgstr ""
 
 #: src/components/shell/new-app-notice.tsx
@@ -6786,10 +7045,12 @@ msgstr ""
 
 #: src/app/calendar/page.tsx
 #: src/app/live-tv/page.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Today"
 msgstr ""
 
 #: src/app/live-tv/page.tsx
+#: src/components/media/release-status-badge.tsx
 msgid "Tomorrow"
 msgstr ""
 
@@ -6954,6 +7215,10 @@ msgstr ""
 msgid "Unnamed"
 msgstr ""
 
+#: src/components/media/item-menu.tsx
+msgid "Unpin show"
+msgstr ""
+
 #: src/app/discover/page.tsx
 #: src/features/player/episode-carousel.tsx
 msgid "Unwatched"
@@ -6989,6 +7254,14 @@ msgstr ""
 
 #: src/app/home/page.tsx
 msgid "Upcoming"
+msgstr ""
+
+#: src/app/home/page.tsx
+msgid "Upcoming premiere"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Upcoming premieres always open their title page."
 msgstr ""
 
 #: src/app/settings/_components/css-items.tsx

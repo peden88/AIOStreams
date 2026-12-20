@@ -1,3 +1,4 @@
+import { ReleaseOffsetDialog } from '@/components/media/release-offset-dialog';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import {
@@ -426,6 +427,7 @@ export function WebLayout() {
                   <RandomPick />
                   <PlaylistsHost />
                   {currentHost().watchNext && <WatchNextSync />}
+                  <ReleaseOffsetDialog />
                   <ItemMenuHost>
                     <GlideLayers name="page">
                       <PageStack className={page} covered={playing} />
