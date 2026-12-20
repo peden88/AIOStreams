@@ -1,4 +1,3 @@
-import { loadEpisodePages } from '@/lib/jellyfin/episode-pages';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -21,8 +20,6 @@ import { useRestoreFocus } from '@/lib/input';
 import { itemPath, navigate } from '@/lib/paths';
 import { useFetchNextUp } from '@/lib/jellyfin/queries';
 import { useSession } from '@/lib/jellyfin/session';
-import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
-import { adjustEpisode, findOffset } from '@/lib/jellyfin/release-offsets';
 import type { BaseItemDto, BaseItemDtoQueryResult } from '@/lib/jellyfin/types';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { createLive, useLive } from '@/lib/live-value';
@@ -82,7 +79,6 @@ function pickFrom(items: BaseItemDto[], previous?: string): number {
 /** A show's episodes, or favourites that fit in one window, are fetched once per opening. */
 function useRoll(source: RandomSource) {
   const { client, user } = useSession();
-  const { offsets } = useReleaseOffsets();
   return React.useMemo(() => {
     let pool: BaseItemDto[] | null = null;
     let total = 0;
@@ -100,9 +96,11 @@ function useRoll(source: RandomSource) {
     return async (previous?: string): Promise<Draw> => {
       if (!pool && !total) {
         if (source.kind === 'episode') {
-          const { Items = [] } = await loadEpisodePages(client, source.series.Id!, { userId: user.Id });
-          const days = findOffset(offsets, source.series)?.days ?? 0;
-          pool = Items.map(e => adjustEpisode(e, days)).filter((e) => pickable(e) && e.ParentIndexNumber !== 0);
+          const { Items = [] } = await client.get<BaseItemDtoQueryResult>(
+            `/Shows/${source.series.Id}/Episodes`,
+            { userId: user.Id }
+          );
+          pool = Items.filter((e) => pickable(e) && e.ParentIndexNumber !== 0);
         } else {
           const first = await favourites(0);
           total = first.TotalRecordCount ?? first.Items?.length ?? 0;
@@ -119,7 +117,7 @@ function useRoll(source: RandomSource) {
         pick: items[pick]?.Id === previous ? pickFrom(items, previous) : pick,
       };
     };
-  }, [client, user.Id, source, offsets]);
+  }, [client, user.Id, source]);
 }
 
 function heading(source: RandomSource | null) {

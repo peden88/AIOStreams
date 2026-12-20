@@ -1,4 +1,3 @@
-import { tvCacheLimit } from '@/lib/performance/vod-policy';
 import { onPhone, settings } from '@/lib/settings';
 import type {
   EngineSource,
@@ -146,7 +145,7 @@ export function engineSettings() {
   const network = settings.engine.network.read();
   return {
     upload: upload < 0 ? null : upload,
-    cache: tv ? tvCacheLimit(settings.engine.tvCache.read()) : settings.engine.cache.read(),
+    cache: tv ? 0 : settings.engine.cache.read(),
     incoming: settings.p2p.incoming.read() && !onPhone(),
     clientVersion: appBridge()?.version ?? null,
     torrent: settings.p2p.enabled.read(),

@@ -1,6 +1,3 @@
-import { settings, useSetting } from '@/lib/settings';
-import { launcherItems } from '@/lib/performance/tv-player';
-import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
 import React from 'react';
 import { playLink } from '@/lib/app-links';
 import { itemTitle, ticksToMs } from '@/lib/format';
@@ -19,21 +16,12 @@ const REPORTED_MS = 2000;
 
 /** Hands the home page's resume points and next episodes to the system's row. */
 export function WatchNextSync() {
-  const [enabled] = useSetting(settings.interface.launcher);
-  React.useEffect(() => {
-    if (!enabled) currentHost().watchNext?.([]);
-  }, [enabled]);
-  return enabled ? <PublishedRow /> : null;
-}
-
-function PublishedRow() {
-  const {hidden} = useHiddenTitles();
   const { client } = useSession();
   const resume = useResume();
   const nextUp = useNextUp();
   const items = React.useMemo(() => {
     if (!resume.data || !nextUp.data) return null;
-    return launcherItems(mergeRows(resume.data.Items, nextUp.data.Items), hidden, Date.now())
+    return mergeRows(resume.data.Items, nextUp.data.Items)
       .slice(0, MAX_ITEMS)
       .map((item): WatchNextItem => {
         const episode = item.Type === 'Episode';
@@ -54,7 +42,7 @@ function PublishedRow() {
           link: playLink(client.base, item.Id!, positionMs),
         };
       });
-  }, [client, resume.data, nextUp.data, hidden]);
+  }, [client, resume.data, nextUp.data]);
   React.useEffect(() => {
     if (items) currentHost().watchNext?.(items);
   }, [items]);

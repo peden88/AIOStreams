@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import { parseSmartRows } from '@/lib/performance/personalisation';
-import { smartRowsKey } from '@/lib/performance/use-smart-rows';
 import { COLLECTIONS,mergeCollection } from './collection-merge';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
@@ -13,6 +12,7 @@ import { onSettingsChange, portableSettings, refreshSyncedPreferences, type Port
 import { decodeBackup, decodeDocument, emptyDocument, encodeBackup, encodeDocument, mergeDocuments, same, stamp, MAX_VALUE, type Document as SyncDocument, type Values, type Device } from './app-sync-model';
 
 const ID = 'aiostreams-app-sync';
+const smartRowsKey = (base: string, user: string) => 'aiostreams-smart-rows:' + JSON.stringify([base, user]);
 const FIELD = 'appSync';
 const POLL = 45_000;
 export const PROFILE_DATA_EVENT = 'aiostreams-app-sync-profile-data';

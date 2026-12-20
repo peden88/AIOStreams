@@ -63,9 +63,7 @@ internal class BufferControl(private val cache: StreamCache) : LoadControl {
         val start = allocator.totalBytesAllocated >= targetBytes() || run {
             val buffered = Util.getPlayoutDurationForMediaDuration(parameters.bufferedDurationUs, parameters.playbackSpeed)
             val ahead = Util.getPlayoutDurationForMediaDuration(cache.aheadUs(), parameters.playbackSpeed)
-            val target = requiredUs(parameters.rebuffering)
-            val full = cache.caching && parameters.bufferedDurationUs >= CACHED_US
-            buffered >= MIN_START_US && (full || buffered + ahead >= target)
+            buffered >= MIN_START_US && buffered + ahead >= requiredUs(parameters.rebuffering)
         }
         if (start) stalled = false
         return start
@@ -76,9 +74,7 @@ internal class BufferControl(private val cache: StreamCache) : LoadControl {
         val ratio = cache.ratio()
         var us = if (ratio.isNaN() || ratio >= 1) START_US else START_US + MARGIN_US + ((1 - ratio) * HORIZON_US).toLong()
         if (rebuffering) us = max(us, REBUFFER_US) shl min(stalls - 1, 3).coerceAtLeast(0)
-        // Avoid waiting for more media than the cached decoder queue can
-        // hold, especially at high playback speeds. Keep live uncached.
-        return min(us, if (cache.caching) CACHED_US else MAX_START_US)
+        return min(us, MAX_START_US)
     }
 
     private companion object {

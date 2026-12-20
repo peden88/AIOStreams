@@ -1,6 +1,3 @@
-import { hashKey } from '@tanstack/react-query';
-import { currentHost } from '@/lib/hosts';
-import { initialHomeRead, StartupReads, homeStartupKeys, coreHomeQuery } from '@/lib/performance/startup';
 import type {
   Query,
   QueryFunction,
@@ -39,17 +36,6 @@ const DAY_MS = 24 * 60 * 60_000;
 const USER_KEY = 'aiostreams-web-saved-user:';
 
 /** Scopes signed out of this session, whose answers still on the way aren't saved. */
-let cacheEpoch = 0;
-export const homeEpoch = () => cacheEpoch;
-export function canSnapshot(key: QueryKey, epoch: number) {
-  return epoch === cacheEpoch && saving('home') && settings.performance.snapshots.read() &&
-    key[0] === 'jf' && !!key[1] && !!key[2] && !signedOut.has(scopeOf(key));
-}
-export function persistSnapshot(key:QueryKey, data:unknown, epoch:number) {
-  if (!canSnapshot(key,epoch)) return;
-  void writeQuery({id:hashKey(key),scope:scopeOf(key),category:'home',snapshot:true},Date.now(),data,350)
-    .then(schedulePrune).catch(()=>undefined);
-}
 const signedOut = new Set<string>();
 
 export function saving(category: CacheCategory): boolean {
@@ -58,21 +44,6 @@ export function saving(category: CacheCategory): boolean {
   );
 }
 
-const homeReads = new StartupReads<SavedQuery | null>();
-let homeReadExpiry: ReturnType<typeof setTimeout> | undefined;
-function clearHomeReads() {
-  clearTimeout(homeReadExpiry);
-  homeReads.clear();
-}
-/** Warm the same disk reads Home needs; never seed data or reset freshness. */
-export function primeHomeReads(base: string, userId: string): void {
-  if (currentHost().name !== 'android-app' || !currentHost().tv ||
-      !saving('home') || signedOut.has(`${base}|${userId}`)) return;
-  clearHomeReads();
-  homeReads.prime(homeStartupKeys(base, userId).map(key => hashKey(key)),
-    key => readQuery(key).catch(() => null), Date.now());
-  homeReadExpiry = setTimeout(clearHomeReads, 10_000);
-}
 let savedArtwork: Set<string> | null = null;
 
 void savedImageUrls().then(
@@ -85,7 +56,6 @@ export function maybeSaved(url: string): boolean {
   return !savedArtwork || savedArtwork.has(url);
 }
 
-export const alreadySaved = (url:string) => savedArtwork?.has(url) === true;
 export function noteSaved(url: string): void {
   savedArtwork?.add(url);
 }
@@ -99,7 +69,7 @@ const maxBytes = () => settings.cache.maxSizeMb.read() * 1_000_000;
 
 export function pruneCache(): Promise<void> {
   const before = savedSince;
-  return prune(maxBytes(), settings.performance.snapshotBudget.read()*1_000_000)
+  return prune(maxBytes())
     .then(({ total, removed }) => {
       counted = total;
       savedSince -= before;
@@ -110,8 +80,9 @@ export function pruneCache(): Promise<void> {
 
 export function schedulePrune(bytes: number): void {
   savedSince += bytes;
-  if (counted !== null && counted + savedSince <= Math.min(maxBytes(),settings.performance.snapshotBudget.read()*1_000_000)) return;
-  pruneTimer ??= setTimeout(() => {pruneTimer=undefined;void pruneCache();}, 10_000);
+  if (counted !== null && counted + savedSince <= maxBytes()) return;
+  clearTimeout(pruneTimer);
+  pruneTimer = setTimeout(() => void pruneCache(), 10_000);
 }
 
 /** Every key starts with its server, and the app's own keys then the user. */
@@ -167,10 +138,8 @@ export async function persister(
     return queryFn(context);
   const shown = query.state;
   const save = (data: unknown) => {
-    if (!saving(category) || signedOut.has(scope) || query.meta?.keep?.(data) === false) return;
-    const fastHome = currentHost().name === 'android-app' && currentHost().tv &&
-      category === 'home' && coreHomeQuery(query.queryKey);
-    void writeQuery({ id: query.queryHash, category, scope }, Date.now(), data, fastHome ? 1000 : undefined)
+    if (query.meta?.keep?.(data) === false) return;
+    void writeQuery({ id: query.queryHash, category, scope }, Date.now(), data)
       .then(schedulePrune)
       .catch(() => undefined);
   };
@@ -192,14 +161,10 @@ export async function persister(
       : null;
   if (asked) asked.then(stop, stop);
   else stop();
-  const warmed = shown.data === undefined && category === 'home'
-    ? homeReads.take(query.queryHash, Date.now()) : undefined;
-  const disk = shown.data === undefined
-    ? warmed ?? readQuery(query.queryHash).catch(() => null)
-    : null;
-  const saved = disk && await (asked && category === 'home' && coreHomeQuery(query.queryKey) &&
-    currentHost().name === 'android-app' && currentHost().tv
-    ? initialHomeRead(disk, asked) : disk);
+  const saved =
+    shown.data === undefined
+      ? await readQuery(query.queryHash).catch(() => null)
+      : null;
   if (saved && recent(saved)) {
     stampLater(query, saved.savedAt);
     // A timer after the stamp's, and only over the saved copy, not anything newer.
@@ -251,29 +216,23 @@ function forgetSavedUsers(): void {
 }
 
 export function forgetSavedUser(base: string): void {
-  clearHomeReads();
   storage.remove(USER_KEY + base);
 }
 
 export function forgetUser(base: string, userId: string | undefined): void {
   forgetSavedUser(base);
   if (!userId) return;
-  cacheEpoch++;
   signedOut.add(`${base}|${userId}`);
   void removeScope(`${base}|${userId}`).catch(() => undefined);
 }
 
 export async function clearCategory(category: CacheCategory): Promise<void> {
-  cacheEpoch++;
-  if (category === 'home' || category === 'account') clearHomeReads();
   if (category === 'account') forgetSavedUsers();
   if (category === 'artwork') savedArtwork = new Set();
   await removeCategory(category);
 }
 
 export async function clearCache(): Promise<void> {
-  cacheEpoch++;
-  clearHomeReads();
   forgetSavedUsers();
   savedArtwork = new Set();
   await removeAll();

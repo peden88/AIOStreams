@@ -13,7 +13,7 @@ import { storage } from '@/lib/storage';
 import { settings, syncPreferences } from '@/lib/settings';
 import { startAppSync } from '@/lib/settings/app-sync';
 import { useLatest } from '@/hooks/use-latest';
-import { forgetSavedUser, forgetUser, savedUser, saveUser, primeHomeReads } from '@/lib/cache';
+import { forgetSavedUser, forgetUser, savedUser, saveUser } from '@/lib/cache';
 import { watchServer } from './connection';
 import { startOver } from '@/lib/paths';
 import { startPath } from '@/lib/start-page';
@@ -279,11 +279,8 @@ export function useSessionPhase(base: string, askAll?: () => void) {
         const left = storage.get<string>(leftKey(base)) === stored.userId;
         const mayAsk = asksWho(base);
         storage.remove(pickedKey(base));
-        if (saved && !mayAsk && !cancelled) {
-          if (!location.hash || location.hash === '#/' || location.hash === '#')
-            primeHomeReads(base, stored.userId);
+        if (saved && !mayAsk && !cancelled)
           setPhase({ kind: 'ready', client, user: saved });
-        }
         const [me, asking] = await Promise.all([
           client.get<UserDto>('/Users/Me').then(
             (user) => ({ user }),
@@ -482,6 +479,7 @@ export function SessionProvider({
     () => syncPreferences(client, user.Id!, everyoneId),
     [client, user.Id, everyoneId]
   );
+
   React.useEffect(() => startAppSync(client, user.Id!), [client, user.Id]);
 
   const clientFor = React.useCallback(

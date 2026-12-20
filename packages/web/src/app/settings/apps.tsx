@@ -300,18 +300,6 @@ function DiagnosticsRow() {
   );
 }
 
-function LiveNetworkRow() {
-  return (
-    <SettingsRow label={t`Live network diagnostics`}
-      help={t`Attempt a live channel, stop playback, then open this tool within five minutes.`}>
-      <Button intent="gray-outline" className="w-full rounded-full sm:w-auto"
-        onClick={() => appBridge()?.send({ type: 'live-network-diagnostics' })}>
-        <Trans>Open</Trans>
-      </Button>
-    </SettingsRow>
-  );
-}
-
 function RendererCard() {
   const renderer = useShellInfo()?.renderer;
   if (renderer === undefined) return null;
@@ -334,7 +322,6 @@ export function AndroidSection() {
       <RendererCard />
       <UpdatesCard />
       <SettingsCard name="troubleshooting" title={t`Troubleshooting`}>
-        <LiveNetworkRow />
         <DiagnosticsRow />
       </SettingsCard>
     </>

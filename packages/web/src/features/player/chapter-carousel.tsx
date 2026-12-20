@@ -39,20 +39,15 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
   const current = usePlayhead(player.playhead, h =>
     Math.max(0, chapterAt(chapters, h.positionMs + CHAPTER_SNAP_MS)), open);
   const [highlighted, setHighlighted] = React.useState<number>();
-  const [visible, setVisible] = React.useState<[number, number]>();
   const selected = Math.min(highlighted ?? current, chapters.length - 1);
-  const window = chapterPreviewWindow(chapters, selected, visible);
+  const window = chapterPreviewWindow(chapters, selected);
   useChapterPictures(player, open, window);
   const latest = useLatest(player);
   const restoreFocus = useRestoreFocus(open);
   const list = React.useRef<HTMLDivElement>(null);
   useDialogStart(list, open && chapters.length > 0);
-  const onView = React.useCallback((first: number, last: number) => {
-    setVisible(previous => previous?.[0] === first && previous?.[1] === last ? previous : [first, last]);
-  }, []);
   const close = React.useCallback(() => {
     setHighlighted(undefined);
-    setVisible(undefined);
     onClose();
   }, [onClose]);
   const pick = React.useCallback((startMs: number) => {
@@ -81,7 +76,7 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
       </div>
       <div ref={list} data-ui="vod-chapter-carousel" className={PLAYER_CAROUSEL_ROW}>
         {open && chapters.length > 0 && (
-          <MediaRow shape="wide" itemClass={PLAYER_CAROUSEL_WIDTH} startIndex={current} stableCards onVisibleRange={onView}>
+          <MediaRow shape="wide" itemClass={PLAYER_CAROUSEL_WIDTH} startIndex={current}>
             {chapters.map((chapter, index) => (
               <ChapterTile key={`${chapter.startMs}-${index}`} chapter={chapter} index={index} current={index === current}
                 feed={feed} onHighlight={setHighlighted} onPick={pick} />

@@ -24,8 +24,7 @@ type Handler = (command: RemoteCommand) => boolean;
 
 /** A Jellyfin id without dashes, or null for anything else, as ids go into routes and paths. */
 export function plainId(id: unknown): string | null {
-  if(typeof id!=='string')return null;
-  const plain = id.replace(/-/g, '').toLowerCase();
+  const plain = String(id).replace(/-/g, '').toLowerCase();
   return /^[0-9a-f]{32}$/.test(plain) ? plain : null;
 }
 
@@ -51,7 +50,7 @@ function keyOf(command: unknown, seekTicks: unknown): MediaKey | null {
       return { action: 'previous' };
     case 'Seek': {
       const ticks = integer(seekTicks);
-      return ticks == null || ticks < 0 || !Number.isSafeInteger(ticks)
+      return ticks == null
         ? null
         : { action: 'seek', position: ticksToMs(ticks) };
     }
@@ -77,7 +76,7 @@ export function commandOf(type: unknown, data: unknown): RemoteCommand | null {
     const ids = Array.isArray(d.ItemIds) ? d.ItemIds : [];
     const play = d.PlayCommand ?? 'PlayNow';
     if (play === 'PlayNext' || play === 'PlayLast') {
-      const itemIds = ids.slice(0,20).map(plainId).filter((id): id is string => !!id);
+      const itemIds = ids.map(plainId).filter((id): id is string => !!id);
       return itemIds.length
         ? { kind: 'queue', itemIds, soon: play === 'PlayNext' }
         : null;

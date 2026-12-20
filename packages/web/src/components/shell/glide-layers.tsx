@@ -13,8 +13,7 @@ export function GlideLayers({
 }) {
   if (!currentHost().tv) return <>{children}</>;
   let inner = children;
-  const count = currentHost().name === 'android-app' ? 1 : GLIDE_LAYERS;
-  for (let i = count - 1; i >= 0; i--)
+  for (let i = GLIDE_LAYERS - 1; i >= 0; i--)
     inner = (
       <div
         data-glide-layer={i === 0 ? name : ''}

@@ -9,10 +9,7 @@ internal class SoundLevels {
     var centreGain = 1f
 
     @Volatile
-    var nightStrength = 0
-
-    @Volatile
-    var overallGain = 1f
+    var nightMode = false
 
     /** Volume past full. */
     @Volatile
@@ -30,10 +27,9 @@ internal class SoundLevels {
     }
 
     /** Whether the levels change sound with this many channels at all. */
-    fun shape(channels: Int) = nightStrength != 0 || overallGain != 1f || gain != 1f || centreGain(channels) != 1f
+    fun shape(channels: Int) = nightMode || gain != 1f || centreGain(channels) != 1f
 
-    // Stereo uses the virtual centre (the common L/R signal).
-    fun centreGain(channels: Int) = if (channels == 2 || channels in CENTRED) centreGain else 1f
+    fun centreGain(channels: Int) = if (channels in CENTRED) centreGain else 1f
 
     private companion object {
         /** Android's layouts with a centre channel, which each have it third. */
@@ -78,7 +74,7 @@ internal class SoundShaper(private val levels: SoundLevels) {
         val (source, offset) = if (input.isDirect) input to input.position() else direct(input) to 0
         val shaped = nativeShape(
             source, offset, frames, inputChannels, map, sampleRate, output, outputAt, outputChannels, floatOutput,
-            levels.centreGain(map.size), levels.nightStrength, levels.gain * levels.overallGain, state,
+            levels.centreGain(map.size), levels.nightMode, levels.gain, state,
         )
         check(shaped) { "couldn't shape $inputChannels channels as ${map.size} to $outputChannels" }
     }
@@ -102,7 +98,7 @@ internal class SoundShaper(private val levels: SoundLevels) {
         external fun nativeShape(
             input: ByteBuffer, inputOffset: Int, frames: Int, inputChannels: Int, map: IntArray, sampleRate: Int,
             output: ByteBuffer, outputAt: Int, outputChannels: Int, floatOutput: Boolean,
-            centre: Float, night: Int, gain: Float, state: FloatArray,
+            centre: Float, night: Boolean, gain: Float, state: FloatArray,
         ): Boolean
     }
 }

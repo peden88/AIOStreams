@@ -1,4 +1,3 @@
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -311,9 +310,7 @@ export function TrailerPreview(props: TrailerPreviewProps) {
   const playback = useTrailerPlayback(trailer?.url);
   const prefs = usePlaybackPrefs();
   const [sound] = useSetting(settings.interface.trailerSound);
-  const [volumePercent] = useSetting(settings.interface.trailerVolume);
-  const previewVolumePercent = !full && supportsVisualPolish(currentHost().name) ? volumePercent : undefined;
-  const muted = !full && (!sound || previewVolumePercent === 0);
+  const muted = !full && !sound;
   const ended = useLatest(props.onEnded);
   useOnlyOne(() => ended.current('stopped'));
   const box = useSpotBox(spot, () => !full && ended.current('stopped'));
@@ -330,8 +327,7 @@ export function TrailerPreview(props: TrailerPreviewProps) {
   const soft = !!props.soft && washShown;
 
   const none =
-    details.isError || (!!known && !trailer) ||
-    ((muted || previewVolumePercent !== undefined && previewVolumePercent !== 100) && probe().ownVolume);
+    details.isError || (!!known && !trailer) || (muted && probe().ownVolume);
   const unplayable = playback.isError || playback.data?.kind === 'external';
   React.useEffect(() => {
     if (none) ended.current('over');
@@ -362,8 +358,7 @@ export function TrailerPreview(props: TrailerPreviewProps) {
     onEnded: () => ended.current('over'),
   };
   if (found.kind === 'embed')
-    return <EmbeddedPreview key={trailer.url} id={found.id} {...common}
-      muted={muted || (previewVolumePercent !== undefined && previewVolumePercent < 100)} />;
+    return <EmbeddedPreview key={trailer.url} id={found.id} {...common} />;
   if (found.kind !== 'video') return null;
   return (
     <PlayedPreview
@@ -376,7 +371,6 @@ export function TrailerPreview(props: TrailerPreviewProps) {
       prefs={prefs.prefs}
       host={currentHost().player}
       full={full}
-      previewVolumePercent={previewVolumePercent}
       onExitFull={props.onExitFull}
       onPrevious={at > 0 ? () => setAt(at - 1) : undefined}
       onNext={at < trailers.length - 1 ? next : undefined}
@@ -422,7 +416,6 @@ function PlayedPreview({
   muted,
   soft,
   full,
-  previewVolumePercent,
   several,
   onShown,
   onFailed,
@@ -438,7 +431,6 @@ function PlayedPreview({
   prefs: PlaybackPrefs;
   host: EngineFactory | undefined;
   full: boolean;
-  previewVolumePercent?: number;
   several: boolean;
   onExitFull?: () => void;
   onPrevious?: () => void;
@@ -465,7 +457,6 @@ function PlayedPreview({
     onEnded,
     fit: full ? undefined : 'crop',
     muted,
-    previewVolumePercent,
     thumbnails: full,
   });
   const { started, error } = player.state;

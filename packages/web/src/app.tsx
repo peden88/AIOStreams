@@ -230,7 +230,7 @@ function Standalone() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: currentHost().name === 'android-app' && currentHost().tv ? 0 : 0.18 }}
+          transition={{ duration: 0.18 }}
         >
           {picking && base ? (
             <ServerInfoProvider value={NO_SERVER_INFO}>
@@ -401,7 +401,7 @@ function Session({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: currentHost().name === 'android-app' && currentHost().tv ? 0 : 0.18 }}
+          transition={{ duration: 0.18 }}
         >
           {screen}
           {!waiting && (

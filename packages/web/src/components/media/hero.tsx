@@ -12,9 +12,6 @@ import { useSession } from '@/lib/jellyfin/session';
 import { settings, useSetting } from '@/lib/settings';
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
-import { catalogMoving, noteCatalogMotion } from '@/lib/performance/compositor';
-import { homeMoving, homeRestRemaining } from '@/lib/performance/home-idle';
-import { trailerAfterMove } from '@/lib/performance/render-pass';
 import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
 import { focusOn, keyboardFocus, useAction } from '@/lib/input';
 import { ScrollRoot, watch } from '@/hooks/use-in-view';
@@ -123,12 +120,9 @@ function HeroSkeleton() {
 }
 
 function backdropSrc(client: JellyfinClient, item: BaseItemDto) {
-  const maxWidth = currentHost().name === 'android-app' && currentHost().tv &&
-    typeof window !== 'undefined' && window.innerWidth * window.devicePixelRatio <= 1280
-    ? 1280 : 1920;
   return (
-    backdropUrl(client, item, { maxWidth }) ??
-    landscapeUrl(client, item, { maxWidth }) ??
+    backdropUrl(client, item, { maxWidth: 1920 }) ??
+    landscapeUrl(client, item, { maxWidth: 1920 }) ??
     undefined
   );
 }
@@ -583,39 +577,11 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
   // By id: a refetch hands the same title over as a new object.
   const id = item?.Id;
   const latest = useLatest(item);
-  const lifecycle = React.useRef<'waiting' | 'playing' | 'ended'>('waiting');
   React.useEffect(() => {
     setPlaying(null);
-    setShown(false);
-    lifecycle.current = 'waiting';
     if (!id || !on) return;
-    const tv = currentHost().name === 'android-app' && !!currentHost().tv;
-    let timer: ReturnType<typeof setTimeout>;
-    const delay = tv && settings.performance.snapshots.read() ? 3000 : TRAILER_REST_MS;
-    const start = () => {
-      if (tv && (document.hidden || homeMoving() || catalogMoving())) { timer = setTimeout(start, 250); return; }
-      lifecycle.current = 'playing';
-      setPlaying(latest.current);
-    };
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(start, delay);
-    };
-    // Cancel an already playing/preparing trailer on navigation too.
-    const onMove = (event: KeyboardEvent) => {
-      if (!event.key.startsWith('Arrow') || lifecycle.current === 'ended') return;
-      const wasPlaying = lifecycle.current === 'playing';
-      lifecycle.current = trailerAfterMove(lifecycle.current);
-      noteCatalogMotion(250);
-      if (wasPlaying) { setPlaying(null); setShown(false); }
-      schedule();
-    };
-    timer = setTimeout(start, delay);
-    if (tv) window.addEventListener('keydown', onMove, true);
-    return () => {
-      clearTimeout(timer);
-      if (tv) window.removeEventListener('keydown', onMove, true);
-    };
+    const timer = setTimeout(() => setPlaying(latest.current), TRAILER_REST_MS);
+    return () => clearTimeout(timer);
   }, [id, on, latest]);
   React.useEffect(() => {
     if (!playing) setShown(false);
@@ -626,7 +592,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
       item={playing}
       fades={fades}
       onShown={setShown}
-      onEnded={() => { lifecycle.current = 'ended'; setPlaying(null); }}
+      onEnded={() => setPlaying(null)}
     />
   );
   return { box, shown: !!playing && shown };
@@ -989,7 +955,7 @@ function FollowBackdrop({
 }
 
 /** Fills in what a row leaves out, such as the overview. */
-const FollowDetails = React.memo(function FollowDetails({ item }: { item: BaseItemDto }) {
+function FollowDetails({ item }: { item: BaseItemDto }) {
   const details = useItem(item.Id ?? '');
   return (
     <HeroDetails
@@ -1000,7 +966,7 @@ const FollowDetails = React.memo(function FollowDetails({ item }: { item: BaseIt
       actions={!currentHost().tv}
     />
   );
-});
+}
 
 /** Each user's last pick, so coming back to home keeps it until the app closes. */
 const lastPicks = new Map<string, BaseItemDto>();
@@ -1028,10 +994,7 @@ export function FollowHero({
   // The picked card, while focus or the pointer is still on it.
   const [resting, setResting] = React.useState<BaseItemDto | null>(null);
   React.useEffect(() => {
-    if (!picked) return;
-    lastPicks.delete(userKey);
-    lastPicks.set(userKey, picked);
-    if (lastPicks.size > 16) lastPicks.delete(lastPicks.keys().next().value!);
+    if (picked) lastPicks.set(userKey, picked);
   }, [picked, userKey]);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -1042,13 +1005,10 @@ export function FollowHero({
       pointerPick = byPointer;
       clearTimeout(timer.current);
       setResting(null);
-      const commit = () => {
-        const wait = !byPointer && settings.performance.freezeHomeHero.read() ? homeRestRemaining() : 0;
-        if (wait) { timer.current = setTimeout(commit, wait); return; }
+      timer.current = setTimeout(() => {
         setPicked(item);
         setResting(item);
-      };
-      timer.current = setTimeout(commit, FOLLOW_DELAY_MS);
+      }, FOLLOW_DELAY_MS);
     };
     return {
       focus: (item) => pick(item, false),
@@ -1075,10 +1035,7 @@ export function FollowHero({
     const mark = () => {
       const inRows = scroller.contains(document.activeElement);
       root.toggleAttribute('data-in-rows', inRows);
-      if (!inRows && keyboardFocus()) {
-        clearTimeout(timer.current);
-        setResting(null);
-      }
+      if (!inRows && keyboardFocus()) setResting(null);
     };
     mark();
     document.addEventListener('focusin', mark);

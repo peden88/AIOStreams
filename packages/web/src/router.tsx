@@ -204,7 +204,6 @@ const playRoute = createRoute({
     source: search.source == null ? '' : String(search.source),
     start: Number(search.start) || 0,
     playlist: search.playlist == null ? undefined : String(search.playlist),
-    automatic: String(search.automatic) === '1',
   }),
   component: PlayRouteView,
 });
@@ -252,10 +251,10 @@ function LinkRouteView(): null {
 /** The layout draws the player, which plays on in the mini player after its page closes. */
 function PlayRouteView(): null {
   const { itemId } = playRoute.useParams();
-  const { source, start, playlist, automatic } = playRoute.useSearch();
+  const { source, start, playlist } = playRoute.useSearch();
   React.useLayoutEffect(() => {
-    openPlayback({ itemId, sourceId: source, startMs: start, playlist, automatic });
-  }, [itemId, source, start, playlist, automatic]);
+    openPlayback({ itemId, sourceId: source, startMs: start, playlist });
+  }, [itemId, source, start, playlist]);
   return null;
 }
 

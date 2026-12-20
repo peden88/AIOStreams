@@ -23,11 +23,6 @@ import {
 } from '@aiostreams/ui/shared/confirmation-dialog';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useSession } from '@/lib/jellyfin/session';
-import { storage } from '@/lib/storage';
-import { settings, useSetting } from '@/lib/settings';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { statsKey, readViewingDays, viewingTotals } from '@/lib/playback/viewing-stats';
-import {qualityKey,readQualityDays,qualityTotals} from '@/lib/playback/quality-stats';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import {
   useActivity,
@@ -132,7 +127,6 @@ export function HistoryPage() {
       />
       {!full && !unlisted && <OwnTotals />}
 
-      {supportsVisualPolish(currentHost().name) && <><LocalViewingSummary/><LocalQualitySummary/></>}
       <SessionsRow sessions={sessions} />
 
       {owners.length > 1 && (
@@ -886,45 +880,4 @@ function HistoryTable({
       </div>
     </div>
   );
-}
-
-function LocalViewingSummary() {
-  const {client,user} = useSession();
-  const key = statsKey(client.base,user.Id!);
-  const [enabled,setEnabled] = useSetting(settings.experimental.localStatistics);
-  const [days,setDays] = React.useState(() => readViewingDays(storage.get<unknown>(key)));
-  const [confirm,setConfirm] = React.useState(false);
-  React.useEffect(() => {setDays(readViewingDays(storage.get<unknown>(key)));setConfirm(false);},[key]);
-  const total = viewingTotals(days);
-  const minutes = (ms:number) => Math.round(ms/60_000);
-  return <section data-ui="local-viewing-stats" className="space-y-3 rounded-xl border border-white/10 p-4">
-    <h2 className="text-lg font-semibold"><Trans>This device’s viewing statistics</Trans></h2>
-    <p className="text-sm text-[--muted]"><Trans>Approximate active playback time, excluding pauses and buffering. Up to 90 recorded days, stored on this device only.</Trans></p>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {[{label:t`Total minutes`,ms:total.movie+total.episode+total.live},{label:t`Movie minutes`,ms:total.movie},{label:t`Episode minutes`,ms:total.episode},{label:t`Live TV minutes`,ms:total.live}].map(({label,ms})=><div key={label} className="rounded-lg bg-white/5 p-3"><p className="text-xl font-semibold tabular-nums">{minutes(ms)}</p><p className="text-sm text-[--muted]">{label}</p></div>)}
-    </div>
-    <div className="flex flex-wrap gap-2">
-      <Button intent="gray-outline" onClick={()=>setEnabled(!enabled)}>{enabled?t`Pause recording`:t`Enable recording`}</Button>
-      <Button intent="gray-outline" disabled={!days.length} onClick={()=>{if(!confirm){setConfirm(true);return;}storage.remove(key);setDays([]);setConfirm(false);}}>{confirm?t`Confirm clear statistics`:t`Clear statistics`}</Button>
-      {confirm && <Button intent="gray-outline" onClick={()=>setConfirm(false)}>{t`Cancel`}</Button>}
-    </div>
-  </section>;
-}
-
-function LocalQualitySummary(){
-  const {client,user}=useSession();
-  const [enabled]=useSetting(settings.experimental.playbackQualityStats);
-  const key=qualityKey(client.base,user.Id!);
-  const [revision,setRevision]=React.useState(0);
-  const [confirm,setConfirm]=React.useState(false);
-  React.useEffect(()=>{setConfirm(false);},[key]);
-  const rows=React.useMemo(()=>readQualityDays(storage.get<unknown>(key)),[key,revision,enabled]);
-  const totals=qualityTotals(rows);
-  if(!enabled&&!rows.length)return null;
-  return <section className="space-y-3 rounded-xl border border-white/10 p-4">
-    <h2 className="text-lg font-semibold"><Trans>Playback quality statistics</Trans></h2>
-    <p className="text-sm text-[--muted]"><Trans>Approximate local event counts for up to 90 recorded days. Not a complete diagnostic log.</Trans></p>
-    <div className="grid grid-cols-3 gap-3">{[{label:t`Playback starts`,value:totals.starts},{label:t`Buffering events`,value:totals.stalls},{label:t`Playback errors`,value:totals.errors}].map(s=><div key={s.label} className="rounded-lg bg-white/5 p-3"><p className="text-xl tabular-nums">{s.value}</p><p className="text-sm">{s.label}</p></div>)}</div>
-    <Button size="sm" intent="gray-outline" disabled={!rows.length} onClick={()=>{if(!confirm){setConfirm(true);return;}storage.remove(key);setRevision(n=>n+1);setConfirm(false);}}>{confirm?t`Confirm clear statistics`:t`Clear statistics`}</Button>
-  </section>;
 }

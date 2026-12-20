@@ -1,7 +1,3 @@
-import { currentHost } from '@/lib/hosts';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { hideWatchedTitles } from '@/lib/performance/v412';
-import { settings, useSetting } from '@/lib/settings';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -205,11 +201,8 @@ function MemberGrid({
   genre?: string;
 }) {
   const { client } = useSession();
-  const [hideWatched] = useSetting(settings.interface.hideWatchedLibrary);
-  const filtered = supportsVisualPolish(currentHost().name) && hideWatched;
   const pages = useItemPages(parentId, { types, genre });
   const items = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
-  const visible = hideWatchedTitles(items, filtered);
   // Keyed on pages: a page can be all of one kind and none of it kept here.
   const sentinel = useInView<HTMLDivElement>(
     () => {
@@ -217,16 +210,16 @@ function MemberGrid({
         void pages.fetchNextPage();
     },
     '800px',
-    [pages.data?.pages.length, parentId, types, filtered]
+    [pages.data?.pages.length, parentId, types]
   );
   return (
     <>
       <div data-nav-start>
-        <MixedGrid items={visible} client={client} loading={pages.isLoading} />
+        <MixedGrid items={items} client={client} loading={pages.isLoading} />
       </div>
-      {!pages.isLoading && !pages.hasNextPage && !visible.length && (
+      {!pages.isLoading && !items.length && (
         <p className="text-[--muted]">
-          {filtered ? t`No unwatched titles.` : t`Nothing here.`}
+          <Trans>Nothing here.</Trans>
         </p>
       )}
       {pages.isFetchingNextPage && (

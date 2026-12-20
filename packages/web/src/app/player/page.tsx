@@ -46,8 +46,6 @@ import {
 } from '@/lib/playback/start';
 import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
-import { reportKey } from '@/lib/playback/playback-report';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
 import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
@@ -139,7 +137,6 @@ import type {
 } from '@/lib/jellyfin/types';
 import { useDownloadOf, type Download } from '@/lib/downloads';
 import { Cover } from '@/features/player/cover';
-import { primaryHandoffToken } from '@/features/player/multiscreen-handoff';
 import { party, useParty } from '@/lib/party/party';
 import {
   leavePartyPlayback,
@@ -214,14 +211,12 @@ export function PlayerPage({
   sourceId,
   startMs,
   playlist,
-  automatic,
   mini,
 }: {
   itemId: string;
   sourceId: string;
   startMs: number;
   playlist?: string;
-  automatic?: boolean;
   mini: boolean;
 }) {
   const download = useDownloadOf(itemId);
@@ -271,7 +266,7 @@ export function PlayerPage({
   const gone =
     !playing &&
     !!item.data &&
-    (info.data ? !source : (!sourceId && !!listed.error) || (!!automatic && !!info.error));
+    (info.data ? !source : !sourceId && !!listed.error);
   // A named version that is gone: its release from another addon, else the
   // first where the setting skips the list.
   let standIn: SourceInfo | undefined;
@@ -282,7 +277,7 @@ export function PlayerPage({
       (autoPlay ? sources[0] : undefined);
     if (standIn) setInstead(standIn.Id!);
   }
-  const missing = gone && !standIn && (!automatic || !info.isFetching);
+  const missing = gone && !standIn;
   const zap = useZap(itemId, channel);
   const youTubeId = playing ? undefined : source?.aiostreams?.ytId;
   const youTube = useYouTubeStream(youTubeId);
@@ -308,8 +303,8 @@ export function PlayerPage({
   React.useEffect(() => {
     if (!winner) return;
     winner.stream?.close();
-    playOn({ itemId, sourceId: winner.source.Id!, startMs, playlist, automatic });
-  }, [winner, itemId, startMs, playlist, automatic]);
+    playOn({ itemId, sourceId: winner.source.Id!, startMs, playlist });
+  }, [winner, itemId, startMs, playlist]);
   const miniNow = React.useRef(mini);
   miniNow.current = mini;
   React.useEffect(() => {
@@ -321,11 +316,9 @@ export function PlayerPage({
       if (channel) toast.error(t`Nothing plays on this channel right now.`);
     }
     // A channel stays in the player, which zaps on from it.
-    else if (!channel) {
-      if (automatic) stopPlayback(to.home, true);
-      else navigate(versionsPath(item.data, playlist), { replace: true });
-    }
-  }, [missing, item.data, itemId, playlist, channel, automatic]);
+    else if (!channel)
+      navigate(versionsPath(item.data, playlist), { replace: true });
+  }, [missing, item.data, itemId, playlist, channel]);
   React.useEffect(() => {
     if (playing) noteLastPlayed(playing.item, playing.source);
   }, [playing]);
@@ -360,13 +353,6 @@ export function PlayerPage({
     youTube.isLoading ||
     (fromEngine && !engine.opened && !engine.failed) ||
     (missing && !channel);
-  React.useEffect(() => {
-    // A named source can also fail before the player starts (engine, item or
-    // URL lookup). Automatic continuation must not strand the user there.
-    if (!automatic || playing || loading || channel || missing) return;
-    if (mini) closePlayback();
-    else stopPlayback(to.home, true);
-  }, [automatic, playing, loading, channel, missing, mini]);
   useFullWindowFor(mini || (!playing && !loading));
   const failed = missing
     ? t`Nothing plays on this channel right now.`
@@ -382,7 +368,6 @@ export function PlayerPage({
       {!mini && (
         <Cover
           item={item.data}
-          leftPane={!!primaryHandoffToken(itemId)}
           hidden={!!playing && !covered}
           status={
             engine.status ??
@@ -447,30 +432,22 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
   latestClose.current = close;
   const small = React.useRef(mini);
   small.current = mini;
-  const stopping = React.useRef(false);
-  const ending = React.useRef(false);
-  const stop = React.useCallback((finished = false) => {
-    if (stopping.current) return;
-    stopping.current = true;
+  const stop = React.useCallback(() => {
     latestClose.current?.();
     if (small.current) closePlayback();
-    else if (finished && item.Type === 'Episode') stopPlayback(to.home, true);
     else stopPlayback(to.item(item.Id!));
-  }, [item.Id, item.Type]);
-  const finish = React.useCallback(() => stop(true), [stop]);
-  const ended = React.useRef(finish);
+  }, [item.Id]);
+  const ended = React.useRef(stop);
   const onEnded = React.useCallback(() => ended.current(), []);
   const connect = (next: ReturnType<typeof useUpNextPrompt>) => {
     ended.current = () => {
-      if (stopping.current || ending.current) return;
-      ending.current = true;
-      if (!next.autoplay || !next.next) return finish();
+      if (!next.autoplay || !next.next) return stop();
       void next.playOn().then((ok) => {
-        if (!ok) finish();
-      }, finish);
+        if (!ok) stop();
+      });
     };
   };
-  return { stop, finish, onEnded, connect };
+  return { stop, onEnded, connect };
 }
 
 function useSwitchVersion(
@@ -484,7 +461,6 @@ function useSwitchVersion(
     picker.open(item, {
       startMs: player.playhead.positionMs,
       playing: source.Id ?? undefined,
-      carouselEligible: !player.external && !source.IsInfiniteStream && item.Type !== 'TvChannel' && item.Type !== 'Program',
       playlist,
     });
 }
@@ -496,14 +472,10 @@ function useNextLiveVersion(
 ) {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
-  const active = React.useRef(true);
-  React.useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   return async (): Promise<boolean> => {
-    const session = playbackNow();
     const info = await queryClient
-      .fetchQuery({ ...infoOptions(item.Id!), staleTime: 0, retry: false })
+      .fetchQuery(infoOptions(item.Id!))
       .catch(() => undefined);
-    if (!active.current || playbackNow() !== session) return false;
     const versions = playableSources(info);
     const index = versions.findIndex((v) => v.Id === source.Id) + 1;
     const next = versions[index];
@@ -521,15 +493,11 @@ function useNextVersion(
 ) {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
-  const active = React.useRef(true);
-  React.useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   return async (startMs: number): Promise<boolean> => {
     noteFailed(item.Id!, source);
-    const session = playbackNow();
     const info = await queryClient
-      .fetchQuery({ ...infoOptions(item.Id!), staleTime: 0, retry: false })
+      .fetchQuery(infoOptions(item.Id!))
       .catch(() => undefined);
-    if (!active.current || playbackNow() !== session) return false;
     const next = nextVersions(item.Id!, playableSources(info), source)[0];
     if (!next) return false;
     appLog('info', `failover: version ${source.Id} failed`);
@@ -640,8 +608,8 @@ function useReporting(
   React.useEffect(() => {
     reporter.current?.progress('SubtitleTrackChange');
   }, [subtitle]);
-  const recordEnded = useLatest(player.recordPlaybackEnded);
-  return React.useCallback(() => { reporter.current?.finish(); recordEnded.current?.(); }, [recordEnded]);
+
+  return React.useCallback(() => reporter.current?.finish(), []);
 }
 
 function Failure({
@@ -1002,7 +970,6 @@ function Player({
   const own = usePlayer(engines, {
     client,
     item,
-    reportKey: !docked && supportsVisualPolish(currentHost().name) ? reportKey(client.base, user.Id!) : undefined,
     url: local?.local
       ? local.local.video
       : (youTube ?? engine?.url ?? directUrl(client, item.Id!, source)),
@@ -1020,7 +987,6 @@ function Player({
         sourceId: next.source.Id!,
         startMs: next.startMs,
         playlist: next.playlist,
-        automatic: true,
       });
     },
     // A party plays one version for everyone.
@@ -1074,10 +1040,9 @@ function Player({
     player,
     segments,
     onBack: stop,
-    onExhausted: ended.finish,
-    finish,
     group,
     playlist,
+    finish,
   });
   connect(next);
   const switchVersion = useSwitchVersion(item, source, player, next.playlist);
@@ -1110,7 +1075,7 @@ function Player({
   });
   const act = useNowPlaying(item, player, {
     onStop: stop,
-    onNext: next.canPlayNext ? next.playNext : undefined,
+    onNext: next.next ? next.playNext : undefined,
     onPrevious: next.previous ? next.playPrevious : undefined,
   });
   useRemotePlayer(controls, item, source, act, queue);
@@ -1157,16 +1122,14 @@ function Player({
               {!next.asking && (
                 <PlayerControls
                   item={item}
-                  source={source}
                   player={shownControls}
                   skipping={skipping}
                   onBack={back}
-                  onStop={stop}
                   onMinimise={minimise}
                   offeringNext={!!next.element}
                   onVersions={switchVersion}
                   onPrevious={next.previous ? next.playPrevious : undefined}
-                  onNext={next.canPlayNext ? next.playNext : undefined}
+                  onNext={next.next ? next.playNext : undefined}
                   onEpisode={next.playEpisode}
                   loadingEpisode={next.loading}
                   steps={next.listed ? 'playlist' : undefined}
@@ -1229,7 +1192,7 @@ export function PlayerSurface({
   children,
 }: PlayerSurfaceProps) {
   const [subtitleStyle] = useSetting(settings.subtitle.style);
-  const fit = player.pictureFit;
+  const [fit] = useSetting(settings.video.fit);
   const live = !!source.IsInfiniteStream;
   const brightness = source.MediaStreams?.some(
     (s) => s.Type === 'Video' && s.VideoRange === 'HDR'

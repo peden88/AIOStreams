@@ -49,10 +49,7 @@ import { sameLanguage, tagName } from '@/lib/languages';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
 import { trackDetail } from '@/lib/performance/tv-player';
-import { readSeriesTracks, editSeriesTracks, seriesTracksKey, audioPreference, subtitlePreference, type SeriesTracks, type SeriesSound } from '@/lib/playback/series-tracks';
 import { currentHost } from '@/lib/hosts';
-import { audioBoost } from '@/lib/playback/sound-levels';
-import { SERIES_SOUND_EVENT } from '@/lib/hosts/shell/player';
 import type { PlayerController, Track } from '@/lib/playback/controller';
 import {
   settings,
@@ -69,7 +66,6 @@ import {
   audioDelayLabel,
   dialogueLabel,
   stepAudioDelay,
-  AUDIO_BOOSTS, nightStrengthLabel, supportsAdvancedSound, useNightStrength,
 } from '@/lib/playback/sound';
 import { delayLabel, SUBTITLE_DELAY_STEP_MS } from '@/lib/subtitles/delay';
 import {
@@ -311,7 +307,7 @@ const FIT_ICONS: Record<VideoFit, React.ReactNode> = {
 };
 
 function FitButton({ notice, player }: { player: PlayerController; notice: (text: string) => void }) {
-  const { pictureFit: fit, changeFit: setFit } = player;
+  const [fit, setFit] = useSetting(settings.video.fit);
   const next = VIDEO_FITS[(VIDEO_FITS.indexOf(fit) + 1) % VIDEO_FITS.length];
   const current = fitLabel(fit);
   const coming = fitLabel(next);
@@ -476,56 +472,15 @@ function SubtitleStyleSteppers() {
   );
 }
 
-function SoundControls({ item }: { item?: BaseItemDto }) {
-  const [globalBoost, setGlobalBoost] = useSetting(settings.audio.dialogueBoost);
+function SoundControls() {
+  const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
-  const [globalStrength, setGlobalStrength] = useNightStrength();
-  const [globalOverall, setGlobalOverall] = useSetting(settings.audio.overallBoost);
-  const [seriesEnabled] = useSetting(settings.experimental.seriesSound);
-  const advanced = supportsAdvancedSound();
-  const { client, user } = useSession();
-  const key = seriesTracksKey(client.base, user.Id!);
-  const seriesId = item?.Type === 'Episode' ? item.SeriesId : undefined;
-  const [, refresh] = React.useReducer((n: number) => n + 1, 0);
-  React.useEffect(() => {
-    const receive = () => refresh();
-    window.addEventListener(SERIES_SOUND_EVENT, receive);
-    window.addEventListener('aiostreams-app-sync-profile-data', receive);
-    return () => {
-      window.removeEventListener(SERIES_SOUND_EVENT, receive);
-      window.removeEventListener('aiostreams-app-sync-profile-data', receive);
-    };
-  }, []);
-  // Display and change the actual effective sound, not masked global settings.
-  const override = advanced && seriesEnabled && seriesId
-    ? readSeriesTracks(storage.get<unknown>(key)).find(entry => entry.seriesId === seriesId)?.sound
-    : undefined;
-  const changeOverride = (patch: Partial<SeriesSound>) => {
-    if (!override || !seriesId) return;
-    const entries = readSeriesTracks(storage.get<unknown>(key));
-    const current = entries.find(entry => entry.seriesId === seriesId)?.sound;
-    if (!current) return;
-    storage.set(key, editSeriesTracks(entries, seriesId, { sound: { ...current, ...patch } }));
-    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
-    window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
-  };
-  const boost = override?.dialogueBoost ?? globalBoost;
-  const strength = override?.nightStrength ?? globalStrength;
-  const overall = override?.overallBoost ?? globalOverall;
-  const setBoost = (n: number) => override ? changeOverride({ dialogueBoost: n }) : setGlobalBoost(n);
-  const setOverall = (n: number) => override ? changeOverride({ overallBoost: n }) : setGlobalOverall(n);
-  const setStrength = (n: number) => override ? changeOverride({ nightStrength: n as SeriesSound['nightStrength'] }) : setGlobalStrength(n);
-  const overallAt = AUDIO_BOOSTS.indexOf(overall as typeof AUDIO_BOOSTS[number]);
   const [delay, setDelay] = useSetting(settings.audio.delayMs);
   const at = DIALOGUE_BOOSTS.indexOf(boost);
   return (
     <>
-      {override && <p className="px-3 text-sm text-gray-300"><Trans>Series sound override active</Trans></p>}
-      {advanced && <Stepper label={t`Overall audio boost`} value={dialogueLabel(overall)}
-        less={{label:t`Less overall audio boost`,onClick:overallAt > 0 ? () => setOverall(AUDIO_BOOSTS[overallAt-1]) : undefined}}
-        more={{label:t`More overall audio boost`,onClick:overallAt < AUDIO_BOOSTS.length-1 ? () => setOverall(AUDIO_BOOSTS[overallAt+1]) : undefined}} />}
       <Stepper
-        label={t`Dialogue boost`}
+        label={t`Dialogue`}
         value={dialogueLabel(boost)}
         less={{
           label: t`Less dialogue boost`,
@@ -555,9 +510,7 @@ function SoundControls({ item }: { item?: BaseItemDto }) {
             delay < AUDIO_DELAY_LIMIT_MS ? () => stepAudioDelay(1) : undefined,
         }}
       />
-      {advanced ? <Stepper label={t`Night mode`} value={nightStrengthLabel(strength)}
-        less={{label:t`Less night mode compression`,onClick:strength > 0 ? () => setStrength(strength-1) : undefined}}
-        more={{label:t`More night mode compression`,onClick:strength < 3 ? () => setStrength(strength+1) : undefined}} /> : <TrackAction
+      <DropdownMenuItem
         onSelect={keepOpen}
         onClick={() => setNightMode(!nightMode)}
       >
@@ -565,12 +518,12 @@ function SoundControls({ item }: { item?: BaseItemDto }) {
           className={cn('flex-none', nightMode ? 'opacity-100' : 'opacity-0')}
         />
         <Trans>Night mode</Trans>
-      </TrackAction>}
+      </DropdownMenuItem>
       {delay !== 0 && (
-        <TrackAction onSelect={keepOpen} onClick={() => setDelay(0)}>
+        <DropdownMenuItem onSelect={keepOpen} onClick={() => setDelay(0)}>
           <LuUndo2 className="flex-none rtl:-scale-x-100" />
           <Trans>Reset delay</Trans>
-        </TrackAction>
+        </DropdownMenuItem>
       )}
     </>
   );
@@ -648,69 +601,7 @@ function SubtitleTiming({
 }
 
 
-type TrackTab = 'subtitles' | 'audio' | 'style' | 'series';
-function SeriesTrackSettings({ item, player }: { item: BaseItemDto; player: PlayerController }) {
-  const { client, user } = useSession();
-  const key = seriesTracksKey(client.base, user.Id!);
-  const id = item.SeriesId!;
-  const [list, setList] = React.useState(() => readSeriesTracks(storage.get<unknown>(key)));
-  React.useEffect(() => {
-    const reload = () => setList(readSeriesTracks(storage.get<unknown>(key)));
-    const receive = (e: Event) => { if ((e as CustomEvent).detail === key) reload(); };
-    reload();
-    window.addEventListener('aiostreams-app-sync-profile-data', receive);
-    return () => window.removeEventListener('aiostreams-app-sync-profile-data', receive);
-  }, [key]);
-  const saved = list.find(entry => entry.seriesId === id);
-  const [soundEnabled]=useSetting(settings.experimental.seriesSound);
-  const [globalOverall]=useSetting(settings.audio.overallBoost);
-  const [globalDialogue]=useSetting(settings.audio.dialogueBoost);
-  const [globalNight]=useNightStrength();
-  const sound:SeriesSound=saved?.sound??{overallBoost:audioBoost(globalOverall),dialogueBoost:audioBoost(globalDialogue),nightStrength:globalNight};
-  const write = (patch: Partial<Pick<SeriesTracks, 'audio' | 'subtitle' | 'sound'>>) => {
-    const next = editSeriesTracks(readSeriesTracks(storage.get<unknown>(key)), id, patch);
-    storage.set(key, next);
-    setList(next);
-    window.dispatchEvent(new Event('aiostreams-app-sync-profile-dirty'));
-    window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
-  };
-  const audio = player.audioTracks.find(track => track.id === player.state.audio);
-  const subtitle = player.subtitleTracks.find(track => track.id === player.state.subtitle);
-  const chosenAudio = audio && audio.audioKind && audioPreference(audio.lang, audio.audioKind);
-  const chosenSubtitle = player.state.subtitle === null ? null :
-    subtitle && subtitlePreference(subtitle.lang, subtitleType(subtitle.facts ?? { title: subtitle.detail ?? subtitle.label }));
-  const kindLabel = (kind: string) => ({
-    main: t`Main`, description: t`Audio description`, commentary: t`Commentary`,
-    normal: t`Normal`, forced: t`Forced`, signs: t`Signs and songs`, sdh: t`SDH`,
-  } as Record<string, string>)[kind] ?? kind;
-  const describe = (choice?: { lang: string; kind: string } | null) =>
-    choice === undefined ? t`Use global settings` : choice === null ? t`Off` : [tagName(choice.lang) ?? choice.lang, kindLabel(choice.kind)].join(' · ');
-  return <div className="space-y-3">
-    <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400">{item.SeriesName ?? t`Series preferences`}</p>
-    <p className="px-3 text-sm text-gray-300"><Trans>Save the current tracks for future episodes of this series. Ordinary track changes remain temporary until saved here.</Trans></p>
-    <div className="space-y-1 rounded-xl border border-white/15 p-2">
-      <p className="px-3 font-semibold"><Trans>Preferred audio</Trans></p>
-      <p className="px-3 text-sm text-gray-300">{describe(saved?.audio)}</p>
-      <TrackAction disabled={!chosenAudio || !player.state.loaded} onClick={() => chosenAudio && write({ audio: chosenAudio })}><LuCheck /><Trans>Save current audio for this series</Trans></TrackAction>
-      <TrackAction disabled={!saved?.audio} onClick={() => write({ audio: undefined })}><LuUndo2 /><Trans>Use global audio settings</Trans></TrackAction>
-    </div>
-    <div className="space-y-1 rounded-xl border border-white/15 p-2">
-      <p className="px-3 font-semibold"><Trans>Preferred subtitles</Trans></p>
-      <p className="px-3 text-sm text-gray-300">{describe(saved?.subtitle)}</p>
-      <TrackAction disabled={chosenSubtitle === undefined || !player.state.loaded} onClick={() => chosenSubtitle !== undefined && write({ subtitle: chosenSubtitle })}><LuCheck /><Trans>Save current subtitles for this series</Trans></TrackAction>
-      <TrackAction disabled={saved?.subtitle === undefined} onClick={() => write({ subtitle: undefined })}><LuUndo2 /><Trans>Use global subtitle settings</Trans></TrackAction>
-    </div>
-    {soundEnabled&&supportsAdvancedSound()&&player.sound&&<div className="space-y-2 rounded-xl border border-white/15 p-2"><p className="px-3 font-semibold"><Trans>Per-series sound processing</Trans></p><p className="px-3 text-sm text-gray-300">{saved?.sound?t`Series sound override active`:t`Use global settings`}</p>
-      {player.state.passthrough?<p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p>:<>
-      {(['overallBoost','dialogueBoost','nightStrength'] as const).map(field=>{
-        const levels=field==='nightStrength'?[0,1,2,3]:[0,3,6,9,12];const at=levels.indexOf(sound[field]);const label=field==='overallBoost'?t`Overall audio boost`:field==='dialogueBoost'?t`Dialogue boost`:t`Night mode`;
-        const change=(n:number)=>write({sound:{...sound,[field]:n} as SeriesSound});
-        return <Stepper key={field} label={label} value={field==='nightStrength'?nightStrengthLabel(sound.nightStrength):dialogueLabel(sound[field])} less={{label:t`Decrease`,onClick:at>0?()=>change(levels[at-1]):undefined}} more={{label:t`Increase`,onClick:at<levels.length-1?()=>change(levels[at+1]):undefined}}/>;
-      })}<TrackAction onClick={()=>write({sound})}><LuCheck/><Trans>Save sound settings for this series</Trans></TrackAction></>}
-      <TrackAction disabled={!saved?.sound} onClick={()=>write({sound:undefined})}><LuUndo2/><Trans>Use global sound settings</Trans></TrackAction></div>}
-    <p className="px-3 text-sm text-gray-300"><Trans>Saved choices follow your profile when App Sync playback settings are enabled. If the preferred subtitle kind is unavailable, subtitles stay off rather than selecting a different language or type.</Trans></p>
-  </div>;
-}
+type TrackTab = 'subtitles' | 'audio' | 'style';
 function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEar, onSyncToLine }: {
   item: BaseItemDto; player: PlayerController; open: boolean; onOpenChange(open: boolean): void;
   onAddFile(): void; onSyncByEar(): void; onSyncToLine(): void;
@@ -719,14 +610,10 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
   const { prefs, update, locked, isLoading } = usePlaybackPrefs();
   const [tab, setTab] = React.useState<TrackTab>('subtitles');
   const restore = useRestoreFocus(open);
-  React.useEffect(() => {
-    if (tab === 'series' && (item.Type !== 'Episode' || !item.SeriesId || player.external)) setTab('subtitles');
-  }, [tab, item.Type, item.SeriesId, player.external]);
   const tabs: { id: TrackTab; label: string }[] = [
     { id: 'subtitles', label: t`Subtitles` },
     { id: 'audio', label: t`Audio` },
     { id: 'style', label: t`Sync & style` },
-    ...(item.Type === 'Episode' && item.SeriesId && !player.external ? [{ id: 'series' as const, label: t`Series` }] : []),
   ];
   const rows = tab === 'audio' ? player.audioTracks : player.subtitleTracks;
   const selected = tab === 'audio' ? state.audio : state.subtitle;
@@ -776,7 +663,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
         </div>
       </div>
       <div data-nav-group className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-5">
-        {tab === 'series' && item.SeriesId ? <SeriesTrackSettings item={item} player={player} /> : tab !== 'style' ? <>
+        {tab !== 'style' ? <>
           <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Pinned</Trans></p>
           {tab === 'subtitles' && row({ id: '', label: t`Off` })}
           {pinned.map(row)}
@@ -795,7 +682,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
           </div>}
           {tab === 'audio' && player.sound && <div className="space-y-2 border-t border-white/15 pt-3">
             <p className="px-3 text-xs font-semibold uppercase tracking-wide text-gray-400"><Trans>Sound</Trans></p>
-            {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls item={item} />}
+            {state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls />}
           </div>}
         </> : <>
           {state.subtitle && player.setSubtitleDelay && <div className="space-y-2">
@@ -955,7 +842,7 @@ export function OptionButtons({
                     name: 'sound',
                     label: t`Sound`,
                     icon: <LuSlidersHorizontal className="flex-none" />,
-                    content: state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls item={item} />,
+                    content: state.passthrough ? <p className="px-3 text-sm text-gray-300"><Trans>Audio processing is unavailable during passthrough.</Trans></p> : <SoundControls />,
                   },
                 ]
               : []

@@ -28,8 +28,6 @@ export interface Track {
   file?: boolean;
   /** A subtitle's title and flags, which its type is read from. */
   facts?: SubtitleFacts;
-  /** Semantic audio kind, never a file-specific track index. */
-  audioKind?: 'main' | 'description' | 'commentary';
 }
 
 export interface PlayerState {
@@ -98,8 +96,6 @@ export type SyncStatus = 'hand' | 'synced' | 'retimed' | 'unmatched' | 'speed';
 /** One set of controls over whichever player the page runs in. */
 export interface PlayerController {
   state: PlayerState;
-  /** Report an accepted end-credit continuation as a completed playback. */
-  recordPlaybackEnded?: () => void;
   playhead: Playhead;
   audioTracks: Track[];
   subtitleTracks: Track[];
@@ -166,8 +162,6 @@ export interface PlayerController {
   sound?: boolean;
   /** Whether the picture follows the page's fit setting. */
   fit?: boolean;
-  pictureFit: VideoFit;
-  changeFit(value: VideoFit): void;
   /** Plays the file again after it failed, from where it stopped or on another engine. */
   retry?: { label: string; run(): void };
   /** Joins a live source at its edge again, after a pause left it behind. */
@@ -190,8 +184,6 @@ export interface PlayerOptions {
   client: JellyfinClient;
   item: BaseItemDto;
   source: SourceInfo;
-  /** Present only for real title playback, never trailers or secondary previews. */
-  reportKey?: string;
   url: string;
   headers?: Record<string, string>;
   startMs: number;
@@ -217,8 +209,6 @@ export interface PlayerOptions {
   fit?: VideoFit;
   /** Kept from the saved volume, which it leaves alone. */
   muted?: boolean;
-  /** Temporary preview gain, percent of saved playback volume. Never persisted as playback volume. */
-  previewVolumePercent?: number;
   thumbnails?: boolean;
   /** The title's chapters, for an engine that reads none from the file. */
   chapters?: Chapter[];

@@ -1,13 +1,9 @@
 import React from 'react';
 import { cn } from '@aiostreams/ui/core/styling';
 import { ScrollRoot, watch } from '@/hooks/use-in-view';
-import { currentHost } from '@/lib/hosts';
-import { settings, useSetting } from '@/lib/settings';
 
-// eslint-disable-next-line lingui/no-unlocalized-strings -- a root margin
-const DRAWN_MARGIN = '100% 0px';
-// eslint-disable-next-line lingui/no-unlocalized-strings -- a root margin
-const COMPACT_MARGIN = '60% 0px';
+/** Sideways too, as a preview opening in a row pushes its last cards past the edge. */
+const DRAWN_MARGIN = '100%';
 
 /**
  * A cell of a long list or grid, drawing what it holds only near the screen,
@@ -33,11 +29,8 @@ export function NearCell({
   const box = React.useRef<HTMLDivElement | null>(null);
   const root = React.useContext(ScrollRoot);
   const [shown, setShown] = React.useState(first);
-  const [compact] = useSetting(settings.performance.compactRows);
-  const [focused, setFocused] = React.useState(false);
-  const visible = shown || (currentHost().tv && focused);
-  const drawn = React.useRef(visible);
-  drawn.current = visible;
+  const drawn = React.useRef(shown);
+  drawn.current = shown;
   const [held, setHeld] = React.useState<number>();
   const refs = React.useCallback(
     (el: HTMLDivElement | null) => {
@@ -50,7 +43,7 @@ export function NearCell({
   React.useEffect(() => {
     const el = box.current;
     if (!el) return;
-    return watch(el, root, currentHost().tv && compact ? COMPACT_MARGIN : DRAWN_MARGIN, (entry) => {
+    return watch(el, root, DRAWN_MARGIN, (entry) => {
       // Measured only while it holds its content, not an estimate.
       const h = entry.boundingClientRect.height;
       if (drawn.current && h > 0) height.current = h;
@@ -58,21 +51,16 @@ export function NearCell({
       if (drawn.current && h > 0) setHeld(h);
       setShown(false);
     });
-  }, [root, height, compact]);
-  const kept = visible ? undefined : held || height.current || undefined;
+  }, [root, height]);
+  const kept = shown ? undefined : held || height.current || undefined;
   return (
     <div
       ref={refs}
       {...props}
-      onFocusCapture={(e) => { setFocused(true); props.onFocusCapture?.(e); }}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
-        props.onBlurCapture?.(e);
-      }}
-      className={cn(className, !visible && !kept && estimate)}
+      className={cn(className, !shown && !kept && estimate)}
       style={kept ? { ...style, height: kept } : style}
     >
-      {visible && children}
+      {shown && children}
     </div>
   );
 }

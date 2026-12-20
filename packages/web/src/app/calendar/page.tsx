@@ -10,11 +10,6 @@ import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
 import { cn } from '@aiostreams/ui/core/styling';
 import { formatLocale } from '@/lib/i18n';
 import { useSession } from '@/lib/jellyfin/session';
-import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { settings, useSetting } from '@/lib/settings';
-import { currentHost } from '@/lib/hosts';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { followedCalendar, releaseLabelKind } from '@/lib/performance/release-centre';
 import { useCalendar } from '@/lib/jellyfin/queries';
 import {
   airDay,
@@ -31,7 +26,6 @@ import { PageBody } from '@/components/shell/page';
 import { Artwork } from '@/components/media/cards';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { Anchor } from '@/components/anchor';
-import { AnimeReleaseAgenda } from './anime-release-agenda';
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -91,9 +85,6 @@ const entryState = (item: BaseItemDto) => ({
 });
 
 function EpisodeRow({ item }: { item: BaseItemDto }) {
-  const [enhanced] = useSetting(settings.experimental.releaseCalendar);
-  const showStatus = enhanced && supportsVisualPolish(currentHost().name);
-  const status = releaseLabelKind(item, Date.now());
   const { client } = useSession();
   const played = !!item.UserData?.Played;
   const subtitle = itemSubtitle(item);
@@ -124,7 +115,6 @@ function EpisodeRow({ item }: { item: BaseItemDto }) {
           {subtitle && time && ' · '}
           {time}
         </p>
-        {showStatus && <p data-ui="calendar-release-state" className="text-xs text-[--muted]">{({watched:t`Watched`,upcoming:t`Upcoming`,awaiting:t`Awaiting release`,released:t`Released · sources unverified`,unknown:t`Release date unknown`})[status]}{item.Type === 'Episode' && item.IndexNumber === 1 && (item.ParentIndexNumber ?? 0) > 0 ? ' · ' + (item.ParentIndexNumber === 1 ? t`Premiere` : t`New season`) : ''}</p>}
       </div>
     </Anchor>
   );
@@ -381,15 +371,9 @@ export function CalendarPage({ month }: { month?: string }) {
   const until = new Date(days[days.length - 1]);
   until.setDate(until.getDate() + 2);
   const calendar = useCalendar(from, until);
-  const [enhanced] = useSetting(settings.experimental.releaseCalendar);
-  const app = enhanced && supportsVisualPolish(currentHost().name);
-  const { pins } = usePinnedShows();
-  const [followed,setFollowed] = React.useState(false);
-  const [anime,setAnime] = React.useState(false);
-  const visible = app && followed ? followedCalendar(calendar.data?.Items ?? [], pins.map(p=>p.Id)) : calendar.data?.Items ?? [];
 
   const byDay = new Map<string, BaseItemDto[]>();
-  for (const item of visible) {
+  for (const item of calendar.data?.Items ?? []) {
     if (!item.PremiereDate) continue;
     const key = dayKey(airDay(item.PremiereDate));
     byDay.set(key, [...(byDay.get(key) ?? []), item]);
@@ -414,7 +398,7 @@ export function CalendarPage({ month }: { month?: string }) {
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           <h1 data-ui="page-title" className="text-3xl font-bold">
-            {app ? t`Release centre` : t`Calendar`}
+            <Trans>Calendar</Trans>
           </h1>
           <div data-ui="calendar-nav" className="flex items-center gap-1">
             <IconButton
@@ -448,8 +432,6 @@ export function CalendarPage({ month }: { month?: string }) {
               />
             )}
           </div>
-          {app && <Button size="sm" intent={anime ? 'white' : 'gray-outline'} className="rounded-full" onClick={()=>setAnime(!anime)}>{anime ? t`Anime release centre` : t`Anime`}</Button>}
-          {app && !anime && <Button size="sm" intent={followed ? 'white' : 'gray-outline'} className="rounded-full" onClick={()=>setFollowed(!followed)}>{followed ? t`Pinned shows only` : t`All shows`}</Button>}
           {!current && (
             <Button
               data-ui="calendar-today"
@@ -465,8 +447,6 @@ export function CalendarPage({ month }: { month?: string }) {
 
         {calendar.isError ? (
           <LuffyError title={t`Could not load the calendar`} />
-        ) : app && anime ? (
-          <AnimeReleaseAgenda key={monthKey(first)} items={calendar.data?.Items ?? []} loading={calendar.isLoading} from={first} />
         ) : (
           <>
             <div className="hidden md:block">

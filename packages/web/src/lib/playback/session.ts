@@ -11,8 +11,6 @@ export interface Playback {
   sourceId: string;
   startMs: number;
   playlist?: string;
-  /** An unattended continuation must not fall into the manual versions picker. */
-  automatic?: boolean;
 }
 
 /** A link from search, played outside any title. */
@@ -120,10 +118,9 @@ export function minimisePlayback(fallback: string): void {
 }
 
 /** Leaves the player's page and stops, whatever Back does. */
-export function stopPlayback(fallback: string, replace = false): void {
+export function stopPlayback(fallback: string): void {
   leaving = 'stop';
-  if (replace) navigate(fallback, { replace: true });
-  else goBack(fallback);
+  goBack(fallback);
 }
 
 export function closePlayback(): void {
@@ -142,8 +139,8 @@ export function expandPlayback(): void {
     navigate(to.link(link, { name, request }));
     return;
   }
-  const { itemId, sourceId, startMs, playlist, automatic } = current;
-  navigate(to.play(itemId, sourceId, startMs, playlist, automatic));
+  const { itemId, sourceId, startMs, playlist } = current;
+  navigate(to.play(itemId, sourceId, startMs, playlist));
 }
 
 /** A title the player moves on to lists its versions on its page; in the mini player, it stops. */
@@ -167,7 +164,7 @@ export function zapTo(next: Playback): void {
 /** A title the player moves on to: its page shows it, or the mini player plays it on. */
 export function playOn(next: Playback): void {
   if (onPlayerPage())
-    navigate(to.play(next.itemId, next.sourceId, next.startMs, next.playlist, next.automatic), {
+    navigate(to.play(next.itemId, next.sourceId, next.startMs, next.playlist), {
       replace: true,
     });
   else set({ ...next, mini: true, docked: current?.docked });

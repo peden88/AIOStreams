@@ -1,7 +1,3 @@
-import { recordGlide } from '@/lib/performance/capture';
-import { noteCatalogMotion } from '@/lib/performance/compositor';
-import { glidePlan } from '@/lib/performance/render-pass';
-
 /**
  * How tightly a keyed scroll follows where it's headed, per second: one press
  * settles in about a quarter of a second. Presses that come while it moves
@@ -35,8 +31,6 @@ export const GLIDE_MS = 250;
 
 /** Jumps a scroller's layers carry at once, as a held key's repeats overlap. */
 export const GLIDE_LAYERS = 3;
-export const leanTvGlides = () => document.documentElement.dataset.host === 'android-app' &&
-  document.documentElement.hasAttribute('data-tv');
 
 /** Each jump takes the next layer, as nested transforms add up and one under way carries on. */
 interface Eased {
@@ -68,7 +62,6 @@ export function easeLayers(
   axis: 'X' | 'Y',
   moved: number
 ): void {
-  if (!moved) return;
   const layers: HTMLElement[] = [];
   for (
     let el: Element | null = outer;
@@ -76,34 +69,10 @@ export function easeLayers(
     el = el.firstElementChild
   )
     layers.push(el);
-  if (!layers.length || typeof layers[0].animate !== 'function') return;
   let state = eased.get(outer);
   if (!state)
     eased.set(outer, (state = { jumps: [], next: 0, at: 0, pace: 0 }));
   const now = performance.now();
-  if (leanTvGlides()) {
-    // One animation per scroller: retain the remaining visual displacement,
-    // but never accumulate several cards of lag during a held or reversed key.
-    const remaining = state.jumps.reduce((sum, jump) =>
-      sum + (jump ? toGo(jump)[axis === 'X' ? 0 : 1] : 0), 0);
-    for (const jump of state.jumps) jump?.animation.cancel();
-    const plan = glidePlan(moved, remaining, repeating || now - state.at < 150);
-    state.jumps = [];
-    state.at = now;
-    state.pace = 0;
-    state.next = 0;
-    noteCatalogMotion(plan.duration);
-    if (!plan.offset || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    recordGlide(axis,plan.duration);
-    state.jumps[0] = {
-      animation: layers[0].animate(
-        [{ transform: `translate${axis}(${plan.offset}px)` }, { transform: 'none' }],
-        { duration: plan.duration, easing: 'ease-out' }
-      ),
-      moved: axis === 'X' ? [plan.offset, 0] : [0, plan.offset],
-    };
-    return;
-  }
   const gap = Math.min(Math.max(now - state.at, 80), GLIDE_MS);
   state.at = now;
   // The first repeat's gap is the key's delay before repeating, not its pace.
@@ -112,7 +81,6 @@ export function easeLayers(
       ? (state.pace + gap) / 2
       : GLIDE_MS / 2
     : 0;
-  noteCatalogMotion(state.pace ? 2 * state.pace : GLIDE_MS);
   const at = state.next % layers.length;
   const busy = state.jumps[at];
   // A jump still under way hands what it has left to the one taking its layer.
@@ -244,8 +212,6 @@ export function glideTo(box: Element, left: number, top: number): void {
   const layer = to[0] === box.scrollLeft ? layerOf(box) : null;
   if (layer && !pinned(box, layer, to[1] - box.scrollTop))
     return easeJump(box, layer, to[1]);
-  noteCatalogMotion(GLIDE_MS);
-  recordGlide(to[0] === box.scrollLeft ? 'Y' : 'X', GLIDE_MS);
   const now = performance.now();
   let glide = glides.get(box);
   if (glide) {

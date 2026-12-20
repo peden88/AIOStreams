@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { toast } from 'sonner';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/lib/jellyfin/session';
 import { currentHost } from '@/lib/hosts';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
@@ -14,11 +14,9 @@ import {
   fullTitle,
   itemSubtitle,
   itemTitle,
-  pickable,
   ticksToMs,
 } from '@/lib/format';
 import { versionsPath } from '@/lib/paths';
-import { continuationDecision, continuationEligible, continuationShowsPicker, episodeAvailability, withAvailabilityDeadline } from './next-episode-policy';
 import {
   listVersionsFromPlayer,
   playOn as moveOn,
@@ -97,8 +95,13 @@ function carryOn(
   current: SourceInfo,
   fallbackFirst: boolean
 ): SourceInfo | undefined {
-  const decision = continuationDecision(sources, current.aiostreams?.bingeGroup, fallbackFirst);
-  return decision.kind === 'play' ? decision.source : undefined;
+  const group = current.aiostreams?.bingeGroup;
+  const same = group
+    ? sources.find((s) => s.aiostreams?.bingeGroup === group)
+    : undefined;
+  return (
+    same ?? (sources.length === 1 || fallbackFirst ? sources[0] : undefined)
+  );
 }
 
 function resumeMs(item: BaseItemDto): number {
@@ -154,18 +157,15 @@ export function useUpNextPrompt({
   player,
   segments,
   onBack,
-  onExhausted,
-  finish,
   group,
   playlist,
+  finish,
 }: {
   item: BaseItemDto;
   source: SourceInfo;
   player: PlayerController;
   segments: MediaSegmentDto[] | null | undefined;
   onBack: () => void;
-  onExhausted: () => void;
-  finish: () => void;
   /** Moves a watch party on instead, for everyone. */
   group?: {
     queued: PartyNeighbours | undefined;
@@ -174,6 +174,8 @@ export function useUpNextPrompt({
   };
   /** The playlist it was started from. */
   playlist?: string;
+  /** Has the stop report this title played through. */
+  finish: () => void;
 }) {
   const { client } = useSession();
   const queryClient = useQueryClient();
@@ -210,42 +212,8 @@ export function useUpNextPrompt({
     playhead,
     (h) => h.positionMs >= (at ?? durationMs - OPEN_LEAD_MS)
   );
-  // Metadata is only a candidate; a successful source lookup is required
-  // before a countdown can promise another episode.
-  const localNext = next ? downloaded(next) : undefined;
-  const eligible = !!next?.Id && (localNext || (continuationEligible(next) && (group || pickable(next))));
-  const listDue =
-    !!eligible && !group &&
-    durationMs >= MIN_DURATION_MS &&
-    (at !== null || autoplay) &&
-    pastList && player.state.started;
-  const availability = useQuery({
-    ...infoOptions(next?.Id ?? ''),
-    // The manual transport button needs availability before the end prompt.
-    enabled: !!eligible && !group && !localNext && player.state.started,
-    staleTime: 30_000,
-    retry: false,
-    // Recheck near the end, including an episode that releases mid-playback.
-    refetchInterval: listDue ? 60_000 : false,
-    refetchIntervalInBackground: false,
-  });
-  const available = playableSources(availability.data).filter(s => !!s.Id);
-  // Manual Next can open a selection of valid versions even when no binge
-  // group matches; unattended autoplay has its stricter fallback policy.
-  const nextAvailability = episodeAvailability(next, { status: availability.status, sources: available });
-  const canPlayNext = !!eligible && (!!group || !!localNext || nextAvailability === 'available');
-  const ready = canPlayNext && (!!group || !!localNext ||
-    !autoplay || !!carryOn(available, source, fallbackFirst));
-  const { refetch, dataUpdatedAt, isFetching } = availability;
-  React.useEffect(() => {
-    if (listDue && !localNext && !isFetching && Date.now() - dataUpdatedAt > 30_000)
-      void refetch();
-    // Only revalidate immediately when entering the end-of-episode window;
-    // the interval handles subsequent changes without an error retry loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listDue, next?.Id, refetch]);
   // Until it starts, a file still has the length of the one before it.
-  const due = ready && pastPrompt && player.state.started;
+  const due = !!next && pastPrompt && player.state.started;
   const [dismissed, setDismissed] = React.useState(false);
   // Seeking back before the prompt brings it back next time.
   if (!due && dismissed) setDismissed(false);
@@ -253,33 +221,27 @@ export function useUpNextPrompt({
   const shown = due && !dismissed && !asking;
 
   const leaving = React.useRef(false);
-  const active = React.useRef(true);
-  const pending = React.useRef<{ key: string; automatic: boolean; promise: Promise<boolean> } | null>(null);
+  // The latest press wins; a lookup it overtook is dropped when it lands.
+  const wanted = React.useRef<string | null>(null);
+  /** `previous`, `next`, or the id of a title picked from a list. */
   const [loading, setLoading] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; pending.current = null; };
-  }, []);
   const past = useLatest(pastPrompt);
   const playOne = React.useCallback(
-    (key: string, target: BaseItemDto | null, playlist?: string, automatic = false): Promise<boolean> => {
-      if (!target?.Id || !active.current) return Promise.resolve(false);
-      if (leaving.current) return Promise.resolve(true);
+    async (key: string, target: BaseItemDto | null, playlist?: string) => {
+      if (!target || leaving.current) return false;
+      // Moving on past the prompt counts as watched, wherever the server's threshold is.
+      const finishing = key === 'next' && past.current;
       if (group) {
-        if ((automatic || key === 'next') && !continuationEligible(target)) return Promise.resolve(false);
-        if (key === 'next' && past.current) finish();
+        if (finishing) finish();
         if (key === 'next' || key === 'previous') group.step(key);
         else group.play(target, playlist);
-        return Promise.resolve(true);
+        return true;
       }
-      const existing = pending.current;
-      // EOF and countdown share the actual result, never an optimistic success.
-      // A deliberate manual choice can supersede a speculative automatic one.
-      if (existing && (automatic || (!existing.automatic && existing.key === key)))
-        return existing.promise;
+      if (wanted.current === key) return true;
+      wanted.current = key;
       const leave = () => {
         leaving.current = true;
-        if (key === 'next' && past.current) finish();
+        if (finishing) finish();
       };
       const go = (sourceId: string) =>
         moveOn({
@@ -287,64 +249,54 @@ export function useUpNextPrompt({
           sourceId,
           startMs: resumeMs(target),
           playlist,
-          automatic,
         });
-      const promise: Promise<boolean> = Promise.resolve().then(async () => {
-        const current = () => active.current && pending.current?.promise === promise;
-        if (!current()) return true;
-        const local = downloaded(target);
-        if (local?.source?.Id) {
-          leave();
-          go(local.source.Id);
-          return true;
-        }
-        if ((automatic || key === 'next') && (!pickable(target) || !continuationEligible(target))) return false;
-        setLoading(key);
-        const code = episodeCode(target.ParentIndexNumber, target.IndexNumber);
-        const name = code || target.Name || '';
-        if (!automatic) toast.loading(t`Finding versions of ${name}…`, { id: NOTICE });
-        try {
-          const request = queryClient.fetchQuery({
-            ...infoOptions(target.Id!),
-            ...(automatic ? { staleTime: 30_000, retry: false } : key === 'next' ? { staleTime: 0, retry: false } : {}),
-          });
-          const info = await (automatic || key === 'next' ? withAvailabilityDeadline(request) : request);
-          if (!current()) return true;
-          const decision = continuationDecision(playableSources(info), source.aiostreams?.bingeGroup, fallbackFirst);
-          if (decision.kind === 'play') {
-            leave();
-            go(decision.source.Id!);
-            return true;
-          }
-          // A transport Next can race with a source disappearing since prefetch.
-          // Never send it to an empty picker. Explicit selections still can.
-          if (!continuationShowsPicker(decision, automatic, key !== 'next')) {
-            if (!automatic) toast.error(t`Could not find versions of that episode`);
-            return false;
-          }
-          leave();
-          listVersionsFromPlayer(versionsPath(target, playlist));
-          return true;
-        } catch {
-          if (!current()) return true;
-          if (!automatic) toast.error(
-            playlist
-              ? t`Could not find versions of that title`
-              : t`Could not find versions of that episode`
-          );
-          return false;
-        }
-      }).finally(() => {
-        if (pending.current?.promise === promise) {
-          pending.current = null;
-          if (active.current) setLoading(null);
+      // A downloaded title plays its own file, as Play does.
+      const local = downloaded(target);
+      if (local) {
+        leave();
+        go(local.source!.Id!);
+        return true;
+      }
+      setLoading(key);
+      const code = episodeCode(target.ParentIndexNumber, target.IndexNumber);
+      const name = code || target.Name || '';
+      toast.loading(t`Finding versions of ${name}…`, {
+        id: NOTICE,
+      });
+      try {
+        const info = await queryClient.fetchQuery(infoOptions(target.Id!));
+        if (wanted.current !== key) return true;
+        leave();
+        const version = carryOn(playableSources(info), source, fallbackFirst);
+        if (version) go(version.Id!);
+        else listVersionsFromPlayer(versionsPath(target, playlist));
+        return true;
+      } catch {
+        if (wanted.current !== key) return true;
+        toast.error(
+          playlist
+            ? t`Could not find versions of that title`
+            : t`Could not find versions of that episode`
+        );
+        return false;
+      } finally {
+        if (wanted.current === key) {
+          wanted.current = null;
+          setLoading(null);
           dismissNotice();
         }
-      });
-      pending.current = { key, automatic, promise };
-      return promise;
+      }
     },
-    [queryClient, infoOptions, source, fallbackFirst, group, downloaded, past, finish]
+    [
+      queryClient,
+      infoOptions,
+      source,
+      fallbackFirst,
+      group,
+      downloaded,
+      past,
+      finish,
+    ]
   );
   React.useEffect(() => dismissNotice, []);
   const playNext = React.useCallback(
@@ -367,45 +319,21 @@ export function useUpNextPrompt({
   );
 
   const latestPlayer = useLatest(player);
-  const autoPending = React.useRef<Promise<boolean> | null>(null);
-  const waitingForViewer = React.useRef(false);
   const playOn = React.useCallback(
-    ({ pause = false } = {}): Promise<boolean> => {
-      if (!next?.Id || !active.current) return Promise.resolve(false);
-      if (leaving.current || waitingForViewer.current) return Promise.resolve(true);
-      if (autoPending.current) return autoPending.current;
-      if (pending.current) return pending.current.promise;
-      const promise: Promise<boolean> = (async () => {
-        if (!group && asksFirst(stillWatching)) {
-          const local = downloaded(next);
-          if (!local && (!pickable(next) || !continuationEligible(next))) return false;
-          if (!local) {
-            try {
-              const info = await withAvailabilityDeadline(queryClient.fetchQuery({
-                ...infoOptions(next.Id!), staleTime: 30_000, retry: false,
-              }));
-              if (!carryOn(playableSources(info), source, fallbackFirst)) return false;
-            } catch { return false; }
-          }
-          if (!active.current || leaving.current) return true;
-          if (pending.current) return pending.current.promise;
-          const { state, togglePlay } = latestPlayer.current;
-          waitingForViewer.current = true;
-          if (pause && !state.paused) togglePlay();
-          setAsking(true);
-          return true;
-        }
-        const ok = await playOne('next', next, upNext.playlist, true);
-        if (ok && leaving.current) countPlayedOn();
-        return ok;
-      })().finally(() => {
-        if (autoPending.current === promise) autoPending.current = null;
-      });
-      autoPending.current = promise;
-      return promise;
+    ({ pause = false } = {}) => {
+      if (!next) return Promise.resolve(false);
+      if (!group && asksFirst(stillWatching)) {
+        const { state, togglePlay } = latestPlayer.current;
+        if (pause && !state.paused) togglePlay();
+        setAsking(true);
+        return Promise.resolve(true);
+      }
+      countPlayedOn();
+      return playNext();
     },
-    [next, stillWatching, playOne, latestPlayer, group, downloaded, queryClient, infoOptions, source, fallbackFirst, upNext.playlist]
+    [next, stillWatching, playNext, latestPlayer, group]
   );
+
   // A player in its own window takes input there; its pauses are what the page sees of it.
   const external = !!player.external;
   const wasPaused = React.useRef(paused);
@@ -414,7 +342,16 @@ export function useUpNextPrompt({
     wasPaused.current = paused;
   }, [external, paused]);
 
-  const openDue = listDue && ready && autoplay && !asksFirst(stillWatching) && pastOpen;
+  const listDue =
+    !!next &&
+    durationMs >= MIN_DURATION_MS &&
+    (at !== null || autoplay) &&
+    pastList;
+  const openDue = listDue && autoplay && !asksFirst(stillWatching) && pastOpen;
+  React.useEffect(() => {
+    if (listDue && next && !downloaded(next))
+      void queryClient.prefetchQuery(infoOptions(next.Id!));
+  }, [listDue, next, queryClient, infoOptions, downloaded]);
   React.useEffect(() => {
     if (!openDue || !next || downloaded(next)) return;
     let current = true;
@@ -450,10 +387,6 @@ export function useUpNextPrompt({
   React.useEffect(() => {
     if (!queues) return;
     if (!canQueue || !next) return void queueNext.current?.(null);
-    // Clear the old native queue before resolving a replacement (including
-    // failure, missing sources, and engine-only versions).
-    queueNext.current?.(null);
-    if (!eligible || !listDue || !ready || group) return;
     const local = downloaded(next);
     if (local) {
       queueNext.current?.({
@@ -468,7 +401,7 @@ export function useUpNextPrompt({
     let current = true;
     // Whole, as the player is given the version itself rather than its name.
     queryClient
-      .fetchQuery({ ...infoOptions(next.Id!, undefined, { full: true }), staleTime: 30_000, retry: false })
+      .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
       .then(async (info) => {
         const target = carryOn(playableSources(info), source, fallbackFirst);
         // The player can't read a torrent's address; it plays on through a start.
@@ -491,10 +424,6 @@ export function useUpNextPrompt({
   }, [
     queues,
     canQueue,
-    eligible,
-    listDue,
-    ready,
-    group,
     next,
     queryClient,
     infoOptions,
@@ -522,12 +451,7 @@ export function useUpNextPrompt({
     return () => clearInterval(timer);
   }, [counting]);
   React.useEffect(() => {
-    if (counting && leftMs <= 0) {
-      void playOn({ pause: true }).then(ok => {
-        // A source may disappear during the countdown. Let this episode finish.
-        if (!ok && active.current) setDismissed(true);
-      });
-    }
+    if (counting && leftMs <= 0) void playOn({ pause: true });
   }, [counting, leftMs, playOn]);
 
   // While it shows, it stands in for the skip button, and Back from it hides it.
@@ -570,12 +494,7 @@ export function useUpNextPrompt({
         next={next}
         title={listed ? fullTitle(next) : itemSubtitle(next)}
         loading={loading === 'next'}
-        onContinue={() => {
-          waitingForViewer.current = false;
-          void playOne('next', next, upNext.playlist, true).then(ok => {
-            if (!ok && active.current) onExhausted();
-          });
-        }}
+        onContinue={() => void playNext()}
         onBack={onBack}
       />
     ) : shown && next ? (
@@ -583,7 +502,7 @@ export function useUpNextPrompt({
         ref={card}
         data-ui="next-episode-card"
         data-playlist={listed ? '' : undefined}
-        className="fixed bottom-[calc(2rem+env(safe-area-inset-bottom))] end-4 z-20 transition-[bottom] peer-data-[visible]:bottom-[calc(6rem+var(--player-extra-controls-height,0px))] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-white/10 bg-gray-950 shadow-2xl duration-300 animate-in fade-in-0 slide-in-from-right-4 rtl:slide-in-from-left-4"
+        className="fixed bottom-[calc(2rem+env(safe-area-inset-bottom))] end-4 z-20 transition-[bottom] peer-data-[visible]:bottom-24 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-white/10 bg-gray-950 shadow-2xl duration-300 animate-in fade-in-0 slide-in-from-right-4 rtl:slide-in-from-left-4"
       >
         {image && (
           <CachedImage
@@ -647,7 +566,6 @@ export function useUpNextPrompt({
     element,
     asking,
     next,
-    canPlayNext,
     previous,
     /** The playlist it plays on through. */
     playlist: upNext.playlist,

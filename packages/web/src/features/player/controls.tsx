@@ -34,11 +34,6 @@ import {
 } from '@/lib/player-controls';
 import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
 import { useLatest } from '@/hooks/use-latest';
-import { useViewingStats,usePlaybackQualityStats } from '@/lib/playback/use-viewing-stats';
-import { openRemote } from '@/features/remote/remote-sheet';
-import { PhoneRemoteLink } from '@/features/remote/phone-remote-link';
-import { useMultiscreen } from './multiscreen';
-import { MultiscreenPanes } from './multiscreen-panes';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import {
   ControlButton,
@@ -163,13 +158,6 @@ export function PlayerControls({
   showAtOpen?: boolean;
 }) {
   const { state } = player;
-  useViewingStats(steps === 'trailer' || player.external ? undefined : live ? 'live' : item.Type === 'Movie' ? 'movie' : item.Type === 'Episode' ? 'episode' : undefined,
-    state.started && !state.paused && !state.waiting && !state.error, item.Id);
-  usePlaybackQualityStats(steps==='trailer'||player.external?undefined:item.Id,state.started,state.waiting,!!state.error,state.paused);
-  const [handoff]=useSetting(settings.experimental.deviceHandoff);
-  const [connectedRemote]=useSetting(settings.experimental.connectedRemote);
-  const transferOwner=React.useRef<object|null>(null);
-  React.useEffect(()=>{const owner={};transferOwner.current=owner;return()=>{if(transferOwner.current===owner)transferOwner.current=null;};},[item.Id,source?.Id]);
   const mode = live ? 'live' : 'vod';
   const [storedLayout] = useSetting(
     live ? settings.controls.liveLayout : settings.controls.vodLayout
@@ -214,8 +202,6 @@ export function PlayerControls({
   const [listing, setListing] = React.useState(false);
   const [channels, setChannels] = React.useState(false);
   const channel = useLiveChannel(item, live);
-  const multi=useMultiscreen(item,player,item.Type==='TvChannel'&&live&&!player.external);
-  const multiview = multi.active || multi.pending;
   const behind = useBehindLive(player);
   const [scrub] = React.useState(() =>
     createLive<{
@@ -231,7 +217,7 @@ export function PlayerControls({
   );
   // Until the first frame only Back works; a player in its own window is watched there.
   const ready = state.started || !!player.external;
-  const carousel = useChannelCarousel(item.Id!, channel, tv && ready && !locked && !player.external && !channels && !multiview);
+  const carousel = useChannelCarousel(item.Id!, channel, tv && ready && !locked && !player.external && !channels);
   useExtraControlRows(root, bottomBar, ready && !defaultBarOrder);
   const busy =
     menus > 0 ||
@@ -277,7 +263,7 @@ export function PlayerControls({
   const [flash, showFlash] = useToggleFlash();
   const [seekFlash, showSeekFlash] = useSeekFlash();
   const [notice, showNotice] = useNotice();
-  const numbers = useNumberEntry(multiview ? undefined : channel?.toNumber, showNotice);
+  const numbers = useNumberEntry(channel?.toNumber, showNotice);
   const syncOutcome = player.autoSync?.outcome;
   React.useEffect(() => {
     const text = syncOutcome && syncNotice(syncOutcome);
@@ -384,7 +370,7 @@ export function PlayerControls({
     player.subtitleFiles ? addSubtitleFile : undefined
   );
 
-  const { pictureFit: fit, changeFit: setFit } = player;
+  const [fit, setFit] = useSetting(settings.video.fit);
   const gestures = usePlayerGestures({
     player,
     seekBy: (deltaMs) => seekBy(deltaMs, false),
@@ -424,7 +410,6 @@ export function PlayerControls({
     root,
     ready,
     live,
-    multiscreen: multiview,
     visible: shown.get,
     wake,
     stir: rest.stir,
@@ -440,14 +425,14 @@ export function PlayerControls({
     endScrub,
     onBack,
     onLiveBack:
-      multiview ? multi.stop : tv && channel && !locked && ready && !player.external
+      tv && channel && !locked && ready && !player.external
         ? () => setChannels(true)
         : undefined,
     onPrevious,
     onNext,
     skipSegment: skipping?.skip,
     speedUp: speed.start,
-    zap: !multiview && channel ? {
+    zap: channel ? {
       step: channel.step && ((sign) => {
         if (!carousel.step(sign)) channel.step?.(sign);
       }),
@@ -464,7 +449,7 @@ export function PlayerControls({
   const isEpisode = item.Type === 'Episode';
   const listsEpisodes = isEpisode && !!item.SeriesId && !!onEpisode;
   const listsChapters = (player.chapters?.length ?? 0) > 1;
-  const step = multiview ? undefined : channel?.step;
+  const step = channel?.step;
   const stepping =
     steps ?? (isEpisode ? 'episode' : step ? 'channel' : undefined);
   const stepLabels = {
@@ -688,7 +673,7 @@ export function PlayerControls({
   const strip = scrubbing === 'remote' && player.thumbnails;
   const timeProps = { playhead: player.playhead, at: shownAt };
 
-  if (!ready && !multi.active)
+  if (!ready)
     return (
       <div
         data-ui="player-controls"
@@ -707,9 +692,8 @@ export function PlayerControls({
       </div>
     );
 
-  if (multi.active && multi.secondItem && channel) return <MultiscreenPanes primary={item} secondary={multi.secondItem} channel={channel} audioRight={multi.secondAudio} pending={multi.pending} pendingName={multi.secondName} onAudio={multi.selectAudio} onReplaceLeft={picked=>multi.replaceLeft(picked,channel.play)} onReplaceRight={multi.replaceRight} />;
 
-  const controls = (
+  return (
     <ControlsLayer
       rest={rest}
       shown={shown}
@@ -902,12 +886,6 @@ export function PlayerControls({
             />
           </>
         )}
-        {app&&!player.external&&((handoff&&!live&&steps!=='trailer'&&state.started&&!!item.Id)||connectedRemote||multi.pending)&&<div className="flex justify-end gap-2 pb-1">
-          {handoff&&!live&&steps!=='trailer'&&state.started&&item.Id&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>{const owner=transferOwner.current;openRemote({play:{item,startMs:player.playhead.positionMs,version:source?.Id??undefined},handoff:{position:()=>player.playhead.positionMs,valid:()=>!!owner&&transferOwner.current===owner&&settings.experimental.deviceHandoff.read(),confirmed:()=>{if(owner&&transferOwner.current===owner)(onStop??onBack)();}}});}}>{t`Continue on another device`}</button>}
-          {connectedRemote&&!live&&steps!=='trailer'&&<PhoneRemoteLink compact/>}
-          {connectedRemote&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={()=>openRemote()}>{t`Device controls`}</button>}
-          {multi.pending&&<button type="button" className="rounded bg-black/70 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2" onClick={multi.stop}>{t`Cancel second channel`}</button>}
-        </div>}
         <OptionButtons
           item={item}
           unifiedTracks={unified}
@@ -956,7 +934,6 @@ export function PlayerControls({
           channel={channel}
           open={channels}
           onClose={() => setChannels(false)}
-          onMultiscreen={multi.enabled&&!multi.active&&!multi.pending?(picked)=>{setChannels(false);void multi.start(picked);}:undefined}
           onBack={tv ? (onStop ?? onBack) : undefined}
         />
       )}
@@ -995,7 +972,7 @@ export function PlayerControls({
       )}
     </ControlsLayer>
   );
-  return <>{controls}{(multi.pending||multi.failed)&&<div role="status" className="pointer-events-none absolute end-4 top-1/3 z-20 rounded-lg bg-black/80 px-4 py-3 text-white">{multi.pending?<>{multi.secondName} · {t`Loading…`}</>:t`Second channel could not play`}</div>}</>;
+
 }
 
 /** Its children come from the controls, so resting draws again only what follows it. */

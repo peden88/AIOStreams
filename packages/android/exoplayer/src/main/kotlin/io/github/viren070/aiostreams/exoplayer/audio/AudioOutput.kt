@@ -21,11 +21,9 @@ internal class AudioOutput {
     private var ac3Encode = false
 
     /** Built once, as the player is made. */
-    fun sink(context: Context, enablePlaybackParameters: Boolean): AudioSink {
+    fun sink(context: Context, enableFloatOutput: Boolean, enablePlaybackParameters: Boolean): AudioSink {
         val sink = DefaultAudioSink.Builder(context)
-            // Media3's float-output path skips the custom audio processors.
-            // Keep the 16-bit PCM chain available for live sound changes.
-            .setEnableFloatOutput(false)
+            .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enablePlaybackParameters)
             .setAudioProcessors(arrayOf(SoundProcessor(levels)))
             .setAudioOutputProvider(AudioTracks(context))
@@ -46,8 +44,7 @@ internal class AudioOutput {
 
     fun setSound(sound: Sound) {
         levels.centreGain = 10f.pow(sound.dialogueBoost / 20f)
-        levels.nightStrength = sound.nightStrength.coerceIn(0, 3)
-        levels.overallGain = 10f.pow(sound.overallBoost.coerceIn(0, 12) / 20f)
+        levels.nightMode = sound.nightMode
         ac3Encode = sound.ac3Encode
         updateEncoding()
     }

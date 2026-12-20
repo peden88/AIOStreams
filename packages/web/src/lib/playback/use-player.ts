@@ -1,20 +1,12 @@
-import { previewVolume } from '@/lib/performance/v413';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { clock } from '@/lib/format';
-import { fitId } from '@/lib/performance/tv-player';
-import { settings, useSetting, VIDEO_FITS, type VideoFit } from '@/lib/settings';
-import { storage, storedMap } from '@/lib/storage';
+import { settings, useSetting } from '@/lib/settings';
+import { storage } from '@/lib/storage';
 import { parseSubtitle, plainLines } from '@/lib/subtitles/cues';
 import { savedSubtitleDelay } from '@/lib/subtitles/delay';
-import { subtitleUrl, textSubtitles, subtitleType } from '@/lib/subtitles/tracks';
-import { audioType } from './audio-tracks';
-import { sameLanguage } from '@/lib/languages';
-import { readCredentials } from '@/lib/jellyfin/credentials';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { currentHost } from '@/lib/hosts';
-import { readSeriesTracks, seriesTracksKey, matchSeriesTrack } from './series-tracks';
+import { subtitleUrl, textSubtitles } from '@/lib/subtitles/tracks';
 import { SUBTITLE_LIFT_MS, subtitleHeight } from '@/lib/subtitles/style';
 import type { MediaStream } from '@/lib/jellyfin/types';
 import { appLog } from '@/lib/hosts/shell/bridge';
@@ -22,8 +14,6 @@ import { streamRows } from '@/lib/streams';
 import { useLatest } from '@/hooks/use-latest';
 import type { Chapter } from './chapters';
 import { useFailover } from './failover';
-import { usePlaybackReport } from './use-playback-report';
-import { errorCategory } from './playback-report';
 import { useLiveRecovery } from './live-recovery';
 import {
   initialState,
@@ -178,30 +168,11 @@ export function usePlayer(
   const [statsRows] = React.useState(() =>
     createLive<StatsRow[] | undefined>(undefined)
   );
-  const report = usePlaybackReport(opts, state, playhead, engine, tracks, statsPage, statsRows.get);
   const [retry, setRetry] = React.useState<PlayerController['retry']>();
   const [lift] = React.useState(() => createLive(0));
   const [shownLift] = React.useState(() => createLive(0));
-  const [savedFit, setSavedFit] = useSetting(settings.video.fit);
-  const [rememberFit] = useSetting(settings.video.rememberFit);
-  const titleId = fitId(opts.item);
-  const saved = React.useMemo(() => {
-    if (!rememberFit || !titleId || source.IsInfiniteStream || opts.launched ||
-        opts.previewVolumePercent !== undefined || opts.fit !== undefined ||
-        currentHost().name !== 'android-app' || !currentHost().tv) return;
-    const auth = readCredentials(client.base);
-    if (!auth || auth.token !== client.token) return;
-    const map = storedMap<VideoFit>('aiostreams-title-fit:' + JSON.stringify([client.base, auth.userId]), 250);
-    const value = map.get(titleId);
-    return {map, titleId, value:value && VIDEO_FITS.includes(value) ? value : undefined};
-  }, [rememberFit, titleId, client, source.IsInfiniteStream, opts.launched, opts.previewVolumePercent, opts.fit]);
-  const [override, setOverride] = React.useState<{scope: typeof saved; value: VideoFit}>();
-  const fit = opts.fit ?? (saved && override?.scope === saved ? override.value : saved?.value) ?? savedFit;
-  const changeFit = (value: VideoFit) => {
-    if (!saved) return setSavedFit(value);
-    saved.map.set(saved.titleId, value);
-    setOverride({scope:saved,value});
-  };
+  const [savedFit] = useSetting(settings.video.fit);
+  const fit = opts.fit ?? savedFit;
   const { laterSubtitles } = opts;
   const servers = React.useMemo(
     () =>
@@ -221,7 +192,6 @@ export function usePlayer(
     paused: opts.startPaused,
     item: opts.item,
     source,
-    seriesSoundKey: (()=>{const credentials=readCredentials(opts.client.base);return credentials&&credentials.token===opts.client.token&&opts.previewVolumePercent===undefined&&!opts.launched&&opts.item.Type==='Episode'&&opts.item.SeriesId?seriesTracksKey(opts.client.base,credentials.userId):undefined;})(),
     prefs: opts.prefs,
     subtitles: servers,
     subtitleDelayMs: live.current.subtitleDelayMs,
@@ -229,9 +199,6 @@ export function usePlayer(
       ? null
       : {
           ...storedVolume(Infinity),
-          ...(latest.current.previewVolumePercent !== undefined && {
-            volume: previewVolume(storedVolume(Infinity).volume, latest.current.previewVolumePercent),
-          }),
           ...(latest.current.muted !== undefined && {
             muted: latest.current.muted,
           }),
@@ -251,7 +218,7 @@ export function usePlayer(
   };
   const setVolume = (volume: number, muted = volume === 0) => {
     engine.setVolume(volume, muted);
-    if (!engine.ownVolume && latest.current.previewVolumePercent === undefined) storage.set(VOLUME_KEY, { volume, muted });
+    if (!engine.ownVolume) storage.set(VOLUME_KEY, { volume, muted });
     patch({ volume, muted });
   };
   const restart = () => {
@@ -261,7 +228,6 @@ export function usePlayer(
 
   // Reopening keeps the last picture and the controls up, unlike a restart.
   const reopen = () => {
-    report('live-reconnect');
     setRetry(undefined);
     patch({ error: null, waiting: true });
     engine.load({ ...latestFile.current(0), paused: false });
@@ -270,11 +236,7 @@ export function usePlayer(
   const recovery = useLiveRecovery(liveSource, url, state, {
     reopen,
     failed: async (error, retry) => {
-      if (latest.current.onLiveFailed) {
-        report('version-failover');
-        if (await latest.current.onLiveFailed()) return;
-        report('failover-exhausted');
-      }
+      if (await latest.current.onLiveFailed?.()) return;
       patch({
         waiting: false,
         error:
@@ -302,31 +264,6 @@ export function usePlayer(
       latest.current.source,
       !!engine.picksTracks
     );
-    // Explicit series preferences outrank the global language policy, but never
-    // change previews or use another profile's stored choices.
-    const { item, client, previewVolumePercent } = latest.current;
-    const credentials = readCredentials(client.base);
-    if (supportsVisualPolish(currentHost().name) && previewVolumePercent === undefined &&
-        item.Type === 'Episode' && item.SeriesId && credentials && credentials.token === client.token) {
-      const preference = readSeriesTracks(storage.get<unknown>(seriesTracksKey(client.base, credentials.userId)))
-        .find(entry => entry.seriesId === item.SeriesId);
-      if (preference?.audio) {
-        const choices = tracks.filter(t => t.type === 'audio' && !t.unplayable)
-          .map(t => ({ id: t.id, lang: t.lang, kind: audioType(t) }));
-        picks.audio = matchSeriesTrack(preference.audio, choices, sameLanguage) ?? picks.audio;
-      }
-      if (preference?.subtitle === null) picks.subtitle = null;
-      else if (preference?.subtitle) {
-        const choices = [
-          ...tracks.filter(t => t.type === 'subtitle' && !t.external)
-            .map(t => ({ id: t.id, lang: t.lang, kind: subtitleType(trackFacts(t)) })),
-          ...latestServers.current.map(s => ({ id: s.id, lang: s.lang, kind: subtitleType(serverFacts(s)) })),
-        ];
-        // For an explicit subtitle choice, don't substitute an unrelated
-        // language or a full translation when signs/forced were requested.
-        picks.subtitle = matchSeriesTrack(preference.subtitle, choices, sameLanguage, true) ?? null;
-      }
-    }
     if (!subtitleOnly && picks.audio && picks.audio !== audio)
       setAudio(picks.audio);
     if (picks.subtitle !== shown) setSubtitle(picks.subtitle);
@@ -346,7 +283,6 @@ export function usePlayer(
   const failover = useFailover(!liveSource, startMs, state, {
     positionMs: () => playhead.positionMs,
     load: (at) => {
-      report('retry');
       restart();
       engine.load(latestFile.current(at));
     },
@@ -364,15 +300,7 @@ export function usePlayer(
       patch({ error: null });
       setRetry(undefined);
     },
-    next: async (at) => {
-      if (!latest.current.onFailover) return false;
-      report('version-failover');
-      try {
-        const moved = await latest.current.onFailover(at);
-        if (!moved) report('failover-exhausted');
-        return moved;
-      } catch { report('failover-exhausted'); return false; }
-    },
+    next: (at) => latest.current.onFailover?.(at) ?? Promise.resolve(false),
   });
 
   handle.current = (event) => {
@@ -399,12 +327,9 @@ export function usePlayer(
       case 'ended': {
         if (recovery) return recovery.dropped('ended');
         const at = playhead.positionMs;
-        if (live.current.durationMs - at <= EARLY_END_MS) {
-          report('ended');
+        if (live.current.durationMs - at <= EARLY_END_MS)
           return latest.current.onEnded();
-        }
         const resumeAt = clock(at);
-        report('error', 'early-end');
         return failover.failed(
           t({
             comment: 'Follows "Playback failed:"',
@@ -417,7 +342,6 @@ export function usePlayer(
         );
       }
       case 'failed': {
-        report('error', errorCategory(event.error));
         if (recovery && event.unsupported && !recovery.played)
           return recovery.unsupported(event.error);
         // Another engine's offer comes first for a source that never played here.
@@ -426,8 +350,7 @@ export function usePlayer(
         return failover.failed(event.error, event.retry);
       }
       case 'unplayable': {
-        if (!chain[engineAt.current + 1]) return failover.failed(event.reason);
-        report('engine-fallback', errorCategory(event.reason));
+        if (!chain[engineAt.current + 1]) return patch({ error: event.reason });
         appLog(
           'info',
           `player: the next engine plays this version: ${event.reason}`
@@ -448,10 +371,8 @@ export function usePlayer(
         return;
       }
       case 'advanced':
-        report('advanced');
         return latest.current.onAdvance?.(event.next);
       case 'closed':
-        report('closed');
         return latest.current.onClosed?.();
       case 'subtitle-text':
         return subtitleText.set(event.text);
@@ -549,23 +470,14 @@ export function usePlayer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, startMs]);
 
-  const { muted, previewVolumePercent } = opts;
-  const loadedSound = React.useRef({ muted, previewVolumePercent });
+  const { muted } = opts;
+  const loadedMuted = React.useRef(muted);
   React.useEffect(() => {
-    const previous = loadedSound.current;
-    if (previous.muted === muted && previous.previewVolumePercent === previewVolumePercent) return;
-    loadedSound.current = { muted, previewVolumePercent };
-    if (engine.ownVolume) return;
-    const saved = storedVolume(Infinity);
-    const previewChanged = previous.previewVolumePercent !== previewVolumePercent;
-    if (muted === undefined && !previewChanged) return;
-    const volume = previewChanged
-      ? (previewVolumePercent === undefined ? saved.volume : previewVolume(saved.volume, previewVolumePercent))
-      : live.current.volume;
-    const silent = muted ?? saved.muted;
-    engine.setVolume(volume, silent);
-    patch({ volume, muted: silent });
-  }, [engine, muted, previewVolumePercent, patch]);
+    if (muted === undefined || muted === loadedMuted.current) return;
+    loadedMuted.current = muted;
+    engine.setVolume(live.current.volume, muted);
+    patch({ muted });
+  }, [engine, muted, patch]);
 
   const { stream } = opts;
   React.useEffect(() => {
@@ -649,13 +561,13 @@ export function usePlayer(
   return {
     state: { ...state, subtitle: shown },
     playhead,
-    audioTracks: tracks.filter((t) => t.type === 'audio').map(t => ({ ...asTrack(t), audioKind: audioType(t), file: true })),
+    audioTracks: tracks.filter((t) => t.type === 'audio').map(asTrack),
     // The file's own, the server's, then any the user added.
     subtitleTracks: [
       ...subtitleTracks
         .filter((t) => !t.external)
         .map((t) => ({ ...asTrack(t), file: true, facts: trackFacts(t) })),
-      ...servers.map((s) => ({ ...serverTrack(s), facts: serverFacts(s), file: false })),
+      ...servers.map((s) => ({ ...serverTrack(s), facts: serverFacts(s) })),
       ...subtitleTracks
         .filter(
           (t) =>
@@ -671,7 +583,6 @@ export function usePlayer(
     togglePlay: () => engine.setPaused(!live.current.paused),
     setPaused: (paused) => engine.setPaused(paused),
     seek: (ms, snapMs) => {
-      report('seek');
       engine.seek(ms, snapMs);
       playhead.set({ positionMs: ms });
     },
@@ -722,9 +633,7 @@ export function usePlayer(
     queueNext: engine.queueNext && ((next) => engine.queueNext!(next)),
     sound: engine.sound,
     fit: engine.fits,
-    pictureFit: fit, changeFit,
     retry,
     goLive: liveSource ? reopen : undefined,
-    recordPlaybackEnded: () => report('ended'),
   };
 }

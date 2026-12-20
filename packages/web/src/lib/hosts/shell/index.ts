@@ -17,7 +17,7 @@ import {
 } from './bridge';
 import { desktopHost, setupDesktop } from './desktop';
 import { tizenAppHost, webosAppHost } from './tv';
-import { playerSettings,SERIES_SOUND_EVENT } from './player';
+import { playerSettings } from './player';
 import { engineSettings } from './streams';
 import { onUpscalingChange } from '@/lib/playback/upscaling';
 
@@ -82,7 +82,6 @@ export function ShellSetup() {
     let channel = updateChannel.read();
     let sent = '';
     let sentEngines = '';
-    let initialUpdate: ReturnType<typeof setTimeout> | undefined;
     // Whatever the page streamed before it loaded again is no longer read.
     if (shell.torrents) shell.send({ type: 'stream-close', id: null });
     const apply = () => {
@@ -98,18 +97,12 @@ export function ShellSetup() {
       }
       if (updateChannel.read() !== channel) {
         channel = updateChannel.read();
-        clearTimeout(initialUpdate);
         checkForUpdates(channel);
       }
     };
     apply();
-    // Keep the player setup immediate, only defer the optional update check.
-    if (shell.platform === 'android' && shell.tv)
-      initialUpdate = setTimeout(() => checkForUpdates(channel), 3000);
-    else checkForUpdates(channel);
+    checkForUpdates(channel);
     const unsubscribeSettings = onSettingsChange(apply);
-    window.addEventListener(SERIES_SOUND_EVENT,apply);
-    window.addEventListener('aiostreams-app-sync-profile-data',apply);
     const unsubscribeUpscaling = onUpscalingChange(apply);
     const kind = appKind();
     const teardown = kind?.startsWith('android')
@@ -119,10 +112,7 @@ export function ShellSetup() {
         : () => {};
     shell.send({ type: 'player-sync' });
     return () => {
-      clearTimeout(initialUpdate);
       unsubscribeSettings();
-      window.removeEventListener(SERIES_SOUND_EVENT,apply);
-      window.removeEventListener('aiostreams-app-sync-profile-data',apply);
       unsubscribeUpscaling();
       teardown();
     };

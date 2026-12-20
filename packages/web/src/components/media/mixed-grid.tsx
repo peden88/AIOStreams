@@ -1,8 +1,3 @@
-import { LibraryList } from './library-list';
-import type { CatalogLayout } from '@/lib/performance/personal-library';
-import { currentHost } from '@/lib/hosts';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { settings, useSetting } from '@/lib/settings';
 import React from 'react';
 import { Skeleton } from '@aiostreams/ui/skeleton';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
@@ -24,21 +19,15 @@ export function MixedGrid({
   items,
   client,
   loading,
-  layoutOverride,
 }: {
   items: BaseItemDto[];
   client: JellyfinClient;
   loading?: boolean;
-  layoutOverride?: CatalogLayout;
 }) {
   const height = React.useRef(0);
-  const [layout] = useSetting(settings.interface.libraryLayout);
-  const app=supportsVisualPolish(currentHost().name);
-  const selected=app?(layoutOverride??layout):'grid';
-  const landscape = selected==='wide'||(!layoutOverride&&items.length > 0 &&
-    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2);
-  if (app && selected === 'list')
-    return <LibraryList items={items} client={client} loading={loading}/>;
+  const landscape =
+    items.length > 0 &&
+    items.filter((i) => cardShape(i) === 'landscape').length > items.length / 2;
   return (
     <CardPreviewHost>
       <CardGrid shape={landscape ? 'wide' : 'poster'}>
@@ -60,12 +49,12 @@ export function MixedGrid({
             <ItemMenu item={child}>
               <PosterCard
                 href={href(itemPath(child))}
-                shape={landscape ? 'landscape' : app&&layoutOverride==='grid'?'poster':cardShape(child)}
+                shape={landscape ? 'landscape' : cardShape(child)}
                 image={(width) =>
                   cardImages(
                     client,
                     child,
-                    landscape ? 'landscape' : app&&layoutOverride==='grid'?'poster':cardShape(child),
+                    landscape ? 'landscape' : cardShape(child),
                     { maxWidth: width }
                   )
                 }
@@ -73,7 +62,6 @@ export function MixedGrid({
                 title={child.Name ?? ''}
                 subtitle={itemSubtitle(child)}
                 itemType={child.Type}
-                pinItem={child}
                 watched={child.UserData?.Played}
                 favourite={child.UserData?.IsFavorite}
                 unwatched={child.UserData?.UnplayedItemCount ?? undefined}

@@ -30,11 +30,6 @@ import { useSearchParam } from '@/hooks/use-search-param';
 import { tab, tabList } from '@/lib/input';
 import { fitsAsPills, PillTabs } from '@/components/pill-tabs';
 import { MixedGrid } from '@/components/media/mixed-grid';
-import { CrossCatalogDiscovery } from './cross-catalog-discovery';
-import { currentHost } from '@/lib/hosts';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { useCatalogLayouts,useExcludedGenres } from '@/lib/performance/use-personal-library';
-import { genreKey,type CatalogLayout } from '@/lib/performance/personal-library';
 import { NoCatalogs } from '@/components/media/no-catalogs';
 import { PageBody, PageHeader, PageMessage } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
@@ -228,12 +223,6 @@ export function DiscoverPage({
   kind?: string;
 }) {
   const { client } = useSession();
-  const app=supportsVisualPolish(currentHost().name);
-  const [layouts,changeLayouts]=useCatalogLayouts();
-  const [excluded,changeExcluded]=useExcludedGenres();
-  const [hub,setHub]=React.useState(false);
-  const [cross,setCross]=React.useState(false);
-  const layout=layouts.find(l=>l.id===viewId)?.layout;
   const views = useViews();
   const genres = useGenres(viewId);
   const all = views.data?.Items ?? [];
@@ -430,13 +419,6 @@ export function DiscoverPage({
               onChange={switchKind}
             />
           )}
-          {app&&<div className="flex flex-wrap gap-2">
-            <Button size="sm" intent={hub?'white':'gray-outline'} onClick={()=>{setHub(!hub);setCross(false);}}><Trans>Genre hub</Trans></Button>
-            <Button size="sm" intent={cross?'white':'gray-outline'} onClick={()=>{setCross(!cross);setHub(false);}}><Trans>Across catalogues</Trans></Button>
-            {([{id:undefined,label:t`Default layout`},{id:'grid',label:t`Poster grid`},{id:'wide',label:t`Landscape grid`},{id:'list',label:t`List view`}] as {id:CatalogLayout|undefined;label:string}[]).map(l=><Button key={l.label} size="sm" intent={layout===l.id?'white':'gray-outline'} onClick={()=>changeLayouts(old=>[...old.filter(x=>x.id!==viewId),...(l.id?[{id:viewId,layout:l.id}]:[])])}>{l.label}</Button>)}
-          </div>}
-          {app&&hub&&<section className="space-y-2 rounded-xl border border-white/10 p-3"><h2 className="font-semibold"><Trans>Browse genres and catalogue filters</Trans></h2><div className="flex flex-wrap gap-2">{pickable.map(g=><Button key={g.Id??g.Name} size="sm" intent={genre===g.Name?'white':'gray-outline'} onClick={()=>{setHub(false);navigate(to.discover(viewId,{genre:g.Name??undefined,kind:current,...kept}));}}>{g.Name}</Button>)}</div><p className="text-xs text-[--muted]"><Trans>Catalogue filters may include services or languages rather than genres.</Trans></p>{genre&&<Button size="sm" intent="gray-outline" onClick={()=>changeExcluded(old=>old.includes(genreKey(genre))?old.filter(g=>g!==genreKey(genre)):[...old,genreKey(genre)])}>{excluded.includes(genreKey(genre))?t`Restore genre recommendations`:t`Exclude this genre from recommendations`}</Button>}</section>}
-          {app&&cross&&<CrossCatalogDiscovery views={siblings} kind={current}/>}
           {genrePills && genreFilter}
           <PillTabs
             name="filter"
@@ -455,7 +437,6 @@ export function DiscoverPage({
                 items={items}
                 client={client}
                 loading={pages.isLoading}
-                layoutOverride={app?layout:undefined}
               />
             </div>
             {!pages.isLoading && !items.length && (

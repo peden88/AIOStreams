@@ -23,6 +23,7 @@ import {
   ticksToMs,
   isUnaired,
   markLabel,
+  pickable,
   unavailableKind,
   unavailableLabel,
 } from '@/lib/format';
@@ -62,6 +63,15 @@ export function episodeLine(episode: BaseItemDto): string {
   return [airedLabel(episode), lengthLabel(episode)]
     .filter(Boolean)
     .join(' · ');
+}
+
+export function upToIndex(episodes: BaseItemDto[]): number {
+  const resume = episodes.findIndex(
+    (e) => !e.UserData?.Played && !!progressOf(e)
+  );
+  if (resume >= 0) return resume;
+  const next = episodes.findIndex((e) => !e.UserData?.Played && pickable(e));
+  return Math.max(0, next);
 }
 
 /** Over art borrowed from the show, so episodes sharing it stay apart. */
@@ -113,7 +123,6 @@ export function EpisodeThumb({
   watched,
   highlighted,
   progressPercent,
-  foregroundArtwork,
   className,
   numberClass,
 }: {
@@ -122,7 +131,6 @@ export function EpisodeThumb({
   watched?: boolean;
   highlighted?: boolean;
   progressPercent?: number;
-  foregroundArtwork?: boolean;
   className?: string;
   numberClass: string;
 }) {
@@ -146,7 +154,6 @@ export function EpisodeThumb({
         src={(width) => landscapeUrls(client, episode, { maxWidth: width })}
         alt={seasonEpisodeTitle(episode)}
         own={ownImages(episode)}
-        foreground={foregroundArtwork}
         standIn={<EpisodeNumber episode={episode} className={numberClass} />}
         className={cn(
           playable && '[@media(hover:hover)]:group-hover/episode:scale-[1.03]',

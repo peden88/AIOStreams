@@ -37,7 +37,6 @@ import { currentHost, type Host } from '..';
 import { appBridge, ask, type AppTrack, type ShellMessage } from './bridge';
 import { exoStats } from './exo-stats';
 import { passthroughFormats } from './sound';
-import { primaryHandoffToken } from '@/features/player/multiscreen-handoff';
 
 const statsPages = (): Track[] => [
   { id: '1', label: t`Playback` },
@@ -144,7 +143,6 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       startMs: played.startMs,
       live,
       append,
-      multiscreenPrimary: !external && !append ? primaryHandoffToken(file?.item.Id ?? undefined) : undefined,
       audioLanguages: audioCodes(prefs, played.source),
       subtitleLanguages: subtitleLanguages(prefs),
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
@@ -178,7 +176,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
   return {
     load(next) {
       unsubscribe();
-      if (!external) {loadedBy = self;setSoundContext(next);}
+      if (!external) loadedBy = self;
       file = next;
       subtitles = next.subtitles;
       tracks = [];
@@ -321,9 +319,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!external) {
         if (loadedBy !== self) return;
         loadedBy = null;
-        send('player-stop');
-        setSoundContext();
-        return;
+        return send('player-stop');
       }
       if (!moved) send('player-set', { paused: true });
       linger = setTimeout(
@@ -453,15 +449,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     get stats() {
       return playsWithExoPlayer()
         ? exoPlayerStats
-        : { pages: statsPages(), draw: showOverlay, capture: shell.platform === 'android' && !external ? async () => {
-            const m = await ask({type:'player-stats'}, 'player-stats', {timeoutMs:5000});
-            const rows = [{label:'Engine',value:'mpv'}];
-            for (const key of ['frame-drop-count','decoder-frame-drop-count','vo-delayed-frame-count','estimated-vf-fps','container-fps','video-bitrate','audio-bitrate','demuxer-cache-duration','cache-speed','width','height','video-codec','audio-codec','hwdec-current','video-params/gamma','audio-params/channel-count','audio-params/samplerate']) {
-              const value=m.stats[key];
-              if (typeof value==='number'||typeof value==='string') rows.push({label:key,value:String(value)});
-            }
-            return rows;
-          } : undefined };
+        : { pages: statsPages(), draw: showOverlay };
     },
     picksTracks: true,
     ownSubtitles: true,
@@ -567,38 +555,23 @@ function subtitleLook(style: SubtitleStyle, height: number) {
   };
 }
 
-import { nightStrength, audioBoost } from '@/lib/playback/sound-levels';
-import { storage } from '@/lib/storage';
-import { readSeriesTracks,effectiveSeriesSound } from '@/lib/playback/series-tracks';
-let soundContext:{key:string;seriesId:string}|undefined;
-export const SERIES_SOUND_EVENT='aiostreams-series-sound-change';
-function setSoundContext(file?:EngineFile){
-  soundContext=file?.seriesSoundKey&&file.item.SeriesId?{key:file.seriesSoundKey,seriesId:file.item.SeriesId}:undefined;
-  window.dispatchEvent(new Event(SERIES_SOUND_EVENT));
-}
-
 /** This device's player settings, which each app applies its own way. */
 export function playerSettings() {
   const android = appBridge()?.platform === 'android';
   const { video, audio } = settings;
-  const global={overallBoost:audioBoost(audio.overallBoost.read()),dialogueBoost:audioBoost(audio.dialogueBoost.read()),nightStrength:nightStrength(audio.nightStrength.read(),audio.nightMode.read())};
-  const saved=soundContext&&readSeriesTracks(storage.get<unknown>(soundContext.key)).find(s=>s.seriesId===soundContext?.seriesId)?.sound;
-  const sound=effectiveSeriesSound(global,saved,android&&settings.experimental.seriesSound.read());
   return {
     hardwareDecoding: video.hardwareDecoding.read(),
     audioChannels: audio.channels.read(),
     ...passthroughFormats(),
     audioDelayMs: audio.delayMs.read(),
     dolbyVision: video.dolbyVision.read(),
-    dialogueBoost: android?sound.dialogueBoost:audio.dialogueBoost.read(),
+    dialogueBoost: audio.dialogueBoost.read(),
     nightMode: audio.nightMode.read(),
     ac3Encode: audio.ac3Encode.read(),
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
     ...(android
       ? {
-          overallBoost: sound.overallBoost,
-          nightStrength: sound.nightStrength,
           frameRate: video.frameRate.read(),
           tunneling: video.tunneling.read(),
           gpuSubtitles: video.gpuSubtitles.read(),

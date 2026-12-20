@@ -155,7 +155,7 @@ export function unavailableKind(
 
 /** A playable episode yet to air, unless the setting treats it as aired. */
 export const airsLater = (item: BaseItemDto) =>
-  (settings.next.markUnaired.read() || !!(item as BaseItemDto & { aiostreams?: { releaseOffsetDays?: number } }).aiostreams?.releaseOffsetDays) &&
+  settings.next.markUnaired.read() &&
   item.Type === 'Episode' &&
   item.LocationType !== 'Virtual' &&
   !!item.PremiereDate &&
@@ -167,15 +167,6 @@ export const isUnaired = (item: BaseItemDto) =>
 /** What the app may pick by itself, such as the next episode to play. */
 export const pickable = (item: BaseItemDto) =>
   !unavailableKind(item) && !airsLater(item);
-
-export function upToIndex(episodes: BaseItemDto[]): number {
-  const resume = episodes.findIndex(
-    (e) => !e.UserData?.Played && !!progressOf(e)
-  );
-  if (resume >= 0) return resume;
-  const next = episodes.findIndex((e) => !e.UserData?.Played && pickable(e));
-  return Math.max(0, next);
-}
 
 export function unavailableLabel(item: BaseItemDto): string | null {
   const kind = unavailableKind(item);

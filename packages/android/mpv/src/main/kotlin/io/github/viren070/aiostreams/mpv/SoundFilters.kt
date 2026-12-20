@@ -79,13 +79,7 @@ internal class SoundFilters(private val mpv: MPV) {
 
         /** mpv's error for an output that won't take what passes through, the encoder's AC-3 included. */
         const val REFUSED = "Passthrough format unsupported"
-        // Linked downward compression: unity makeup, no increase to quiet sounds.
-        fun compressor(strength: Int): String? = when (strength) {
-            1 -> "acompressor=mode=downward:threshold=0.178:ratio=2:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
-            2 -> "acompressor=mode=downward:threshold=0.1:ratio=3.5:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
-            3 -> "acompressor=mode=downward:threshold=0.063:ratio=6:attack=5:release=400:makeup=1:knee=1:detection=peak:link=maximum"
-            else -> null
-        }
+        const val COMPRESSOR = "acompressor=threshold=0.063:ratio=6:attack=5:release=300:makeup=4"
 
         /** Catches what the boosts push past full scale. */
         const val LIMITER = "alimiter=limit=0.891:level=disabled"
@@ -101,8 +95,7 @@ internal class SoundFilters(private val mpv: MPV) {
         fun graphOf(sound: Sound, channels: String, count: Int): String? {
             val filters = listOfNotNull(
                 centreBoost(channels, count, sound.dialogueBoost)?.let { "pan=$it" },
-                compressor(sound.nightStrength),
-                sound.overallBoost.coerceIn(0, 12).takeIf { it > 0 }?.let { "volume=${it}dB" },
+                COMPRESSOR.takeIf { sound.nightMode },
             )
             return if (filters.isEmpty()) null else "lavfi=[${(filters + LIMITER).joinToString(",")}]"
         }
@@ -110,19 +103,12 @@ internal class SoundFilters(private val mpv: MPV) {
         /** `pan` raising the centre channel, where the layout has one beside the front pair. */
         fun centreBoost(channels: String, count: Int, db: Int): String? {
             if (db <= 0) return null
-            val amplitude = 10.0.pow(db / 20.0)
-            // On stereo, raise the virtual centre without raising side-only sound.
-            if (count == 2 && channels in setOf("stereo", "fl-fr")) {
-                val direct = "%.6f".format(Locale.ROOT, (amplitude + 1.0) / 2.0)
-                val cross = "%.6f".format(Locale.ROOT, (amplitude - 1.0) / 2.0)
-                return "stereo|c0=$direct*c0+$cross*c1|c1=$cross*c0+$direct*c1"
-            }
             val layout = when {
                 channels in CENTRED -> channels
                 channels.startsWith("fl-fr-fc-") -> channels.split('-').joinToString("+") { it.uppercase(Locale.ROOT) }
                 else -> return null
             }
-            val gain = "%.3f".format(Locale.ROOT, amplitude)
+            val gain = "%.3f".format(Locale.ROOT, 10.0.pow(db / 20.0))
             return (listOf(layout) + (0 until count).map { if (it == 2) "c2=$gain*c2" else "c$it=c$it" }).joinToString("|")
         }
     }

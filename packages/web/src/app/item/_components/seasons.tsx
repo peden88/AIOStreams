@@ -1,6 +1,3 @@
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { usePageShown } from '@/lib/page-shown';
-import { overlayOpen } from '@/lib/input/focus';
 import React from 'react';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -11,14 +8,9 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { currentHost } from '@/lib/hosts';
 import { useSession } from '@/lib/jellyfin/session';
-import {
-  useEpisodes,
-  useSeasons,
-  openingSeason,
-  useAdjacentSeasons,
-} from '@/lib/jellyfin/queries';
+import { useEpisodes, useSeasons, openingSeason } from '@/lib/jellyfin/queries';
 import { posterUrl } from '@/lib/artwork/urls';
-import { isUnaired, upToIndex } from '@/lib/format';
+import { isUnaired } from '@/lib/format';
 import { navigate, to } from '@/lib/paths';
 import { settings, useSetting } from '@/lib/settings';
 import { MediaRow } from '@/components/media/media-row';
@@ -26,13 +18,13 @@ import {
   EpisodeCard,
   EpisodeList,
   EpisodeListSkeleton,
+  upToIndex,
 } from '@/components/media/episodes';
 import { ItemMenu } from '@/components/media/item-menu';
 import { SeasonPills } from '@/components/media/season-pills';
 import { RatingButton } from './rating';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { navWait, tab, tabList, focusOn, inputCount, usingKeys } from '@/lib/input';
-import { recordRendered, beginRender } from '@/lib/performance/capture';
+import { navWait, tab, tabList } from '@/lib/input';
 import { CachedImage } from '@/components/cached-image';
 import { Section } from './section';
 
@@ -40,20 +32,14 @@ export const Seasons = React.memo(function Seasons({
   series,
   initialSeasonId,
   focusEpisodeId,
-  autoFocusEpisode = true,
   onSeason,
 }: {
   series: BaseItemDto;
   initialSeasonId?: string;
   focusEpisodeId?: string;
-  autoFocusEpisode?: boolean;
   onSeason: (season: BaseItemDto | undefined) => void;
 }) {
   const [layoutPref] = useSetting(settings.interface.episodeLayout);
-  const [focusSelected] = useSetting(settings.interface.focusNextEpisode);
-  const shown = usePageShown();
-  const arrivalInput = React.useRef(inputCount());
-  const handled = React.useRef<string | undefined>(undefined);
   const wide = useMediaQuery('(min-width: 1024px)');
   const layout = layoutPref === 'auto' ? (wide ? 'row' : 'list') : layoutPref;
   const seasons = useSeasons(series.Id!, true);
@@ -68,7 +54,6 @@ export const Seasons = React.memo(function Seasons({
   const seasonId = chosen ?? fallback;
   const pick = React.useCallback(
     (id: string) => {
-      beginRender('episodes');
       setChosen(id);
       navigate(`${to.item(series.Id!)}?season=${id}`, {
         replace: true,
@@ -85,13 +70,8 @@ export const Seasons = React.memo(function Seasons({
     !currentHost().tv &&
     list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
-  useAdjacentSeasons(series.Id!, list, seasonId);
   const items = episodes.data?.Items ?? [];
   const loading = seasons.isLoading || episodes.isLoading;
-  React.useEffect(() => {
-    if (shown && seasonId && episodes.data && !episodes.isPlaceholderData)
-      recordRendered('episodes', episodes.dataUpdatedAt);
-  }, [shown, seasonId, episodes.data, episodes.dataUpdatedAt, episodes.isPlaceholderData]);
   const summary = seasonSummary(season, items);
   // Seasons without art of their own carry the show's poster.
   const ownPosters = list.some(
@@ -116,34 +96,10 @@ export const Seasons = React.memo(function Seasons({
 
   const focused = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    if (!shown || !episodes.data || !focusEpisodeId || focusIndex < 0) return;
-    const host = currentHost();
-    const appFocus = supportsVisualPolish(host.name) && !!host.tv && focusSelected && autoFocusEpisode;
-    if (!appFocus) {
+    if (episodes.data && focusEpisodeId) {
       focused.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
     }
-    // Only the explicit arrival episode is eligible. A refresh, user input,
-    // a modal or a retained page must not move focus later.
-    if (handled.current === focusEpisodeId) return;
-    handled.current = focusEpisodeId;
-    if (!usingKeys() || arrivalInput.current !== inputCount()) return;
-    let frame = 0;
-    const until = performance.now() + 1500;
-    const attempt = () => {
-      if (!usingKeys() || arrivalInput.current !== inputCount()) return;
-      const button = focused.current?.querySelector<HTMLElement>(
-        '[data-highlighted="true"] button[data-ui=episode-title]'
-      );
-      if (overlayOpen() || !button || button.closest('[inert]') || !button.getClientRects().length) {
-        if (performance.now() < until) frame = requestAnimationFrame(attempt);
-        return;
-      }
-      focusOn(button);
-    };
-    frame = requestAnimationFrame(attempt);
-    return () => cancelAnimationFrame(frame);
-  }, [episodes.data, focusEpisodeId, focusIndex, shown, focusSelected, autoFocusEpisode]);
+  }, [episodes.data, focusEpisodeId]);
 
   return (
     <Section name="episodes" title={ownPosters ? undefined : t`Episodes`}>

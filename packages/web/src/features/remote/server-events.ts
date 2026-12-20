@@ -1,12 +1,7 @@
 import React from 'react';
 import { currentHost } from '@/lib/hosts';
-import { appBridge } from '@/lib/hosts/shell/bridge';
 import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
-import { remoteCapabilities } from '@/lib/remote/capabilities';
-import { parseExtendedRemote } from '@/lib/remote/extended';
-import { settings,useSetting } from '@/lib/settings';
-import { runAction,noteInput } from '@/lib/input';
-import { navigate,to } from '@/lib/paths';
+import { REMOTE_CAPABILITIES } from '@/lib/remote/capabilities';
 import {
   commandOf,
   sendRemote,
@@ -37,9 +32,7 @@ const ignored = (command: RemoteCommand) =>
  * nothing plays, and hands on what other devices send.
  */
 export function useServerEvents(playing: boolean): void {
-  const { client,user } = useSession();
-  const [extended]=useSetting(settings.experimental.connectedRemote);
-  const latestExtended=useLatest(extended);
+  const { client } = useSession();
   const refresh = useLatest(useRefreshWatchState());
   const isPlaying = useLatest(playing);
   const held = React.useRef(false);
@@ -49,22 +42,9 @@ export function useServerEvents(playing: boolean): void {
     let socket: WebSocket | undefined;
     let closed = false;
     let failures = 0;
-    let lastExtended=0;
-    const register=()=>void client.post('/Sessions/Capabilities/Full',remoteCapabilities(latestExtended.current)).catch(()=>{});
-    const capabilitiesChanged=()=>{if(socket?.readyState===WebSocket.OPEN)register();};
-    window.addEventListener('aiostreams-remote-capabilities',capabilitiesChanged);
     let retry: ReturnType<typeof setTimeout> | undefined;
     let settle: ReturnType<typeof setTimeout> | undefined;
     let keepAlive: ReturnType<typeof setInterval> | undefined;
-
-    const scheduleRefresh = () => {
-      clearTimeout(settle);
-      if (isPlaying.current) { held.current = true; return; }
-      settle = setTimeout(() => {
-        if (isPlaying.current) held.current = true;
-        else void refresh.current();
-      }, SETTLE_MS);
-    };
 
     const connect = () => {
       const ws = new WebSocket(socketUrl(client.base, token, client.deviceId));
@@ -72,7 +52,9 @@ export function useServerEvents(playing: boolean): void {
       ws.onopen = () => {
         failures = 0;
         // Servers keep what a device can do only while its socket is open.
-        register();
+        void client
+          .post('/Sessions/Capabilities/Full', REMOTE_CAPABILITIES)
+          .catch(() => {});
       };
       ws.onmessage = (event) => {
         let message: { MessageType?: string; Data?: unknown };
@@ -90,16 +72,10 @@ export function useServerEvents(playing: boolean): void {
               ws.send(JSON.stringify({ MessageType: 'KeepAlive' }));
           }, seconds * 500);
         } else if (message.MessageType === 'UserDataChanged') {
-          scheduleRefresh();
+          if (isPlaying.current) return void (held.current = true);
+          clearTimeout(settle);
+          settle = setTimeout(() => void refresh.current(), SETTLE_MS);
         } else {
-          const extra=parseExtendedRemote(message.MessageType,message.Data,user.Id!,latestExtended.current);
-          if(extra){
-            if(document.hidden||Date.now()-lastExtended<100)return;
-            lastExtended=Date.now();noteInput();
-            if(extra.kind==='search'){if(!isPlaying.current)navigate(to.search(extra.text));}
-            else if(extra.action.startsWith('player.')?isPlaying.current:true)runAction(extra.action);
-            return;
-          }
           const command = commandOf(message.MessageType, message.Data);
           if (command && !ignored(command)) sendRemote(command);
         }
@@ -111,32 +87,15 @@ export function useServerEvents(playing: boolean): void {
         retry = setTimeout(connect, wait);
       };
     };
-    // Refetch even if a socket missed a watch-state change while Android was
-    // backgrounded. Share the existing debounce and defer work during playback.
-    let wasHidden = document.hidden;
-    const onVisibility = () => {
-      if (document.hidden) { wasHidden = true; return; }
-      if (!wasHidden) return;
-      wasHidden = false;
-      scheduleRefresh();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    const unsubscribe = appBridge()?.subscribe((message) => {
-      if (message.type === 'app-resumed') scheduleRefresh();
-    });
     connect();
     return () => {
-      window.removeEventListener('aiostreams-remote-capabilities',capabilitiesChanged);
-      document.removeEventListener('visibilitychange', onVisibility);
-      unsubscribe?.();
       closed = true;
       clearTimeout(retry);
       clearTimeout(settle);
       clearInterval(keepAlive);
       socket?.close();
     };
-  }, [client, user.Id, refresh, isPlaying,latestExtended]);
-  React.useEffect(()=>{window.dispatchEvent(new Event('aiostreams-remote-capabilities'));},[extended]);
+  }, [client, refresh, isPlaying]);
 
   React.useEffect(() => {
     if (playing || !held.current) return;

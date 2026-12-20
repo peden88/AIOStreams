@@ -8,17 +8,14 @@ import type { PlayerState } from './controller';
 
 /** Buffering this long while playing counts as the version failing. */
 const STALL_MS = 15_000;
-const STARTUP_LIMIT_MS = 30_000;
 
 /** Versions that failed for this title, until one plays. */
 const failed = new Map<string, Set<string>>();
 
 export function noteFailed(itemId: string, source: SourceInfo): void {
   const set = failed.get(itemId) ?? new Set();
-  if (source.Id) set.add(source.Id);
-  failed.delete(itemId);
+  set.add(source.Id!);
   failed.set(itemId, set);
-  while (failed.size > 100) failed.delete(failed.keys().next().value!);
 }
 
 export function noteStarted(itemId: string): void {
@@ -35,7 +32,7 @@ export function nextVersions(
   const at = versions.findIndex((v) => v.Id === source.Id);
   return versions
     .slice(at + 1)
-    .filter((v) => !!v.Id && v.Id !== source.Id && !tried?.has(v.Id));
+    .filter((v) => v.Id !== source.Id && !tried?.has(v.Id!));
 }
 
 interface Retry {
@@ -72,17 +69,11 @@ export function useFailover(
   actions: Actions
 ): Failover {
   const latest = useLatest({ enabled, state, actions });
-  const active = React.useRef(true);
-  React.useEffect(() => { active.current=true; return () => { active.current=false; }; }, []);
   const [failover] = React.useState(() => {
     let reopened = false;
     let resumeAt = startMs;
     let stalled = false;
-    let switching = false;
-    let lastFailure = -Infinity;
     const failed = (error: string, retry?: Retry) => {
-      if (!active.current || switching || performance.now()-lastFailure < 750) return;
-      lastFailure = performance.now();
       const { enabled, state, actions } = latest.current;
       const at = state.started ? actions.positionMs() : resumeAt;
       const load = () => {
@@ -97,8 +88,7 @@ export function useFailover(
         appLog('info', `failover: opening the version again: ${error}`);
         return load();
       }
-      switching = true;
-      void actions.next(at).then(moved => { if (!moved && active.current) fail(); }, () => { if(active.current)fail(); }).finally(() => { switching=false; });
+      void actions.next(at).then((moved) => moved || fail());
     };
     return {
       failed,
@@ -120,12 +110,12 @@ export function useFailover(
   });
 
   const { started, waiting, paused, error } = state;
-  const stuck = enabled && waiting && !paused && !error && (started || settings.failover.enabled.read());
+  const stuck = enabled && started && waiting && !paused && !error;
   React.useEffect(() => {
     if (!stuck) return;
-    const timer = setTimeout(() => failover.stall(), started ? STALL_MS : STARTUP_LIMIT_MS);
+    const timer = setTimeout(() => failover.stall(), STALL_MS);
     return () => clearTimeout(timer);
-  }, [failover, stuck, started]);
+  }, [failover, stuck]);
   React.useEffect(() => {
     if (!waiting) failover.moving();
   }, [failover, waiting]);

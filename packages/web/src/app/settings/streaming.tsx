@@ -1,4 +1,3 @@
-import { tvCacheSizes } from '@/lib/performance/vod-policy';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -14,7 +13,6 @@ import { appBridge } from '@/lib/hosts/shell/bridge';
 import {
   settings,
   useSetting,
-  useSettingsLayer,
   onPhone,
   NZB_USER_AGENT,
   ENGINE_CACHES,
@@ -280,12 +278,11 @@ export function StreamingCard() {
   const [p2p] = useSetting(settings.p2p.enabled);
   const [usenet, setUsenet] = useSetting(settings.usenet.enabled);
   const [upload, setUpload] = useSetting(settings.p2p.upload);
-  const tv = !!appBridge()?.tv;
-  const canEditCache = !useSettingsLayer() || !tv;
-  const [cache, setCache] = useSetting(tv ? settings.engine.tvCache : settings.engine.cache);
+  const [cache, setCache] = useSetting(settings.engine.cache);
   const [incoming, setIncoming] = useSetting(settings.p2p.incoming);
   const [vpn, setVpn] = useSetting(settings.engine.vpn);
   if (!streams || (!streams.torrent && !streams.usenet)) return null;
+  const tv = !!appBridge()?.tv;
   const desktop = host.name === 'desktop';
   const torrents = streams.torrent && p2p;
   const usenets = streams.usenet && usenet;
@@ -310,11 +307,11 @@ export function StreamingCard() {
           onValueChange={setUsenet}
         />
       )}
-      {(torrents || usenets) && canEditCache && (
+      {(torrents || usenets) && !tv && (
         <Select
           label={t`Keep on disk`}
           help={t`How much of what was played stays saved, so going back or watching again needs no download. The oldest goes first.`}
-          options={(tv ? tvCacheSizes : ENGINE_CACHES).map((n) => ({
+          options={ENGINE_CACHES.map((n) => ({
             value: String(n),
             label: n ? formatBytes(n) : t`Nothing`,
           }))}
@@ -322,7 +319,7 @@ export function StreamingCard() {
           onValueChange={(v) => setCache(Number(v))}
         />
       )}
-      {(torrents || usenets) && canEditCache && cache > 0 && (
+      {(torrents || usenets) && !tv && cache > 0 && (
         <CacheRow streams={streams} />
       )}
       {torrents && (

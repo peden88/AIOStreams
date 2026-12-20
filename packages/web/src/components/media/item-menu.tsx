@@ -3,9 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { flushSync } from 'react-dom';
 import {
-  BiArrowToTop,
   BiCast,
-  BiCalendar,
   BiCheck,
   BiCheckDouble,
   BiDislike,
@@ -15,7 +13,6 @@ import {
   BiListPlus,
   BiListUl,
   BiPlay,
-  BiPin,
   BiReset,
   BiShuffle,
   BiSkipNext,
@@ -41,27 +38,10 @@ import {
 import { useRemoteDevices } from '@/lib/jellyfin/history';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import { openRemote } from '@/features/remote/remote-sheet';
-import { supportsRemoteCommand, QUEUE_REMOTE } from '@/lib/remote/extended';
 import { openRandom } from './random-pick';
-import { openReleaseOffset } from './release-offset-dialog';
-import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
-import { hiddenIdentity, isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
-import { useSession } from '@/lib/jellyfin/session';
-import { loadReleaseSeries } from '@/lib/jellyfin/use-release-offsets';
-import { supportsPinnedShows, pinnedIdentity, isPinnedShow, movePinnedShowFirst } from '@/lib/jellyfin/pinned-shows';
-import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
-import { currentHost } from '@/lib/hosts';
-import {appBridge} from '@/lib/hosts/shell/bridge';
-import {settings,useSetting} from '@/lib/settings';
-import {pickMultiscreenChannel,selectionScope,useMultiscreenSelection} from '@/features/player/multiscreen-selection';
-import {lastVersions} from '@/lib/playback/sources';
-import { usePersonalLists, useRecommendationFeedback, useFollowedSeries, useLibraryStatuses } from '@/lib/performance/use-personal-library';
-import { libraryTitle, toggleListTitle, setFeedback, MAX_LIST_ITEMS, MAX_FOLLOWED, toggleFollowedSeries, LIBRARY_STATUSES, setLibraryStatus } from '@/lib/performance/personal-library';
-import { useQuery } from '@tanstack/react-query';
-import { statusLabel } from '@/lib/performance/library-labels';
 import { toast } from 'sonner';
-import { episodeCode, itemTitle, ticksToMs } from '@/lib/format';
-import { href, itemPath, navigate, to } from '@/lib/paths';
+import { itemTitle, ticksToMs } from '@/lib/format';
+import { itemPath, navigate, to } from '@/lib/paths';
 import {
   downloadsHost,
   useDownloadOf,
@@ -72,9 +52,6 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
-import { addressOf } from '@/lib/input/row-navigation';
-import { beginRender } from '@/lib/performance/capture';
-import { useFocusedTitlePrefetch } from '@/lib/jellyfin/queries';
 import { useHeroTarget } from './hero';
 import { useCardPreview } from './card-preview';
 import { useArtTarget } from '@/lib/artwork/background';
@@ -111,7 +88,6 @@ function PlayEntries({ item }: { item: BaseItemDto }) {
           <BiCast /> <Trans>Play on another device</Trans>
         </ContextMenuItem>
       )}
-      {!!devices.data?.some(d=>d.NowPlayingItem&&supportsRemoteCommand(d.SupportedCommands,QUEUE_REMOTE))&&<ContextMenuItem data-name="queue-on" onSelect={()=>openRemote({queue:{item,soon:true}})}><BiCast/> <Trans>Queue on another device</Trans></ContextMenuItem>}
     </>
   );
 }
@@ -156,12 +132,6 @@ function DownloadEntry({
   );
 }
 
-interface PinnedActions {
-  pin: BaseItemDto;
-  next(): BaseItemDto | undefined;
-  play(episode: BaseItemDto, versions?: boolean): void;
-}
-
 interface MenuTarget {
   item: BaseItemDto;
   /** Shown on the page the item opens, so it offers no way there. */
@@ -169,9 +139,6 @@ interface MenuTarget {
   /** Opens the item's details, from a card that has them. */
   onDetails?: () => void;
   offerDrop?: boolean;
-  /** The actual Next Up series, when a displayed episode is an alias. */
-  dropSeriesId?: string;
-  pinnedActions?: PinnedActions;
 }
 
 interface Point {
@@ -190,12 +157,7 @@ export const useOpenItemMenu = () => React.useContext(OpenMenu);
 const PHONE_MENU = 240 + 8;
 
 /** The one menu all cards open, so a page of cards doesn't mount one each. */
-const FocusPrefetch = React.createContext<ReturnType<
-  typeof useFocusedTitlePrefetch
-> | null>(null);
-
 export function ItemMenuHost({ children }: { children: React.ReactNode }) {
-  const prefetch = useFocusedTitlePrefetch();
   const [target, setTarget] = React.useState<MenuTarget | null>(null);
   const trigger = React.useRef<HTMLSpanElement>(null);
   const owner = React.useRef<Element>(undefined);
@@ -228,9 +190,7 @@ export function ItemMenuHost({ children }: { children: React.ReactNode }) {
   );
   return (
     <OpenMenu.Provider value={open}>
-      <FocusPrefetch.Provider value={prefetch}>
-        {children}
-      </FocusPrefetch.Provider>
+      {children}
       {/* Not modal: a modal menu turns the whole page's pointer events off and
           on, restyling every element as it opens and closes. */}
       <ContextMenu modal={false} onOpenChange={(on) => on || own()}>
@@ -252,17 +212,7 @@ export function ItemMenu({
   const preview = useCardPreview(target.item);
   const art = useArtTarget(target.item);
   const open = React.useContext(OpenMenu);
-  const prefetch = React.useContext(FocusPrefetch);
   const watched = {
-    onClickCapture: (e: React.MouseEvent<HTMLElement>) => {
-      if (target.onPage || !(e.target instanceof Element) || e.defaultPrevented ||
-          e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const link = e.target.closest('a[href], a[data-href]');
-      if (!link || !target.item.Id || addressOf(link) !== href(itemPath(target.item))) return;
-      beginRender('title');
-      if (target.item.Type === 'Series' || target.item.Type === 'Episode') beginRender('episodes');
-      prefetch?.open(target.item);
-    },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       heroTarget?.onPointerMove(e);
       preview?.onPointerMove(e);
@@ -277,11 +227,8 @@ export function ItemMenu({
       heroTarget?.onFocus();
       preview?.onFocus(e);
       art?.onFocus(e);
-      if (!target.onPage) prefetch?.focus(target.item, e.currentTarget);
     },
-    onBlur: (e: React.FocusEvent<HTMLElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget))
-        prefetch?.cancel(e.currentTarget);
+    onBlur: () => {
       preview?.onBlur();
       art?.onBlur();
     },
@@ -322,69 +269,7 @@ export function ItemMenu({
   );
 }
 
-/** The menu is shared by all cards; only a packaged app mounts this entry. */
-function PinShowEntry({ item }: { item: BaseItemDto }) {
-  const { pins, setPinned } = usePinnedShows();
-  const { client, user } = useSession();
-  const series = pinnedIdentity(item)!;
-  const parent = useQuery({
-    queryKey: ['jf', client.base, user.Id, 'release-parent', series.Id],
-    enabled: item.Type === 'Episode',
-    staleTime: 5 * 60_000,
-    retry: false,
-    queryFn: async ({ signal }) => await loadReleaseSeries(client, user.Id!, series.Id!, signal) ?? null,
-  });
-  const target = item.Type === 'Episode' ? parent.data ?? item : item;
-  const pinned = isPinnedShow(target, pins);
-  return (
-    <ContextMenuItem data-name="pin-show" disabled={item.Type === 'Episode' && !pinned && parent.isLoading}
-      onSelect={() => setPinned(target, !pinned)}>
-      <BiPin /> {pinned ? t`Unpin show` : t`Pin show`}
-    </ContextMenuItem>
-  );
-}
-
-/** Pinned row entries act on the displayed next episode, never the entire show.
- * Revalidate the episode ID before an action if metadata updated while open. */
-function PinnedRowEntries({ actions }: { actions: PinnedActions }) {
-  const { pins, update } = usePinnedShows();
-  const markWatched = useSetPlayed();
-  const episode = actions.next();
-  const at = pins.findIndex(pin => pin.Id === actions.pin.Id);
-  const act = (run: (current: BaseItemDto) => void) => {
-    const current = actions.next();
-    if (!current?.Id || current.Id !== episode?.Id) {
-      toast.info(t`The next episode has changed. Open the menu again.`);
-      return;
-    }
-    run(current);
-  };
-  const code = episodeCode(episode?.ParentIndexNumber, episode?.IndexNumber);
-  return <>
-    {!!episode?.Id && <>
-      <ContextMenuItem data-name="pinned-play" onSelect={() => act(current => actions.play(current))}>
-        <BiPlay /> {ticksToMs(episode.UserData?.PlaybackPositionTicks) > 0 ? t`Resume episode` : t`Play next episode`}
-      </ContextMenuItem>
-      <ContextMenuItem data-name="pinned-version" onSelect={() => act(current => actions.play(current, true))}>
-        <BiListUl /> <Trans>Choose stream</Trans>
-      </ContextMenuItem>
-      <ContextMenuItem data-name="pinned-mark-watched" onSelect={() => act(current => markWatched.mutate({ itemId: current.Id!, played: true }))}>
-        <BiCheck /> {code ? t`Mark ${code} watched` : t`Mark next episode watched`}
-      </ContextMenuItem>
-    </>}
-    {at > 0 && <ContextMenuItem data-name="pinned-move-first" onSelect={() => update(current => movePinnedShowFirst(current, actions.pin))}>
-      <BiArrowToTop /> <Trans>Move to front of pin order</Trans>
-    </ContextMenuItem>}
-  </>;
-}
-
-function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pinnedActions }: MenuTarget) {
-  const { hidden, setHidden } = useHiddenTitles();
-  const { client, user } = useSession();
-  const isHidden = isHiddenTitle(item, hidden);
-  const seriesMenu = currentHost().name === 'android-app' && currentHost().tv && item.Type === 'Series';
-  const dropTarget = dropSeriesId ?? (seriesMenu ? item.Id : offerDrop ? item.SeriesId : undefined);
-  const dropped = seriesMenu && item.Id === dropTarget && item.UserData?.Likes === false;
+function ItemMenuContent({ item, onPage, onDetails, offerDrop }: MenuTarget) {
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
@@ -394,11 +279,6 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
   const playable = canPlay(item);
   // A channel keeps no watch state, and has no page or download of its own.
   const channel = item.Type === 'TvChannel';
-  const [multiscreen]=useSetting(settings.experimental.multiscreen);
-  const selection=useMultiscreenSelection();
-  const scope=selectionScope(client.base,user.Id!);
-  const first=selection?.scope===scope&&!selection.second&&selection.expires>Date.now()?selection.first:undefined;
-  const canSelect=channel&&multiscreen&&currentHost().tv&&appBridge()?.platform==='android'&&/^#?\/live(?:[?]|$)/.test(window.location.hash);
   const played = !!item.UserData?.Played;
   const favorite = !!item.UserData?.IsFavorite;
   const resumeMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
@@ -421,9 +301,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
       <ContextMenuLabel className="line-clamp-1">
         {onPage ? item.Name : itemTitle(item)}
       </ContextMenuLabel>
-      {pinnedActions && supportsPinnedShows(currentHost().name) && <PinnedRowEntries actions={pinnedActions} />}
       {playable && <PlayEntries item={item} />}
-      {canSelect&&<ContextMenuItem data-name="multiscreen-select" onSelect={()=>{const pair=pickMultiscreenChannel(scope,item);if(pair?.second&&pair.first.Id)navigate(to.play(pair.first.Id,lastVersions.get(pair.first.Id)?.id??'',0));}}><BiTv/> {first?.Id===item.Id?t`Remove first multiscreen channel`:t`Add to multiscreen`}</ContextMenuItem>}
       {playable && !channel && (
         <ContextMenuItem
           data-name="add-to-playlist"
@@ -445,31 +323,11 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
           <BiShuffle /> <Trans>Random episode</Trans>
         </ContextMenuItem>
       )}
-      {(item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId) && (
-        <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
-          <BiCalendar /> <Trans>Release offset</Trans>
-        </ContextMenuItem>
-      )}
-      {supportsPinnedShows(currentHost().name) && pinnedIdentity(item) && <PinShowEntry item={item} />}
-      {supportsPinnedShows(currentHost().name) && hiddenIdentity(item) && <PersonalLibraryEntries item={item}/>}
-      {hiddenIdentity(item) && (
-        <ContextMenuItem data-name="hide-title" onSelect={() => {
-          if (item.Type === 'Episode' && item.SeriesId) {
-            void loadReleaseSeries(client, user.Id!, item.SeriesId)
-              .then(series => setHidden(series ?? item, !isHidden), () => setHidden(item, !isHidden));
-          } else setHidden(item, !isHidden);
-        }}>
-          <BiDislike /> {isHidden ? t`Unhide title` : t`Not interested / hide title`}
-        </ContextMenuItem>
-      )}
       <DownloadEntry item={item} playable={playable && !channel} />
       {!onPage && !channel && (
         <ContextMenuItem
           data-name="open"
-          onSelect={() => {
-            const next = pinnedActions?.next();
-            navigate(itemPath(next?.SeriesId ? next : item));
-          }}
+          onSelect={() => navigate(itemPath(item))}
         >
           {item.Type === 'Episode' ? (
             <>
@@ -477,7 +335,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
             </>
           ) : (
             <>
-              <BiInfoCircle /> {pinnedActions ? t`Open show details` : t`Open`}
+              <BiInfoCircle /> <Trans>Open</Trans>
             </>
           )}
         </ContextMenuItem>
@@ -491,7 +349,7 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
               setPlayed.mutate({ itemId: item.Id!, played: !played })
             }
           >
-            <BiCheck /> {pinnedActions ? (played ? t`Mark entire show unwatched` : t`Mark entire show watched`) : (played ? t`Mark unwatched` : t`Mark watched`)}
+            <BiCheck /> {played ? t`Mark unwatched` : t`Mark watched`}
           </ContextMenuItem>
           {item.Type === 'Episode' && item.SeriesId && (
             <ContextMenuItem
@@ -509,14 +367,14 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
               <BiReset /> <Trans>Remove from continue watching</Trans>
             </ContextMenuItem>
           )}
-          {canDrop && dropTarget && (
+          {offerDrop && canDrop && item.SeriesId && (
             <ContextMenuItem
               data-name="drop"
               onSelect={() =>
-                setDropped.mutate({ itemId: dropTarget, dropped: !dropped })
+                setDropped.mutate({ itemId: item.SeriesId!, dropped: true })
               }
             >
-              <BiDislike /> {dropped ? t`Undrop show` : t`Drop show`}
+              <BiDislike /> <Trans>Drop show</Trans>
             </ContextMenuItem>
           )}
         </>
@@ -534,36 +392,4 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, dropSeriesId, pin
       )}
     </ContextMenuContent>
   );
-}
-
-function PersonalLibraryEntries({item}:{item:BaseItemDto}){
-  const [lists,update]=usePersonalLists();
-  const [feedback,changeFeedback]=useRecommendationFeedback();
-  const [followed,changeFollowed]=useFollowedSeries();
-  const [statuses,changeStatus]=useLibraryStatuses();
-  const title=libraryTitle(hiddenIdentity(item));
-  if(!title)return null;
-  const direction=feedback.find(f=>f.Id===title.Id)?.direction;
-  const following=followed.some(f=>f.Id===title.Id);
-  const status=statuses.find(s=>s.Id===title.Id)?.status;
-  return <>
-    {title.Type==='Series'&&<ContextMenuItem data-name="follow-releases" disabled={!following&&followed.length>=MAX_FOLLOWED} onSelect={()=>changeFollowed(old=>toggleFollowedSeries(old,title))}><BiCalendar/> {following?t`Unfollow releases`:t`Follow releases`}</ContextMenuItem>}
-    <ContextMenuLabel><Trans>Watch status</Trans></ContextMenuLabel>
-    {LIBRARY_STATUSES.map(s=><ContextMenuItem key={s} onSelect={()=>changeStatus(old=>setLibraryStatus(old,title,status===s?undefined:s))}>{status===s&&<BiCheck/>}{statusLabel(s)}</ContextMenuItem>)}
-    {lists.length>0&&<ContextMenuLabel><Trans>Personal lists</Trans></ContextMenuLabel>}
-    {lists.map(list=>{
-      const added=list.items.some(t=>t.Id===title.Id);
-      const name=list.name;
-      return <ContextMenuItem key={list.id} disabled={!added&&list.items.length>=MAX_LIST_ITEMS}
-        onSelect={()=>update(old=>toggleListTitle(old,list.id,title))}>
-        {added?<BiCheck/>:<BiListPlus/>} {added?t`Remove from ${name}`:t`Add to ${name}`}
-      </ContextMenuItem>;
-    })}
-    <ContextMenuItem onSelect={()=>changeFeedback(old=>setFeedback(old,title,direction==='more'?undefined:'more'))}>
-      {direction==='more'?<BiCheck/>:<BiHeart/>} <Trans>More like this</Trans>
-    </ContextMenuItem>
-    <ContextMenuItem onSelect={()=>changeFeedback(old=>setFeedback(old,title,direction==='less'?undefined:'less'))}>
-      {direction==='less'?<BiCheck/>:<BiDislike/>} <Trans>Less like this</Trans>
-    </ContextMenuItem>
-  </>;
 }

@@ -4,8 +4,6 @@
  * lines into dots.
  */
 
-import { getLimits, tvResourcesActive, subscribeResources } from '@/lib/performance/resources';
-import { currentHost } from '@/lib/hosts';
 import { maybeSaved, noteSaved, saving, schedulePrune } from '@/lib/cache';
 import { artworkKey, drawnArtwork, keepDrawn, type Drawn } from './drawn';
 import type { ShrinkJob, ShrinkReply, WashJob } from './messages';
@@ -193,38 +191,21 @@ function start(): Slot | null {
 }
 
 // Started with the page, so the first artwork doesn't wait on the workers loading.
-if (canShrink) {
-  start();
-  setTimeout(() => {
-    if (!currentHost().tv) while (!broken && slots.length < WORKERS) {
-      if (!start()) break;
-    }
-  }, 0);
-}
+if (canShrink) for (let i = 0; i < WORKERS; i++) start();
 
 /** Starts another worker only while every one is busy. */
 function freeSlot(ahead: boolean): Slot | null {
   if (broken) return null;
-  const tv = tvResourcesActive();
-  if (tv && ahead && !getLimits().concurrency) return null;
-  const workers = tv ? Math.min(WORKERS, getLimits().workers) : WORKERS;
-  const maxInFlight = tv ? Math.max(1, workers * 2) : WORKERS * IN_FLIGHT;
-  if (tv) {
-    const active = [...running.values()].filter(({ job }) => !job.released).length;
-    if (active >= maxInFlight || running.size >= maxInFlight * 2 ||
-        (ahead && running.size >= maxInFlight)) return null;
-  }
-  const least = slots.slice(0, workers).reduce<Slot | null>(
-    (best, s) => (!best || s.busy < best.busy ? s : best), null
+  const least = slots.reduce<Slot | null>(
+    (best, s) => (!best || s.busy < best.busy ? s : best),
+    null
   );
-  if ((!least || least.busy > 0) && slots.length < workers) return start();
+  if ((!least || least.busy > 0) && slots.length < WORKERS) return start();
   if (!least) return null;
-  return least.busy < (ahead ? 1 : tv ? 2 : IN_FLIGHT) ? least : null;
+  return least.busy < (ahead ? 1 : IN_FLIGHT) ? least : null;
 }
 
 let scrolls = 0;
-let rankDirty = true;
-let rankedAt = -1;
 document.addEventListener('scroll', () => scrolls++, {
   capture: true,
   passive: true,
@@ -242,19 +223,12 @@ function distance(box: Element, width: number, height: number): number {
 /** Orders the queue nearest the screen first, measuring what moved since. */
 function rank() {
   if (queue.length < 2) return;
-  const tv = currentHost().name === 'android-app' && !!currentHost().tv;
-  if (tv && !rankDirty && rankedAt === scrolls) return;
-  rankDirty = false;
-  rankedAt = scrolls;
   const width = innerWidth;
   const height = innerHeight;
-  const distances = new Map<Element, number>();
   for (const job of queue) {
     if (job.at === scrolls) continue;
     job.at = scrolls;
-    let measured = distances.get(job.box);
-    if (measured === undefined) { measured = distance(job.box, width, height); distances.set(job.box, measured); }
-    job.distance = measured;
+    job.distance = distance(job.box, width, height);
   }
   queue.sort(
     (a, b) =>
@@ -265,7 +239,6 @@ function rank() {
 }
 
 let pumping = false;
-subscribeResources(() => pump());
 
 /** Hands jobs out after the next frame, when the page's layout is clean to measure. */
 function pump() {
@@ -283,12 +256,6 @@ function dispatch() {
   rank();
   while (queue.length) {
     const job = queue[0];
-    const kept = drawnArtwork(job.url);
-    if (kept && fits(kept, job.width, job.height)) {
-      queue.shift();
-      job.resolve({ src: kept.src });
-      continue;
-    }
     if (refused(job.url)) {
       queue.shift();
       job.resolve({ plain: true });
@@ -340,7 +307,7 @@ export function shrinkArtwork(
   height: number,
   box: Element,
   ahead = false
-): { promise: Promise<Shrunk>; promote: () => void; cancel: () => void } {
+): { promise: Promise<Shrunk>; cancel: () => void } {
   let job!: Pending;
   const promise = new Promise<Shrunk>((resolve) => {
     job = {
@@ -361,22 +328,14 @@ export function shrinkArtwork(
   else if (broken || refused(url)) job.resolve({ plain: true });
   else {
     queue.push(job);
-    rankDirty = true;
     pump();
   }
   return {
     promise,
-    promote: () => {
-      if (!job.ahead || job.cancelled || running.has(job.id)) return;
-      job.ahead = false;
-      rankDirty = true;
-      pump();
-    },
     cancel: () => {
       job.cancelled = true;
       const at = queue.indexOf(job);
       if (at >= 0) queue.splice(at, 1);
-      job.resolve({ plain: true });
     },
   };
 }

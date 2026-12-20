@@ -18,11 +18,9 @@ import { persister } from './lib/cache';
 import { followReachable } from './lib/jellyfin/connection';
 import { startI18n } from './lib/i18n';
 import { setupTv } from './lib/tv';
-import { deferStartupBackground } from './lib/performance';
 
 onlineManager.setEventListener(followReachable);
 setupTv();
-deferStartupBackground();
 
 const queryClient = new QueryClient({
   defaultOptions: {

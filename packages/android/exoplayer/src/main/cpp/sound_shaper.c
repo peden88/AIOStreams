@@ -10,8 +10,9 @@
 #define HALF_POWER 0.70710678f
 // The compressor's gain is worked out once a block, as the logarithms cost more than the rest of a frame.
 #define CONTROL_FRAMES 32
-// Low, medium and high use independent real compression curves.
-// Downward compression only: quiet sound is never raised by night mode.
+#define THRESHOLD_DB -24.0f
+#define RATIO 6.0f
+#define MAKEUP_DB 12.0f
 #define MAX_CHANNELS 12
 
 enum { LEVEL, COMPRESSION, LIMITING, STATE_SIZE };
@@ -34,12 +35,9 @@ static float coefficient(float ms, int rate) {
     return 1.0f - expf(-1000.0f / (ms * (float)rate));
 }
 
-static float compressor_gain(float peak_level, int night) {
-    const float threshold = night == 1 ? -15.0f : night == 2 ? -20.0f : -24.0f;
-    const float ratio = night == 1 ? 2.0f : night == 2 ? 3.5f : 6.0f;
-    const float over = 20.0f * log10f(fmaxf(peak_level, 1e-5f)) - threshold;
-    // Unity below the threshold; attenuation above it. Overall boost is separate.
-    return powf(10.0f, -fmaxf(over, 0.0f) * (1.0f - 1.0f / ratio) / 20.0f);
+static float compressor_gain(float mean_square) {
+    float over = 10.0f * log10f(fmaxf(mean_square, 1e-10f)) - THRESHOLD_DB;
+    return powf(10.0f, (MAKEUP_DB - fmaxf(over, 0.0f) * (1.0f - 1.0f / RATIO)) / 20.0f);
 }
 
 // Stereo, or 5.1 from 6.1 and up, at equal power and without the LFE in stereo.
@@ -77,7 +75,7 @@ static int mix_matrix(int channels, int outputs, float matrix[][MAX_CHANNELS]) {
 JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_SoundShaper_nativeShape(
         JNIEnv *env, jclass cls, jobject input, jint input_offset, jint frames, jint input_channels, jintArray map_array,
         jint rate, jobject output, jint output_offset, jint outputs, jboolean float_output, jfloat centre,
-        jint night, jfloat gain, jfloatArray state_array) {
+        jboolean night, jfloat gain, jfloatArray state_array) {
     const uint8_t *in_base = (*env)->GetDirectBufferAddress(env, input);
     uint8_t *out_base = (*env)->GetDirectBufferAddress(env, output);
     jsize channels = (*env)->GetArrayLength(env, map_array);
@@ -90,22 +88,17 @@ JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_So
     float state[STATE_SIZE];
     (*env)->GetIntArrayRegion(env, map_array, 0, channels, map);
     (*env)->GetFloatArrayRegion(env, state_array, 0, STATE_SIZE, state);
-    const float attack = coefficient(5.0f, rate), release = coefficient(400.0f, rate);
+    const float attack = coefficient(5.0f, rate), release = coefficient(300.0f, rate);
     const float limiter_release = coefficient(100.0f, rate);
     // Mixing adds channels together, so the limiter catches it too.
     const int limiting = mixing || centre != 1.0f || night || gain != 1.0f;
     float s[MAX_CHANNELS], mixed[MAX_CHANNELS];
     for (int i = 0; i < frames; i++) {
         const int16_t *frame = in + i * input_channels;
+        float sum = 0.0f;
         for (int c = 0; c < channels; c++) {
             s[c] = frame[map[c]] / FULL_SCALE * (c == CENTRE ? centre : 1.0f);
-        }
-        // Stereo has no discrete centre. Boost only the signal common to both
-        // channels; the difference (stereo width) is unchanged.
-        if (channels == 2 && centre != 1.0f) {
-            const float common = (s[0] + s[1]) * 0.5f * (centre - 1.0f);
-            s[0] += common;
-            s[1] += common;
+            sum += s[c] * s[c];
         }
         const float *o = s;
         if (mixing) {
@@ -120,22 +113,16 @@ JNIEXPORT jboolean JNICALL Java_io_github_viren070_aiostreams_exoplayer_audio_So
         if (limiting) {
             frame_gain = gain;
             if (night) {
-                // Linked peak detector: a loud effect in any channel must count,
-                // even with quiet/silent surround channels. Also catch downmix peaks.
-                float detector = 0.0f;
-                for (int c = 0; c < channels; c++) detector = fmaxf(detector, fabsf(s[c]));
-                for (int k = 0; k < outputs; k++) detector = fmaxf(detector, fabsf(o[k]));
-                state[LEVEL] += (detector - state[LEVEL]) * (detector > state[LEVEL] ? attack : release);
-                if (i % CONTROL_FRAMES == 0) state[COMPRESSION] = compressor_gain(state[LEVEL], night);
+                float square = sum / channels;
+                state[LEVEL] += (square - state[LEVEL]) * (square > state[LEVEL] ? attack : release);
+                if (i % CONTROL_FRAMES == 0) state[COMPRESSION] = compressor_gain(state[LEVEL]);
                 frame_gain *= state[COMPRESSION];
-            } else {
-                state[LEVEL] = 0.0f;
-                state[COMPRESSION] = 1.0f;
             }
             float peak = 0.0f;
             for (int k = 0; k < outputs; k++) peak = fmaxf(peak, fabsf(o[k] * frame_gain));
-            const float recovered = state[LIMITING] + (1.0f - state[LIMITING]) * limiter_release;
-            state[LIMITING] = peak > LIMIT ? fminf(recovered, LIMIT / peak) : recovered;
+            state[LIMITING] = peak * state[LIMITING] > LIMIT
+                ? LIMIT / peak
+                : state[LIMITING] + (1.0f - state[LIMITING]) * limiter_release;
             frame_gain *= state[LIMITING];
         } else {
             state[LIMITING] = 1.0f;

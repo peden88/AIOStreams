@@ -42,8 +42,6 @@ export interface EngineFile {
   paused?: boolean;
   item: BaseItemDto;
   source: SourceInfo;
-  /** Profile-owned sound context, absent for previews and non-series playback. */
-  seriesSoundKey?: string;
   prefs: PlaybackPrefs;
   subtitles: ServerSubtitle[];
   subtitleDelayMs: number;
@@ -127,8 +125,6 @@ export interface EngineStats {
   draw?(page: string | null): void;
   /** For an engine whose pages the page draws, which asks for them while one shows. */
   read?(page: string): Promise<StatsRow[]>;
-  /** Read technical diagnostics without opening the on-screen overlay. */
-  capture?(): Promise<StatsRow[]>;
 }
 
 /** A picture of the keyframe at `positionMs`, for the seek bar. */

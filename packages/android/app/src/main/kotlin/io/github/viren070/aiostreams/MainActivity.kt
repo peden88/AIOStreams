@@ -7,11 +7,6 @@ import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Intent
 import android.app.NotificationManager
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import android.app.PendingIntent
-import android.annotation.SuppressLint
 import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -90,9 +85,7 @@ class MainActivity : ComponentActivity() {
     private val youtube = YouTube { message -> runOnUiThread { page.send(message) } }
     private lateinit var controller: ListenableFuture<MediaController>
     private val screen = PlayerWindow(this)
-    private val renderer by lazy {
-        RendererChoice(this, onTv(), preferWebView = BuildConfig.PERFORMANCE_NIGHTLY) { webViewUsable(this) }
-    }
+    private val renderer by lazy { RendererChoice(this, onTv()) { webViewUsable(this) } }
     private val levels by lazy { Levels(this) }
     private val watchNext by lazy { WatchNext(this) }
     private val trustedRoots by lazy { MpvEngine.trustedRoots(this).toByteArray() }
@@ -194,7 +187,6 @@ class MainActivity : ComponentActivity() {
             showVideo = playback::showVideo,
             passthrough = passthrough::supported,
             trustedRoots = { trustedRoots },
-            reportMute = playback::reportedMute,
         )
         val identity = AppIdentity(
             BuildConfig.VERSION_NAME,
@@ -211,15 +203,12 @@ class MainActivity : ComponentActivity() {
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)
-        updater = Updater(
-            this, ::askForNotifications,
-            idleForUpdate = { hasWindowFocus() && !player.hasFile },
-        ) { page.send(it) }
+        updater = Updater(this, ::askForNotifications) { page.send(it) }
         pip = PictureInPicture(this, playback.stage)
         focus = AudioFocus(
             this,
-            pause = { playback.pauseMultiscreen(true);player.change(Change(paused = true)) },
-            resume = { playback.pauseMultiscreen(false);player.change(Change(paused = false)) },
+            pause = { player.change(Change(paused = true)) },
+            resume = { player.change(Change(paused = false)) },
             expectedDrop = frameRates::relinking,
         )
         player.start()
@@ -278,58 +267,12 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private var primaryLive=false
     private fun onMessage(type: String, message: JsonObject) {
         // Loaded, so its storage can be read; it stays under the splash until it moves.
         if (renderer.moveDue) return chooseRenderer(true)
-        if(type=="player-load"){
-            primaryLive=message["live"]?.jsonPrimitive?.booleanOrNull==true
-            if (primaryLive) PlayerProtocol.load(message) { false }.getOrNull()?.let(LiveDiagnosticSource::remember)
-            if(!primaryLive||!playback.acceptsPrimaryHandoff(message["multiscreenPrimary"]?.jsonPrimitive?.contentOrNull))playback.stopMultiscreen()
-        }
-        if(type=="now-playing"&&message["item"] !is JsonObject&&playback.changingPrimary)return
-        if((type=="player-stop"&&!playback.changingPrimary)||type=="player-retry"||type=="player-engine")playback.stopMultiscreen()
-        if(type=="player-set"&&playback.multiscreenOpen&&!playback.changingPrimary)message["paused"]?.jsonPrimitive?.booleanOrNull?.let(playback::pauseMultiscreen)
-        if(type=="player-set"&&playback.multiscreenOpen&&(message["muted"]!=null||message["volume"]!=null)){
-            playback.changeMultiscreenVolume(message["volume"]?.jsonPrimitive?.floatOrNull?.toDouble(),message["muted"]?.jsonPrimitive?.booleanOrNull)
-            player.handle(type,JsonObject(message.filterKeys{it!="muted"&&it!="volume"}))
-            return
-        }
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
-            "release-notification-permission" -> if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))askForNotifications()
-            "release-notification" -> postReleaseNotification(message)
-            "multiscreen-start" -> {
-                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
-                val status:(String)->Unit={ value -> page.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",value)}) }
-                if(!onTv()||!primaryLive||!player.hasFile||request.isEmpty()){
-                    AppLog.w("multiscreen","secondary rejected: primary not ready or unsupported device")
-                    status("failed")
-                } else PlayerProtocol.load(message){false}.onSuccess { load -> playback.startMultiscreen(load,message["primaryMuted"]?.jsonPrimitive?.booleanOrNull==true,message["primaryVolume"]?.jsonPrimitive?.floatOrNull?.toDouble()?.takeIf{it.isFinite()}?:1.0,message["engine"]?.jsonPrimitive?.contentOrNull.orEmpty(),message["rightAudio"]?.jsonPrimitive?.booleanOrNull==true,status) }.onFailure { AppLog.w("multiscreen","secondary request invalid");status("failed") }
-            }
-            "multiscreen-change-primary" -> {
-                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
-                if(primaryLive&&player.hasFile)playback.beginPrimaryHandoff(request)
-            }
-            "multiscreen-adopt-primary" -> {
-                val request=message["request"]?.jsonPrimitive?.contentOrNull.orEmpty().take(80)
-                val ready=playback.adoptPrimaryHandoff(request)
-                page.send(buildJsonObject {put("type","multiscreen-state");put("request",request);put("status",if(ready)"ready" else "failed")})
-            }
-            "multiscreen-audio" -> playback.multiscreenAudio(message["right"]?.jsonPrimitive?.booleanOrNull==true)
-            "multiscreen-stop" -> playback.stopMultiscreen()
-            "performance-memory" -> {
-                val info = android.app.ActivityManager.MemoryInfo()
-                getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
-                page.send(buildJsonObject {
-                    put("type", "performance-memory")
-                    put("available", info.availMem)
-                    put("total", info.totalMem)
-                    put("threshold", info.threshold)
-                    put("low", info.lowMemory)
-                })
-            }
             "app-info" -> page.send(buildJsonObject {
                 put("type", "app-info")
                 put("app", BuildConfig.VERSION_NAME)
@@ -389,9 +332,6 @@ class MainActivity : ComponentActivity() {
                 playback.sound = Sound(
                     dialogueBoost = message["dialogueBoost"]?.jsonPrimitive?.intOrNull ?: 0,
                     nightMode = message["nightMode"]?.jsonPrimitive?.booleanOrNull == true,
-                    overallBoost = message["overallBoost"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 12) ?: 0,
-                    nightStrength = message["nightStrength"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 3)
-                        ?: if (message["nightMode"]?.jsonPrimitive?.booleanOrNull == true) 3 else 0,
                     ac3Encode = message["ac3Encode"]?.jsonPrimitive?.booleanOrNull == true,
                 )
             }
@@ -436,14 +376,6 @@ class MainActivity : ComponentActivity() {
                 message["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 message["data"]?.jsonPrimitive?.contentOrNull,
             )
-            "live-network-diagnostics" -> {
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    playback.stopMultiscreen()
-                    if (player.hasFile) player.handle("player-stop", buildJsonObject {})
-                    else playback.engine.stop()
-                    LiveNetworkActivity.open(this)
-                }
-            }
             "diagnostics" -> {
                 val web = message["web"]?.jsonPrimitive?.contentOrNull
                 val server = message["server"]?.jsonPrimitive?.contentOrNull
@@ -692,26 +624,6 @@ class MainActivity : ComponentActivity() {
         message["message"]?.jsonPrimitive?.content.orEmpty().take(MAX_PAGE_TEXT)
 
     /** Asked on the first download, whose progress shows in one, and before an update. */
-    private var releaseNotificationAt=0L
-    @SuppressLint("MissingPermission")
-    private fun postReleaseNotification(message:JsonObject){
-        if(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))return
-        val now=android.os.SystemClock.elapsedRealtime()
-        if(now-releaseNotificationAt<1000)return
-        val notifications=NotificationManagerCompat.from(this)
-        if(!notifications.areNotificationsEnabled()||Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
-        val title=message["title"]?.jsonPrimitive?.contentOrNull?.take(100)?.takeIf{it.isNotBlank()}?:return
-        val body=message["body"]?.jsonPrimitive?.contentOrNull?.take(160)?.takeIf{it.isNotBlank()}?:return
-        val channel=message["channel"]?.jsonPrimitive?.contentOrNull?.take(80)?.takeIf{it.isNotBlank()}?:return
-        notifications.createNotificationChannel(NotificationChannelCompat.Builder("release-alerts",NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(channel).build())
-        val open=Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        runCatching{notifications.notify(10000+(title+body).hashCode().ushr(1)%100000,NotificationCompat.Builder(this,"release-alerts")
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build())}
-        releaseNotificationAt=now
-    }
-
     private fun askForNotifications(then: () -> Unit = {}) {
         val permission = Manifest.permission.POST_NOTIFICATIONS
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -784,11 +696,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (started) {
-            updater.onResume()
-            // WebView visibility alone is not guaranteed to track activity resume.
-            if (page.connected) page.send(buildJsonObject { put("type", "app-resumed") })
-        }
+        if (started) updater.onResume()
         // Not in onStart, which runs before the lifecycle reaches STARTED.
         noteDoing()
     }
@@ -821,7 +729,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!started) return
-        playback.stopMultiscreen()
         if (renderer.chosen) renderer.worked()
         val background = player.session.item?.background == true
         if (!isChangingConfigurations && !isInPictureInPictureMode && !background) player.change(Change(paused = true))
@@ -839,7 +746,6 @@ class MainActivity : ComponentActivity() {
         focus.release()
         passthrough.release()
         youtube.release()
-        playback.stopMultiscreen()
         playback.engine.release()
         page.destroy()
         super.onDestroy()

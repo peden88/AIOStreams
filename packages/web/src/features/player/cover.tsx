@@ -15,12 +15,10 @@ export function Cover({
   item,
   hidden = false,
   status,
-  leftPane = false,
 }: {
   item?: BaseItemDto;
   hidden?: boolean;
   status?: string;
-  leftPane?: boolean;
 }) {
   const { client } = useSession();
   const [gone, setGone] = React.useState(false);
@@ -42,8 +40,7 @@ export function Cover({
       data-ui="player-cover"
       data-hidden={hidden || undefined}
       className={cn(
-        'fixed inset-y-0 left-0 overflow-hidden bg-black transition-opacity duration-700 ease-out',
-        leftPane ? 'w-1/2' : 'right-0',
+        'fixed inset-0 overflow-hidden bg-black transition-opacity duration-700 ease-out',
         hidden && 'pointer-events-none opacity-0'
       )}
       onTransitionEnd={(e) => {
@@ -77,8 +74,7 @@ export function Cover({
             onLoad={() => setLogo('shown')}
             onError={() => setLogo('failed')}
             className={cn(
-              'max-h-[26vh] w-auto object-contain drop-shadow-[0_4px_24px_rgb(0_0_0/0.6)] transition-[opacity,transform] duration-700 ease-out',
-              leftPane ? 'max-w-[35vw]' : 'max-w-[min(70vw,32rem)]',
+              'max-h-[26vh] w-auto max-w-[min(70vw,32rem)] object-contain drop-shadow-[0_4px_24px_rgb(0_0_0/0.6)] transition-[opacity,transform] duration-700 ease-out',
               logo === 'shown' ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             )}
           />

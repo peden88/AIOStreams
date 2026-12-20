@@ -1,15 +1,8 @@
-import { t } from '@lingui/core/macro';
-import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { supportsPinnedShows, isPinnedShow } from '@/lib/jellyfin/pinned-shows';
-import { usePinnedShows } from '@/lib/jellyfin/use-pinned-shows';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BiCheck, BiPlay, BiSolidHeart, BiPin } from 'react-icons/bi';
-import { catalogMoving, paceArtwork } from '@/lib/performance/compositor';
-import { getLimits } from '@/lib/performance/resources';
+import { BiCheck, BiPlay } from 'react-icons/bi';
 import { cn } from '@aiostreams/ui/core/styling';
-import { observeArtworkSize } from '@/lib/artwork/observe-size';
-import { onScreenSoon, RowScroller, useNear, watch } from '@/hooks/use-in-view';
+import { onScreenSoon, useNear } from '@/hooks/use-in-view';
 import {
   artworkKey,
   drawnArtwork,
@@ -17,7 +10,6 @@ import {
   onDrawn,
 } from '@/lib/artwork/drawn';
 import { canShrink, shrinkArtwork } from '@/lib/artwork/shrink';
-import { artworkIsAhead } from '@/lib/artwork/priority';
 import { currentHost } from '@/lib/hosts';
 import { drawnRatio } from '@/lib/artwork/urls';
 import { settings, useSetting } from '@/lib/settings';
@@ -52,12 +44,13 @@ const near = (a: number, b: number) => Math.abs(a - b) <= a * 0.1;
 /** The drawn size of whichever element the returned ref is on. */
 function useBox() {
   const [box, setBox] = React.useState<Box>();
-  const stop = React.useRef<(() => void) | undefined>(undefined);
+  const observer = React.useRef<ResizeObserver | null>(null);
+  React.useEffect(() => () => observer.current?.disconnect(), []);
   const measure = React.useCallback((el: Element | null) => {
-    stop.current?.();
-    stop.current = undefined;
+    observer.current?.disconnect();
+    observer.current = null;
     if (!el) return;
-    stop.current = observeArtworkSize(el, (entry) => {
+    const next = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
       const device = deviceSize(entry);
       if (!width || !device.width || !device.height) return;
@@ -74,6 +67,12 @@ function useBox() {
         };
       });
     });
+    try {
+      next.observe(el, { box: 'device-pixel-content-box' });
+    } catch {
+      next.observe(el);
+    }
+    observer.current = next;
   }, []);
   return [box, measure] as const;
 }
@@ -94,7 +93,6 @@ export function Artwork({
   className,
   own,
   standIn,
-  foreground = false,
 }: {
   src: ArtworkSource;
   alt: string;
@@ -102,12 +100,8 @@ export function Artwork({
   /** How many leading sources are the item's own, `standIn` covering the rest. */
   own?: number;
   standIn?: React.ReactNode;
-  /** Artwork for an open playback overlay, still loaded only near the row. */
-  foreground?: boolean;
 }) {
   const [box, measure] = useBox();
-  const [renderMode] = useSetting(settings.performance.compositor);
-  const cancelFade = React.useRef<(() => void) | undefined>(undefined);
   const resolved =
     typeof src === 'function' ? (box ? src(box.width) : undefined) : src;
   const sources = Array.isArray(resolved)
@@ -133,7 +127,6 @@ export function Artwork({
   const [plain, setPlain] = React.useState<string | null>(null);
   const current = sources[attempt];
   const currentKey = current && artworkKey(current);
-  React.useEffect(() => () => cancelFade.current?.(), [currentKey]);
   const loaded = currentKey ? loadedKey === currentKey : !!early;
   const onLoad = (el: Element | null) => {
     if (!currentKey) return;
@@ -180,7 +173,6 @@ export function Artwork({
           alt={alt}
           className={imageClass}
           size={box?.device}
-          foreground={foreground}
           measure={measure}
           onLoad={onLoad}
           onPlain={() => setPlain(current ?? null)}
@@ -194,17 +186,7 @@ export function Artwork({
           loading="lazy"
           decoding="async"
           draggable={false}
-          onLoad={(e) => {
-            const el = e.currentTarget;
-            const card = el.closest('[data-ui=poster-card], [data-ui=wide-card]');
-            cancelFade.current?.();
-            if (currentHost().tv && card && !getLimits().forceVirtualize &&
-              (renderMode === 'compositor' || renderMode === 'adaptive' && catalogMoving())) {
-              cancelFade.current = paceArtwork(() => {
-                if (el.isConnected) onLoad(el);
-              }, () => card.contains(document.activeElement), renderMode === 'compositor' ? 2 : 4);
-            } else onLoad(el);
-          }}
+          onLoad={(e) => onLoad(e.currentTarget)}
           onError={() =>
             setFailed((f) => ({
               key,
@@ -229,7 +211,6 @@ function ShrunkImage({
   alt,
   className,
   size,
-  foreground,
   measure,
   onLoad,
   onPlain,
@@ -240,14 +221,11 @@ function ShrunkImage({
   alt: string;
   className: string;
   size: { width: number; height: number } | undefined;
-  foreground: boolean;
   measure: (el: Element | null) => void;
   onLoad: (el: Element | null) => void;
   onPlain: () => void;
 }) {
   const [view, visible, sight] = useNear<HTMLElement>('300px');
-  const row = React.useContext(RowScroller);
-  const [mode] = useSetting(settings.performance.compositor);
   const canvas = React.useRef<HTMLCanvasElement | null>(null);
   const ref = React.useCallback(
     (el: HTMLElement | null) => {
@@ -267,60 +245,25 @@ function ShrunkImage({
     const el = view.current;
     if (!src || !visible || !size || !el) return;
     let live = true;
-    let cancelPaint: (() => void) | undefined;
-    let pendingBitmap: ImageBitmap | undefined;
-    let releasePending: (() => void) | undefined;
-    const publish = (work: () => void) => {
-      if (!live) return;
-      const card = el.closest('[data-ui=poster-card], [data-ui=wide-card]');
-      const paced = currentHost().tv && !getLimits().forceVirtualize && card && (mode === 'compositor' || mode === 'adaptive' && catalogMoving());
-      if (paced) cancelPaint = paceArtwork(work, () => card.contains(document.activeElement), mode === 'compositor' ? 2 : 4);
-      else work();
-    };
-    const ahead = artworkIsAhead(sight, foreground);
-    const job = shrinkArtwork(src, size.width, size.height, el, ahead);
-    // A card first seen in the lookahead margin may be on screen by the
-    // time a worker is free. Promote the queued job without starting a copy.
-    const unwatch = currentHost().tv && ahead && row?.current
-      ? watch(el, row.current, '0px', entry => {
-          if (entry.isIntersecting) job.promote();
-        })
-      : undefined;
+    const job = shrinkArtwork(src, size.width, size.height, el, !sight);
     void job.promise.then((result) => {
-      unwatch?.();
-      if (!live) {
-        if ('bitmap' in result) result.bitmap.close();
-        return;
-      }
-      if ('bitmap' in result) {
-        pendingBitmap = result.bitmap;
-        return publish(() => {
-          pendingBitmap = undefined;
-          setBitmap(result.bitmap);
-        });
-      }
+      if ('bitmap' in result) return setBitmap(result.bitmap);
       if (!('src' in result)) return done.current.onPlain();
-      // Hold the URL through decoding and any delayed paint.
-      releasePending = holdArtwork(result.src);
+      // Decoded first, so it shows whole, and in one render with its loading.
       decoded(result.src).then(
         () => {
-          publish(() => {
-            setShown(result.src);
-            done.current.onLoad(view.current);
-          });
+          if (!live) return;
+          setShown(result.src);
+          done.current.onLoad(view.current);
         },
         () => live && done.current.onPlain()
       );
     });
     return () => {
       live = false;
-      cancelPaint?.();
-      pendingBitmap?.close();
-      releasePending?.();
-      unwatch?.();
       job.cancel();
     };
-  }, [visible, sight, size, src, view, mode, foreground, row]);
+  }, [visible, sight, size, src, view]);
 
   // A canvas holds its pixels for good, so it gives way to the image's small
   // copy once the worker has made one.
@@ -433,8 +376,6 @@ export interface PosterCardProps {
   title: string;
   subtitle?: string;
   itemType?: string;
-  /** Identity for the local pinned-show badge, separate from favourite state. */
-  pinItem?: BaseItemDto;
   watched?: boolean;
   favourite?: boolean;
   /** Episodes left to watch, for a show. */
@@ -463,20 +404,6 @@ function AnimatedPoster({ src }: { src: string }) {
   );
 }
 
-function PinnedMark({ item }: { item: BaseItemDto }) {
-  const [enabled] = useSetting(settings.interface.posterPinned);
-  return enabled ? <PinnedBadge item={item} /> : null;
-}
-
-function PinnedBadge({ item }: { item: BaseItemDto }) {
-  const { pins } = usePinnedShows();
-  if (!isPinnedShow(item, pins)) return null;
-  return <span data-ui="pinned-badge" title={t`Pinned show`} aria-label={t`Pinned show`}
-    className="pointer-events-none absolute start-2 bottom-2 z-[2] rounded-full bg-black/75 p-1.5 text-green-400 shadow">
-    <BiPin aria-hidden />
-  </span>;
-}
-
 export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
   const { favourite, unwatched, progress } = props;
@@ -486,11 +413,6 @@ export function PosterCard(props: PosterCardProps) {
   const still = useReducedMotion();
   const animated = props.animated && !still ? props.animated : undefined;
   const [lines] = useSetting(settings.interface.posterLines);
-  const [showFavourite] = useSetting(settings.interface.posterFavourite);
-  const [showWatched] = useSetting(settings.interface.posterWatched);
-  const [showUnwatched] = useSetting(settings.interface.posterUnwatched);
-  const [dimWatched] = useSetting(settings.experimental.watchedDimming);
-  const [showProgress] = useSetting(settings.interface.posterProgress);
   const showTitle = lines.includes('title');
   const showSubtitle = !!subtitle && lines.includes('year');
   return (
@@ -504,7 +426,7 @@ export function PosterCard(props: PosterCardProps) {
       href={href}
       title={showTitle ? undefined : title}
       data-focus="own"
-      className={cn('group/poster block space-y-2', dimWatched && watched && supportsPinnedShows(currentHost().name) && 'opacity-55 hover:opacity-100 focus-visible:opacity-100', props.className)}
+      className={cn('group/poster block space-y-2', props.className)}
       {...(animated && {
         onPointerEnter: () => setActive(true),
         onPointerLeave: () => setActive(false),
@@ -531,14 +453,8 @@ export function PosterCard(props: PosterCardProps) {
           data-ui="poster-card-shade"
           className="absolute inset-0 bg-black/20 opacity-0 transition-opacity [transition-duration:250ms] group-hover/poster:opacity-100 group-focus-visible/poster:opacity-100"
         />
-        {favourite && showFavourite && (
-          <span data-ui="favourite-badge" className="absolute start-2 top-2 z-[2] rounded-full bg-black/70 p-1.5 text-rose-400 shadow">
-            <BiSolidHeart aria-hidden />
-          </span>
-        )}
-        {props.pinItem && (props.pinItem.Type === 'Series' || props.pinItem.Type === 'Episode') && supportsPinnedShows(currentHost().name) && <PinnedMark item={props.pinItem} />}
-        {watched && showWatched && <WatchedMark />}
-        {!watched && showUnwatched && !!unwatched && (
+        {watched && <WatchedMark />}
+        {!watched && !!unwatched && (
           <span
             data-ui="unwatched-count"
             className="absolute end-2 top-2 z-[2] rounded-full bg-brand-500 px-2 py-0.5 text-xs font-semibold text-white shadow"
@@ -546,7 +462,7 @@ export function PosterCard(props: PosterCardProps) {
             {unwatched}
           </span>
         )}
-        {showProgress && progress != null && progress > 0 && <ProgressBar percent={progress} />}
+        {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
       {(showTitle || showSubtitle) && (
         <div data-ui="poster-card-text" className="min-w-0 px-0.5">
@@ -575,8 +491,6 @@ export function PosterCard(props: PosterCardProps) {
 
 export interface WideCardProps {
   href?: string;
-  /** Stable return-focus address for button cards whose episode can change. */
-  focusAddress?: string;
   onClick?: () => void;
   image: ArtworkSource;
   title: string;
@@ -590,11 +504,8 @@ export interface WideCardProps {
   unavailable?: boolean;
   /** Greyed out, to set it apart from playable neighbours. */
   dimmed?: boolean;
-  /** Shown over the image, at the starting corner unless specified. */
+  /** Shown over the image's top left corner. */
   badge?: React.ReactNode;
-  badgeSide?: 'start' | 'end';
-  /** Optional release status alongside the normal leading badge. */
-  endBadge?: React.ReactNode;
   /** Drawn when there is no image, in place of the title. */
   standIn?: React.ReactNode;
   className?: string;
@@ -644,19 +555,10 @@ export function WideCard(props: WideCardProps) {
             <BiPlay className="text-5xl text-white opacity-90 drop-shadow" />
           </div>
         )}
-        {props.endBadge ? (
-          <div className="absolute inset-x-2 top-2 z-[2] flex items-start justify-between gap-1">
-            <div data-ui="wide-card-badge" className="min-w-0 overflow-hidden [&>*]:max-w-full">
-              {badge}
-            </div>
-            <div data-ui="wide-card-end-badge" className="min-w-0 max-w-[65%] shrink-0">
-              {props.endBadge}
-            </div>
-          </div>
-        ) : badge && (
+        {badge && (
           <div
             data-ui="wide-card-badge"
-            className={cn('absolute top-2 z-[2]', props.badgeSide === 'end' ? 'end-2' : 'start-2')}
+            className="absolute start-2 top-2 z-[2]"
           >
             {badge}
           </div>
@@ -719,7 +621,6 @@ export function WideCard(props: WideCardProps) {
         <button
           type="button"
           onClick={onClick}
-          data-href={props.focusAddress}
           data-focus="own"
           className="group/wide-link block w-full space-y-2 text-start"
         >

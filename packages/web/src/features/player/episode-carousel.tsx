@@ -194,7 +194,7 @@ export function EpisodeCarouselSheet({
             shape="wide"
             itemClass={PLAYER_CAROUSEL_WIDTH}
             startIndex={startIndex}
-            stableCards
+
           >
             {items.map((episode, index) => (
               <EpisodeCard
@@ -315,7 +315,6 @@ function EpisodeCard({
           playable={!unavailable && !current}
           watched={!!episode.UserData?.Played}
           progressPercent={progress}
-          foregroundArtwork
           className="w-full rounded-md"
           numberClass="text-lg sm:text-2xl"
         />

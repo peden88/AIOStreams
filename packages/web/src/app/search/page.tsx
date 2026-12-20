@@ -21,7 +21,6 @@ import { TextInput } from '@aiostreams/ui/text-input';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useDebounce } from '@aiostreams/ui/hooks/debounce';
 import { currentHost, type Hearing } from '@/lib/hosts';
-import { usePageShown } from '@/lib/page-shown';
 import { useAction } from '@/lib/input';
 import { useSession } from '@/lib/jellyfin/session';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
@@ -35,9 +34,6 @@ import {
 import { settings, useSetting } from '@/lib/settings';
 import { linkProblem, parseLink, type PlayLink } from '@/lib/playback/links';
 import { useSearchHistory } from './search-history';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { useSavedSearches } from '@/lib/performance/use-personal-library';
-import { readSavedSearches } from '@/lib/performance/personal-library';
 import { cardImages, cardShape, animatedPosterOf } from '@/lib/artwork/urls';
 import { itemSubtitle, progressOf } from '@/lib/format';
 import { href, itemPath, navigate, to } from '@/lib/paths';
@@ -79,20 +75,18 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
   // A link plays rather than searches, and isn't kept as a recent search.
   const link = React.useMemo(() => parseLink(typed), [typed]);
   const query = link || !typed ? '' : searched;
-  const shown = usePageShown();
-  const requestTerm = query === typed ? query : '';
   const [combine] = useSetting(settings.interface.combineSearch);
   // One search per kind, so neither fills the other's result limit.
-  const mixed = useSearch(requestTerm, 'Movie,Series', shown && combine);
-  const movies = useSearch(requestTerm, 'Movie', shown && !combine);
-  const shows = useSearch(requestTerm, 'Series', shown && !combine);
-  const people = useSearch(requestTerm, 'Person', shown);
+  const mixed = useSearch(query, 'Movie,Series', combine);
+  const movies = useSearch(query, 'Movie', !combine);
+  const shows = useSearch(query, 'Series', !combine);
+  const people = useSearch(query, 'Person');
   const live = useLiveTvShown();
-  const channels = useSearch(requestTerm, 'TvChannel', shown && live);
+  const channels = useSearch(query, 'TvChannel', live);
   // A server's own library also finds these, where catalogs list none.
   const { stock } = useServerInfo();
-  const collections = useSearch(requestTerm, 'BoxSet', shown && stock);
-  const episodes = useSearch(requestTerm, 'Episode', shown && stock);
+  const collections = useSearch(query, 'BoxSet', stock);
+  const episodes = useSearch(query, 'Episode', stock);
   const collectionItems = collections.isPlaceholderData
     ? []
     : (collections.data?.Items ?? []);
@@ -100,17 +94,12 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     ? []
     : (episodes.data?.Items ?? []);
   const suggesting = typed !== chosen && !link;
-  const hintTerm = useDebounce(typed, 200);
   const suggestions = useSearchSuggestions(
-    hintTerm === typed ? hintTerm : '',
+    useDebounce(typed, 200),
     SUGGESTIONS,
-    shown && suggesting
+    suggesting
   );
   const history = useSearchHistory(user.Id!);
-  const [saved,updateSaved]=useSavedSearches();
-  const app=supportsVisualPolish(currentHost().name);
-  const canSave=app&&!link&&readSavedSearches([typed]).length>0;
-  const isSaved=saved.some(s=>s.toLowerCase()===typed.toLowerCase());
   const choose = (picked: string) => {
     const next = picked.trim();
     setTerm(next);
@@ -130,13 +119,12 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
   }, [query, initialTerm]);
 
   const hints =
-    suggesting && hintTerm === typed && !suggestions.isPlaceholderData && typed.length >= 2
+    suggesting && typed.length >= 2
       ? (suggestions.data?.SearchHints ?? [])
       : [];
   useKeyboardCompletions(hints.map((h) => h.Name ?? '').filter(Boolean));
-  const searching = requestTerm.length >= 2;
+  const searching = query.length >= 2;
   // The kinds answer at different speeds, so a row never shows the last term.
-  const mixedItems = mixed.isPlaceholderData ? [] : (mixed.data?.Items ?? []);
   const movieItems = movies.isPlaceholderData ? [] : (movies.data?.Items ?? []);
   const showItems = shows.isPlaceholderData ? [] : (shows.data?.Items ?? []);
   const moviesLoading = movies.isLoading || movies.isPlaceholderData;
@@ -168,12 +156,12 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
     ? []
     : (channels.data?.Items ?? []);
   const loading =
-    (combine ? mixed.isLoading || mixed.isPlaceholderData : moviesLoading || showsLoading) ||
+    (combine ? mixed.isLoading : moviesLoading || showsLoading) ||
     people.isLoading ||
     people.isPlaceholderData;
   const found =
     (combine
-      ? !!mixedItems.length || !!named.length
+      ? !!mixed.data?.Items?.length || !!named.length
       : !!movieItems.length || !!showItems.length || !!named.length) ||
     !!channelItems.length ||
     !!collectionItems.length ||
@@ -207,14 +195,6 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
         />
         {!voiceFirst && voice?.button}
       </div>
-      {canSave && <Button size="sm" intent="gray-outline" disabled={!isSaved&&saved.length>=30} onClick={()=>updateSaved(old=>isSaved?old.filter(s=>s.toLowerCase()!==typed.toLowerCase()):[typed,...old])}>{isSaved?t`Remove saved search`:t`Save search`}</Button>}
-      {app&&!typed&&saved.length>0&&<section className="max-w-xl space-y-2">
-        <h2 className="text-sm font-semibold text-[--muted]"><Trans>Saved searches</Trans></h2>
-        {saved.map(term=><div key={term} className="flex items-center gap-2">
-          <TermButton icon={<BiSearch/>} label={term} onClick={()=>choose(term)}/>
-          <IconButton size="sm" intent="gray-basic" icon={<BiX/>} aria-label={t`Remove saved search`} onClick={()=>updateSaved(old=>old.filter(s=>s!==term))}/>
-        </div>)}
-      </section>}
       {link && <LinkRow link={link} text={typed} />}
       {hints.length > 0 && (
         <ul data-ui="search-suggestions" className="-mx-2 max-w-xl">
@@ -297,9 +277,9 @@ export function SearchPage({ initialTerm }: { initialTerm: string }) {
             {peopleFirst && peopleRow}
             {combine ? (
               <MixedGrid
-                items={mixedItems}
+                items={mixed.data?.Items ?? []}
                 client={client}
-                loading={mixed.isLoading || mixed.isPlaceholderData}
+                loading={mixed.isLoading}
               />
             ) : (
               <>
@@ -501,7 +481,6 @@ function ResultRow({
             title={item.Name ?? ''}
             subtitle={itemSubtitle(item)}
             itemType={item.Type}
-            pinItem={item}
             watched={item.UserData?.Played}
             favourite={item.UserData?.IsFavorite}
             unwatched={item.UserData?.UnplayedItemCount ?? undefined}

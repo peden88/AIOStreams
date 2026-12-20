@@ -10,10 +10,6 @@ import {
   backgroundVideoOf,
   posterUrl,
 } from '@/lib/artwork/urls';
-import { settings, useSetting } from '@/lib/settings';
-import { tvPerformance } from '@/lib/performance';
-import { usePageShown } from '@/lib/page-shown';
-import { recordRendered } from '@/lib/performance/capture';
 import { useArtBackground } from '@/lib/artwork/background';
 import { lacksDetails } from '@/lib/format';
 import { itemPath, navigate } from '@/lib/paths';
@@ -24,6 +20,7 @@ import { PickOnArrival } from '@/features/versions/version-picker';
 import { useTrailersAllowed } from '@/features/trailers/preview';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useExternalReturn } from '@/lib/playback/external-return';
+import { AfterHeader } from './_components/after-header';
 import { Backdrop } from './_components/backdrop';
 import { Header, HeaderSkeleton } from './_components/header';
 import { Seasons } from './_components/seasons';
@@ -50,27 +47,12 @@ export function ItemPage({
   const { client } = useSession();
   const item = useItem(itemId, { page: true });
   const data = item.data;
-  const [progressive] = useSetting(settings.performance.progressiveDetails);
-  const shown = usePageShown();
-  const deferred = tvPerformance() && progressive;
-  const [secondary, setSecondary] = React.useState<string>();
-  const ready = !deferred || secondary === itemId;
-  const available = !!data && !lacksDetails(data);
-  React.useEffect(() => {
-    if (!shown || !deferred || !available || secondary === itemId) return;
-    const timeout = setTimeout(() => setSecondary(itemId), 120);
-    return () => clearTimeout(timeout);
-  }, [shown, deferred, available, itemId, secondary]);
-  React.useEffect(() => {
-    if (shown && available && data.Type !== 'Episode' && !item.isPlaceholderData)
-      recordRendered('title', item.dataUpdatedAt);
-  }, [shown, itemId, available, data?.Type, item.isPlaceholderData, item.dataUpdatedAt]);
   useShowAhead(itemId, data?.Type === 'Series', seasonId);
-  useArtBackground(ready ? data : undefined);
+  useArtBackground(data);
   const [season, setSeason] = React.useState<BaseItemDto>();
   useExternalReturn();
   const trailer = useItemTrailer(
-    ready && data && !lacksDetails(data) ? data : undefined
+    data && !lacksDetails(data) ? data : undefined
   );
   // A collection's cover is made for a tile, never the top of its page.
   const collection = data?.Type === 'BoxSet';
@@ -83,7 +65,7 @@ export function ItemPage({
       : backdropUrls(client, data, { maxWidth: 1920 });
   const videoAllowed = useTrailersAllowed('item');
   const video =
-    ready && collection && data && videoAllowed ? backgroundVideoOf(data) : undefined;
+    collection && data && videoAllowed ? backgroundVideoOf(data) : undefined;
   const heroArt = [...art, video ?? ''].join('|');
   const [bare, setBare] = React.useState<string>();
   const onBare = React.useCallback(() => setBare(heroArt), [heroArt]);
@@ -148,24 +130,23 @@ export function ItemPage({
           <HeaderSkeleton />
         ) : (
           <ItemTrailerContext.Provider value={trailer.context}>
-            <Header item={data} season={season} hero={hero} preloadReady={ready} />
-            {data.Type === 'Series' && (
-              <Seasons
-                series={data}
-                initialSeasonId={seasonId}
-                focusEpisodeId={episodeId}
-                autoFocusEpisode={!pickId}
-                onSeason={setSeason}
-              />
-            )}
+            <Header item={data} season={season} hero={hero} />
             {data.Type === 'BoxSet' && <Collection parent={data} />}
-            {ready && <>
+            <AfterHeader>
+              {data.Type === 'Series' && (
+                <Seasons
+                  series={data}
+                  initialSeasonId={seasonId}
+                  focusEpisodeId={episodeId}
+                  onSeason={setSeason}
+                />
+              )}
               <CastAndCrew people={data.People} />
               <Details item={data} />
               {(data.Type === 'Movie' || data.Type === 'Series') && (
                 <Similar itemId={data.Id!} />
               )}
-            </>}
+            </AfterHeader>
           </ItemTrailerContext.Provider>
         )}
       </div>

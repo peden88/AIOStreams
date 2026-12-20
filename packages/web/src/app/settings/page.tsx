@@ -70,13 +70,11 @@ import { InterfaceSection } from './interface';
 import { BrowsingSection } from './browsing';
 import { ThemeSection } from './theme';
 import { CacheSection } from './cache';
-import { PerformanceSection } from './performance';
 import { DownloadsSection } from './downloads';
 import { AccountSection } from './account';
 import { AppSection, DesktopSection, AndroidSection } from './apps';
 import { AboutSection } from './about';
 import { AppSyncSection } from './app-sync';
-import { ConnectedDevicesSection } from './connected-devices';
 import { appSyncAvailable } from '@/lib/settings/app-sync';
 
 type Group = 'watching' | 'look' | 'app';
@@ -185,7 +183,6 @@ function sections(): Section[] {
       group: 'app' as const,
       Content: AccountSection,
     },
-    ...(appSyncAvailable() ? [{id:'connected-devices',label:t`Connected devices`,description:t`Remote control and playback transfer`,icon:LuSmartphone,group:'app' as const,Content:ConnectedDevicesSection}] : []),
     ...(appSyncAvailable() ? [{
       id: 'app-sync',
       label: t`App Sync & Backup`,
@@ -203,18 +200,6 @@ function sections(): Section[] {
             icon: LuDownload,
             group: 'app' as const,
             Content: DownloadsSection,
-          },
-        ]
-      : []),
-    ...(host.tv
-      ? [
-          {
-            id: 'performance',
-            label: t`Performance`,
-            description: t`Catalog lookahead, artwork, rendering and prefetching`,
-            icon: LuGauge,
-            group: 'app' as const,
-            Content: PerformanceSection,
           },
         ]
       : []),

@@ -79,21 +79,20 @@ export function useRemoteDevices(
   const { client, user } = useSession();
   return useQuery({
     queryKey: [...useKey(), REMOTE_DEVICES],
-    queryFn: async ({signal}) => {
+    queryFn: async () => {
       const own = client.deviceId.toLowerCase();
       const sessions = await client.get<SessionInfoDto[]>('/Sessions', {
         ControllableByUserId: user.Id,
-      }, signal);
+      });
       return sessions.filter(
         (s) =>
-          s.UserId === user.Id && s.SupportsRemoteControl &&
+          s.SupportsRemoteControl &&
           s.DeviceId?.toLowerCase() !== own &&
           s.PlayableMediaTypes?.some((type) => type === 'Video')
       );
     },
     staleTime: 30_000,
     refetchInterval: opts.pollMs ?? false,
-    refetchIntervalInBackground: false,
     enabled: opts.enabled ?? true,
   });
 }

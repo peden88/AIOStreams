@@ -1,8 +1,7 @@
-import { loadEpisodePages } from '@/lib/jellyfin/episode-pages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { useFeature } from './server-info';
-import type { BaseItemDto } from './types';
+import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
 import { useKey } from './queries';
 
 /** Watch-state edits change every list, so each one refreshes them all. */
@@ -88,7 +87,10 @@ export function useSetPlayedUpTo() {
   return useMutation({
     mutationFn: async (episode: BaseItemDto) => {
       if (native) return client.post(`/AIOStreams/PlayedUpTo/${episode.Id}`);
-      const res = await loadEpisodePages(client, episode.SeriesId!, { userId: user.Id });
+      const res = await client.get<BaseItemDtoQueryResult>(
+        `/Shows/${episode.SeriesId}/Episodes`,
+        { userId: user.Id }
+      );
       const all = res.Items ?? [];
       const ts = episode.ParentIndexNumber ?? 0;
       const te = episode.IndexNumber ?? 0;

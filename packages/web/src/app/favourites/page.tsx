@@ -1,8 +1,3 @@
-import { currentHost } from '@/lib/hosts';
-import { PersonalLibrary } from './personal-library';
-import { supportsVisualPolish } from '@/lib/performance/visual-polish';
-import { hideWatchedTitles } from '@/lib/performance/v412';
-import { settings, useSetting } from '@/lib/settings';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -63,8 +58,6 @@ const FAVOURITE_SORTS: SortKey[] = ['added', 'name', 'released', 'rating'];
 
 export function FavouritesPage({ kind }: { kind?: string }) {
   const { client } = useSession();
-  const app = supportsVisualPolish(currentHost().name);
-  const [library,setLibrary] = React.useState(false);
   const live = useLiveTvShown();
   const kinds = live
     ? [...KINDS, { value: CHANNELS, label: t`Channels` }]
@@ -73,41 +66,38 @@ export function FavouritesPage({ kind }: { kind?: string }) {
   const channels = types === CHANNELS;
   const [, setKind] = useSearchParam('kind');
   const [sort, setSort] = useSortParam(FAVOURITE_SORTS, 'added');
-  const [hideWatched] = useSetting(settings.interface.hideWatchedLibrary);
-  const filtered = supportsVisualPolish(currentHost().name) && hideWatched;
   const pages = useItemPages('', {
     filter: 'favorite',
     types,
     recursive: true,
-    enabled: !channels && !library,
+    enabled: !channels,
     sortBy: SORTS[sort.key],
     descending: sort.descending,
   });
   const items = pages.data?.pages.flatMap((p) => p.Items ?? []) ?? [];
-  const visible = hideWatchedTitles(items, filtered);
   const sentinel = useInView<HTMLDivElement>(
     () => {
       if (pages.hasNextPage && !pages.isFetchingNextPage)
         void pages.fetchNextPage();
     },
     '800px',
-    [pages.data?.pages.length, items.length, types, filtered]
+    [items.length, types]
   );
 
   return (
     <PageBody>
       <div className="space-y-6">
         <PageHeader
-          title={app ? t`My Library` : t`Favourites`}
+          title={<Trans>Favourites</Trans>}
           actions={
-            !channels && !library && (
+            !channels && (
               <>
                 <SortPicker
                   keys={FAVOURITE_SORTS}
                   value={sort}
                   onChange={setSort}
                 />
-                {!!items.length && !filtered && (
+                {!!items.length && (
                   <Button
                     data-ui="random-pick"
                     size="sm"
@@ -123,11 +113,6 @@ export function FavouritesPage({ kind }: { kind?: string }) {
             )
           }
         />
-        {app && <div className="flex flex-wrap gap-2">
-          <Button size="sm" intent={!library?'white':'gray-outline'} onClick={()=>setLibrary(false)}><Trans>Favourites</Trans></Button>
-          <Button size="sm" intent={library?'white':'gray-outline'} onClick={()=>setLibrary(true)}><Trans>Personal library</Trans></Button>
-        </div>}
-        {library && app ? <PersonalLibrary favourites={items}/> : <>
         <PillTabs
           name="kind"
           options={kinds}
@@ -144,14 +129,14 @@ export function FavouritesPage({ kind }: { kind?: string }) {
           <>
             <div data-nav-start>
               <MixedGrid
-                items={visible}
+                items={items}
                 client={client}
                 loading={pages.isLoading}
               />
             </div>
-            {!pages.isLoading && !pages.hasNextPage && !visible.length && (
+            {!pages.isLoading && !items.length && (
               <p className="text-[--muted]">
-                {filtered ? t`No unwatched favourites.` : t`Nothing marked as a favourite yet.`}
+                <Trans>Nothing marked as a favourite yet.</Trans>
               </p>
             )}
           </>
@@ -160,7 +145,6 @@ export function FavouritesPage({ kind }: { kind?: string }) {
           <Skeleton className="h-40 w-full rounded-xl" />
         )}
         <div ref={sentinel} />
-        </>}
       </div>
     </PageBody>
   );

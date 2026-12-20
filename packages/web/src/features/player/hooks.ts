@@ -30,7 +30,6 @@ export interface Rest {
 /** `pinned` keeps the controls up past their wait, until it no longer holds. */
 export function useIdle(ms: number, pinned: () => boolean): Rest {
   const keep = useLatest(pinned);
-  const delay = useLatest(ms);
   const [rest] = React.useState(() => {
     const shown = createLive(true);
     const idle = createLive(false);
@@ -40,14 +39,14 @@ export function useIdle(ms: number, pinned: () => boolean): Rest {
     const putAwayIn = (after: number) => {
       clearTimeout(away);
       away = setTimeout(() => {
-        if (keep.current()) putAwayIn(delay.current);
+        if (keep.current()) putAwayIn(ms);
         else shown.set(false);
       }, after);
     };
     const stir = () => {
       idle.set(false);
       clearTimeout(quiet);
-      quiet = setTimeout(() => idle.set(true), delay.current);
+      quiet = setTimeout(() => idle.set(true), ms);
     };
     return {
       shown,
@@ -57,7 +56,7 @@ export function useIdle(ms: number, pinned: () => boolean): Rest {
       wake() {
         shown.set(true);
         brief.current = false;
-        putAwayIn(delay.current);
+        putAwayIn(ms);
         stir();
       },
       hide() {

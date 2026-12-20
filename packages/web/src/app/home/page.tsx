@@ -1,8 +1,3 @@
-import { SmartHomeRows, RecommendationsRow, PersonalHomeRows } from './personalised-rows';
-import { PinnedShowsRow } from './pinned-shows-row';
-import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
-import { useHiddenTitles } from '@/lib/jellyfin/use-hidden-titles';
-import { isHiddenTitle } from '@/lib/jellyfin/hidden-titles';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -22,7 +17,6 @@ import {
   useResume,
   useUpcoming,
   useViews,
-  useWatchedTitleWarmup,
 } from '@/lib/jellyfin/queries';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import {
@@ -41,8 +35,7 @@ import { settings, useSetting, type FeaturedSource } from '@/lib/settings';
 import { useFeature, useServerInfo } from '@/lib/jellyfin/server-info';
 import { FollowHero, Hero } from '@/components/media/hero';
 import { CardPreviewHost } from '@/components/media/card-preview';
-import { MediaRow, HomeRowDensity } from '@/components/media/media-row';
-import { homeDensityForHost } from '@/lib/performance/visual-polish';
+import { MediaRow } from '@/components/media/media-row';
 import { ItemsRow, ROW_PAGE } from '@/components/media/items-row';
 import { ChannelCard } from '@/features/live-tv/channel-card';
 import {
@@ -50,7 +43,6 @@ import {
   RECENT,
   useChannelPages,
   useLiveTvShown,
-  setLineup,
   useNow,
   useSchedules,
 } from '@/features/live-tv/live-tv';
@@ -64,22 +56,9 @@ import { NoCatalogs } from '@/components/media/no-catalogs';
 import { FILL_WINDOW, PAGE_TOP } from '@/components/shell/page';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { currentHost } from '@/lib/hosts';
-import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
-import { continueKey, futurePremiere, samePremiereEpisode, premiereCount, type SeriesLookup } from '@/lib/jellyfin/continue-watching';
-import { usePageShown } from '@/lib/page-shown';
-import { isReachable } from '@/lib/jellyfin/connection';
-import { monitorHome } from '@/lib/performance/home-idle';
-import { background as snapshotQueue } from '@/lib/performance';
-import { getLimits as snapshotLimits } from '@/lib/performance/resources';
-import { noteHomeFrame } from '@/lib/performance/startup-metrics';
-import { StableMediaRow } from './stable-media-row';
-import { homeRowsForHost, supportsHomeRows, visiblePremierePlacement, type HomeRow } from '@/lib/home-rows';
-import { episodeReleaseStatus } from '@/lib/jellyfin/pinned-shows';
-import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
 
 const HERO_ITEMS = 8;
 const HERO_MAX = 10;
-const EMPTY_ITEMS: BaseItemDto[] = [];
 
 /** The first movie and series catalogs, or the first library without them. */
 function autoSources(views: BaseItemDto[]): FeaturedSource[] {
@@ -108,37 +87,41 @@ function interleave(lists: BaseItemDto[][], max: number): BaseItemDto[] {
 }
 
 export function HomePage() {
-  const { hidden } = useHiddenTitles();
   const resume = useResume();
   const nextUp = useNextUp();
   const views = useViews();
   const [featured] = useSetting(settings.interface.featured);
   const [mergeNextUp] = useSetting(settings.interface.mergeNextUp);
-  const [storedHomeRows] = useSetting(settings.interface.homeRows);
-  const homePrefs = homeRowsForHost(currentHost().name, storedHomeRows);
-  const [storedDensity] = useSetting(settings.interface.homeDensity);
-  const density = homeDensityForHost(currentHost().name, storedDensity);
-  const rowSpacing = density === 'compact' ? 'space-y-6' : density === 'large' ? 'space-y-12' : 'space-y-10';
-  const { placement: selectedPlacement, options: premiereOptions } = usePremierePreferences();
-  const placement = visiblePremierePlacement(selectedPlacement, homePrefs);
-  const { items: continueItems, loading: continueLoading, premiereIds, premiereItems,
-    premieresLoading, selectedPremieres, nextItems, nextLoading, series, dropSeriesIds } =
-    useContinueWatching(resume, nextUp, mergeNextUp, placement, premiereOptions);
-  const warmTargets = React.useMemo(() => mergeRows(resume.data?.Items, nextUp.data?.Items), [resume.data, nextUp.data]);
-  useWatchedTitleWarmup(warmTargets);
+  const continueItems = React.useMemo(
+    () =>
+      mergeRows(resume.data?.Items, mergeNextUp ? nextUp.data?.Items : null),
+    [resume.data, nextUp.data, mergeNextUp]
+  );
+  const continueLoading = resume.isLoading || (mergeNextUp && nextUp.isLoading);
+  const nextUpIds = React.useMemo(
+    () => new Set(nextUp.data?.Items?.map((item) => item.Id!)),
+    [nextUp.data]
+  );
 
-  const all = views.data?.Items ?? EMPTY_ITEMS;
+  const all = views.data?.Items ?? [];
   const noCatalogs = views.isSuccess && !all.length;
   const genreRequired = useFeature('genreRequired');
-  const onHome = React.useMemo(() => genreRequired ? all.filter(v => !needsGenre(v)) : all, [all, genreRequired]);
+  const onHome = genreRequired ? all.filter((v) => !needsGenre(v)) : all;
   // A removed catalog is skipped, and a list left without any is automatic.
-  const sources = React.useMemo(() => {
-    const live = featured === 'auto' || !views.data ? featured :
-      featured.filter(s => !s.startsWith('view:') || all.some(v => `view:${v.Id}` === s));
-    return live === 'auto' || (!live.length && featured.length) ? autoSources(onHome) : live;
-  }, [featured, views.data, all, onHome]);
-  const heroViews = React.useMemo(() => sources.filter(s => s.startsWith('view:'))
-    .flatMap(s => all.find(v => v.Id === s.slice(5)) ?? []), [sources, all]);
+  const live =
+    featured === 'auto' || !views.data
+      ? featured
+      : featured.filter(
+          (s) => !s.startsWith('view:') || all.some((v) => `view:${v.Id}` === s)
+        );
+  const sources =
+    live === 'auto' || (!live.length && featured.length)
+      ? autoSources(onHome)
+      : live;
+  const viewIds = sources
+    .filter((s) => s.startsWith('view:'))
+    .map((s) => s.slice(5));
+  const heroViews = viewIds.flatMap((id) => all.find((v) => v.Id === id) ?? []);
   const heads = useLibraryHeads(heroViews, HERO_ITEMS);
   const headOf = new Map(heroViews.map((view, i) => [view.Id, heads[i]]));
   const heroItems = interleave(
@@ -150,8 +133,8 @@ export function HomePage() {
           : (headOf.get(s.slice(5))?.data?.Items ?? [])
     ),
     HERO_MAX
-  ).filter(item => !isHiddenTitle(item, hidden));
-  const waitingForHero =
+  );
+  const heroLoading =
     views.isLoading ||
     (sources.includes('resume') && continueLoading) ||
     (sources.includes('next-up') && nextUp.isLoading) ||
@@ -163,37 +146,15 @@ export function HomePage() {
   );
   const canFollow = pointer || !!currentHost().tv;
   const follow = heroMode !== 'rotate' && canFollow;
-  const tv = currentHost().name === 'android-app' && !!currentHost().tv;
-  // A ready cached candidate is useful while other sources still load.
-  const heroLoading = waitingForHero && (!tv || !(heroItems.length || (follow && continueItems.length)));
-  const visible = usePageShown();
-  const [pauseTasks] = useSetting(settings.performance.pauseHomeTasks);
-  const [snapshots] = useSetting(settings.performance.snapshots);
-  const [rest] = useSetting(settings.performance.snapshotRest);
-  const [cacheOn] = useSetting(settings.cache.enabled);
-  const [homeOn] = useSetting(settings.cache.categories.home);
-  React.useEffect(() => {
-    if (!tv || !visible || !snapshots || !cacheOn || !homeOn) return;
-    return monitorHome(rest, () => !document.hidden && navigator.onLine && isReachable() &&
-      !document.documentElement.classList.contains('playing') &&
-      snapshotLimits().concurrency > 0, () => snapshotQueue.refresh(),pauseTasks);
-  }, [tv,visible,snapshots,cacheOn,homeOn,rest,pauseTasks]);
-  const dataReady = views.isSuccess && !heroLoading && (noCatalogs || heroItems.length > 0 || continueItems.length > 0 || !waitingForHero);
-  React.useEffect(() => {
-    if (!tv || !visible) return;
-    const frame = requestAnimationFrame(now => noteHomeFrame(dataReady, now));
-    return () => cancelAnimationFrame(frame);
-  }, [tv, visible, dataReady]);
 
-  const builtInRows: Record<HomeRow, React.ReactNode> = {
-    resume: (
+  const rows = (
+    <>
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
         items={continueItems}
         loading={continueLoading}
-        premiereIds={placement === 'continue' ? premiereIds : undefined}
-        dropSeriesIds={dropSeriesIds}
+        nextUp={nextUpIds}
         action={
           <Button
             size="sm"
@@ -206,41 +167,17 @@ export function HomePage() {
           </Button>
         }
       />
-    ),
-    'next-up': !mergeNextUp && (
-      <EpisodeRow
-        id="next-up"
-        title={t`Next up`}
-        items={nextItems}
-        loading={nextLoading}
-        dropSeriesIds={dropSeriesIds}
-      />
-    ),
-    'pinned-shows': supportsPinnedShows(currentHost().name) && <PinnedShowsRow />,
-    premieres: placement === 'row' && (
-      <EpisodeRow
-        id="premieres"
-        title={t`Premieres`}
-        items={premiereItems}
-        loading={premieresLoading}
-        premiereIds={premiereIds}
-        dropSeriesIds={dropSeriesIds}
-      />
-    ),
-    live: <LiveRow />,
-    upcoming: <UpcomingRow premieres={selectedPremieres} series={series} />,
-  };
-  const rows = (
-    <HomeRowDensity.Provider value={density}>
-      {supportsHomeRows(currentHost().name) && <SmartHomeRows placement="before" />}
-      {homePrefs.order.filter(id => !homePrefs.hidden.includes(id)).map(id => (
-        <React.Fragment key={id}>{builtInRows[id]}</React.Fragment>
-      ))}
-      {supportsHomeRows(currentHost().name) && <>
-        <SmartHomeRows placement="after" />
-        <PersonalHomeRows />
-        <RecommendationsRow known={warmTargets} />
-      </>}
+      {!mergeNextUp && (
+        <EpisodeRow
+          id="next-up"
+          title={t`Next up`}
+          items={nextUp.data?.Items}
+          loading={nextUp.isLoading}
+          nextUp={nextUpIds}
+        />
+      )}
+      <LiveRow />
+      <UpcomingRow />
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
           <NoCatalogs />
@@ -250,7 +187,7 @@ export function HomePage() {
           <LibraryRow key={view.Id} view={view} first={i === 0} />
         ))
       )}
-    </HomeRowDensity.Provider>
+    </>
   );
 
   // Without catalogs the pinned hero would stand empty over the message.
@@ -263,8 +200,7 @@ export function HomePage() {
       >
         <div
           data-ui="home-rows"
-          data-density={density === 'standard' ? undefined : density}
-          className={cn(rowSpacing, 'px-4 pb-16 pt-8 lg:ps-0 lg:pe-10')}
+          className="space-y-10 px-4 pb-16 pt-8 lg:ps-0 lg:pe-10"
         >
           {rows}
         </div>
@@ -275,12 +211,10 @@ export function HomePage() {
       <Hero items={heroItems} loading={heroLoading} />
       <div
         data-ui="home-rows"
-        data-density={density === 'standard' ? undefined : density}
         className={cn(
-          rowSpacing,
           heroItems.length || heroLoading
-            ? 'relative z-[1] px-4 pt-2 lg:ps-0 lg:pe-10'
-            : ['relative z-[1] px-4 lg:ps-0 lg:pe-10', PAGE_TOP],
+            ? 'relative z-[1] space-y-10 px-4 pt-2 lg:ps-0 lg:pe-10'
+            : ['relative z-[1] space-y-10 px-4 lg:ps-0 lg:pe-10', PAGE_TOP],
           noCatalogs && 'flex flex-1 flex-col'
         )}
       >
@@ -300,31 +234,21 @@ function EpisodeRow({
   title,
   items,
   loading,
-  dropSeriesIds,
+  nextUp,
   action,
-  premiereIds,
 }: {
   id: string;
-  premiereIds?: ReadonlySet<string | undefined | null>;
   action?: React.ReactNode;
   title: string;
   items: BaseItemDto[] | null | undefined;
   loading: boolean;
-  dropSeriesIds: ReadonlyMap<string, string>;
+  nextUp: ReadonlySet<string>;
 }) {
   const { client } = useSession();
   const picker = useVersionPicker();
   const straight = useStraightPlay();
-  const [continueAction] = useSetting(settings.interface.continueAction);
-  const [premiereAction] = useSetting(settings.interface.premiereAction);
-  const shown = usePageShown();
-  const stable = id === 'resume' || id === 'premieres';
-  const now = useNow(30_000, shown && !!premiereIds?.size);
-  const app = supportsHomeRows(currentHost().name);
   return (
-    <StableMediaRow
-      shown={shown}
-      stableCards={stable}
+    <MediaRow
       id={id}
       title={title}
       shape="wide"
@@ -333,46 +257,28 @@ function EpisodeRow({
     >
       {items?.map((item) => {
         const left = remainingMs(item);
-        const identity = stable ? continueKey(item) : item.Id;
-        const premiere = premiereIds?.has(item.Id);
-        const count = premiere ? premiereCount(item) : 0;
-        const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
-        const release = app && premiere ? episodeReleaseStatus(item, now) : undefined;
-        const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
-          <ItemMenu key={identity} item={item} dropSeriesId={item.Id ? dropSeriesIds.get(item.Id) : undefined}>
+          <ItemMenu key={item.Id} item={item} offerDrop={nextUp.has(item.Id!)}>
             <WideCard
-              focusAddress={stable ? `continue:${identity}` : undefined}
-              unavailable={unaired}
               onClick={() => {
                 const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
-                if (premiere && (futurePremiere(item, Date.now()) || item.LocationType === 'Virtual')) navigate(itemPath(item));
-                else if (stable && cardAction === 'details') navigate(itemPath(item));
-                else if (stable && cardAction === 'versions') picker.open(item, { startMs });
-                else if (stable && cardAction === 'resume') picker.play(item, { startMs, forceStraight: true });
-                else if (straight(item, startMs)) picker.play(item, { startMs });
+                if (straight(item, startMs)) picker.play(item, { startMs });
                 else navigate(versionsPath(item));
               }}
-              badge={premiere ? (
-                <Badge size="sm" intent="gray-solid">
-                  {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
-                </Badge>
-              ) : undefined}
-              endBadge={release ? <ReleaseStatusBadge status={release} /> : undefined}
               image={(width) =>
                 landscapeUrls(client, item, { maxWidth: width })
               }
               title={itemTitle(item)}
               subtitle={itemSubtitle(item)}
               meta={
-                premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left && progressOf(item) ? `${duration(left)} left` : undefined
+                left && progressOf(item) ? `${duration(left)} left` : undefined
               }
               progress={progressOf(item)}
             />
           </ItemMenu>
         );
       })}
-    </StableMediaRow>
+    </MediaRow>
   );
 }
 
@@ -380,14 +286,9 @@ function EpisodeRow({
  * Episodes of shows in progress airing soon, grouped by day. They open their
  * show, having nothing to play yet.
  */
-function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: SeriesLookup }) {
+function UpcomingRow() {
   const { client } = useSession();
   const upcoming = useUpcoming();
-  const app = supportsHomeRows(currentHost().name);
-  const shown = usePageShown();
-  const now = useNow(30_000, app && shown && !!upcoming.data?.Items?.length);
-  const items = upcoming.data?.Items?.filter(item =>
-    !premieres.some(premiere => samePremiereEpisode(item, premiere, series)));
   return (
     <MediaRow
       id="upcoming"
@@ -406,31 +307,25 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
         </Button>
       }
     >
-      {items?.map((item) => {
-        // Upcoming remains a link to the title, even when a cached result has
-        // reached release time. The badge reflects the metadata, not a stream check.
-        const release = app && item.PremiereDate ? episodeReleaseStatus(item, now) : undefined;
-        return (
-          <ItemMenu key={item.Id} item={item}>
-            <WideCard
-              href={href(itemPath(item))}
-              unavailable
-              image={(width) => landscapeUrls(client, item, { maxWidth: width })}
-              title={itemTitle(item)}
-              subtitle={itemSubtitle(item)}
-              badgeSide={release ? 'end' : undefined}
-              badge={release ? <ReleaseStatusBadge status={release} /> :
-                item.PremiereDate ? (
-                  <Badge size="sm" intent="gray-solid">
-                    {dayLabel(item.PremiereDate)}
-                  </Badge>
-                ) : undefined
-              }
-              meta={item.PremiereDate ? (release ? dayLabel(item.PremiereDate) : untilLabel(item.PremiereDate)) : undefined}
-            />
-          </ItemMenu>
-        );
-      })}
+      {upcoming.data?.Items?.map((item) => (
+        <ItemMenu key={item.Id} item={item}>
+          <WideCard
+            href={href(itemPath(item))}
+            unavailable
+            image={(width) => landscapeUrls(client, item, { maxWidth: width })}
+            title={itemTitle(item)}
+            subtitle={itemSubtitle(item)}
+            badge={
+              item.PremiereDate ? (
+                <Badge size="sm" intent="gray-solid">
+                  {dayLabel(item.PremiereDate)}
+                </Badge>
+              ) : undefined
+            }
+            meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined}
+          />
+        </ItemMenu>
+      ))}
     </MediaRow>
   );
 }
@@ -450,9 +345,8 @@ function LiveRow() {
       .filter((c) => !seen.has(c.Id!) && !!seen.add(c.Id!))
       .slice(0, ROW_PAGE);
   }, [favourites.data, recent.data]);
-  const visible = usePageShown() && enabled && channels.length > 0;
-  const schedules = useSchedules([channels.map((c) => c.Id!)], { enabled: visible });
-  const now = useNow(30_000, visible);
+  const schedules = useSchedules([channels.map((c) => c.Id!)]);
+  const now = useNow();
   if (!enabled) return null;
   return (
     <MediaRow
@@ -476,7 +370,6 @@ function LiveRow() {
         <ChannelCard
           key={channel.Id}
           channel={channel}
-          onPlay={() => setLineup(channels)}
           programmes={schedules.get(channel.Id!)}
           now={now}
         />
@@ -485,7 +378,7 @@ function LiveRow() {
   );
 }
 
-const LibraryRow = React.memo(function LibraryRow({ view, first }: { view: BaseItemDto; first: boolean }) {
+function LibraryRow({ view, first }: { view: BaseItemDto; first: boolean }) {
   const { stock } = useServerInfo();
   return (
     <ItemsRow
@@ -503,4 +396,4 @@ const LibraryRow = React.memo(function LibraryRow({ view, first }: { view: BaseI
       first={first}
     />
   );
-});
+}

@@ -91,8 +91,7 @@ import kotlinx.serialization.json.put
 class ExoEngine(private val context: Context) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
-    private val liveTrace = LiveTransferTrace()
-    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setTransferListener(liveTrace)
+    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
     private val link = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setReadTimeoutMs(0)
     private val cache = StreamCache(context, http, link)
     private val data = DefaultDataSource.Factory(context, cache.factory)
@@ -149,9 +148,6 @@ class ExoEngine(private val context: Context) : Engine {
     /** The file's own subtitle whose lines the page asked for. */
     private var reference: Int? = null
     private var tunneling = false
-    // Requested by the user; active tunneling cannot run the PCM DSP chain.
-    private var requestedTunneling = false
-    private var soundProcessing = false
     private var upscaling = false
     private var upscaler: Upscaler? = null
     private var upscalerFailed = false
@@ -298,23 +294,10 @@ class ExoEngine(private val context: Context) : Engine {
         useDolbyVision = on
     }
 
-    override fun setSound(sound: Sound) {
-        audio.setSound(sound)
-        main.post {
-            soundProcessing = sound.dialogueBoost > 0 || sound.overallBoost > 0 || sound.nightStrength > 0
-            updateTunneling()
-        }
-    }
+    override fun setSound(sound: Sound) = audio.setSound(sound)
 
     fun setTunneling(on: Boolean) = main.post {
-        requestedTunneling = on
-        updateTunneling()
-    }
-
-    private fun updateTunneling() {
-        val on = requestedTunneling && !soundProcessing
-        if (tunneling == on) return
-        val selector = player.trackSelector as? DefaultTrackSelector ?: return
+        val selector = player.trackSelector as? DefaultTrackSelector ?: return@post
         selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(on))
         tunneling = on
         updateClock()
@@ -478,7 +461,6 @@ class ExoEngine(private val context: Context) : Engine {
     }
 
     private fun open(request: LoadRequest) {
-        liveTrace.reset(if (request.live) io.github.viren070.aiostreams.playback.LiveNetworkTrace.current() else 0L)
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
         http.setDefaultRequestProperties(request.headers)
@@ -786,10 +768,7 @@ class ExoEngine(private val context: Context) : Engine {
 
         override fun onCues(cueGroup: CueGroup) = subtitles.onCues(cueGroup.cues)
 
-        override fun onRenderedFirstFrame() {
-            io.github.viren070.aiostreams.playback.LiveNetworkTrace.note(liveTrace.session, "Exo first rendered frame")
-            subtitles.firstFrameShown()
-        }
+        override fun onRenderedFirstFrame() = subtitles.firstFrameShown()
 
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -799,7 +778,6 @@ class ExoEngine(private val context: Context) : Engine {
             }
             url = null
             selector.tracksKnown = false
-            io.github.viren070.aiostreams.playback.LiveNetworkTrace.note(liveTrace.session, "Exo error: ${error.errorCodeName} · " + generateSequence(error as Throwable) { it.cause?.takeIf { cause -> cause !== it } }.take(6).joinToString(" / ") { it.javaClass.simpleName })
             AppLog.w(TAG, "playback failed (${error.errorCodeName})", error)
             state(PlayerState(idle = true))
             // mpv can't load a link that failed to either; anything else it may well play.
