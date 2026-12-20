@@ -1,4 +1,4 @@
-import { useVodCarouselContent } from '@/features/player/carousel-layout';
+import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY } from '@/features/player/carousel-layout';
 import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
 import { focusDialog } from '@/lib/input';
 import { t } from '@lingui/core/macro';
@@ -409,7 +409,7 @@ export function VersionPickerProvider({
           headerClass="sr-only"
           side={carouselSheet ? "bottom" : "right"}
           size="md"
-          overlayClass={carouselSheet ? "!bg-transparent" : undefined}
+          overlayClass={carouselSheet ? VOD_CAROUSEL_OVERLAY : undefined}
           contentClass={carouselSheet ? carouselContent : "flex flex-col gap-0 overflow-hidden p-0"}
           closeButton={carouselSheet ? <CloseButton data-version-carousel-close aria-label={t`Close`} /> : undefined}
           closeClass={carouselSheet ? "end-2 top-1 [&_svg]:size-4" : "end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"}

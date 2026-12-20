@@ -102,3 +102,20 @@ test('last channel uses the most recently actually played different channel, eve
   assert.equal(lastDistinctChannel(['a'], 'a'), undefined);
   assert.equal(lastDistinctChannel([], 'a'), undefined);
 });
+
+test('only the VOD carousel drawers opt out of the retained exit animation', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = (path: string) => readFile(new URL(`../src/features/${path}`, import.meta.url), 'utf8');
+  const [layout, chapter, episode, versions] = await Promise.all([
+    'player/carousel-layout.ts', 'player/chapter-carousel.tsx',
+    'player/episode-carousel.tsx', 'versions/version-picker.tsx',
+  ].map(source));
+  assert.match(layout, /data-\[state=closed\]:!hidden data-\[state=closed\]:!animate-none/);
+  assert.match(layout, /return cn\(VOD_BASE,[^\n]+IMMEDIATE_CAROUSEL_EXIT\)/);
+  assert.match(layout, /VOD_CAROUSEL_OVERLAY = cn\('!bg-transparent', IMMEDIATE_CAROUSEL_EXIT\)/);
+  for (const drawer of [chapter, episode]) {
+    assert.match(drawer, /overlayClass=\{VOD_CAROUSEL_OVERLAY\} contentClass=\{carouselContent\}|overlayClass=\{VOD_CAROUSEL_OVERLAY\}\s+contentClass=\{carouselContent\}/);
+  }
+  assert.match(versions, /overlayClass=\{carouselSheet \? VOD_CAROUSEL_OVERLAY : undefined\}/);
+  assert.match(versions, /contentClass=\{carouselSheet \? carouselContent :/);
+});

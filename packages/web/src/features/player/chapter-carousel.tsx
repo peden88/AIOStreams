@@ -15,7 +15,7 @@ import { chapterPreviewWindow } from '@/lib/performance/chapter-carousel';
 import { useLatest } from '@/hooks/use-latest';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useChapterPictures } from './chapters';
-import { useVodCarouselContent, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
+import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
 
 const NO_CHAPTERS: Chapter[] = [];
 const still = () => () => {};
@@ -70,7 +70,7 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
       open={open} onOpenChange={next => { if (!next) close(); }}
       onOpenAutoFocus={focusDialog} onCloseAutoFocus={restoreFocus}
       title={t`Chapters`} headerClass="sr-only" side="bottom" size="md"
-      overlayClass="!bg-transparent" contentClass={carouselContent}
+      overlayClass={VOD_CAROUSEL_OVERLAY} contentClass={carouselContent}
       closeClass="end-2 top-1 [&_svg]:size-4"
     >
       <div data-ui="player-chapters-header" className="flex min-h-0 flex-none items-center justify-between gap-2 px-4 pe-10 pt-1.5">

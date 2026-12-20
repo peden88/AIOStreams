@@ -26,11 +26,18 @@ const VOD_GRADIENT: Record<CarouselOpacity, string> = {
 
 const VOD_BASE = '[@media(pointer:fine)_and_(min-height:501px)]:[--episode-min-height:12.5rem] [[data-tv]_&]:[--episode-min-height:10.5rem] !m-0 !w-full !max-w-none !rounded-none !border-0 !shadow-none !bg-transparent h-[var(--episode-height)] flex flex-col gap-0 overflow-hidden bg-gradient-to-t p-0 text-white';
 
+/** Keep the opening slide, but don't retain a closed sheet or its backdrop
+ * for an exit animation. The renderer can briefly paint the old layer after
+ * sliding it out; hiding on the close commit also lets Radix restore focus
+ * without depending on animationend. */
+const IMMEDIATE_CAROUSEL_EXIT = 'data-[state=closed]:!hidden data-[state=closed]:!animate-none data-[state=closed]:!transition-none';
+export const VOD_CAROUSEL_OVERLAY = cn('!bg-transparent', IMMEDIATE_CAROUSEL_EXIT);
+
 export function useVodCarouselContent() {
   const [height] = useSetting(settings.controls.vodCarouselHeight);
   const [opacity] = useSetting(settings.controls.vodCarouselOpacity);
   const app = supportsVisualPolish(currentHost().name);
-  return cn(VOD_BASE, VOD_HEIGHT[app ? height : 35], VOD_GRADIENT[app ? opacity : 0]);
+  return cn(VOD_BASE, VOD_HEIGHT[app ? height : 35], VOD_GRADIENT[app ? opacity : 0], IMMEDIATE_CAROUSEL_EXIT);
 }
 
 // The shared MediaRow normally cancels its focus-ring padding with a negative

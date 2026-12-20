@@ -16,7 +16,7 @@ import { useEpisodes, useSeasons } from '@/lib/jellyfin/queries';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { episodeCarouselChoice, episodeCarouselPreview, episodeStartIndex, futureEpisodeDate, filterCarouselEpisodes, playingSeasonId, type EpisodeFilter } from '@/lib/performance/episode-carousel';
 
-import { useVodCarouselContent, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
+import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY, PLAYER_CAROUSEL_ROW, PLAYER_CAROUSEL_WIDTH } from './carousel-layout';
 
 export function EpisodeCarouselSheet({
   item,
@@ -135,7 +135,7 @@ export function EpisodeCarouselSheet({
       headerClass="sr-only"
       side="bottom"
       size="md"
-      overlayClass="!bg-transparent"
+      overlayClass={VOD_CAROUSEL_OVERLAY}
       contentClass={carouselContent}
       closeClass="end-2 top-1 [&_svg]:size-4"
     >
