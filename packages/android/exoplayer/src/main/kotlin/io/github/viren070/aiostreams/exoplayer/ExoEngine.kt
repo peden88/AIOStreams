@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Choreographer
 import android.view.View
 import androidx.annotation.OptIn
@@ -88,7 +89,10 @@ import kotlinx.serialization.json.put
  * subtitle view draws pictures and captions.
  */
 @OptIn(UnstableApi::class)
-class ExoEngine(private val context: Context) : Engine {
+class ExoEngine(
+    private val context: Context,
+    private val omitStyledSubtitleSurface: Boolean = false,
+) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
     private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
@@ -128,6 +132,7 @@ class ExoEngine(private val context: Context) : Engine {
     @Volatile
     private var reported = PlayerState()
     private var stage: Stage? = null
+    private var nextFreezeSampleMs = 0L
     private val decoders = ConcurrentHashMap<String, String>()
 
     // The file playing and what the page asked of it.
@@ -192,7 +197,8 @@ class ExoEngine(private val context: Context) : Engine {
 
     override fun createView(context: Context): View = Stage(context, subtitles::stageLaidOut).also { stage ->
         this.stage = stage
-        subtitles.attach(stage)
+        subtitles.attach(stage, attachStyledSurface = !omitStyledSubtitleSurface)
+        if (omitStyledSubtitleSurface) AppLog.i("freeze-diag", "Exo started without the styled-subtitle surface")
         player.setVideoSurfaceView(stage.video)
         upscaled = false
         routeVideo()
@@ -461,6 +467,7 @@ class ExoEngine(private val context: Context) : Engine {
     }
 
     private fun open(request: LoadRequest) {
+        nextFreezeSampleMs = 0L
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
         http.setDefaultRequestProperties(request.headers)
@@ -621,6 +628,7 @@ class ExoEngine(private val context: Context) : Engine {
     /** True when what's buffered changed. */
     private fun reportPosition(): Boolean {
         if (url == null) return false
+        reportFreezeSample()
         val stalled = loaded && !seeking && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
         cache.setPlayer(player.totalBufferedDuration * 1000, player.isPlaying && !seeking || stalled)
         subtitles.trim(player.currentPosition * 1000)
@@ -634,6 +642,22 @@ class ExoEngine(private val context: Context) : Engine {
         val grew = buffered != reported.buffered
         state(PlayerState(positionMs = player.currentPosition.toDouble(), buffered = buffered))
         return grew
+    }
+
+    // Sample existing counters during the position poll, not on every decoded frame.
+    private fun reportFreezeSample() {
+        if (!omitStyledSubtitleSurface || !player.playWhenReady) return
+        val now = SystemClock.elapsedRealtime()
+        if (now < nextFreezeSampleMs) return
+        nextFreezeSampleMs = now + 10_000
+        val counters = player.videoDecoderCounters
+        counters?.ensureUpdated()
+        AppLog.i(
+            "freeze-diag",
+            "Exo posMs=${player.currentPosition} bufferedMs=${player.totalBufferedDuration} " +
+                "state=${player.playbackState} rendered=${counters?.renderedOutputBufferCount} " +
+                "dropped=${counters?.droppedBufferCount}",
+        )
     }
 
     /** The reader's name for [reference]. */

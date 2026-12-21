@@ -85,8 +85,9 @@ internal class Subtitles(
     /** The reader's way in for the file opening now. */
     fun sink(): SubtitleSink = lines.sink(SubtitleSink(ass.sink(), TextRoute(ass.textSink(), texts.sink())))
 
-    fun attach(stage: Stage) {
-        stage.addLayer(ass.view)
+    fun attach(stage: Stage, attachStyledSurface: Boolean) {
+        // An unattached SurfaceView never creates a compositor surface. Keep cue handling intact.
+        if (attachStyledSurface) stage.addLayer(ass.view)
         view = stage.subtitles
         style.applyTo(stage.subtitles)
     }

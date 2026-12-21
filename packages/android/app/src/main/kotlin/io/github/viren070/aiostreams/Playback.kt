@@ -17,7 +17,11 @@ import io.github.viren070.aiostreams.playback.Sound
  * The engine drawing beneath the page: the one the page picked, or with
  * `auto`, ExoPlayer for each file and mpv for a file ExoPlayer can't play.
  */
-class Playback(private val context: Context, private val announce: (engine: String) -> Unit) {
+class Playback(
+    private val context: Context,
+    private val omitStyledSubtitleSurface: Boolean,
+    private val announce: (engine: String) -> Unit,
+) {
     private val saved = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
     private var choice = saved.getString("engine", null)?.takeIf { it in CHOICES } ?: AUTO
     private var name = engineFor(choice)
@@ -114,7 +118,7 @@ class Playback(private val context: Context, private val announce: (engine: Stri
     }
 
     private fun create(name: String): Engine = when (name) {
-        EXOPLAYER -> ExoEngine(context).also { it.setTunneling(tunneling) }
+        EXOPLAYER -> ExoEngine(context, omitStyledSubtitleSurface).also { it.setTunneling(tunneling) }
         else -> MpvEngine(context)
     }.also {
         it.setDolbyVision(dolbyVision)

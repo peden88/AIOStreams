@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
         // Even this starts the WebView's own process.
         if (!own) WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.INSPECTABLE)
 
-        playback = Playback(this) { engine ->
+        playback = Playback(this, omitStyledSubtitleSurface = own && onTv()) { engine ->
             if (::page.isInitialized) page.send(buildJsonObject {
                 put("type", "player-engine")
                 put("name", engine)
@@ -667,7 +667,9 @@ class MainActivity : ComponentActivity() {
     private fun replacePage() {
         pageGone = true
         page.close()
+        traceRendererSurface("page view removal begin")
         (page.view.parent as? ViewGroup)?.removeView(page.view)
+        traceRendererSurface("page view removal returned")
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) recreate()
     }
 
@@ -721,7 +723,12 @@ class MainActivity : ComponentActivity() {
         noteDoing()
     }
 
+    private fun traceRendererSurface(event: String) {
+        if (page is RendererPage && onTv()) AppLog.i("freeze-diag", event)
+    }
+
     override fun onStop() {
+        if (started) traceRendererSurface("activity onStop")
         super.onStop()
         if (!started) return
         if (renderer.chosen) renderer.worked()
@@ -742,7 +749,9 @@ class MainActivity : ComponentActivity() {
         passthrough.release()
         youtube.release()
         playback.engine.release()
+        traceRendererSurface("renderer destroy begin")
         page.destroy()
+        traceRendererSurface("renderer destroy returned")
         super.onDestroy()
     }
 
