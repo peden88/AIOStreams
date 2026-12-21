@@ -16,9 +16,9 @@ import {
 } from 'react-icons/lu';
 import { LoadingSpinner } from '@aiostreams/ui/loading-spinner';
 import { cn } from '@aiostreams/ui/core/styling';
+import { touchScreen, tvLayout } from '@/lib/device';
 import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
 import { currentHost } from '@/lib/hosts';
-import { appBridge } from '@/lib/hosts/shell/bridge';
 import type { PlayerController } from '@/lib/playback/controller';
 import { settings, useSetting } from '@/lib/settings';
 import {
@@ -169,7 +169,7 @@ export function PlayerControls({
   }, [storedLayout, mode, unified]);
   const defaultBarOrder = sameOrder(layout.bottom, unified ? unifiedTrackLayout(parsePlayerControls('', mode)).bottom : defaultBottomOrder(mode));
   const latest = useLatest(player);
-  const tv = !!currentHost().tv;
+  const tv = tvLayout();
   const root = React.useRef<HTMLDivElement>(null);
   const bottomBar = React.useRef<HTMLDivElement>(null);
   const [controlTimeout] = useSetting(live ? settings.controls.liveControlTimeout : settings.controls.vodControlTimeout);
@@ -180,9 +180,7 @@ export function PlayerControls({
   const { wake, hide, soon, brief } = rest;
   const [shown] = React.useState(() => createLive(false));
   // Some TVs' web views report a coarse pointer.
-  const [touch, setTouch] = React.useState(
-    () => !tv && matchMedia('(pointer: coarse)').matches
-  );
+  const [touch, setTouch] = React.useState(() => !tv && touchScreen());
   const [menus, setMenus] = React.useState(0);
   const onMenu = (open: boolean) => setMenus((n) => n + (open ? 1 : -1));
   const [locked, setLocked] = React.useState(false);
@@ -1146,21 +1144,12 @@ function useExtraControlRows(
   }, [root, bottom, enabled]);
 }
 
-/** Hides macOS's window buttons, drawn over the video, with the controls. */
+/** Hides the system's window buttons, drawn over the video, with the controls. */
 function useWindowButtons(visible: boolean) {
   React.useEffect(() => {
-    const shell = appBridge();
-    if (shell?.platform === 'macos')
-      shell.send({ type: 'window-buttons', visible });
+    currentHost().window?.showButtons(visible);
   }, [visible]);
-  React.useEffect(
-    () => () => {
-      const shell = appBridge();
-      if (shell?.platform === 'macos')
-        shell.send({ type: 'window-buttons', visible: true });
-    },
-    []
-  );
+  React.useEffect(() => () => currentHost().window?.showButtons(true), []);
 }
 
 /** Hides the controls when the mouse leaves the window. */

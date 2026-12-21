@@ -9,6 +9,7 @@ import { CloseButton } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTouchScreen } from '@/lib/device';
 import {
   PRELOADED_MS,
   usePlaybackInfoOptions,
@@ -349,7 +350,7 @@ export function VersionPickerProvider({
   const item = showing?.item;
   // A sheet over the player, or where a short screen leaves a dialog no room.
   const short = useMediaQuery('(max-height: 500px)');
-  const touch = useMediaQuery('(pointer: coarse)') && !currentHost().tv;
+  const touch = useTouchScreen();
   // Kept while it closes, so it leaves the way it came.
   const [sheet, setSheet] = React.useState(false);
   const [versionStyle] = useSetting(settings.controls.versionPickerStyle);

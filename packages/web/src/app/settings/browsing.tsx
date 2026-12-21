@@ -9,9 +9,10 @@ import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { Switch } from '@aiostreams/ui/switch';
+import { touchScreen } from '@/lib/device';
+import { currentHost } from '@/lib/hosts';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
 import { libraryLabel } from '@/lib/format';
-import { currentHost } from '@/lib/hosts';
 import {
   settings,
   useSetting,
@@ -237,7 +238,7 @@ export function BrowsingSection() {
     settings.interface.blurSpoilers
   );
   const [markUnaired, setMarkUnaired] = useSetting(settings.next.markUnaired);
-  const touch = !currentHost().tv && matchMedia('(pointer: coarse)').matches;
+  const touch = touchScreen();
 
   return (
     <>

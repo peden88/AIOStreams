@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import React from 'react';
+import { tvLayout } from '@/lib/device';
 import {
   CHAPTER_SNAP_MS,
   chapterAt,
@@ -337,7 +338,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
         if (el && k().root.current?.contains(el)) {
           el.blur();
           k().hide();
-        } else if (currentHost().tv && k().visible()) k().hide();
+        } else if (tvLayout() && k().visible()) k().hide();
         else if (!currentHost().back?.()) k().onBack();
       })
     );

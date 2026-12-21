@@ -160,7 +160,7 @@ export function PlayerControlSettings({ mode }: { mode: PlayerMode }) {
     pointer: !coarse || anyFine,
     miniPlayer: canMinimise(),
     pictureInPicture: host.player
-      ? !!shell?.pip
+      ? !!host.playerFeatures?.includes('pictureInPicture')
       : !!document.pictureInPictureEnabled || canUseDocumentPip(),
     fullscreen: !!shell || host.name === 'jellyfin-desktop' || canFullscreen(),
     // AVPlay has no speed control. Fit is available on page engines and the

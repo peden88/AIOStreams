@@ -8,6 +8,7 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { Skeleton } from '@aiostreams/ui/skeleton';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
+import { tvLayout } from '@/lib/device';
 import { useLiveTvView } from '@/lib/jellyfin/queries';
 import {
   ALL,
@@ -232,7 +233,7 @@ export function LiveTvPage({
   )
     setAddonGroup(group);
   const wide = useMediaQuery(WIDE);
-  const tvGroups = !!currentHost().tv && wide;
+  const tvGroups = tvLayout() && wide;
   const pages = useChannelPages(group, {
     enabled: !!view.data,
     keepPrevious: tvGroups,

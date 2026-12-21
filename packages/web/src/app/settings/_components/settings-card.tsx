@@ -108,7 +108,8 @@ export function SettingsCard({
       for (const item of card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]')) item.hidden = false;
     };
   }, [words,title,layer,holds]);
-  if (!holdsIn(layer, holds)) return null;
+  if (!holdsIn(layer, holds) || !React.Children.toArray(children).length)
+    return null;
   const where = holds && !plain && holdsText(layer, holds, locked);
   if (where)
     description = description ? (
