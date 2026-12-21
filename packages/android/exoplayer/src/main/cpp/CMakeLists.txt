@@ -5,7 +5,7 @@ project(aiostreams_exoplayer C)
 add_library(aiostreams_ass SHARED
     subtitles/ass_surface.c subtitles/masks.c subtitles/blend.c subtitles/gl.c subtitles/gl_masks.c)
 target_compile_options(aiostreams_ass PRIVATE -O3 -Wall -fvisibility=hidden)
-target_link_libraries(aiostreams_ass PRIVATE android dl log EGL GLESv2)
+target_link_libraries(aiostreams_ass PRIVATE android dl log EGL GLESv2 jnigraphics)
 
 add_library(aiostreams_dolby_vision SHARED dolby_vision.c)
 target_compile_options(aiostreams_dolby_vision PRIVATE -O3 -Wall)

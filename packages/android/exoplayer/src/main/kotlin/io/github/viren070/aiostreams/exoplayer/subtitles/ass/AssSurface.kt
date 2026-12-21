@@ -1,6 +1,7 @@
 package io.github.viren070.aiostreams.exoplayer.subtitles.ass
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.HandlerThread
@@ -8,6 +9,7 @@ import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import io.github.viren070.aiostreams.exoplayer.subtitles.AssSink
 import io.github.viren070.aiostreams.exoplayer.subtitles.FontFile
 import io.github.viren070.aiostreams.exoplayer.subtitles.SampleParser
@@ -32,15 +34,21 @@ internal class AssLine(val startMs: Long, val durationMs: Long, val bytes: ByteA
 }
 
 /**
- * libass, drawing ASS into a surface of its own between the video and the
- * page, which the compositor lays over the video without the app drawing. One
+ * libass draws ASS between the video and the page. It can paint either a
+ * dedicated surface or a bitmap in the existing app window. One
  * thread owns libass and renders the moments of the video frames [frames] has
  * read ahead of time, so a costly one is ready when its frame shows; another
  * shows each frame's moment. The file's reader only queues what it finds for
  * libass's thread.
  */
-internal class AssSurface(context: Context, private val frames: VideoFrames, font: () -> File) : SurfaceHolder.Callback {
-    val view = SurfaceView(context).apply {
+internal class AssSurface(
+    context: Context,
+    private val frames: VideoFrames,
+    private val onCanvas: Boolean,
+    font: () -> File,
+) : SurfaceHolder.Callback {
+    private val bitmapView = if (onCanvas) AssBitmapView(context, ::canvasSizeChanged) else null
+    val view: View = bitmapView ?: SurfaceView(context).apply {
         setZOrderMediaOverlay(true)
         holder.setFormat(PixelFormat.TRANSLUCENT)
         holder.addCallback(this@AssSurface)
@@ -119,6 +127,7 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
     private var gpu = true
     private var mustDraw = false
     private var shownMs = NONE
+    private val bitmapBounds = IntArray(4)
 
     init {
         worker.post {
@@ -233,7 +242,7 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
 
     /** Whether the GPU draws the subtitles' masks, rather than the CPU blending them into one picture. */
     fun setGpu(on: Boolean) = shower.post {
-        if (on == gpu) return@post
+        if (onCanvas || on == gpu) return@post
         gpu = on
         if (handle == 0L) return@post
         AssNative.setGpu(handle, on)
@@ -278,15 +287,21 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
     override fun surfaceCreated(holder: SurfaceHolder) {}
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // The compositor scales a smaller buffer up for free.
+        resizeOutput(width, height, holder.surface)
+    }
+
+    private fun canvasSizeChanged(width: Int, height: Int) = resizeOutput(width, height, null)
+
+    private fun resizeOutput(width: Int, height: Int, surface: Surface?) {
+        if (width <= 0 || height <= 0) return
         val scale = sqrt(MAX_PIXELS.toDouble() / (width.toLong() * height)).coerceAtMost(1.0)
-        val scaledWidth = (width * scale).roundToInt()
-        val scaledHeight = (height * scale).roundToInt()
+        val scaledWidth = (width * scale).roundToInt().coerceAtLeast(1)
+        val scaledHeight = (height * scale).roundToInt().coerceAtLeast(1)
         shower.post {
-            window = holder.surface
+            window = surface
             windowWidth = scaledWidth
             windowHeight = scaledHeight
-            attachWindow()
+            if (onCanvas) mustDraw = true else attachWindow()
         }
         queue {
             this.width = scaledWidth
@@ -309,8 +324,9 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
     }
 
     fun release() {
+        bitmapView?.release()
         shower.post {
-            if (handle != 0L) AssNative.setWindow(handle, null, 0, 0)
+            if (!onCanvas && handle != 0L) AssNative.setWindow(handle, null, 0, 0)
             showing.quitSafely()
         }
         worker.post {
@@ -455,7 +471,8 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
 
     /** Shows the moment of the frame showing, rendered ahead or asked for now. */
     private fun show(force: Boolean) {
-        if (handle == 0L || window == null) return
+        if (handle == 0L) return
+        if (onCanvas && (windowWidth == 0 || windowHeight == 0) || !onCanvas && window == null) return
         val ms = momentMs(frameUs)
         // Tunneled, the frame showing comes from the clock, on every refresh.
         if (ms == shownMs && !force && !mustDraw) return
@@ -479,6 +496,10 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
         // Something other than time changed: held for the next video frame, a slide would move by frames.
         val at = if (force) 0L else atNanos
         val start = System.nanoTime()
+        if (onCanvas) {
+            showBitmap(at, start)
+            return
+        }
         if (!AssNative.draw(handle)) return
         val now = System.nanoTime()
         counts.blends.add(now - start)
@@ -492,6 +513,27 @@ internal class AssSurface(context: Context, private val frames: VideoFrames, fon
             else if (at != 0L && wait < -REFRESH_NANOS) counts.late.incrementAndGet()
         }
         AssNative.post(handle, at)
+    }
+
+    /** Blend off the main thread; a plain view displays only the latest finished crop. */
+    private fun showBitmap(at: Long, start: Long) {
+        val target = bitmapView ?: return
+        if (!AssNative.bitmapBounds(handle, windowWidth, windowHeight, bitmapBounds)) {
+            target.publish(AssBitmapView.Frame(null, 0, 0, windowWidth, windowHeight))
+            return
+        }
+        val left = bitmapBounds[0]
+        val top = bitmapBounds[1]
+        val bitmap = Bitmap.createBitmap(
+            bitmapBounds[2] - left, bitmapBounds[3] - top, Bitmap.Config.ARGB_8888,
+        )
+        if (!AssNative.drawBitmap(handle, bitmap, left, top)) return
+        val now = System.nanoTime()
+        counts.blends.add(now - start)
+        val wait = at - now - REFRESH_NANOS
+        if (wait > 0) SystemClock.sleep((wait / 1_000_000).coerceAtMost(25L))
+        else if (at != 0L && wait < -REFRESH_NANOS) counts.late.incrementAndGet()
+        target.publish(AssBitmapView.Frame(bitmap, left, top, windowWidth, windowHeight))
     }
 
     private class Counts {

@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
         // Even this starts the WebView's own process.
         if (!own) WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.INSPECTABLE)
 
-        playback = Playback(this, omitStyledSubtitleSurface = own && onTv()) { engine ->
+        playback = Playback(this, styledSubtitlesOnCanvas = own && onTv()) { engine ->
             if (::page.isInitialized) page.send(buildJsonObject {
                 put("type", "player-engine")
                 put("name", engine)

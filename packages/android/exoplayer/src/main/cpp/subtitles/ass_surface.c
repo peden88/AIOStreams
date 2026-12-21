@@ -18,6 +18,7 @@
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
+#include <android/bitmap.h>
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -515,6 +516,47 @@ JNIEXPORT jint JNICALL METHOD(take)(JNIEnv *env, jclass clazz, jlong handle, jlo
 // after it changes.
 static int drawn_mask(const Surface *surface, const Placed *placed) {
     return placed->x + placed->mask->w <= surface->window_width && placed->y + placed->mask->h <= surface->window_height;
+}
+
+// The Canvas path crops the premultiplied RGBA bitmap to just the subtitle masks.
+JNIEXPORT jboolean JNICALL METHOD(bitmapBounds)(
+        JNIEnv *env, jclass clazz, jlong handle, jint width, jint height, jintArray bounds) {
+    const Surface *surface = (const Surface *) handle;
+    const Picture *picture = surface->shown;
+    if (!picture || width <= 0 || height <= 0) return JNI_FALSE;
+    ARect crop = {0, 0, 0, 0};
+    for (int i = 0; i < picture->count; i++) {
+        const Placed *p = &picture->placed[i];
+        if (p->x < 0 || p->y < 0 || p->x > width || p->y > height ||
+            p->mask->w > width - p->x || p->mask->h > height - p->y) continue;
+        include(&crop, p->x, p->y, p->x + p->mask->w, p->y + p->mask->h);
+    }
+    if (empty(&crop)) return JNI_FALSE;
+    const jint coords[4] = {crop.left, crop.top, crop.right, crop.bottom};
+    (*env)->SetIntArrayRegion(env, bounds, 0, 4, coords);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL METHOD(drawBitmap)(
+        JNIEnv *env, jclass clazz, jlong handle, jobject bitmap, jint left, jint top) {
+    const Surface *surface = (const Surface *) handle;
+    const Picture *picture = surface->shown;
+    AndroidBitmapInfo info;
+    void *pixels = NULL;
+    if (!picture || AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || info.stride % 4 ||
+        AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) return JNI_FALSE;
+    memset(pixels, 0, (size_t) info.stride * info.height);
+    for (int i = 0; i < picture->count; i++) {
+        const Placed *p = &picture->placed[i];
+        if (p->x < left || p->y < top) continue;
+        const int x = p->x - left, y = p->y - top;
+        if (x > (int) info.width || y > (int) info.height ||
+            p->mask->w > (int) info.width - x || p->mask->h > (int) info.height - y) continue;
+        blend(p, pixels, info.stride / 4, left, top);
+    }
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return JNI_TRUE;
 }
 
 // Blends the picture's masks into the rectangle they cover, which a texture brings to the window.

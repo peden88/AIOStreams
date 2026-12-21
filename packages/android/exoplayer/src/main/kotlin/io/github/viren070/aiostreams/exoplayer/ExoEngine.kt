@@ -91,7 +91,7 @@ import kotlinx.serialization.json.put
 @OptIn(UnstableApi::class)
 class ExoEngine(
     private val context: Context,
-    private val omitStyledSubtitleSurface: Boolean = false,
+    private val styledSubtitlesOnCanvas: Boolean = false,
 ) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
@@ -100,7 +100,9 @@ class ExoEngine(
     private val cache = StreamCache(context, http, link)
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()
-    private val subtitles = Subtitles(context, frames, cache, DefaultDataSource.Factory(context, http))
+    private val subtitles = Subtitles(
+        context, frames, cache, DefaultDataSource.Factory(context, http), styledSubtitlesOnCanvas,
+    )
     private val audio = AudioOutput()
     private val tracks = ExoTracks()
     private val events = Events()
@@ -197,8 +199,8 @@ class ExoEngine(
 
     override fun createView(context: Context): View = Stage(context, subtitles::stageLaidOut).also { stage ->
         this.stage = stage
-        subtitles.attach(stage, attachStyledSurface = !omitStyledSubtitleSurface)
-        if (omitStyledSubtitleSurface) AppLog.i("freeze-diag", "Exo started without the styled-subtitle surface")
+        subtitles.attach(stage)
+        if (styledSubtitlesOnCanvas) AppLog.i("freeze-diag", "Exo styled subtitles use the app window Canvas (no subtitle SurfaceView)")
         player.setVideoSurfaceView(stage.video)
         upscaled = false
         routeVideo()
@@ -646,7 +648,7 @@ class ExoEngine(
 
     // Sample existing counters during the position poll, not on every decoded frame.
     private fun reportFreezeSample() {
-        if (!omitStyledSubtitleSurface || !player.playWhenReady) return
+        if (!styledSubtitlesOnCanvas || !player.playWhenReady) return
         val now = SystemClock.elapsedRealtime()
         if (now < nextFreezeSampleMs) return
         nextFreezeSampleMs = now + 10_000

@@ -19,7 +19,7 @@ import io.github.viren070.aiostreams.playback.Sound
  */
 class Playback(
     private val context: Context,
-    private val omitStyledSubtitleSurface: Boolean,
+    private val styledSubtitlesOnCanvas: Boolean,
     private val announce: (engine: String) -> Unit,
 ) {
     private val saved = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
@@ -118,7 +118,7 @@ class Playback(
     }
 
     private fun create(name: String): Engine = when (name) {
-        EXOPLAYER -> ExoEngine(context, omitStyledSubtitleSurface).also { it.setTunneling(tunneling) }
+        EXOPLAYER -> ExoEngine(context, styledSubtitlesOnCanvas).also { it.setTunneling(tunneling) }
         else -> MpvEngine(context)
     }.also {
         it.setDolbyVision(dolbyVision)

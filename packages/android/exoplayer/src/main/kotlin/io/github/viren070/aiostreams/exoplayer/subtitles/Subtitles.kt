@@ -36,9 +36,10 @@ internal class Subtitles(
     private val cache: StreamCache,
     /** Reads the file's attached fonts, past the cache. */
     private val fontSource: DataSource.Factory,
+    styledSubtitlesOnCanvas: Boolean,
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val ass = AssSurface(context, frames) { FallbackFont.file(context) }
+    private val ass = AssSurface(context, frames, styledSubtitlesOnCanvas) { FallbackFont.file(context) }
     private val texts = TextTracks { delayUs }
     private val lines = SubtitleLines()
     private val fontsDir = File(context.cacheDir, "attached-fonts")
@@ -85,9 +86,8 @@ internal class Subtitles(
     /** The reader's way in for the file opening now. */
     fun sink(): SubtitleSink = lines.sink(SubtitleSink(ass.sink(), TextRoute(ass.textSink(), texts.sink())))
 
-    fun attach(stage: Stage, attachStyledSurface: Boolean) {
-        // An unattached SurfaceView never creates a compositor surface. Keep cue handling intact.
-        if (attachStyledSurface) stage.addLayer(ass.view)
+    fun attach(stage: Stage) {
+        stage.addLayer(ass.view)
         view = stage.subtitles
         style.applyTo(stage.subtitles)
     }

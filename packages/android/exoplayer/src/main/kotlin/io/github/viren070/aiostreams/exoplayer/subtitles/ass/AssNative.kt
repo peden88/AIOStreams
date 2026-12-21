@@ -1,5 +1,6 @@
 package io.github.viren070.aiostreams.exoplayer.subtitles.ass
 
+import android.graphics.Bitmap
 import android.view.Surface
 
 /** Each call takes [create]'s handle. */
@@ -73,6 +74,12 @@ internal object AssNative {
 
     @JvmStatic
     external fun draw(handle: Long): Boolean
+
+    @JvmStatic
+    external fun bitmapBounds(handle: Long, width: Int, height: Int, bounds: IntArray): Boolean
+
+    @JvmStatic
+    external fun drawBitmap(handle: Long, bitmap: Bitmap, left: Int, top: Int): Boolean
 
     @JvmStatic
     external fun stamped(handle: Long): Boolean
