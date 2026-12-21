@@ -10,7 +10,7 @@ import { savedSubtitleDelay } from '@/lib/subtitles/delay';
 import { subtitleUrl, textSubtitles } from '@/lib/subtitles/tracks';
 import { SUBTITLE_LIFT_MS, subtitleHeight } from '@/lib/subtitles/style';
 import type { MediaStream } from '@/lib/jellyfin/types';
-import { appLog } from '@/lib/hosts/shell/bridge';
+import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
 import { streamRows } from '@/lib/streams';
 import { useLatest } from '@/hooks/use-latest';
 import type { Chapter } from './chapters';
@@ -401,6 +401,12 @@ export function usePlayer(
   const shownHeight = React.useRef<number | null>(null);
   React.useEffect(() => {
     const set = engine.setStyle;
+    const bridge = appBridge();
+    // Avoid sending a new subtitle layout every frame alongside the native TV overlay.
+    const snapSubtitleLift =
+      bridge?.platform === 'android' &&
+      bridge.tv === true &&
+      bridge.renderer?.active === true;
     let frame = 0;
     const apply = () => {
       const lifted = placing ? 0 : lift.get();
@@ -411,6 +417,7 @@ export function usePlayer(
       cancelAnimationFrame(frame);
       if (
         from === height ||
+        snapSubtitleLift ||
         matchMedia('(prefers-reduced-motion: reduce)').matches
       ) {
         shownHeight.current = height;
