@@ -4937,7 +4937,7 @@ msgstr "QR code"
 
 #: src/features/party/in-party.tsx
 msgid "QR code of the invite"
-msgstr ""
+msgstr "QR code of the invite"
 
 #: src/components/shell/new-app-notice.tsx
 msgid "QR code of the page with the new app"
