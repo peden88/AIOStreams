@@ -81,6 +81,7 @@ export function ChaptersSheet({
     <Drawer
       data-ui="dialog"
       data-name="chapters"
+      dismissImmediately
       open={open}
       onOpenChange={(next) => !next && onClose()}
       onCloseAutoFocus={restoreFocus}

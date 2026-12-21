@@ -61,7 +61,7 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
   const total = chapters.length;
   const end = chapters[selected + 1]?.startMs ?? player.state.durationMs;
   return (
-    <Drawer data-ui="dialog" data-name="chapters" data-chapter-carousel
+    <Drawer data-ui="dialog" data-name="chapters" data-chapter-carousel dismissImmediately
       open={open} onOpenChange={next => { if (!next) close(); }}
       onOpenAutoFocus={focusDialog} onCloseAutoFocus={restoreFocus}
       title={t`Chapters`} headerClass="sr-only" side="bottom" size="md"

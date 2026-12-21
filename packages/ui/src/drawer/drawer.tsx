@@ -151,6 +151,8 @@ export type DrawerProps = Omit<
      *  Portal container
      */
     portalContainer?: HTMLElement;
+    /** Controlled drawers can remove the overlay and panel in the closing commit. */
+    dismissImmediately?: boolean;
 
     mangaReader?: boolean;
   };
@@ -175,6 +177,7 @@ export function Drawer(props: DrawerProps) {
     side = 'right',
     size,
     open,
+    dismissImmediately = false,
     // Content
     onOpenAutoFocus,
     onCloseAutoFocus,
@@ -205,79 +208,83 @@ export function Drawer(props: DrawerProps) {
         <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
       )}
 
-      <DialogPrimitive.Portal container={portalContainer}>
-        <DialogPrimitive.Overlay
-          className={cn(DrawerAnatomy.overlay(), overlayClass)}
-        />
+      {/* On an immediate close, bypass the animated presence layer entirely.
+          Keep Root mounted so the focus scope can return focus to the opener. */}
+      {(!dismissImmediately || open !== false) && (
+        <DialogPrimitive.Portal container={portalContainer}>
+          <DialogPrimitive.Overlay
+            className={cn(DrawerAnatomy.overlay(), overlayClass)}
+          />
 
-        <DialogPrimitive.Content
-          data-side={mangaReader ? undefined : side}
-          {...data}
-          className={cn(
-            DrawerAnatomy.content({
-              size,
-              side: mangaReader ? 'mangaReader' : side,
-            }),
-            !mangaReader && 'lg:m-[10px] rounded-[--radius]',
-            contentClass
-          )}
-          onOpenAutoFocus={onOpenAutoFocus}
-          onCloseAutoFocus={onCloseAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
-          onPointerDownCapture={onPointerDownCapture}
-          onInteractOutside={(e) => {
-            if (keepsModalOpen(e.target)) e.preventDefault();
-            else onInteractOutside?.(e);
-          }}
-          tabIndex={-1}
-        >
-          {!title && !description ? (
-            <VisuallyHidden>
-              <DialogPrimitive.Title>{uiText.drawer}</DialogPrimitive.Title>
-            </VisuallyHidden>
-          ) : (
-            <div className={cn(DrawerAnatomy.header(), headerClass)}>
-              <DialogPrimitive.Title
-                className={cn(
-                  DrawerAnatomy.title(),
-                  process.env.NEXT_PUBLIC_PLATFORM === 'desktop' && 'relative',
-                  titleClass
-                )}
-              >
-                {title}
-              </DialogPrimitive.Title>
-              {description && (
-                <DialogPrimitive.Description
-                  className={cn(DrawerAnatomy.description(), descriptionClass)}
+          <DialogPrimitive.Content
+            data-side={mangaReader ? undefined : side}
+            {...data}
+            className={cn(
+              DrawerAnatomy.content({
+                size,
+                side: mangaReader ? 'mangaReader' : side,
+              }),
+              !mangaReader && 'lg:m-[10px] rounded-[--radius]',
+              contentClass
+            )}
+            onOpenAutoFocus={onOpenAutoFocus}
+            onCloseAutoFocus={onCloseAutoFocus}
+            onEscapeKeyDown={onEscapeKeyDown}
+            onPointerDownCapture={onPointerDownCapture}
+            onInteractOutside={(e) => {
+              if (keepsModalOpen(e.target)) e.preventDefault();
+              else onInteractOutside?.(e);
+            }}
+            tabIndex={-1}
+          >
+            {!title && !description ? (
+              <VisuallyHidden>
+                <DialogPrimitive.Title>{uiText.drawer}</DialogPrimitive.Title>
+              </VisuallyHidden>
+            ) : (
+              <div className={cn(DrawerAnatomy.header(), headerClass)}>
+                <DialogPrimitive.Title
+                  className={cn(
+                    DrawerAnatomy.title(),
+                    process.env.NEXT_PUBLIC_PLATFORM === 'desktop' && 'relative',
+                    titleClass
+                  )}
                 >
-                  {description}
-                </DialogPrimitive.Description>
-              )}
-            </div>
-          )}
+                  {title}
+                </DialogPrimitive.Title>
+                {description && (
+                  <DialogPrimitive.Description
+                    className={cn(DrawerAnatomy.description(), descriptionClass)}
+                  >
+                    {description}
+                  </DialogPrimitive.Description>
+                )}
+              </div>
+            )}
 
-          {children}
+            {children}
 
-          {footer && (
-            <div className={cn(DrawerAnatomy.footer(), footerClass)}>
-              {footer}
-            </div>
-          )}
+            {footer && (
+              <div className={cn(DrawerAnatomy.footer(), footerClass)}>
+                {footer}
+              </div>
+            )}
 
-          {!hideCloseButton && (
-            <DialogPrimitive.Close
-              className={cn(
-                DrawerAnatomy.close(),
-                // process.env.NEXT_PUBLIC_PLATFORM === "desktop" && "!top-10 !end-4",
-                closeClass
-              )}
-              asChild
-            >
-              {closeButton ? closeButton : <CloseButton />}
-            </DialogPrimitive.Close>
-          )}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
+            {!hideCloseButton && (
+              <DialogPrimitive.Close
+                className={cn(
+                  DrawerAnatomy.close(),
+                  // process.env.NEXT_PUBLIC_PLATFORM === "desktop" && "!top-10 !end-4",
+                  closeClass
+                )}
+                asChild
+              >
+                {closeButton ? closeButton : <CloseButton />}
+              </DialogPrimitive.Close>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      )}
     </DialogPrimitive.Root>
   );
 }

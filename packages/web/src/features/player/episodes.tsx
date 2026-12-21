@@ -61,6 +61,7 @@ export function EpisodesSheet({
     <Drawer
       data-ui="dialog"
       data-name="episodes"
+      dismissImmediately
       open={open}
       onOpenChange={(open) => {
         if (open) return;

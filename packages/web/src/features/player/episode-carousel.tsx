@@ -127,6 +127,7 @@ export function EpisodeCarouselSheet({
       data-ui="dialog"
       data-name="episodes"
       data-episode-carousel
+      dismissImmediately
       open={open}
       onOpenChange={value => { if (!value) close(); }}
       onOpenAutoFocus={focusDialog}

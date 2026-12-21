@@ -647,7 +647,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
     </button>
   );
   return <TrackPanelContext.Provider value={true}>
-    <Drawer data-ui="player-menu" data-name="audio-subtitles"
+    <Drawer data-ui="player-menu" data-name="audio-subtitles" dismissImmediately
       open={open} onOpenChange={onOpenChange} onCloseAutoFocus={restore}
       title={t`Audio & subtitles`} headerClass="sr-only" side="left" size="md"
       overlayClass="!bg-transparent"

@@ -402,6 +402,7 @@ export function VersionPickerProvider({
           data-ui="dialog"
           data-name="versions"
           data-version-carousel={carouselSheet || undefined}
+          dismissImmediately={!!showing?.playing}
           open={open}
           onOpenChange={(open) => !open && setRequest(null)}
           onOpenAutoFocus={carouselSheet ? focusDialog : touch ? focusSelf : undefined}
