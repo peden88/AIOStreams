@@ -27,6 +27,9 @@ export function createLive<T>(initial: T): LiveWriter<T> {
   };
 }
 
+// Shared by the two independent style portals during full-screen playback.
+export const bypassPlayerCss = createLive(false);
+
 const none = () => () => {};
 
 export function useLive<T>(live: Live<T>): T;

@@ -648,6 +648,7 @@ export const settings = {
       (value) => (value.trim() ? value.slice(0, MAX_CUSTOM_CSS) : undefined)
     ),
     serverCss: syncedFlag('serverCss', true),
+    bypassPlayerCss: local(device<boolean>('aiostreams-bypass-player-css', false)),
     cssItems: synced<CssItem[]>(
       'cssItems',
       (raw) => {

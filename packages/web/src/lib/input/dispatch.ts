@@ -1,4 +1,7 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
+import { beginPlayerInput, commitPlayerInput } from '@/lib/performance/player-input';
+import { menuPressGuard, selectOnPress } from './player-buttons';
 import { useLatest } from '@/hooks/use-latest';
 import { usePageShown } from '@/lib/page-shown';
 import { action, actionsFor, type ActionId } from './actions';
@@ -9,6 +12,8 @@ import {
   isQuiet,
   isTextField,
   markPointerFocus,
+  movePlayerButton,
+  type Direction,
   remember,
   overlayOpen,
   topOverlay,
@@ -158,6 +163,8 @@ const onPointer = () => {
 
 const onFocus = (e: FocusEvent) => {
   markPointerFocus(!keys);
+  if (e.target instanceof Element && document.documentElement.hasAttribute('data-tv-player') &&
+      e.target.closest('.UI-Drawer__content[data-immediate]')) commitPlayerInput('open');
   if (e.target instanceof Element) remember(e.target);
 };
 
@@ -293,8 +300,44 @@ function takesHold(e: KeyboardEvent, input: string): boolean {
   return true;
 }
 
+const menuPress = menuPressGuard();
+const arrows: Partial<Record<string, Direction>> = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+};
+
+function playerButtonKey(e: KeyboardEvent, input: string, start: number): boolean {
+  if (menuPress.repeat(e.key, repeats.has(e))) return true;
+  const button = e.target;
+  if (recorder || holding || !(button instanceof HTMLElement) ||
+      button !== document.activeElement || button.dataset.ui !== 'player-button' ||
+      !document.documentElement.hasAttribute('data-tv-player') ||
+      !button.closest('[data-ui=player-controls][data-visible] [data-direct-nav]') ||
+      button.closest('[inert], [aria-hidden=true], [data-ui=multiscreen]') ||
+      button.matches(':disabled, [aria-disabled=true]') || overlayOpen()) return false;
+  const dir = input.startsWith('Arrow') ? arrows[input] : undefined;
+  if (dir && actionsFor('Hold+' + input).length === 0) {
+    return throttled(e, input, () => {
+      beginPlayerInput('focus', start);
+      const moved = movePlayerButton(button, dir);
+      if (moved) commitPlayerInput('focus');
+      return moved;
+    });
+  }
+  if (input !== 'Enter' || repeats.has(e) ||
+      !selectOnPress(button.dataset.name, actionsFor(input), actionsFor('Hold+Enter'))) return false;
+  // Consume repeats and release even after focus has moved inside the drawer.
+  menuPress.begin(e.key);
+  beginPlayerInput('open', start);
+  flushSync(() => button.click());
+  return true;
+}
+
 function onKeyUp(e: KeyboardEvent): void {
   down.delete(e.key);
+  if (menuPress.release(e.key)) {
+    swallow(e);
+    return;
+  }
   // An autofill's keyup is a plain event with no key.
   if (!holding || holding.key !== e.key) return;
   swallow(e);
@@ -305,6 +348,7 @@ function onKeyUp(e: KeyboardEvent): void {
 
 function onBlur(): void {
   down.clear();
+  menuPress.reset();
   holding?.release(true);
   holding = null;
 }
@@ -361,6 +405,7 @@ export const movesFocus = (input: string) =>
  */
 function onKey(e: KeyboardEvent, early: boolean): void {
   if (isQuiet(e)) return;
+  const start = early ? performance.now() : 0;
   const input = keyInput(e);
   if (!input) return;
   keys = true;
@@ -370,6 +415,10 @@ function onKey(e: KeyboardEvent, early: boolean): void {
     if (e.repeat || (at !== undefined && e.timeStamp - at < REPEAT_GAP_MS))
       repeats.add(e);
     down.set(e.key, e.timeStamp);
+    if (playerButtonKey(e, input, start)) {
+      swallow(e);
+      return;
+    }
   }
   // A new direction must not finish a previous Select on another pane.
   const paneRoot = !recorder ? multiscreenRoot() : null;

@@ -23,6 +23,11 @@ export function useRestoreFocus(open: boolean): (e: Event) => void {
   return React.useCallback((e: Event) => {
     if (!(opener.current instanceof HTMLElement)) return;
     e.preventDefault();
+    // The TV Back handler can return focus synchronously. A late focus-scope
+    // cleanup must not steal it back after a new press or a rapid reopen.
+    if (document.documentElement.hasAttribute('data-tv-player') &&
+        opener.current.matches('[data-ui=player-button]') &&
+        document.activeElement && document.activeElement !== document.body) return;
     opener.current.focus({ preventScroll: true });
   }, []);
 }

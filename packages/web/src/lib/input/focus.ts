@@ -1,3 +1,4 @@
+import { nextPlayerButton } from './player-buttons';
 import { drift, glideBy, glideTo, headedTo } from './glide';
 import { noteMove } from './pace';
 import { pageRtl } from '@/lib/direction';
@@ -966,6 +967,29 @@ export function navSide(value: string | undefined): Direction | undefined {
   if (value === 'start') return pageRtl() ? 'right' : 'left';
   if (value === 'end') return pageRtl() ? 'left' : 'right';
   return value as Direction | undefined;
+}
+
+// Keep fixed controls out of the document-wide geometry and scroll search.
+// Read current geometry every time so a custom vertical layout, hidden
+// transport keys or a wrapped row cannot leave a stale navigation graph.
+export function movePlayerButton(from: HTMLElement, dir: Direction): boolean {
+  const row = from.closest('[data-ui=player-control-row]');
+  if (!row) return false;
+  const target = nextPlayerButton(
+    row.querySelectorAll<HTMLElement>('[data-ui=player-button]'),
+    from, dir, el => el.getBoundingClientRect(),
+    (el, box) => {
+      if (box.bottom <= 0 || box.right <= 0 || box.left >= innerWidth || box.top >= innerHeight ||
+          ruledOut(el) || el.matches('[aria-disabled=true], [data-disabled=true]')) return false;
+      const style = getComputedStyle(el);
+      return style.visibility !== 'hidden' && style.pointerEvents !== 'none' && style.opacity !== '0';
+    }
+  );
+  if (!target) return false;
+  target.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+  if (document.activeElement !== target) return false;
+  lastMove = { from, to: target, dir };
+  return true;
 }
 
 /** Moves focus to the nearest thing that way; nothing focused starts at the first. */

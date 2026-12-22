@@ -1,3 +1,4 @@
+import { useTvDrawer } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -60,6 +61,7 @@ export function ChapterCarouselSheet({ item, player, open, onClose }: {
   const position = selected + 1;
   const total = chapters.length;
   const end = chapters[selected + 1]?.startMs ?? player.state.durationMs;
+  useTvDrawer('chapters', open, close);
   return (
     <Drawer data-ui="dialog" data-name="chapters" data-chapter-carousel dismissImmediately
       open={open} onOpenChange={next => { if (!next) close(); }}

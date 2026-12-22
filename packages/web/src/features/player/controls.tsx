@@ -622,12 +622,13 @@ export function PlayerControls({
   const volume = !touch && !tv && controlShown(layout, 'mute') && (
     <Volume player={player} />
   );
+  const directNavigation = !live && !player.external && ready && !locked && !scrubbing;
   const renderBar = (options: PlayerControlEntry[]) => {
     // The native groups and spacing are unchanged unless the user reorders
     // the bottom bar. Hiding an item alone leaves the other groups in place.
     if (defaultBarOrder) {
       return (
-        <div data-ui="player-control-row" className="flex items-center gap-1">
+        <div data-ui="player-control-row" data-direct-nav={directNavigation || undefined} className="flex items-center gap-1">
           <div className={cn('hidden items-center gap-1', inBar)}>
             {renderEntries(barTransport(false))}
           </div>
@@ -648,6 +649,7 @@ export function PlayerControls({
       <div
         data-ui="player-control-row"
         data-custom-order
+        data-direct-nav={directNavigation || undefined}
         className="flex items-end gap-1"
       >
         <div

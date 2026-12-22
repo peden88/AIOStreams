@@ -1,3 +1,4 @@
+import { useTvDrawer, useDrawerBody } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -36,6 +37,7 @@ export function EpisodeCarouselSheet({
   onClose(): void;
 }) {
   const carouselContent = useVodCarouselContent();
+  const ready = useDrawerBody(open);
   const seriesId = item.SeriesId!;
   const seasons = useSeasons(seriesId, open);
   const [picked, setPicked] = React.useState<string>();
@@ -54,10 +56,10 @@ export function EpisodeCarouselSheet({
   const restoreFocus = useRestoreFocus(open);
   const picker = useVersionPicker();
   const items = React.useMemo(() =>
-    filterCarouselEpisodes(episodes.data?.Items ?? [], filter, item.Id),
-    [episodes.data, filter, item.Id, open]);
+    ready ? filterCarouselEpisodes(episodes.data?.Items ?? [], filter, item.Id) : [],
+    [episodes.data, filter, item.Id, ready]);
   const startIndex = episodeStartIndex(items, item.Id);
-  const waiting = episodes.isLoading || (!seasonId && seasons.isLoading);
+  const waiting = !ready || episodes.isLoading || (!seasonId && seasons.isLoading);
 
   const close = () => {
     highlighted.set(undefined);
@@ -122,6 +124,7 @@ export function EpisodeCarouselSheet({
     return true;
   }, open);
 
+  useTvDrawer('episodes', open, close);
   return (
     <Drawer
       data-ui="dialog"
@@ -185,7 +188,9 @@ export function EpisodeCarouselSheet({
         }}
         className={PLAYER_CAROUSEL_ROW}
       >
-        {waiting ? (
+        {!ready ? (
+          <div className="min-h-20" aria-busy="true" />
+        ) : waiting ? (
           <div ref={navWait}>
             <MediaRow shape="wide" itemClass={PLAYER_CAROUSEL_WIDTH} loading />
           </div>

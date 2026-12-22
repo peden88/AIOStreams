@@ -31,7 +31,7 @@ import {
   lastVersions,
   playableSources,
 } from '@/lib/playback/sources';
-import { type Live, useLive } from '@/lib/live-value';
+import { bypassPlayerCss, type Live, useLive } from '@/lib/live-value';
 import { chosenPlayer } from '@/lib/playback/player-choice';
 import {
   directUrl,
@@ -48,6 +48,7 @@ import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
+import { startPlayerTimings } from '@/lib/performance/player-input';
 import { appLog } from '@/lib/hosts/shell/bridge';
 import { useFeature } from '@/lib/jellyfin/server-info';
 import {
@@ -179,6 +180,20 @@ interface PlayerProps {
  * and no backdrop (see PageBackground).
  */
 export function usePlayerPage(enabled = true) {
+  const [bypass] = useSetting(settings.theme.bypassPlayerCss);
+  React.useLayoutEffect(() => {
+    const host = currentHost();
+    if (!enabled || host.name !== 'android-app' || !host.tv) return;
+    const html = document.documentElement;
+    html.setAttribute('data-tv-player', '');
+    const stop = startPlayerTimings(bypass);
+    bypassPlayerCss.set(bypass);
+    return () => {
+      stop();
+      html.removeAttribute('data-tv-player');
+      bypassPlayerCss.set(false);
+    };
+  }, [enabled, bypass]);
   React.useLayoutEffect(() => {
     if (!enabled) return;
     const html = document.documentElement;

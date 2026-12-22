@@ -1,3 +1,4 @@
+import { useDrawerBody, useTvDrawer } from '@/features/player/tv-drawer';
 import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY } from '@/features/player/carousel-layout';
 import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
 import { focusDialog } from '@/lib/input';
@@ -380,6 +381,9 @@ export function VersionPickerProvider({
   const wantSheet = !!request?.playing || short;
   if (request && sheet !== wantSheet) setSheet(wantSheet);
   const restoreFocus = useRestoreFocus(open);
+  const playerSheet = !!request?.playing && sheet;
+  useTvDrawer('versions', playerSheet, () => setRequest(null));
+  const bodyReady = useDrawerBody(playerSheet);
   const versions = showing && (
     <Versions
       key={showing.item.Id}
@@ -405,7 +409,7 @@ export function VersionPickerProvider({
           dismissImmediately={!!showing?.playing}
           open={open}
           onOpenChange={(open) => !open && setRequest(null)}
-          onOpenAutoFocus={carouselSheet ? focusDialog : touch ? focusSelf : undefined}
+          onOpenAutoFocus={carouselSheet || (playerSheet && !bodyReady) ? focusDialog : touch ? focusSelf : undefined}
           onCloseAutoFocus={restoreFocus}
           title={item ? itemTitle(item) : t`Versions`}
           headerClass="sr-only"
@@ -416,7 +420,11 @@ export function VersionPickerProvider({
           closeButton={carouselSheet ? <CloseButton data-version-carousel-close aria-label={t`Close`} /> : undefined}
           closeClass={carouselSheet ? "end-2 top-1 [&_svg]:size-4" : "end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"}
         >
-          {versions}
+          {playerSheet && !bodyReady ? (
+            <div role="status" className="flex min-h-24 flex-1 items-center px-5 text-lg font-semibold">
+              {t`Versions`}
+            </div>
+          ) : versions}
         </Drawer>
       ) : (
         <Modal

@@ -1,3 +1,4 @@
+import { useTvDrawer } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -77,6 +78,7 @@ export function ChaptersSheet({
     return () => clearTimeout(timer);
   }, [open]);
 
+  useTvDrawer('chapters', open, onClose);
   return (
     <Drawer
       data-ui="dialog"

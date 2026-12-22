@@ -14,6 +14,8 @@ import { Switch } from '@aiostreams/ui/switch';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { cn } from '@aiostreams/ui/core/styling';
+import { currentHost } from '@/lib/hosts';
+import { playerTimings } from '@/lib/performance/player-input';
 import { tvLayout } from '@/lib/device';
 import {
   settings,
@@ -48,6 +50,42 @@ const presetName = (name: string) =>
     Rainforest: t`Rainforest`,
     Ocean: t`Ocean`,
   })[name] ?? name;
+
+function PlayerTest() {
+  const [bypass, setBypass] = useSetting(settings.theme.bypassPlayerCss);
+  const labels = { focus: t`Focus`, open: t`Open`, close: t`Back` };
+  return (
+    <SettingsCard name="player-test" title={t`Player response`} holds="local">
+      <Switch
+        side="right"
+        label={t`Bypass custom CSS during playback`}
+        help={t`Temporarily ignore personal, community and server CSS in the full-screen player. Your saved styles stay unchanged.`}
+        value={bypass}
+        onValueChange={setBypass}
+      />
+      {[false, true].map(off => {
+        const rows = (['focus', 'open', 'close'] as const).map(phase => {
+          const stats = playerTimings(off, phase);
+          if (!stats) return null;
+          const { count, work, frame } = stats;
+          return (
+            <div key={phase} className="flex justify-between gap-4 tabular-nums">
+              <span>{labels[phase]} ({count})</span>
+              <span>{work} / {frame} ms</span>
+            </div>
+          );
+        });
+        return rows.some(Boolean) && (
+          <div key={String(off)} className="space-y-1 p-3 text-sm">
+            <strong>{off ? t`CSS bypassed` : t`Normal CSS`}</strong>
+            <p>{t`Median time from app input to UI update / next frame callback (ms). Up to 60 samples per action since launch.`}</p>
+            {rows}
+          </div>
+        );
+      })}
+    </SettingsCard>
+  );
+}
 
 export function ThemeSection() {
   const [colors, setColors] = useSetting(settings.theme.colors);
@@ -208,6 +246,7 @@ export function ThemeSection() {
           />
         )}
       </SettingsCard>
+      {currentHost().name === 'android-app' && currentHost().tv && <PlayerTest />}
       <SettingsCard name="css" title="CSS" holds="profile">
         {server.css && (
           <Switch

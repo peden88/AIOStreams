@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, type ButtonProps } from '@aiostreams/ui/button';
 import { cn } from '@aiostreams/ui/core/styling';
 import { Tooltip } from '@aiostreams/ui/tooltip';
+import { currentHost } from '@/lib/hosts';
 import { tvLayout } from '@/lib/device';
 import { createLive, useLive, type Live } from '@/lib/live-value';
 
@@ -37,25 +38,28 @@ export function ControlButton({
     follow();
     return shown.subscribe(follow);
   }, [open, shown]);
+  const button = (
+    <button
+      type="button"
+      data-ui="player-button"
+      data-name={name}
+      data-focus="own"
+      aria-label={label}
+      className={cn(
+        'flex size-[var(--control)] flex-none items-center justify-center rounded-full text-[length:var(--icon)] text-white/85 transition hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-40',
+        FOCUS_FILL,
+        className
+      )}
+      {...props}
+    />
+  );
+  // TV never shows the tooltip. Skip its focus, portal and timer work too.
+  if (currentHost().name === 'android-app' && currentHost().tv) return button;
   return (
     <Tooltip
       open={open && !tvLayout()}
       onOpenChange={setOpen}
-      trigger={
-        <button
-          type="button"
-          data-ui="player-button"
-          data-name={name}
-          data-focus="own"
-          aria-label={label}
-          className={cn(
-            'flex size-[var(--control)] flex-none items-center justify-center rounded-full text-[length:var(--icon)] text-white/85 transition hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-40',
-            FOCUS_FILL,
-            className
-          )}
-          {...props}
-        />
-      }
+      trigger={button}
     >
       {label}
     </Tooltip>

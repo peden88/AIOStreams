@@ -17,6 +17,7 @@ import { usePerformance } from '@/lib/performance';
 import { configureResources, monitorResources } from '@/lib/performance/resources';
 import { appTag } from '@/lib/community';
 import { checkCssItems, loadCss, storedCss } from '@/lib/css-items';
+import { bypassPlayerCss, useLive } from '@/lib/live-value';
 import { storage } from '@/lib/storage';
 
 const CHECKED_KEY = 'aiostreams-web-css-items-checked';
@@ -86,6 +87,7 @@ export function ThemeStyles() {
       delete document.documentElement.dataset.browseEffects;
     };
   }, [effects]);
+  const bypass = useLive(bypassPlayerCss);
   const [colors] = useSetting(settings.theme.colors);
   const [css] = useSetting(settings.theme.customCss);
   const [items, setItems] = useSetting(settings.theme.cssItems);
@@ -114,13 +116,13 @@ export function ThemeStyles() {
   return createPortal(
     <>
       {vars && <style data-ui="theme-colors">{`:root { ${vars} }`}</style>}
-      {!CUSTOM_CSS_OFF &&
+      {!bypass && !CUSTOM_CSS_OFF &&
         itemCss.map((text, i) => (
           <style key={i} data-ui="css-item">
             {text}
           </style>
         ))}
-      {css && !CUSTOM_CSS_OFF && <style data-ui="custom-css">{css}</style>}
+      {!bypass && css && !CUSTOM_CSS_OFF && <style data-ui="custom-css">{css}</style>}
     </>,
     document.body
   );
@@ -130,6 +132,7 @@ export function ThemeStyles() {
 export function ServerStyles() {
   const { css } = useServerInfo();
   const [on] = useSetting(settings.theme.serverCss);
-  if (!css || !on || CUSTOM_CSS_OFF) return null;
+  const bypass = useLive(bypassPlayerCss);
+  if (bypass || !css || !on || CUSTOM_CSS_OFF) return null;
   return createPortal(<style data-ui="server-css">{css}</style>, document.head);
 }

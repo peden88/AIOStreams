@@ -1,3 +1,4 @@
+import { useTvDrawer, useDrawerBody } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -31,6 +32,7 @@ export function EpisodesSheet({
   onPlay(episode: BaseItemDto): void;
   onClose(): void;
 }) {
+  const ready = useDrawerBody(open);
   const seriesId = item.SeriesId!;
   const seasons = useSeasons(seriesId, open);
   const [picked, setPicked] = React.useState<string>();
@@ -40,7 +42,7 @@ export function EpisodesSheet({
   const restoreFocus = useRestoreFocus(open);
   const picker = useVersionPicker();
 
-  const items = episodes.data?.Items ?? [];
+  const items = ready ? episodes.data?.Items ?? [] : [];
   const playing = items.some((e) => e.Id === item.Id);
   // After the dialog focuses its first button.
   React.useEffect(() => {
@@ -57,6 +59,7 @@ export function EpisodesSheet({
   }, [open, playing]);
 
   const shownSeasons = seasons.data?.Items ?? [];
+  useTvDrawer('episodes', open, () => { onClose(); setPicked(undefined); });
   return (
     <Drawer
       data-ui="dialog"
@@ -96,7 +99,9 @@ export function EpisodesSheet({
           </div>
         )}
       </div>
-      {episodes.isLoading || !seasonId ? (
+      {!ready ? (
+        <div className="min-h-20 flex-1" aria-busy="true" />
+      ) : episodes.isLoading || !seasonId ? (
         <div
           ref={navWait}
           className="min-h-0 flex-1 space-y-1 overflow-hidden border-t border-white/5 p-2"

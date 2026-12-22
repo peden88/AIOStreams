@@ -688,3 +688,20 @@ html[data-browse-effects="minimal"] :is([data-ui="poster-card-shade"], [data-ui=
 html.playing:has([data-version-carousel][data-state=open]) :is([data-ui=player-controls], [data-ui=next-episode-card]) {
   visibility: hidden;
 }
+
+/* The full-screen Android TV player owns these fixed controls and sheets. */
+html[data-tv-player] [data-ui=player-controls] :is(
+  [data-ui=player-button], [data-ui=player-middle-button],
+  [data-ui=player-top-bar], [data-ui=player-bottom-bar]
+) {
+  transition: none !important;
+}
+html[data-tv-player]:not([data-pointer-focus]) [data-ui=player-button]:focus-visible {
+  box-shadow: none !important;
+  background-color: white !important;
+  color: black !important;
+}
+html[data-tv-player] :is(.UI-Drawer__overlay, .UI-Drawer__content)[data-immediate] {
+  animation: none !important;
+  transition: none !important;
+}

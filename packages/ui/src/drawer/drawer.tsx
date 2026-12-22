@@ -5,30 +5,7 @@ import * as React from 'react';
 import { CloseButton } from '../button';
 import { cn, ComponentAnatomy, defineStyleAnatomy } from '../core/styling';
 import { keepsModalOpen } from '../core/utils';
-import { useState } from 'react';
 import { uiText } from '../core/text';
-
-function useDrawerBodyBehavior(id: string, open: boolean | undefined) {
-  const [openDrawers, setOpenDrawers] = useState<string[]>([]);
-
-  React.useEffect(() => {
-    const body = document.querySelector('body');
-    if (!body) return;
-
-    if (open) {
-      setOpenDrawers((prev) => [...prev, id]);
-    } else {
-      setOpenDrawers((prev) => {
-        let next = prev.filter((i) => i !== id);
-        return next;
-      });
-    }
-
-    return () => {
-      setOpenDrawers((prev) => prev.filter((i) => i !== id));
-    };
-  }, [open]);
-}
 
 /* -------------------------------------------------------------------------------------------------
  * Anatomy
@@ -194,10 +171,6 @@ export function Drawer(props: DrawerProps) {
     (key.startsWith('data-') ? data : rest)[key] = value;
   }
 
-  const id = React.useId();
-
-  useDrawerBodyBehavior(id, open);
-
   return (
     <DialogPrimitive.Root
       modal={!allowOutsideInteraction}
@@ -213,10 +186,12 @@ export function Drawer(props: DrawerProps) {
       {(!dismissImmediately || open !== false) && (
         <DialogPrimitive.Portal container={portalContainer}>
           <DialogPrimitive.Overlay
+            data-immediate={dismissImmediately || undefined}
             className={cn(DrawerAnatomy.overlay(), overlayClass)}
           />
 
           <DialogPrimitive.Content
+            data-immediate={dismissImmediately || undefined}
             data-side={mangaReader ? undefined : side}
             {...data}
             className={cn(

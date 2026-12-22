@@ -1,3 +1,4 @@
+import { useTvDrawer } from './tv-drawer';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -646,6 +647,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
       {track.file === false && <span className="text-xs text-gray-300"><Trans>External</Trans></span>}
     </button>
   );
+  useTvDrawer('audio-subtitles', open, () => onOpenChange(false));
   return <TrackPanelContext.Provider value={true}>
     <Drawer data-ui="player-menu" data-name="audio-subtitles" dismissImmediately
       open={open} onOpenChange={onOpenChange} onCloseAutoFocus={restore}
