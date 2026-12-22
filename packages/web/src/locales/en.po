@@ -989,6 +989,7 @@ msgstr ""
 #: src/app/player/page.tsx
 #: src/app/servers/page.tsx
 #: src/app/settings/_components/licenses.tsx
+#: src/app/settings/theme.tsx
 #: src/app/sign-in/page.tsx
 #: src/app/trailer/page.tsx
 #: src/components/back-button.tsx
@@ -1166,6 +1167,10 @@ msgstr "Buttons, progress bars and highlights."
 #: src/app/settings/app-sync.tsx
 msgid "By device type"
 msgstr "By device type"
+
+#: src/app/settings/theme.tsx
+msgid "Bypass custom CSS during playback"
+msgstr "Bypass custom CSS during playback"
 
 #: src/lib/streams/index.ts
 msgid "Bytes already played were wrong"
@@ -1814,6 +1819,10 @@ msgstr "Crimson"
 #: src/features/player/options.tsx
 msgid "Crop"
 msgstr "Crop"
+
+#: src/app/settings/theme.tsx
+msgid "CSS bypassed"
+msgstr "CSS bypassed"
 
 #: src/app/settings/_components/css-items.tsx
 msgid "CSS from the community"
@@ -2482,6 +2491,10 @@ msgstr "Floating"
 #: src/app/settings/interface.tsx
 msgid "Floating pills"
 msgstr "Floating pills"
+
+#: src/app/settings/theme.tsx
+msgid "Focus"
+msgstr "Focus"
 
 #: src/app/settings/downloads.tsx
 msgid "Folder"
@@ -3363,6 +3376,10 @@ msgstr "Maximize"
 msgid "Maximum premiere titles"
 msgstr ""
 
+#: src/app/settings/theme.tsx
+msgid "Median time from app input to UI update / next frame callback (ms). Up to 60 samples per action since launch."
+msgstr "Median time from app input to UI update / next frame callback (ms). Up to 60 samples per action since launch."
+
 #: src/app/settings/browsing.tsx
 msgid "Medium"
 msgstr "Medium"
@@ -3820,6 +3837,10 @@ msgstr ""
 msgid "Normal"
 msgstr "Normal"
 
+#: src/app/settings/theme.tsx
+msgid "Normal CSS"
+msgstr "Normal CSS"
+
 #: src/features/player/keys.ts
 #: src/lib/input/actions.ts
 msgid "Normal speed"
@@ -4111,6 +4132,7 @@ msgstr "Opacity: {backgroundOpacity}%"
 #: src/app/settings/account.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/downloads.tsx
+#: src/app/settings/theme.tsx
 #: src/components/media/item-menu.tsx
 #: src/components/media/random-pick.tsx
 msgid "Open"
@@ -4707,6 +4729,10 @@ msgstr ""
 #: src/app/settings/player.tsx
 msgid "Player link"
 msgstr "Player link"
+
+#: src/app/settings/theme.tsx
+msgid "Player response"
+msgstr "Player response"
 
 #: src/app/settings/player.tsx
 msgid "Player window"
@@ -6515,6 +6541,10 @@ msgstr "Tap when you hear a line and when its subtitle shows, in either order."
 #: src/components/media/release-status-badge.tsx
 msgid "TBA"
 msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "Temporarily ignore personal, community and server CSS in the full-screen player. Your saved styles stay unchanged."
+msgstr "Temporarily ignore personal, community and server CSS in the full-screen player. Your saved styles stay unchanged."
 
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/subtitles.tsx

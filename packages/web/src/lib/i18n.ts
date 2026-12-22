@@ -150,9 +150,12 @@ export async function activate(requested: string): Promise<void> {
   let messages: Messages = sourceMessages;
   if (locale !== SOURCE_LOCALE) {
     try {
-      ({ messages } = (await catalogs(`./${locale}.po`)) as {
+      const translated = (await catalogs(`./${locale}.po`)) as {
         messages: Messages;
-      });
+      };
+      // A locale may predate a new menu. Missing keys should still have a
+      // readable label when production builds strip the macro's source text.
+      messages = { ...sourceMessages, ...translated.messages };
     } catch {
       locale = SOURCE_LOCALE;
     }

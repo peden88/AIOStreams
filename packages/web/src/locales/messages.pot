@@ -974,6 +974,7 @@ msgstr ""
 #: src/app/player/page.tsx
 #: src/app/servers/page.tsx
 #: src/app/settings/_components/licenses.tsx
+#: src/app/settings/theme.tsx
 #: src/app/sign-in/page.tsx
 #: src/app/trailer/page.tsx
 #: src/components/back-button.tsx
@@ -1149,6 +1150,10 @@ msgstr ""
 
 #: src/app/settings/app-sync.tsx
 msgid "By device type"
+msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "Bypass custom CSS during playback"
 msgstr ""
 
 #: src/lib/streams/index.ts
@@ -1791,6 +1796,10 @@ msgstr ""
 
 #: src/features/player/options.tsx
 msgid "Crop"
+msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "CSS bypassed"
 msgstr ""
 
 #: src/app/settings/_components/css-items.tsx
@@ -2457,6 +2466,10 @@ msgstr ""
 
 #: src/app/settings/interface.tsx
 msgid "Floating pills"
+msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "Focus"
 msgstr ""
 
 #: src/app/settings/downloads.tsx
@@ -3339,6 +3352,10 @@ msgstr ""
 msgid "Maximum premiere titles"
 msgstr ""
 
+#: src/app/settings/theme.tsx
+msgid "Median time from app input to UI update / next frame callback (ms). Up to 60 samples per action since launch."
+msgstr ""
+
 #: src/app/settings/browsing.tsx
 msgid "Medium"
 msgstr ""
@@ -3790,6 +3807,10 @@ msgstr ""
 msgid "Normal"
 msgstr ""
 
+#: src/app/settings/theme.tsx
+msgid "Normal CSS"
+msgstr ""
+
 #: src/features/player/keys.ts
 #: src/lib/input/actions.ts
 msgid "Normal speed"
@@ -4084,6 +4105,7 @@ msgstr ""
 #: src/app/settings/account.tsx
 #: src/app/settings/apps.tsx
 #: src/app/settings/downloads.tsx
+#: src/app/settings/theme.tsx
 #: src/components/media/item-menu.tsx
 #: src/components/media/random-pick.tsx
 msgid "Open"
@@ -4671,6 +4693,10 @@ msgstr ""
 
 #: src/app/settings/player.tsx
 msgid "Player link"
+msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "Player response"
 msgstr ""
 
 #: src/app/settings/player.tsx
@@ -6471,6 +6497,10 @@ msgstr ""
 
 #: src/components/media/release-status-badge.tsx
 msgid "TBA"
+msgstr ""
+
+#: src/app/settings/theme.tsx
+msgid "Temporarily ignore personal, community and server CSS in the full-screen player. Your saved styles stay unchanged."
 msgstr ""
 
 #: src/app/settings/_components/version-settings.tsx
