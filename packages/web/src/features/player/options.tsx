@@ -512,7 +512,7 @@ function SoundControls() {
             delay < AUDIO_DELAY_LIMIT_MS ? () => stepAudioDelay(1) : undefined,
         }}
       />
-      <DropdownMenuItem
+      <TrackAction
         onSelect={keepOpen}
         onClick={() => setNightMode(!nightMode)}
       >
@@ -520,12 +520,12 @@ function SoundControls() {
           className={cn('flex-none', nightMode ? 'opacity-100' : 'opacity-0')}
         />
         <Trans>Night mode</Trans>
-      </DropdownMenuItem>
+      </TrackAction>
       {delay !== 0 && (
-        <DropdownMenuItem onSelect={keepOpen} onClick={() => setDelay(0)}>
+        <TrackAction onSelect={keepOpen} onClick={() => setDelay(0)}>
           <LuUndo2 className="flex-none rtl:-scale-x-100" />
           <Trans>Reset delay</Trans>
-        </DropdownMenuItem>
+        </TrackAction>
       )}
     </>
   );

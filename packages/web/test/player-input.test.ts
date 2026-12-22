@@ -101,3 +101,11 @@ test('remote Back is scoped to the top sheet and deferred lists cancel both stag
     assert.ok((await read('features/' + path + '.tsx')).includes("useTvDrawer('" + name + "'"));
   }
 });
+
+test('shared track controls cannot mount a dropdown item outside the standalone menu', async () => {
+  const source = await readFile(new URL('../src/features/player/options.tsx', import.meta.url), 'utf8');
+  const shared = source.match(/function Stepper\([\s\S]*?<\/TrackPanelContext\.Provider>/);
+  assert.ok(shared, 'expected the shared track controls and drawer');
+  assert.match(shared[0], /<SoundControls\b/);
+  assert.doesNotMatch(shared[0], /<DropdownMenuItem\b/);
+});
