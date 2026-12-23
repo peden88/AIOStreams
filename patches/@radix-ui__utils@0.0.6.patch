@@ -1,0 +1,34 @@
+diff --git a/dist/aria-hidden.js b/dist/aria-hidden.js
+--- a/dist/aria-hidden.js
++++ b/dist/aria-hidden.js
+@@ -60,7 +60,12 @@
+ __name(notifyExcludedElementUnmounting, "notifyExcludedElementUnmounting");
+ let nativeDom;
+ function getNativeDomMembers() {
+-  const getNativeGetter = /* @__PURE__ */ __name((prototype, name) => Object.getOwnPropertyDescriptor(prototype, name).get, "getNativeGetter");
++  // The app renderer exposes nodeType, parentNode and localName as own
++  // properties, and firstElementChild on ParentNode, not Element.prototype.
++  // Keep native browser getters (including named-form protection) when present.
++  const getNativeGetter = /* @__PURE__ */ __name((prototype, name) => Object.getOwnPropertyDescriptor(prototype, name)?.get ?? function() {
++    return this[name];
++  }, "getNativeGetter");
+   return {
+     nodeType: getNativeGetter(Node.prototype, "nodeType"),
+     parentNode: getNativeGetter(Node.prototype, "parentNode"),
+diff --git a/dist/aria-hidden.mjs b/dist/aria-hidden.mjs
+--- a/dist/aria-hidden.mjs
++++ b/dist/aria-hidden.mjs
+@@ -35,7 +35,12 @@
+ __name(notifyExcludedElementUnmounting, "notifyExcludedElementUnmounting");
+ var nativeDom;
+ function getNativeDomMembers() {
+-  const getNativeGetter = /* @__PURE__ */ __name((prototype, name) => Object.getOwnPropertyDescriptor(prototype, name).get, "getNativeGetter");
++  // The app renderer exposes nodeType, parentNode and localName as own
++  // properties, and firstElementChild on ParentNode, not Element.prototype.
++  // Keep native browser getters (including named-form protection) when present.
++  const getNativeGetter = /* @__PURE__ */ __name((prototype, name) => Object.getOwnPropertyDescriptor(prototype, name)?.get ?? function() {
++    return this[name];
++  }, "getNativeGetter");
+   return {
+     nodeType: getNativeGetter(Node.prototype, "nodeType"),
+     parentNode: getNativeGetter(Node.prototype, "parentNode"),
