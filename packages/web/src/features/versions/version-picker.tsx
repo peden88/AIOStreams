@@ -417,7 +417,7 @@ export function VersionPickerProvider({
           size="md"
           overlayClass={carouselSheet ? VOD_CAROUSEL_OVERLAY : undefined}
           contentClass={carouselSheet ? carouselContent : "flex flex-col gap-0 overflow-hidden p-0"}
-          closeButton={carouselSheet ? <CloseButton data-version-carousel-close aria-label={t`Close`} /> : undefined}
+          closeButton={carouselSheet ? <CloseButton data-version-carousel-close aria-label={t`Close`} /> : <CloseButton data-version-picker-close />}
           closeClass={carouselSheet ? "end-2 top-1 [&_svg]:size-4" : "end-2 top-[calc(0.75rem+env(safe-area-inset-top))]"}
         >
           {playerSheet && !bodyReady ? (
@@ -442,7 +442,8 @@ export function VersionPickerProvider({
           }
           contentClass="isolate flex w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 max-md:h-[100dvh] max-md:rounded-none max-md:border-0 md:max-h-[85vh]"
           headerClass="relative z-[1] px-4 pb-3 pe-14 pt-5 text-start max-md:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-5 sm:pe-14"
-          closeClass="z-[2] max-md:top-[calc(1rem+env(safe-area-inset-top))]"
+          closeButton={<CloseButton data-version-picker-close />}
+           closeClass="z-[2] max-md:top-[calc(1rem+env(safe-area-inset-top))]"
         >
           {wash && <ArtWash className="-z-10" />}
           {versions}

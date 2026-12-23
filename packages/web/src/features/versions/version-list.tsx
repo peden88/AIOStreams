@@ -66,7 +66,7 @@ import { CachedImage } from '@/components/cached-image';
 import { PillRow } from '@/components/pill-row';
 import { BadgeChip, useBadges } from './version-badges';
 import { useQuickFilters } from './quick-filters';
-import { moveVersionCarouselFocus } from './carousel-focus';
+import { moveClassicVersionFocus, moveVersionCarouselFocus } from './carousel-focus';
 
 export interface Request {
   item: BaseItemDto;
@@ -232,11 +232,12 @@ export function Versions({
     return true;
   };
   const moveFocus = (direction: Parameters<typeof moveVersionCarouselFocus>[2]) =>
-    moveVersionCarouselFocus(listRef.current, document.activeElement, direction, focusOn);
-  useAction('nav.up', () => moveFocus('up'), carousel);
-  useAction('nav.down', () => moveFocus('down'), carousel);
-  useAction('nav.left', () => moveFocus('left') || (carouselCards && step(-1)), carousel);
-  useAction('nav.right', () => moveFocus('right') || (carouselCards && step(1)), carousel);
+    (carousel ? moveVersionCarouselFocus : moveClassicVersionFocus)(listRef.current, document.activeElement, direction, focusOn);
+  const pickerNav = carousel || tvLayout();
+  useAction('nav.up', () => moveFocus('up'), pickerNav);
+  useAction('nav.down', () => moveFocus('down'), pickerNav);
+  useAction('nav.left', () => moveFocus('left') || (carouselCards && step(-1)), pickerNav);
+  useAction('nav.right', () => moveFocus('right') || (carouselCards && step(1)), pickerNav);
   React.useLayoutEffect(() => {
     const list = listRef.current;
     if (!list?.parentElement) return;
