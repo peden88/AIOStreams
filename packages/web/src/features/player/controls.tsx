@@ -113,6 +113,7 @@ interface Transport {
 }
 
 export function PlayerControls({
+  vertical = false,
   item,
   source,
   player,
@@ -158,6 +159,7 @@ export function PlayerControls({
   release?: PlayingRelease;
   /** A channel: the programme in place of the seek bar, and zapping. */
   live?: boolean;
+  vertical?: boolean;
   showAtOpen?: boolean;
 }) {
   const { state } = player;
@@ -219,7 +221,7 @@ export function PlayerControls({
   // Until the first frame only Back works; a player in its own window is watched there.
   const ready = state.started || !!player.external;
   const carousel = useChannelCarousel(item.Id!, channel, tv && ready && !locked && !player.external && !channels);
-  useExtraControlRows(root, bottomBar, ready && !defaultBarOrder);
+  useExtraControlRows(root, bottomBar, ready && !vertical && !defaultBarOrder);
   const busy =
     menus > 0 ||
     picking !== null ||
@@ -581,7 +583,7 @@ export function PlayerControls({
     {
       id: 'play',
       element:
-        state.waiting && !state.error ? (
+        state.waiting && !state.error && !(vertical && scrubbing) ? (
           <LoadingSpinner containerClass="size-16 flex-none" iconClass="me-0" />
         ) : (
           !tv && (
@@ -626,8 +628,20 @@ export function PlayerControls({
   const volume = !touch && !tv && controlShown(layout, 'mute') && (
     <Volume player={player} />
   );
-  const directNavigation = !live && !player.external && ready && !locked && !scrubbing;
+  const directNavigation = (!live || vertical) && !player.external && ready && !locked && !scrubbing;
   const renderBar = (options: PlayerControlEntry[]) => {
+    if (vertical) {
+      // Preserve the saved order across the divider without mounting a second
+      // set of triggers, drawers or playback observers.
+      const { start, end } = arrangeBottomControls([...barTransport(false), ...options], layout);
+      return (
+        <div data-ui="player-control-row" data-vertical-row data-channel={!!channel || undefined}
+          data-direct-nav={directNavigation || undefined}
+          className={fade}>
+          {renderEntries([...start, ...end])}
+        </div>
+      );
+    }
     // The native groups and spacing are unchanged unless the user reorders
     // the bottom bar. Hiding an item alone leaves the other groups in place.
     if (defaultBarOrder) {
@@ -697,6 +711,34 @@ export function PlayerControls({
     );
 
 
+  const actions = (
+    <OptionButtons
+      item={item}
+      unifiedTracks={unified}
+      player={player}
+      onMenu={onMenu}
+      onVersions={onVersions}
+      onEpisodes={listsEpisodes ? () => setEpisodes(true) : undefined}
+      onChapters={listsChapters ? () => setChapters(true) : undefined}
+      onChannels={
+        channel && channel.lineup.length > 1
+          ? () => setChannels(true)
+          : undefined
+      }
+      onLastChannel={app && !player.external && live ? channel?.last : undefined}
+      onPlaylist={playlist ? () => setListing(true) : undefined}
+      onAddFile={() => fileInput.current?.click()}
+      onSyncByEar={() => setByEar(true)}
+      onSyncToLine={pickLine}
+      onParty={onParty}
+      quality={quality}
+      release={release}
+      notice={showNotice}
+      preferences={layout}
+      render={renderBar}
+    />
+  );
+
   return (
     <ControlsLayer
       rest={rest}
@@ -716,6 +758,7 @@ export function PlayerControls({
     >
       <div
         data-ui="player-top-bar"
+        data-bar-mode={channel ? 'live' : 'vod'}
         className={cn(
           'absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent pb-12 ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] transition-opacity duration-300 sm:ps-[max(1.25rem,env(safe-area-inset-left))] sm:pe-[max(1.25rem,env(safe-area-inset-right))] sm:pt-[calc(1.25rem+env(safe-area-inset-top))]',
           barFade
@@ -726,6 +769,7 @@ export function PlayerControls({
         </ControlButton>
         <div
           data-ui="player-title"
+          data-detail={!!subtitle || undefined}
           className="min-w-0 text-[length:var(--title)]"
         >
           <p data-name="name" className="truncate font-semibold">
@@ -838,6 +882,7 @@ export function PlayerControls({
       <div
         ref={bottomBar}
         data-ui="player-bottom-bar"
+        data-bar-mode={channel ? 'live' : 'vod'}
         className={cn(
           'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent pb-[calc(0.5rem+env(safe-area-inset-bottom))] ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] pt-16 transition-opacity duration-300 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:ps-[max(1.25rem,env(safe-area-inset-left))] sm:pe-[max(1.25rem,env(safe-area-inset-right))]',
           barFade
@@ -890,32 +935,10 @@ export function PlayerControls({
             />
           </>
         )}
-        <OptionButtons
-          item={item}
-          unifiedTracks={unified}
-          player={player}
-          onMenu={onMenu}
-          onVersions={onVersions}
-          onEpisodes={listsEpisodes ? () => setEpisodes(true) : undefined}
-          onChapters={listsChapters ? () => setChapters(true) : undefined}
-          onChannels={
-            channel && channel.lineup.length > 1
-              ? () => setChannels(true)
-              : undefined
-          }
-          onLastChannel={app && !player.external && live ? channel?.last : undefined}
-          onPlaylist={playlist ? () => setListing(true) : undefined}
-          onAddFile={() => fileInput.current?.click()}
-          onSyncByEar={() => setByEar(true)}
-          onSyncToLine={pickLine}
-          onParty={onParty}
-          quality={quality}
-          release={release}
-          notice={showNotice}
-          preferences={layout}
-          render={renderBar}
-        />
+        {!vertical && actions}
       </div>
+
+      {vertical && actions}
 
       {listsEpisodes && (
         <EpisodePicker

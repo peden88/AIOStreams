@@ -48,6 +48,8 @@ import type { EngineStream } from '@/lib/streams';
 import { PlaybackReporter } from '@/lib/playback/reporter';
 import { usePlaybackBrightness } from '@/lib/playback/brightness';
 import { currentHost } from '@/lib/hosts';
+import { tvLayout } from '@/lib/device';
+import '@/features/player/vertical-player.css';
 import { startPlayerTimings } from '@/lib/performance/player-input';
 import { appLog } from '@/lib/hosts/shell/bridge';
 import { useFeature } from '@/lib/jellyfin/server-info';
@@ -155,6 +157,7 @@ import { openPartySheet } from '@/features/party/sheet-state';
 import { usePlaylistEdits, usePlaylistName } from '@/lib/playlists';
 
 interface PlayerProps {
+  vertical?: boolean;
   mini: boolean;
   item: BaseItemDto;
   source: SourceInfo;
@@ -259,6 +262,9 @@ export function PlayerPage({
   const playback = usePlaybackPrefs();
   const picks = useRememberedPicks();
   useSessionPage(mini);
+  const [verticalSetting] = useSetting(settings.controls.verticalPlayer);
+  const host = currentHost();
+  const vertical = verticalSetting && host.name === 'android-app' && !!host.tv && tvLayout() && !mini;
 
   // Pinned once found: a refreshed version list must not restart playback.
   const [playing, setPlaying] = React.useState<Omit<
@@ -383,6 +389,7 @@ export function PlayerPage({
     <>
       {!mini && (
         <Cover
+          vertical={vertical}
           item={item.data}
           hidden={!!playing && !covered}
           status={
@@ -398,6 +405,7 @@ export function PlayerPage({
           <Player
             key={restart?.n}
             {...playing}
+            vertical={vertical}
             startMs={restart?.at ?? startMs}
             playlist={playlist}
             onCovered={setCovered}
@@ -881,6 +889,7 @@ function useShownSegments(
  * drive it.
  */
 function Player({
+  vertical = false,
   item,
   source,
   playSessionId,
@@ -1125,6 +1134,7 @@ function Player({
   React.useLayoutEffect(() => onCovered(covered), [covered, onCovered]);
   return (
     <PlayerSurface
+      vertical={vertical && !controls.external}
       video={hostPlayer ? undefined : video}
       player={player}
       controls={controls}
@@ -1159,6 +1169,7 @@ function Player({
             <>
               {!next.asking && (
                 <PlayerControls
+                  vertical={vertical && !shownControls.external}
                   item={item}
                   player={shownControls}
                   skipping={skipping}
@@ -1201,6 +1212,7 @@ function Player({
 }
 
 interface PlayerSurfaceProps {
+  vertical?: boolean;
   /** The page's own video, where the host has no player of its own. */
   video?: React.RefObject<HTMLVideoElement | null>;
   player: PlayerController;
@@ -1219,6 +1231,7 @@ interface PlayerSurfaceProps {
 
 /** Where a player shows: the full page, the mini player, or a picture-in-picture window. */
 export function PlayerSurface({
+  vertical = false,
   video,
   player,
   controls,
@@ -1303,7 +1316,7 @@ export function PlayerSurface({
     );
   // The same element either way, as a new video would start the file again.
   return (
-    <div data-page="player" className={mini ? 'contents' : 'fixed inset-0'}>
+    <div data-page="player" data-vertical-player={vertical || undefined} className={mini ? 'contents' : 'fixed inset-0'}>
       {brightness < 100 && (
         <style>{`canvas[data-ui=subtitles] { filter: brightness(${brightness}%); }`}</style>
       )}

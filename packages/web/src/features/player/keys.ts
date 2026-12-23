@@ -219,7 +219,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
         firstUsable('[data-ui=skip-segment][data-visible] button') ??
         (lastControl.current && root?.contains(lastControl.current) && shownControl(lastControl.current) ? lastControl.current : undefined) ??
         firstUsable('button[data-name=play]') ??
-        firstUsable('[data-ui=player-bottom-bar] [data-ui=player-button]') ??
+        firstUsable('[data-ui=player-control-row] [data-ui=player-button]') ??
         firstUsable('[data-ui=player-button][data-name=exit]');
       if (target) focusOn(target);
     };

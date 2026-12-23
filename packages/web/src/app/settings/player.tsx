@@ -366,6 +366,7 @@ function LeavingCard() {
 }
 
 function ControlsCard() {
+  const [vertical, setVertical] = useSetting(settings.controls.verticalPlayer);
   const [seekStep, setSeekStep] = useSetting(settings.controls.seekStep);
   const [volumeStep, setVolumeStep] = useSetting(settings.controls.volumeStep);
   const [holdRate, setHoldRate] = useSetting(settings.controls.holdRate);
@@ -385,6 +386,13 @@ function ControlsCard() {
   const [rememberChannel, setRememberChannel] = useSetting(settings.controls.liveRememberChannel);
   return (
     <SettingsCard name="controls" title={t`Controls`} holds="device">
+      {currentHost().name === 'android-app' && currentHost().tv && (
+        <DeviceOnly>
+          <Switch side="right" label={t`Vertical player controls`}
+            help={t`Show controls on the left for videos and Live TV. Turn off to use the bottom bar.`}
+            value={vertical} onValueChange={setVertical} />
+        </DeviceOnly>
+      )}
       <Select
         label={t`Skip length`}
         help={t`How far the skip buttons, double taps and the arrow keys jump.`}

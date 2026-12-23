@@ -109,3 +109,14 @@ test('shared track controls cannot mount a dropdown item outside the standalone 
   assert.match(shared[0], /<SoundControls\b/);
   assert.doesNotMatch(shared[0], /<DropdownMenuItem\b/);
 });
+
+test('vertical TV layout keeps one set of player actions outside the subtitle lift measurement', async () => {
+  const read = (file: string) => readFile(new URL('../src/' + file, import.meta.url), 'utf8');
+  const controls = await read('features/player/controls.tsx');
+  const page = await read('app/player/page.tsx');
+  assert.match(page, /host.name === 'android-app' && !!host.tv && tvLayout\(\) && !mini/);
+  assert.equal(controls.match(/<OptionButtons\b/g)?.length, 1);
+  assert.match(controls, /\{!vertical && actions\}\s*<\/div>\s*\{vertical && actions\}/);
+  assert.match(controls, /ready && !vertical && !defaultBarOrder/);
+  assert.doesNotMatch(await read('features/player/vertical-player.css'), /:has\(/);
+});

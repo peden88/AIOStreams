@@ -578,3 +578,15 @@ test('unified track migration is idempotent across legacy visibility and placeme
     }
   }
 });
+
+test('vertical TV order spans the divider and omits unavailable and hidden controls', () => {
+  for (const mode of ['live', 'vod'] as const) {
+    const layout = unifiedTrackLayout(parsePlayerControls(JSON.stringify({
+      bottom: ['audio', 'divider', 'play', 'versions', 'next'],
+      hidden: ['versions'],
+    }), mode));
+    const entries = (['play', 'versions', 'audio'] as const).map(id => ({ id }));
+    const { start, end } = arrangeBottomControls(entries, layout);
+    assert.deepEqual([...start, ...end].map(entry => entry.id), ['audio', 'play']);
+  }
+});

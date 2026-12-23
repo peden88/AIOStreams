@@ -175,6 +175,7 @@ export function SeekBar({
       {peekMs !== null && (hover !== null || picture || previewPeek !== null || drag !== null) && (
         <div
           data-ui="seek-bar-tooltip"
+          data-picture={!!picture || undefined}
           className={cn(
             'pointer-events-none absolute bottom-6 flex -translate-x-1/2 flex-col items-center gap-1',
             picture && 'w-32 [--half:4rem] sm:w-48 sm:[--half:6rem]'

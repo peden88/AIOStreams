@@ -12,10 +12,12 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
  * nothing animates over playback.
  */
 export function Cover({
+  vertical,
   item,
   hidden = false,
   status,
 }: {
+  vertical?: boolean;
   item?: BaseItemDto;
   hidden?: boolean;
   status?: string;
@@ -38,6 +40,7 @@ export function Cover({
   return (
     <div
       data-ui="player-cover"
+      data-vertical-cover={vertical || undefined}
       data-hidden={hidden || undefined}
       className={cn(
         'fixed inset-0 overflow-hidden bg-black transition-opacity duration-700 ease-out',
@@ -96,7 +99,7 @@ export function Cover({
             {detail}
           </p>
         )}
-        <div className="relative mt-4">
+        <div className="relative mt-4" data-ui="cover-progress" data-status={!!status || undefined}>
           <div
             data-ui="player-cover-bar"
             className="relative h-0.5 w-40 overflow-hidden rounded-full bg-white/15"

@@ -7894,6 +7894,14 @@ msgid "Use the current device as the source for the selected settings."
 msgstr ""
 
 #: src/app/settings/player.tsx
+msgid "Vertical player controls"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Show controls on the left for videos and Live TV. Turn off to use the bottom bar."
+msgstr ""
+
+#: src/app/settings/player.tsx
 msgid "Version picker style"
 msgstr ""
 

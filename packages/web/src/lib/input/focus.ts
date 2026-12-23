@@ -1049,6 +1049,23 @@ export function navSide(value: string | undefined): Direction | undefined {
 export function movePlayerButton(from: HTMLElement, dir: Direction): boolean {
   const row = from.closest('[data-ui=player-control-row]');
   if (!row) return false;
+  // The built-in rail is rendered in D-pad order. Only measure the next
+  // eligible button. At the ends let normal navigation reach the timeline.
+  if (row.hasAttribute('data-vertical-row') && (dir === 'up' || dir === 'down')) {
+    const buttons = Array.from(row.querySelectorAll<HTMLElement>('[data-ui=player-button]'));
+    const next = nextLinearControl(buttons, from, dir, el =>
+      !el.matches('[aria-disabled=true], [data-disabled=true]') && canFocus(el)
+    );
+    if (!next) return false;
+    next.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+    if (document.activeElement !== next) return false;
+    const rect = next.getBoundingClientRect();
+    const viewport = row.getBoundingClientRect();
+    if (rect.top < viewport.top || rect.bottom > viewport.bottom)
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    lastMove = { from, to: next, dir };
+    return true;
+  }
   const target = nextPlayerButton(
     row.querySelectorAll<HTMLElement>('[data-ui=player-button]'),
     from, dir, el => el.getBoundingClientRect(),

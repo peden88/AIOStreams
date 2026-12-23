@@ -747,6 +747,7 @@ export const settings = {
     speedSync: syncedFlag('partySpeedSync', true),
   },
   controls: {
+    verticalPlayer: local(device<boolean>('aiostreams-android-tv-vertical-player', true)),
     episodePickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-episode-picker', 'carousel', ['classic', 'carousel'])),
     chapterPickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-chapter-picker', 'carousel', ['classic', 'carousel'])),
     versionPickerStyle: local(device<'classic' | 'carousel'>('aiostreams-vod-version-picker', 'carousel', ['classic', 'carousel'])),
