@@ -204,6 +204,7 @@ export function HomePage() {
       >
         <div
           data-ui="home-rows"
+          data-nav-start
           className="space-y-10 px-4 pb-16 pt-8 lg:ps-0 lg:pe-10"
         >
           {rows}
@@ -215,6 +216,7 @@ export function HomePage() {
       <Hero items={heroItems} loading={heroLoading} />
       <div
         data-ui="home-rows"
+        data-nav-start
         className={cn(
           heroItems.length || heroLoading
             ? 'relative z-[1] space-y-10 px-4 pt-2 lg:ps-0 lg:pe-10'
@@ -269,7 +271,8 @@ function EpisodeRow({
       action={action}
     >
       {items?.map((item) => {
-        const left = remainingMs(item);
+        const progress = progressOf(item);
+        const left = progress ? duration(remainingMs(item)) : '';
         const identity = stable ? continueKey(item) : item.Id;
         const premiere = premiereIds?.has(item.Id);
         const count = premiere ? premiereCount(item) : 0;
@@ -300,9 +303,9 @@ function EpisodeRow({
               title={itemTitle(item)}
               subtitle={itemSubtitle(item)}
               meta={
-                premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left && progressOf(item) ? `${duration(left)} left` : undefined
+                premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left ? t`${left} left` : undefined
               }
-              progress={progressOf(item)}
+              progress={progress}
             />
           </ItemMenu>
         );

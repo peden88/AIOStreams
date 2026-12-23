@@ -644,7 +644,7 @@ export function LiveTvPage({
     <header className="flex flex-none flex-col gap-6">
       <PageHeader
         title={<Trans>Live TV</Trans>}
-        actions={
+        beside={
           ((!tvGroups && picked) || (app && tvGroups && groupsOpen && picked) || guide) && (
             <>
               {app && tvGroups && groupsOpen && picked && (
@@ -725,6 +725,8 @@ export function LiveTvPage({
             ]}
             value={shownView}
             onChange={(next) => {
+              const playingRow = channels.findIndex((c) => c.Id === playingId);
+              if (playingRow >= 0) place(playingRow, new Date(now).setDate(new Date(now).getDate() + dayOffset));
               rememberView(next);
               navigate(to.live({ group: requested, view: next }), {
                 replace: true,

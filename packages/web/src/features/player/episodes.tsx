@@ -6,7 +6,7 @@ import { LuLoaderCircle } from 'react-icons/lu';
 import { Drawer } from '@aiostreams/ui/drawer';
 import { Skeleton } from '@aiostreams/ui/skeleton';
 import { cn } from '@aiostreams/ui/core/styling';
-import { focusOn, keyboardFocus, navWait, useRestoreFocus } from '@/lib/input';
+import { focusOn, keyboardFocus, navWait } from '@/lib/input';
 import { unavailableKind } from '@/lib/format';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { useEpisodes, useSeasons } from '@/lib/jellyfin/queries';
@@ -39,7 +39,6 @@ export function EpisodesSheet({
   const seasonId = picked ?? item.SeasonId ?? seasons.data?.Items?.[0]?.Id;
   const episodes = useEpisodes(seriesId, open ? seasonId : undefined);
   const list = React.useRef<HTMLDivElement>(null);
-  const restoreFocus = useRestoreFocus(open);
   const picker = useVersionPicker();
 
   const items = ready ? episodes.data?.Items ?? [] : [];
@@ -71,7 +70,6 @@ export function EpisodesSheet({
         onClose();
         setPicked(undefined);
       }}
-      onCloseAutoFocus={restoreFocus}
       title={t`Episodes`}
       headerClass="sr-only"
       side="right"

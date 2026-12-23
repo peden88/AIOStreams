@@ -38,6 +38,7 @@ import {
 } from 'react-icons/lu';
 import {
   DropdownMenu,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
 } from '@aiostreams/ui/dropdown-menu';
@@ -46,13 +47,21 @@ import { Drawer } from '@aiostreams/ui/drawer';
 import { useRestoreFocus } from '@/lib/input';
 import { itemTitle, itemSubtitle } from '@/lib/format';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
-import { sameLanguage, tagName } from '@/lib/languages';
+import { sameLanguage } from '@/lib/languages';
+import { mergeRefs } from '@aiostreams/ui/core/utils';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
 import { trackDetail } from '@/lib/performance/tv-player';
 import { currentHost } from '@/lib/hosts';
 import { tvLayout } from '@/lib/device';
-import type { PlayerController, Track } from '@/lib/playback/controller';
+import {
+  subtitleTypeLabel,
+  toggleStats,
+  type PlayerController,
+  type PlayerStats,
+  type Track,
+} from '@/lib/playback/controller';
+import { tagName } from '@/lib/languages';
 import {
   settings,
   useSetting,
@@ -75,7 +84,7 @@ import {
   stepSubtitleSize,
   subtitleSizeLabel,
 } from '@/lib/subtitles/style';
-import { splitByLanguage, subtitleType } from '@/lib/subtitles/tracks';
+import { byLanguage, subtitleType, type LanguageGroup, type PlayingRelease } from '@/lib/subtitles/tracks';
 import {
   audioLanguages,
   subtitleLanguages,
@@ -101,6 +110,21 @@ interface MenuPage {
   content: React.ReactNode;
 }
 
+/** A row in the list that opens its own options in the menu's place. */
+interface OptionGroup {
+  id: string;
+  label: string;
+  detail?: string;
+  sections: { heading: string; options: Track[] }[];
+}
+
+type MenuRow = Track | OptionGroup;
+
+const isGroup = (row: MenuRow): row is OptionGroup => 'sections' in row;
+
+const optionsOf = (group: OptionGroup) =>
+  group.sections.flatMap((s) => s.options);
+
 function Menu({
   name,
   label,
@@ -117,7 +141,7 @@ function Menu({
   name: string;
   label: string;
   icon: React.ReactNode;
-  options: Track[];
+  options: MenuRow[];
   value: string | null;
   onSelect(id: string | null): void;
   open: boolean;
@@ -125,12 +149,13 @@ function Menu({
   action?: { name: string; label: string; icon: React.ReactNode; run(): void };
   pages?: MenuPage[];
   /** Listed after a press on `label`, which stands in for them until the menu closes. */
-  more?: { label: string; options: Track[] };
+  more?: { label: string; options: MenuRow[] };
 }) {
   const [expanded, setExpanded] = React.useState(false);
   const [pageName, setPageName] = React.useState<string | null>(null);
   const firstMore = React.useRef<HTMLDivElement>(null);
   const back = React.useRef<HTMLDivElement>(null);
+  const pageStart = React.useRef<HTMLDivElement>(null);
   const rows = React.useRef(new Map<string, HTMLDivElement>());
   const left = React.useRef<string | null>(null);
   React.useEffect(() => {
@@ -143,37 +168,60 @@ function Menu({
     if (expanded) firstMore.current?.focus();
   }, [expanded]);
   React.useEffect(() => {
-    if (pageName) back.current?.focus();
+    if (pageName) (pageStart.current ?? back.current)?.focus();
     else if (left.current) rows.current.get(left.current)?.focus();
   }, [pageName]);
   const page = pages.find((p) => p.name === pageName);
-  const item = (option: Track, ref?: React.Ref<HTMLDivElement>) => (
+  const group = [...options, ...(more?.options ?? [])].find(
+    (row): row is OptionGroup => isGroup(row) && row.id === pageName
+  );
+  const opened = page ?? group;
+  const chosen = (row: MenuRow) =>
+    isGroup(row)
+      ? optionsOf(row).some((o) => o.id === (value ?? ''))
+      : (value ?? '') === row.id;
+  const openPage = (name: string) => {
+    left.current = name;
+    setPageName(name);
+  };
+  const keep = (name: string) => (el: HTMLDivElement | null) => {
+    if (el) rows.current.set(name, el);
+    else rows.current.delete(name);
+  };
+  const item = (row: MenuRow, ref?: React.Ref<HTMLDivElement>) => (
     <DropdownMenuItem
-      key={option.id}
-      ref={ref}
+      key={row.id}
+      ref={isGroup(row) ? mergeRefs([ref, keep(row.id)]) : ref}
       data-ui="player-menu-item"
-      data-selected={(value ?? '') === option.id || undefined}
-      onClick={() => onSelect(option.id === '' ? null : option.id)}
+      data-selected={chosen(row) || undefined}
+      onSelect={(e) => {
+        if (!isGroup(row)) return onSelect(row.id === '' ? null : row.id);
+        e.preventDefault();
+        openPage(row.id);
+      }}
     >
       <LuCheck
-        className={cn(
-          'flex-none',
-          (value ?? '') === option.id ? 'opacity-100' : 'opacity-0'
-        )}
+        className={cn('flex-none', chosen(row) ? 'opacity-100' : 'opacity-0')}
       />
-      <span className="min-w-0 [overflow-wrap:anywhere]">
-        {option.label}
-        {option.detail && (
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        {row.label}
+        {row.detail && (
           <span
             data-name="detail"
             className="line-clamp-2 text-[0.8em] text-gray-400"
           >
-            {option.detail}
+            {row.detail}
           </span>
         )}
       </span>
+      {isGroup(row) && (
+        <LuChevronRight className="!me-0 ms-1 flex-none rtl:-scale-x-100" />
+      )}
     </DropdownMenuItem>
   );
+  const inGroup = group && optionsOf(group);
+  const groupStart =
+    inGroup?.find((o) => o.id === (value ?? '')) ?? inGroup?.[0];
   return (
     <DropdownMenu
       data-ui="player-menu"
@@ -184,7 +232,7 @@ function Menu({
       open={open}
       onOpenChange={onOpenChange}
       onEscapeKeyDown={(e) => {
-        if (!page) return;
+        if (!opened) return;
         e.preventDefault();
         setPageName(null);
       }}
@@ -200,7 +248,7 @@ function Menu({
         </ControlButton>
       }
     >
-      {page ? (
+      {opened ? (
         <>
           <DropdownMenuItem
             ref={back}
@@ -213,14 +261,22 @@ function Menu({
             }}
           >
             <LuChevronLeft className="flex-none rtl:-scale-x-100" />
-            {page.label}
+            {opened.label}
           </DropdownMenuItem>
           <div
             data-ui="player-menu-page"
-            data-name={page.name}
+            data-name={page?.name ?? group?.id}
             className="-mx-2 min-h-0 overflow-y-auto px-2"
           >
-            {page.content}
+            {page?.content ??
+              group?.sections.map((section) => (
+                <DropdownMenuGroup key={section.heading}>
+                  <DropdownMenuLabel>{section.heading}</DropdownMenuLabel>
+                  {section.options.map((option) =>
+                    item(option, option === groupStart ? pageStart : undefined)
+                  )}
+                </DropdownMenuGroup>
+              ))}
           </div>
         </>
       ) : (
@@ -236,16 +292,12 @@ function Menu({
                 {pages.map((p) => (
                   <DropdownMenuItem
                     key={p.name}
-                    ref={(el) => {
-                      if (el) rows.current.set(p.name, el);
-                      else rows.current.delete(p.name);
-                    }}
+                    ref={keep(p.name)}
                     data-ui="player-menu-action"
                     data-name={p.name}
                     onSelect={(e) => {
                       e.preventDefault();
-                      left.current = p.name;
-                      setPageName(p.name);
+                      openPage(p.name);
                     }}
                   >
                     {p.icon}
@@ -299,6 +351,42 @@ function Menu({
   );
 }
 
+function languageRow(
+  group: LanguageGroup<Track>,
+  current: string | null
+): MenuRow {
+  if (group.tracks.length === 1) return group.tracks[0];
+  const options = group.tracks.map((track) => {
+    const kind = track.facts && subtitleTypeLabel(track.facts);
+    return {
+      ...track,
+      label: kind ?? track.detail ?? track.label,
+      detail: kind && track.detail !== kind ? track.detail : undefined,
+    };
+  });
+  const headings: Record<NonNullable<Track['origin']>, string> = {
+    added: t`Added`,
+    file: t`Embedded`,
+    server: t`External`,
+  };
+  const count = options.length;
+  return {
+    id: `language:${group.lang ?? ''}`,
+    label: group.lang
+      ? (tagName(group.lang) ?? group.lang)
+      : t`Unknown language`,
+    detail:
+      options.find((o) => o.id === current)?.label ??
+      plural(count, { one: '# subtitle', other: '# subtitles' }),
+    sections: Object.entries(headings)
+      .map(([origin, heading]) => ({
+        heading,
+        options: options.filter((o) => o.origin === origin),
+      }))
+      .filter((s) => s.options.length > 0),
+  };
+}
+
 export const fitLabel = (fit: VideoFit) =>
   ({ fit: t`Fit`, crop: t`Crop`, stretch: t`Stretch` })[fit];
 
@@ -307,6 +395,10 @@ const FIT_ICONS: Record<VideoFit, React.ReactNode> = {
   crop: <LuCrop />,
   stretch: <LuStretchHorizontal />,
 };
+
+function StatsButton({ stats }: { stats: PlayerStats }) {
+  return <ControlButton name="statistics" label={t`Statistics`} aria-pressed={!!stats.page} onClick={() => toggleStats(stats)}><LuActivity /></ControlButton>;
+}
 
 function FitButton({ notice, player }: { player: PlayerController; notice: (text: string) => void }) {
   const [fit, setFit] = useSetting(settings.video.fit);
@@ -643,8 +735,8 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
       </span>
       {(selected ?? '') === track.id ? <span className="rounded bg-white/15 px-1.5 text-xs"><Trans>Active</Trans></span>
         : preferred(track) ? <span className="rounded bg-white/10 px-1.5 text-xs"><Trans>Preferred</Trans></span> : null}
-      {track.file === true && <span className="text-xs text-gray-300"><Trans>In the file</Trans></span>}
-      {track.file === false && <span className="text-xs text-gray-300"><Trans>External</Trans></span>}
+      {track.origin === 'file' && <span className="text-xs text-gray-300"><Trans>In the file</Trans></span>}
+      {(track.origin === 'server' || track.origin === 'added') && <span className="text-xs text-gray-300"><Trans>External</Trans></span>}
     </button>
   );
   useTvDrawer('audio-subtitles', open, () => onOpenChange(false));
@@ -734,6 +826,7 @@ export function OptionButtons({
   onSyncToLine,
   onParty,
   quality,
+  release,
   notice,
   preferences,
   render,
@@ -753,6 +846,7 @@ export function OptionButtons({
   onSyncByEar(): void;
   onSyncToLine(): void;
   quality?: Quality;
+  release?: PlayingRelease;
   notice(text: string): void;
   preferences: PlayerControlPreferences;
   render(options: PlayerControlEntry[]): React.ReactNode;
@@ -760,14 +854,14 @@ export function OptionButtons({
   const { state } = player;
   const { prefs } = usePlaybackPrefs();
   const [subtitleSize] = useSetting(settings.subtitle.size);
-  const subtitles =
-    prefs.ListPreferredSubtitlesOnly === false
-      ? { shown: player.subtitleTracks, hidden: [] }
-      : splitByLanguage(
-          player.subtitleTracks,
-          subtitleLanguages(prefs),
-          state.subtitle
-        );
+  const subtitles = byLanguage(player.subtitleTracks, {
+    languages: subtitleLanguages(prefs),
+    current: state.subtitle,
+    release,
+    all: prefs.ListPreferredSubtitlesOnly === false,
+  });
+  const subtitleRow = (group: LanguageGroup<Track>) =>
+    languageRow(group, state.subtitle);
   const tv = tvLayout();
   const unread = useParty()?.unread ?? 0;
   const hidden = subtitles.hidden.length;
@@ -860,10 +954,13 @@ export function OptionButtons({
           name="subtitles"
           label={t`Subtitles`}
           icon={state.subtitle ? <LuCaptions /> : <LuCaptionsOff />}
-          options={[{ id: '', label: t`Off` }, ...subtitles.shown]}
+          options={[
+            { id: '', label: t`Off` },
+            ...subtitles.shown.map(subtitleRow),
+          ]}
           more={{
             label: t`More languages (${hidden})`,
-            options: subtitles.hidden,
+            options: subtitles.hidden.map(subtitleRow),
           }}
           value={state.subtitle}
           onSelect={player.setSubtitle}
@@ -987,7 +1084,7 @@ export function OptionButtons({
     },
     {
       id: 'statistics',
-      element: player.stats && (
+      element: player.stats && (player.stats.pages.length === 1 ? <StatsButton stats={player.stats} /> :
         <Menu
           name="statistics"
           label={t`Statistics`}

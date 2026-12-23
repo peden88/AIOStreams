@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { Button } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
 import { tvLayout } from '@/lib/device';
-import { useRestoreFocus } from '@/lib/input';
 import { usePlayback, playbackNow } from '@/lib/playback/session';
 import { settings, useSetting } from '@/lib/settings';
 import type { AppUpdates } from '@/lib/hosts';
@@ -31,7 +30,6 @@ export function UpdatePrompt({ updates }: { updates: AppUpdates }) {
       ? performanceAutoInstall
       : !!ready.combinedNightly && autoInstall);
   const [asking, setAsking] = React.useState<string | null>(null);
-  const restoreFocus = useRestoreFocus(!!asking);
   React.useEffect(() => {
     if (!automatic || !version || playing || autoAttempted.has(version)) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -79,7 +77,6 @@ export function UpdatePrompt({ updates }: { updates: AppUpdates }) {
       data-name="update"
       open={!!asking}
       onOpenChange={(open) => !open && setAsking(null)}
-      onCloseAutoFocus={restoreFocus}
       title={t`Update ready`}
       description={asking}
       contentClass="max-w-md"

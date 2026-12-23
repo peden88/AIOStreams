@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { beginPlayerInput, commitPlayerInput } from '@/lib/performance/player-input';
 import { menuPressGuard, selectOnPress } from './player-buttons';
 import { useLatest } from '@/hooks/use-latest';
+import { tvLayout } from '@/lib/device';
 import { usePageShown } from '@/lib/page-shown';
 import { action, actionsFor, type ActionId } from './actions';
 import {
@@ -141,10 +142,10 @@ export const runAction = (id: ActionId, input = ''): boolean =>
 export const backIsFree = (): boolean =>
   !overlayOpen() && ![...entries].some((e) => e.id === 'back' && !e.fallback);
 
-let keys = false;
+let keys: boolean | null = null;
 
-/** Whether keys, a remote or a gamepad came last, rather than a pointer. */
-export const usingKeys = () => keys;
+/** Whether keys, a remote or a gamepad came last, rather than a pointer; before any input, whether the layout is for a remote. */
+export const usingKeys = () => keys ?? tvLayout();
 
 let inputs = 0;
 
@@ -162,7 +163,7 @@ const onPointer = () => {
 };
 
 const onFocus = (e: FocusEvent) => {
-  markPointerFocus(!keys);
+  markPointerFocus(!usingKeys());
   if (e.target instanceof Element && document.documentElement.hasAttribute('data-tv-player') &&
       e.target.closest('.UI-Drawer__content[data-immediate]')) commitPlayerInput('open');
   if (e.target instanceof Element) remember(e.target);
