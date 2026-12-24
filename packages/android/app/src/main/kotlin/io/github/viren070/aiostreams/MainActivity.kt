@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
     /** The page's renderer ended, leaving a web view that can't be used. */
     private var pageGone = false
     private var splash: View? = null
+    private lateinit var authBackdrop: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The starting theme's logo would show wherever the page is see-through.
@@ -153,8 +154,16 @@ class MainActivity : ComponentActivity() {
         }
         val splash = View(this).apply { setBackgroundResource(R.drawable.splash) }
         this.splash = splash
+        // The translucent renderer's page shrinks above the IME. This guard
+        // covers the underlying player across the whole window during auth.
+        authBackdrop = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.INVISIBLE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         setContentView(FrameLayout(this).apply {
             addView(playback.stage, MATCH_PARENT, MATCH_PARENT)
+            addView(authBackdrop, MATCH_PARENT, MATCH_PARENT)
             addView(page.view, MATCH_PARENT, MATCH_PARENT)
             addView(splash, MATCH_PARENT, MATCH_PARENT)
         })
@@ -301,6 +310,11 @@ class MainActivity : ComponentActivity() {
                 put("renderer", renderer.chosen)
             })
             "renderer" -> chooseRenderer(message["own"]?.jsonPrimitive?.booleanOrNull == true)
+            "auth-backdrop" -> runOnUiThread {
+                if (page is RendererPage && !pageGone) {
+                    authBackdrop.visibility = if (message["shown"]?.jsonPrimitive?.booleanOrNull == true) View.VISIBLE else View.INVISIBLE
+                }
+            }
             "fullscreen" -> setFullscreen(message["value"]?.jsonPrimitive?.booleanOrNull ?: !screen.fullscreen)
             "pip" -> pip.enter()
             "levels" -> page.send(buildJsonObject {

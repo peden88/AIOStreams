@@ -17,6 +17,7 @@ import {
   type JellyfinClient,
 } from '@/lib/jellyfin/client';
 import { useAction, useStart } from '@/lib/input';
+import { mountAuthBackdrop } from '@/lib/hosts/shell/auth-backdrop';
 import { configureUrl } from '@/lib/paths';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import type { SavedServer } from '@/lib/jellyfin/servers';
@@ -107,6 +108,7 @@ export function Screen({
 }) {
   const box = React.useRef<HTMLDivElement>(null);
   useStart(box, true);
+  React.useLayoutEffect(mountAuthBackdrop, []);
   return (
     <div
       ref={box}
