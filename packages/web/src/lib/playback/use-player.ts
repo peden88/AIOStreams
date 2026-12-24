@@ -10,6 +10,7 @@ import { savedSubtitleDelay } from '@/lib/subtitles/delay';
 import { subtitleUrl, textSubtitles } from '@/lib/subtitles/tracks';
 import { SUBTITLE_LIFT_MS, subtitleHeight } from '@/lib/subtitles/style';
 import type { MediaStream } from '@/lib/jellyfin/types';
+import { currentHost } from '@/lib/hosts';
 import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
 import { streamRows } from '@/lib/streams';
 import { useLatest } from '@/hooks/use-latest';
@@ -192,6 +193,7 @@ export function usePlayer(
     headers: opts.headers,
     startMs: from,
     paused: opts.startPaused,
+    preview: opts.preview,
     item: opts.item,
     source,
     prefs: opts.prefs,
@@ -669,7 +671,9 @@ export function usePlayer(
       return text === null ? null : plainLines(parseSubtitle(text));
     },
     autoSync: timing.autoSync,
-    subtitleFiles: engine.subtitleFiles,
+    subtitleFiles: currentHost().noFilePicker
+      ? undefined
+      : engine.subtitleFiles,
     toggleFullscreen:
       engine.toggleFullscreen && (() => engine.toggleFullscreen!()),
     togglePictureInPicture:

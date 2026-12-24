@@ -2,7 +2,7 @@ import { MaxAdvancedOnly } from './_components/max-mode';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Select } from '@aiostreams/ui/select';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { Slider } from '@aiostreams/ui/slider';
 import { tvLayout } from '@/lib/device';
 import {
@@ -205,19 +205,21 @@ export function SubtitlesSection() {
           value={shownFont(style)}
           onValueChange={(v) => setFont(v as SubtitleFont)}
         />
-        <DeviceOnly>
-          <MaxAdvancedOnly><FilesRow
-            label={t`Font file`}
-            help={deviceOnly(
-              t`Adds a .ttf or .otf font of your own to the fonts above.`
-            )}
-            accept={FONT_FILE_TYPES.join(',')}
-            addLabel={fontFile ? t`Use another font` : t`Add a font`}
-            names={fontFile ? [fontFile] : []}
-            add={(file) => addFontFile(file, currentHost().subtitleFont)}
-            remove={() => removeFontFile(currentHost().subtitleFont)}
-          /></MaxAdvancedOnly>
-        </DeviceOnly>
+        {!currentHost().noFilePicker && (
+          <DeviceOnly>
+            <MaxAdvancedOnly><FilesRow
+              label={t`Font file`}
+              help={deviceOnly(
+                t`Adds a .ttf or .otf font of your own to the fonts above.`
+              )}
+              accept={FONT_FILE_TYPES.join(',')}
+              addLabel={fontFile ? t`Use another font` : t`Add a font`}
+              names={fontFile ? [fontFile] : []}
+              add={(file) => addFontFile(file, currentHost().subtitleFont)}
+              remove={() => removeFontFile(currentHost().subtitleFont)}
+            /></MaxAdvancedOnly>
+          </DeviceOnly>
+        )}
         <ColorInput
           picker={!tvLayout()}
           label={t`Colour`}

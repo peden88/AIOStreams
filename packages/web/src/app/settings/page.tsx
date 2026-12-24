@@ -39,6 +39,7 @@ import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
 import { touchScreen, tvLayout } from '@/lib/device';
 import { currentHost, type Host } from '@/lib/hosts';
 import { pickOnFocus } from '@/lib/input';
+import { openLink } from '@/lib/links';
 import { navigate, to } from '@/lib/paths';
 import { pageOpening } from '@/lib/page-open';
 import { canPlayWithWebGpu } from '@/lib/playback/player-choice';
@@ -887,7 +888,7 @@ function WideSettings({
         indicatorClass="group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[--ring] [[data-tv]_&]:group-focus-visible:bg-white/20 [[data-tv]_&]:group-focus-visible:outline-none [html[data-pointer-focus]_&]:!outline-none"
         listClass="block h-fit w-full space-y-3"
       >
-        <div className="flex min-h-0 flex-col gap-3">
+        <div data-nav-pane className="flex min-h-0 flex-col gap-3">
           {whoseField}
           <SearchField value={query} onChange={onQuery} />
           <TabsList
@@ -922,7 +923,12 @@ function WideSettings({
             <DonateButton onClick={onDonate} />
           </TabsList>
         </div>
-        <div ref={pane} className="min-w-0 overflow-y-auto">
+        <div
+          ref={pane}
+          data-nav-pane
+          data-nav-enter=""
+          className="min-w-0 overflow-y-auto"
+        >
           {searching ? (
             <SearchResults all={all} words={words} />
           ) : (
@@ -1060,7 +1066,11 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
       ) : (
         <NarrowSettings {...shared} picked={picked} />
       )}
-      {!max && <DonationModal open={donation.isOpen} onOpenChange={donation.toggle} />}
+      {!max && <DonationModal
+        open={donation.isOpen}
+        onOpenChange={donation.toggle}
+        openLink={openLink}
+      />}
     </SettingsLayer>
     </MaxSimpleMode.Provider>
   );

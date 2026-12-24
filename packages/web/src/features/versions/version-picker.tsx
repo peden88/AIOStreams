@@ -4,7 +4,7 @@ import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
 import { focusDialog, useRestoreFocus } from '@/lib/input';
 import { t } from '@lingui/core/macro';
 import React from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Drawer } from '@aiostreams/ui/drawer';
 import { CloseButton } from '@aiostreams/ui/button';
 import { Modal } from '@aiostreams/ui/modal';
