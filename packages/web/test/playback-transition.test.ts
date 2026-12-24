@@ -34,7 +34,9 @@ function bridgeHarness(scoped: boolean) {
   const module = evaluate(source('lib/hosts/shell/player.ts'), {
     '@lingui/core/macro': { t: String },
     './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity'] : [] }) },
-    './exo-stats': { exoStats: () => ({}) },
+    './player-stats': evaluate(source('lib/hosts/shell/player-stats.ts'), {
+      '@lingui/core/macro': { t: String },
+    }),
     '..': { currentHost: () => ({}) },
     '@/lib/playback/session': { playbackNow: () => ({ itemId: 'two', sourceId: 'two' }), titleOf: (x: unknown) => x },
     '@/lib/playback/track-picks': { audioCodes: () => [] },
