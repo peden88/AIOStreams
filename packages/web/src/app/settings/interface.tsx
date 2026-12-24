@@ -273,12 +273,20 @@ function PerformanceCard() {
   const [staticBackground, setStaticBackground] = useSetting(settings.performance.staticBackground);
   const [staticPosters, setStaticPosters] = useSetting(settings.performance.staticPosters);
   const [skipMenuBlur, setSkipMenuBlur] = useSetting(settings.performance.skipMenuBlur);
+  const [prioritiseTitleMenu, setPrioritiseTitleMenu] = useSetting(settings.performance.prioritiseTitleMenu);
   const [reduceTransitions, setReduceTransitions] = useSetting(settings.performance.reduceTransitions);
   const [leanBackdrops, setLeanBackdrops] = useSetting(settings.performance.leanBackdrops);
   const [adaptiveHero, setAdaptiveHero] = useSetting(settings.performance.adaptiveHero);
   return (
     <>
     <SettingsCard name="performance" title={t`Performance · Home`} holds="local">
+      <Switch
+        side="right"
+        label={t`Prioritise title menu actions`}
+        help={t`Show frequently used title actions first in the context menu.`}
+        value={prioritiseTitleMenu}
+        onValueChange={setPrioritiseTitleMenu}
+      />
       <Switch
         side="right"
         label={t`Predictive title details`}

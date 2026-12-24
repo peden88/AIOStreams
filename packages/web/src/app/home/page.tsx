@@ -304,7 +304,7 @@ function EpisodeRow({
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
         const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
         return (
-          <ItemMenu key={identity} item={item} offerDrop={!!item.Id && dropSeriesIds.get(item.Id) === item.SeriesId && !!item.SeriesId} upcomingPremiere={unaired}>
+          <ItemMenu key={identity} item={item} cardContext={id === 'resume' || id === 'next-up' ? 'continue' : 'standard'} offerDrop={!!item.Id && dropSeriesIds.get(item.Id) === item.SeriesId && !!item.SeriesId} upcomingPremiere={unaired}>
             <WideCard
               focusAddress={stable ? `continue:${identity}` : undefined}
               unavailable={unaired}

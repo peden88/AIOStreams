@@ -6622,3 +6622,11 @@ msgstr "你的观看历史和统计数据。"
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "优先显示标题菜单操作"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "在上下文菜单中优先显示常用的标题操作。"

@@ -63,6 +63,9 @@ import {
   useVersionPicker,
 } from '@/features/versions/version-picker';
 import { HomePrediction } from '@/lib/performance/browse-ahead';
+import { useTvOption } from '@/lib/performance/tv-visuals';
+import { settings } from '@/lib/settings';
+import { titleMenuContext, orderTitleMenu, type TitleMenuContext } from './item-menu-order';
 import { useHeroTarget } from './hero';
 import { useCardPreview } from './card-preview';
 import { useArtTarget } from '@/lib/artwork/background';
@@ -71,36 +74,41 @@ import { playable as canPlay } from '@/lib/playlists';
 import { usingKeys } from '@/lib/input';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
-function PlayEntries({ item }: { item: BaseItemDto }) {
+type MenuEntry = { id: string; node: React.ReactElement };
+type RenderEntries = (entries: MenuEntry[]) => React.ReactNode;
+const entry = (id: string, node: React.ReactElement): MenuEntry => ({ id, node });
+
+function PlayEntries({ item, render }: { item: BaseItemDto; render: RenderEntries }) {
   const picker = useVersionPicker();
   const resumeMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
   const straight = useStraightPlay()(item, resumeMs);
   const devices = useRemoteDevices();
-  return (
-    <>
+  const alternate = straight ? 'choose-version' : 'play-now';
+  return render([
+    entry('play', (
       <ContextMenuItem
         data-name="play"
         onSelect={() => picker.play(item, { startMs: resumeMs })}
       >
         <BiPlay /> {resumeMs ? t`Resume` : t`Play`}
       </ContextMenuItem>
+    )),
+    entry(alternate, (
       <ContextMenuItem
-        data-name={straight ? 'choose-version' : 'play-now'}
+        data-name={alternate}
         onSelect={() => picker.play(item, { startMs: resumeMs, held: true })}
       >
         {straight ? <BiListUl /> : <BiSkipNext />}
         {straight ? t`Choose a version` : t`Play straight away`}
       </ContextMenuItem>
-      {!!devices.data?.length && (
-        <ContextMenuItem
-          data-name="play-on"
-          onSelect={() => openRemote({ play: { item, startMs: resumeMs } })}
-        >
-          <BiCast /> <Trans>Play on another device</Trans>
-        </ContextMenuItem>
-      )}
-    </>
-  );
+    )),
+    ...(devices.data?.length ? [entry('play-on', (
+      <ContextMenuItem data-name="play-on"
+        onSelect={() => openRemote({ play: { item, startMs: resumeMs } })}>
+        <BiCast /> <Trans>Play on another device</Trans>
+      </ContextMenuItem>
+    ))] : []),
+  ]);
 }
 
 function DownloadEntry({
@@ -158,6 +166,8 @@ interface MenuTarget {
   offerDrop?: boolean;
   upcomingPremiere?: boolean;
   pinnedActions?: PinnedActions;
+  /** Only card callers opt into the TV ordering policy; row context is explicit. */
+  cardContext?: 'standard' | 'continue';
 }
 
 interface Point {
@@ -228,6 +238,7 @@ let pressTimer = 0;
 /** Right click, or a long press on touch, for what a card's item offers. */
 export function ItemMenu({
   children,
+  cardContext = 'standard',
   ...target
 }: MenuTarget & { children: React.ReactNode }) {
   const prediction = React.useContext(HomePrediction);
@@ -269,7 +280,7 @@ export function ItemMenu({
       onContextMenu={(e) => {
         window.clearTimeout(pressTimer);
         e.preventDefault();
-        open(target, e, e.currentTarget);
+        open({ ...target, cardContext }, e, e.currentTarget);
       }}
       // Some touch browsers never send a long press as a right click.
       onPointerDown={(e) => {
@@ -278,7 +289,7 @@ export function ItemMenu({
         const card = e.currentTarget;
         const at = { clientX: e.clientX, clientY: e.clientY };
         pressTimer = window.setTimeout(
-          () => card.isConnected && open(target, at, card),
+          () => card.isConnected && open({ ...target, cardContext }, at, card),
           700
         );
       }}
@@ -318,7 +329,7 @@ function PinShowEntry({ item }: { item: BaseItemDto }) {
 
 /** Pinned row entries act on the displayed next episode, never the entire show.
  * Revalidate the episode ID before an action if metadata updated while open. */
-function PinnedRowEntries({ actions }: { actions: PinnedActions }) {
+function PinnedRowEntries({ actions, render }: { actions: PinnedActions; render: RenderEntries }) {
   const { pins, update } = usePinnedShows();
   const markWatched = useSetPlayed();
   const episode = actions.next();
@@ -332,25 +343,33 @@ function PinnedRowEntries({ actions }: { actions: PinnedActions }) {
     run(current);
   };
   const code = episodeCode(episode?.ParentIndexNumber, episode?.IndexNumber);
-  return <>
-    {!!episode?.Id && <>
-      <ContextMenuItem data-name="pinned-play" onSelect={() => act(current => actions.play(current))}>
-        <BiPlay /> {ticksToMs(episode.UserData?.PlaybackPositionTicks) > 0 ? t`Resume episode` : t`Play next episode`}
+  return render([
+    ...(episode?.Id ? [
+      entry('pinned-play', (
+        <ContextMenuItem data-name="pinned-play" onSelect={() => act(current => actions.play(current))}>
+          <BiPlay /> {ticksToMs(episode.UserData?.PlaybackPositionTicks) > 0 ? t`Resume episode` : t`Play next episode`}
+        </ContextMenuItem>
+      )),
+      entry('pinned-version', (
+        <ContextMenuItem data-name="pinned-version" onSelect={() => act(current => actions.play(current, true))}>
+          <BiListUl /> <Trans>Choose stream</Trans>
+        </ContextMenuItem>
+      )),
+      entry('pinned-mark-watched', (
+        <ContextMenuItem data-name="pinned-mark-watched" onSelect={() => act(current => markWatched.mutate({ itemId: current.Id!, played: true }))}>
+          <BiCheck /> {code ? t`Mark ${code} watched` : t`Mark next episode watched`}
+        </ContextMenuItem>
+      )),
+    ] : []),
+    ...(at > 0 ? [entry('pinned-move-first', (
+      <ContextMenuItem data-name="pinned-move-first" onSelect={() => update(current => movePinnedShowFirst(current, actions.pin))}>
+        <BiArrowToTop /> <Trans>Move to front of pin order</Trans>
       </ContextMenuItem>
-      <ContextMenuItem data-name="pinned-version" onSelect={() => act(current => actions.play(current, true))}>
-        <BiListUl /> <Trans>Choose stream</Trans>
-      </ContextMenuItem>
-      <ContextMenuItem data-name="pinned-mark-watched" onSelect={() => act(current => markWatched.mutate({ itemId: current.Id!, played: true }))}>
-        <BiCheck /> {code ? t`Mark ${code} watched` : t`Mark next episode watched`}
-      </ContextMenuItem>
-    </>}
-    {at > 0 && <ContextMenuItem data-name="pinned-move-first" onSelect={() => update(current => movePinnedShowFirst(current, actions.pin))}>
-      <BiArrowToTop /> <Trans>Move to front of pin order</Trans>
-    </ContextMenuItem>}
-  </>;
+    ))] : []),
+  ]);
 }
 
-function ItemMenuContent({ item, onPage, onDetails, offerDrop, pinnedActions, upcomingPremiere }: MenuTarget) {
+function ItemMenuContent({ item, onPage, onDetails, offerDrop, pinnedActions, upcomingPremiere, cardContext }: MenuTarget) {
   const setPlayed = useSetPlayed();
   const setPlayedUpTo = useSetPlayedUpTo();
   const clearResume = useClearResume();
@@ -363,6 +382,91 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, pinnedActions, up
   const played = !!item.UserData?.Played;
   const favorite = !!item.UserData?.IsFavorite;
   const resumeMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
+
+  const prioritise = useTvOption(settings.performance.prioritiseTitleMenu);
+  const context: TitleMenuContext = titleMenuContext({
+    enabled: prioritise, cardContext, onPage, itemType: item.Type,
+    pinned: !!pinnedActions, resumeMs,
+  });
+
+  // Existing dynamic groups still mount only when applicable, inside the portal.
+  const render = (playEntries: MenuEntry[], pinnedEntries: MenuEntry[]) => {
+    const entries: MenuEntry[] = [...playEntries];
+    if (playable && !channel) entries.push(entry('add-to-playlist', (
+      <ContextMenuItem data-name="add-to-playlist"
+        onSelect={() => openAddToPlaylist([item])}>
+        <BiListPlus /> <Trans>Add to playlist</Trans>
+      </ContextMenuItem>
+    )));
+    if (onDetails) entries.push(entry('details', (
+      <ContextMenuItem data-name="details" onSelect={onDetails}>
+        <BiInfoCircle /> <Trans>Details</Trans>
+      </ContextMenuItem>
+    )));
+    if (item.Type === 'Series') entries.push(entry('random-episode', (
+      <ContextMenuItem data-name="random-episode"
+        onSelect={() => openRandom({ kind: 'episode', series: item })}>
+        <BiShuffle /> <Trans>Random episode</Trans>
+      </ContextMenuItem>
+    )));
+    if (item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId)
+      entries.push(entry('release-offset', (
+        <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
+          <BiCalendar /> <Trans>Release offset</Trans>
+        </ContextMenuItem>
+      )));
+    if (supportsPinnedShows(currentHost().name) && pinnedIdentity(item))
+      entries.push(entry('pin-show', <PinShowEntry item={item} />));
+    entries.push(...pinnedEntries);
+    entries.push(entry('download-entry', <DownloadEntry item={item} playable={playable && !channel} />));
+    if (!onPage && !channel) entries.push(entry('open', (
+      <ContextMenuItem data-name="open" onSelect={() => navigate(itemPath(item))}>
+        {item.Type === 'Episode' ? (
+          <><BiTv /> <Trans>Go to show</Trans></>
+        ) : (
+          <><BiInfoCircle /> <Trans>Open</Trans></>
+        )}
+      </ContextMenuItem>
+    )));
+    if (item.Type !== 'BoxSet' && !channel) {
+      if (playable || !onPage) entries.push(entry('separator', <ContextMenuSeparator />));
+      entries.push(entry('watched', (
+        <ContextMenuItem data-name="watched"
+          onSelect={() => setPlayed.mutate({ itemId: item.Id!, played: !played })}>
+          <BiCheck /> {played ? t`Mark unwatched` : t`Mark watched`}
+        </ContextMenuItem>
+      )));
+      if (item.Type === 'Episode' && item.SeriesId) entries.push(entry('watched-up-to', (
+        <ContextMenuItem data-name="watched-up-to" onSelect={() => setPlayedUpTo.mutate(item)}>
+          <BiCheckDouble /> <Trans>Mark watched up to here</Trans>
+        </ContextMenuItem>
+      )));
+      if (resumeMs > 0) entries.push(entry('remove-resume', (
+        <ContextMenuItem data-name="remove-resume" onSelect={() => clearResume.mutate(item.Id!)}>
+          <BiReset /> <Trans>Remove from continue watching</Trans>
+        </ContextMenuItem>
+      )));
+      if (offerDrop && canDrop && item.SeriesId) entries.push(entry('drop', (
+        <ContextMenuItem data-name="drop"
+          onSelect={() => setDropped.mutate({ itemId: item.SeriesId!, dropped: true })}>
+          <BiDislike /> <Trans>Drop show</Trans>
+        </ContextMenuItem>
+      )));
+    }
+    if (offersFavourite(item.Type, favorite)) entries.push(entry('favourite', (
+      <ContextMenuItem data-name="favourite"
+        onSelect={() => setFavorite.mutate({ itemId: item.Id!, favorite: !favorite })}>
+        {favorite ? <BiSolidHeart /> : <BiHeart />}
+        {favorite ? t`Remove favourite` : t`Add favourite`}
+      </ContextMenuItem>
+    )));
+    const ordered = orderTitleMenu(entries, context, entry('separator', <ContextMenuSeparator />));
+    return ordered.map(({ id, node }) => <React.Fragment key={id}>{node}</React.Fragment>);
+  };
+
+  const withPinned: RenderEntries = playEntries => pinnedActions ? (
+    <PinnedRowEntries actions={pinnedActions} render={pinnedEntries => render(playEntries, pinnedEntries)} />
+  ) : render(playEntries, []);
 
   return (
     <ContextMenuContent
@@ -382,102 +486,10 @@ function ItemMenuContent({ item, onPage, onDetails, offerDrop, pinnedActions, up
       <ContextMenuLabel className="line-clamp-1">
         {onPage ? item.Name : itemTitle(item)}
       </ContextMenuLabel>
-      {playable && <PlayEntries item={item} />}
-      {playable && !channel && (
-        <ContextMenuItem
-          data-name="add-to-playlist"
-          onSelect={() => openAddToPlaylist([item])}
-        >
-          <BiListPlus /> <Trans>Add to playlist</Trans>
-        </ContextMenuItem>
-      )}
-      {onDetails && (
-        <ContextMenuItem data-name="details" onSelect={onDetails}>
-          <BiInfoCircle /> <Trans>Details</Trans>
-        </ContextMenuItem>
-      )}
-      {item.Type === 'Series' && (
-        <ContextMenuItem
-          data-name="random-episode"
-          onSelect={() => openRandom({ kind: 'episode', series: item })}
-        >
-          <BiShuffle /> <Trans>Random episode</Trans>
-        </ContextMenuItem>
-      )}
-      {(item.Type === 'Series' && item.Id || item.Type === 'Episode' && item.SeriesId) && (
-        <ContextMenuItem data-name="release-offset" onSelect={() => openReleaseOffset(item)}>
-          <BiCalendar /> <Trans>Release offset</Trans>
-        </ContextMenuItem>
-      )}
-      {supportsPinnedShows(currentHost().name) && pinnedIdentity(item) && <PinShowEntry item={item} />}
-      {pinnedActions && <PinnedRowEntries actions={pinnedActions} />}
-      <DownloadEntry item={item} playable={playable && !channel} />
-      {!onPage && !channel && (
-        <ContextMenuItem
-          data-name="open"
-          onSelect={() => navigate(itemPath(item))}
-        >
-          {item.Type === 'Episode' ? (
-            <>
-              <BiTv /> <Trans>Go to show</Trans>
-            </>
-          ) : (
-            <>
-              <BiInfoCircle /> <Trans>Open</Trans>
-            </>
-          )}
-        </ContextMenuItem>
-      )}
-      {item.Type !== 'BoxSet' && !channel && (
-        <>
-          {(playable || !onPage) && <ContextMenuSeparator />}
-          <ContextMenuItem
-            data-name="watched"
-            onSelect={() =>
-              setPlayed.mutate({ itemId: item.Id!, played: !played })
-            }
-          >
-            <BiCheck /> {played ? t`Mark unwatched` : t`Mark watched`}
-          </ContextMenuItem>
-          {item.Type === 'Episode' && item.SeriesId && (
-            <ContextMenuItem
-              data-name="watched-up-to"
-              onSelect={() => setPlayedUpTo.mutate(item)}
-            >
-              <BiCheckDouble /> <Trans>Mark watched up to here</Trans>
-            </ContextMenuItem>
-          )}
-          {resumeMs > 0 && (
-            <ContextMenuItem
-              data-name="remove-resume"
-              onSelect={() => clearResume.mutate(item.Id!)}
-            >
-              <BiReset /> <Trans>Remove from continue watching</Trans>
-            </ContextMenuItem>
-          )}
-          {offerDrop && canDrop && item.SeriesId && (
-            <ContextMenuItem
-              data-name="drop"
-              onSelect={() =>
-                setDropped.mutate({ itemId: item.SeriesId!, dropped: true })
-              }
-            >
-              <BiDislike /> <Trans>Drop show</Trans>
-            </ContextMenuItem>
-          )}
-        </>
-      )}
-      {offersFavourite(item.Type, favorite) && (
-        <ContextMenuItem
-          data-name="favourite"
-          onSelect={() =>
-            setFavorite.mutate({ itemId: item.Id!, favorite: !favorite })
-          }
-        >
-          {favorite ? <BiSolidHeart /> : <BiHeart />}
-          {favorite ? t`Remove favourite` : t`Add favourite`}
-        </ContextMenuItem>
-      )}
+
+      {playable ? (
+        <PlayEntries item={item} render={withPinned} />
+      ) : withPinned([])}
     </ContextMenuContent>
   );
 }

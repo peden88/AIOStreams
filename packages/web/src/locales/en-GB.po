@@ -8215,3 +8215,11 @@ msgstr "Episodes ready (median)"
 #: src/app/settings/performance-diagnostics.tsx
 msgid "Encoded artwork in use / budget"
 msgstr "Encoded artwork in use / budget"
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Prioritise title menu actions"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Show frequently used title actions first in the context menu."

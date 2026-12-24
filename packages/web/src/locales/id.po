@@ -6584,3 +6584,11 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Prioritaskan tindakan menu judul"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Tampilkan tindakan judul yang sering digunakan terlebih dahulu di menu konteks."

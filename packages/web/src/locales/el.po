@@ -6471,3 +6471,11 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο�
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "Βίντεο YouTube"
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Προτεραιότητα στις ενέργειες του μενού τίτλου"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Εμφάνιση των συχνότερων ενεργειών τίτλου πρώτα στο μενού περιβάλλοντος."

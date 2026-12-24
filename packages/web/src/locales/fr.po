@@ -6617,3 +6617,11 @@ msgstr "Votre historique de visionnage et totaux."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Prioriser les actions du menu du titre"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Afficher en premier les actions du titre les plus utilisées dans le menu contextuel."

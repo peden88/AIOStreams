@@ -6499,3 +6499,11 @@ msgstr ""
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Ưu tiên thao tác trong menu nội dung"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Hiển thị các thao tác thường dùng trước tiên trong menu ngữ cảnh."

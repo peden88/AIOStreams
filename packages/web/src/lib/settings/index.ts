@@ -1046,6 +1046,7 @@ export const settings = {
     staticBackground: local(device<boolean>('aiostreams-tv-static-background', true)),
     staticPosters: local(device<boolean>('aiostreams-tv-static-posters', true)),
     skipMenuBlur: local(device<boolean>('aiostreams-tv-skip-menu-blur', true)),
+    prioritiseTitleMenu: local(device<boolean>('aiostreams-tv-prioritise-title-menu', true)),
     reduceTransitions: local(device<boolean>('aiostreams-tv-reduce-transitions', true)),
     leanBackdrops: local(device<boolean>('aiostreams-tv-lean-backdrops', true)),
     adaptiveHero: local(device<boolean>('aiostreams-tv-adaptive-hero', true)),

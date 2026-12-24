@@ -6466,3 +6466,11 @@ msgstr "Tvoja povijest gledanja i ukupna statistika."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "Videozapis s YouTubea"
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise title menu actions"
+msgstr "Daj prednost radnjama izbornika naslova"
+
+#: src/app/settings/interface.tsx
+msgid "Show frequently used title actions first in the context menu."
+msgstr "Prvo prikaži često korištene radnje naslova u kontekstnom izborniku."
