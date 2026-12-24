@@ -8140,3 +8140,35 @@ msgstr ""
 #: src/app/settings/interface.tsx
 msgid "Prepare neighbouring seasons, limit long episode lists and remember the last episode browsed."
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Adaptive artwork memory"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Use Android memory reports to trim unused artwork during playback or memory pressure. Restore space gradually."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise playback"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Pause background browsing, hidden Home artwork and guide updates during playback. Resume when you return."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prepare player menus"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prepare tracks, chapters and episode details when playback settles. Reuse cached versions without new stream searches."
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Episodes ready (median)"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Encoded artwork in use / budget"
+msgstr ""

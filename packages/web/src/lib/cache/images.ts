@@ -7,7 +7,26 @@ import { settings, useSetting } from '@/lib/settings';
 import { maybeSaved, noteSaved, schedulePrune } from '.';
 import { readImage, writeImage } from './store';
 
-const MAX_URLS = 400;
+export const ManageImages = React.createContext(false);
+let managed = false;
+let maxUrls = 400;
+const held = new Map<string, number>();
+export function setSavedImageLimit(limit: number, active: boolean) {
+  if (limit === maxUrls && managed === active) return;
+  managed = active;
+  maxUrls = limit;
+  trimUrls();
+}
+
+function trimUrls(incoming?: string) {
+  if (urls.size <= maxUrls) return;
+  for (const [key, address] of urls) {
+    if (urls.size <= maxUrls || key === incoming) break;
+    if (managed && (held.has(key) || lookups.has(key))) continue;
+    urls.delete(key);
+    address.revoke();
+  }
+}
 
 const urls = new Map<string, BlobAddress>();
 
@@ -25,12 +44,7 @@ const unreadable = new Set<string>();
 async function keep(src: string, blob: Blob): Promise<string> {
   const address = await blobAddress(blob);
   urls.set(src, address);
-  if (urls.size > MAX_URLS) {
-    // An image already drawn keeps its picture after its URL is revoked.
-    const [oldest, old] = urls.entries().next().value!;
-    urls.delete(oldest);
-    old.revoke();
-  }
+  trimUrls(src);
   return address.src;
 }
 
@@ -98,7 +112,17 @@ export function useSavedSrc(
   wanted: boolean
 ): string | undefined {
   const on = useArtworkSaved();
+  const protect = React.useContext(ManageImages);
   const known = src && on ? urls.get(src)?.src : undefined;
+  React.useLayoutEffect(() => {
+    if (!protect || !src || !on || !wanted) return;
+    held.set(src, (held.get(src) ?? 0) + 1);
+    return () => {
+      const remaining = (held.get(src) ?? 1) - 1;
+      if (remaining > 0) held.set(src, remaining);
+      else { held.delete(src); trimUrls(); }
+    };
+  }, [protect, src, on, wanted]);
   const [found, setFound] = React.useState<{ src: string; url: string }>();
   React.useEffect(() => {
     if (!src || !on || known || !wanted) return;

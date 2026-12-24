@@ -390,11 +390,14 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
 /** Favourite channels, then those played here lately, with what is on. */
 function LiveRow() {
   const enabled = useLiveTvShown(true);
+  const shown = usePageShown();
+  const suspend = useTvOption(settings.performance.playbackPriority);
+  const active = !suspend || shown;
   const favourites = useChannelPages(FAVOURITES, {
     pageSize: ROW_PAGE,
-    enabled,
+    enabled: enabled && active,
   });
-  const recent = useChannelPages(RECENT, { enabled });
+  const recent = useChannelPages(RECENT, { enabled: enabled && active });
   const channels = React.useMemo(() => {
     const seen = new Set<string>();
     return [favourites.data, recent.data]
@@ -402,8 +405,8 @@ function LiveRow() {
       .filter((c) => !seen.has(c.Id!) && !!seen.add(c.Id!))
       .slice(0, ROW_PAGE);
   }, [favourites.data, recent.data]);
-  const schedules = useSchedules([channels.map((c) => c.Id!)]);
-  const now = useNow();
+  const schedules = useSchedules([channels.map((c) => c.Id!)], { enabled: active });
+  const now = useNow(30_000, active);
   if (!enabled) return null;
   return (
     <MediaRow

@@ -1,3 +1,4 @@
+import { PrepareMenus } from './prepare-menus';
 import { useTvOption } from '@/lib/performance/tv-visuals';
 import type { PlayingRelease } from '@/lib/subtitles/tracks';
 import { plural, t } from '@lingui/core/macro';
@@ -453,6 +454,7 @@ export function PlayerControls({
     'pointer-events-none opacity-0 group-data-[visible]/controls:opacity-100 group-data-[visible]/controls:[&>*]:pointer-events-auto';
   const isEpisode = item.Type === 'Episode';
   const listsEpisodes = isEpisode && !!item.SeriesId && !!onEpisode;
+  const prepare = useTvOption(settings.performance.prepareMenus);
   const listsChapters = (player.chapters?.length ?? 0) > 1;
   const step = channel?.step;
   const stepping =
@@ -940,6 +942,11 @@ export function PlayerControls({
       </div>
 
       {vertical && actions}
+
+      {prepare && !live && !player.external && state.started && !state.waiting &&
+        !state.reconnecting && !state.error && !state.paused && (listsEpisodes || onVersions) && (
+          <PrepareMenus key={source?.Id} item={item} episodes={listsEpisodes} versions={!!onVersions} />
+        )}
 
       {listsEpisodes && (
         <EpisodePicker

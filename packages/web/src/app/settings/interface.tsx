@@ -255,6 +255,9 @@ function LanguageCard() {
 }
 
 function PerformanceCard() {
+  const [playbackPriority, setPlaybackPriority] = useSetting(settings.performance.playbackPriority);
+  const [prepareMenus, setPrepareMenus] = useSetting(settings.performance.prepareMenus);
+  const [adaptiveArtwork, setAdaptiveArtwork] = useSetting(settings.performance.adaptiveArtwork);
   const [fastReturn, setFastReturn] = useSetting(settings.performance.fastReturn);
   const [fastSeasons, setFastSeasons] = useSetting(settings.performance.fastSeasons);
   const [predictDetails, setPredictDetails] = useSetting(settings.performance.predictDetails);
@@ -306,6 +309,13 @@ function PerformanceCard() {
       />
     </SettingsCard>
     <SettingsCard name="tv-artwork" title={t`Artwork`} holds="local">
+      <Switch
+        side="right"
+        label={t`Adaptive artwork memory`}
+        help={t`Use Android memory reports to trim unused artwork during playback or memory pressure. Restore space gradually.`}
+        value={adaptiveArtwork}
+        onValueChange={setAdaptiveArtwork}
+      />
       <Switch
         side="right"
         label={t`Stagger artwork after scrolling`}
@@ -394,6 +404,20 @@ function PerformanceCard() {
       />
     </SettingsCard>
     <SettingsCard name="tv-player" title={t`Player`} holds="local">
+      <Switch
+        side="right"
+        label={t`Prioritise playback`}
+        help={t`Pause background browsing, hidden Home artwork and guide updates during playback. Resume when you return.`}
+        value={playbackPriority}
+        onValueChange={setPlaybackPriority}
+      />
+      <Switch
+        side="right"
+        label={t`Prepare player menus`}
+        help={t`Prepare tracks, chapters and episode details when playback settles. Reuse cached versions without new stream searches.`}
+        value={prepareMenus}
+        onValueChange={setPrepareMenus}
+      />
       <Switch
         side="right"
         label={t`Optimise the seek bar`}

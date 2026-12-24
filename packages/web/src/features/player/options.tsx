@@ -1,3 +1,4 @@
+import { useTvOption } from '@/lib/performance/tv-visuals';
 import { useTvDrawer } from './tv-drawer';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -696,6 +697,14 @@ function SubtitleTiming({
 
 
 type TrackTab = 'subtitles' | 'audio' | 'style';
+
+function groupTracks(rows: Track[], selected: string | null, languages: ReturnType<typeof audioLanguages>) {
+  const preferred = (track: Track) => languages.some(lang => sameLanguage(lang, track.lang));
+  const pinned = rows.filter(track => track.id === selected || preferred(track));
+  const pinnedIds = new Set(pinned.map(track => track.id));
+  const others = rows.filter(track => !pinnedIds.has(track.id));
+  return { pinned, others, preferred };
+}
 function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEar, onSyncToLine }: {
   item: BaseItemDto; player: PlayerController; open: boolean; onOpenChange(open: boolean): void;
   onAddFile(): void; onSyncByEar(): void; onSyncToLine(): void;
@@ -711,11 +720,18 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
   ];
   const rows = tab === 'audio' ? player.audioTracks : player.subtitleTracks;
   const selected = tab === 'audio' ? state.audio : state.subtitle;
-  const languages = tab === 'audio' ? audioLanguages(prefs) : subtitleLanguages(prefs);
-  const preferred = (track: Track) => languages.some(lang => sameLanguage(lang, track.lang));
-  const pinned = rows.filter(track => track.id === selected || preferred(track));
-  const pinnedIds = new Set(pinned.map(track => track.id));
-  const others = rows.filter(track => !pinnedIds.has(track.id));
+  const prepare = useTvOption(settings.performance.prepareMenus);
+  const ready = prepare && (open || (state.started && !state.waiting && !state.error));
+  // Memoise data only. Current callbacks, active markers and sound controls
+  // are always taken from the live player at the time the menu is shown.
+  const audio = React.useMemo(() => ready
+    ? groupTracks(player.audioTracks, state.audio, audioLanguages(prefs)) : null,
+    [ready, player.audioTracks, state.audio, prefs]);
+  const subtitles = React.useMemo(() => ready
+    ? groupTracks(player.subtitleTracks, state.subtitle, subtitleLanguages(prefs)) : null,
+    [ready, player.subtitleTracks, state.subtitle, prefs]);
+  const { pinned, others, preferred } = (tab === 'audio' ? audio : subtitles) ??
+    groupTracks(prepare ? [] : rows, selected, tab === 'audio' ? audioLanguages(prefs) : subtitleLanguages(prefs));
   const count = rows.length;
   const closeThen = (action: () => void) => {
     onOpenChange(false);
@@ -747,6 +763,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
       overlayClass="!bg-transparent"
       contentClass="flex flex-col gap-0 overflow-hidden !bg-black/85 p-0 text-white"
       closeClass="end-2 top-[calc(0.75rem+env(safe-area-inset-top))]">
+      {(!prepare || open) && <>
       <div className="flex-none space-y-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))]">
         <p className="pe-10 text-xl font-semibold"><Trans>Audio & subtitles</Trans></p>
         <p className="truncate text-sm text-gray-300">{itemTitle(item)} {itemSubtitle(item)}</p>
@@ -793,6 +810,7 @@ function UnifiedTracks({ item, player, open, onOpenChange, onAddFile, onSyncByEa
           {!state.subtitle && <p className="px-3 py-2 text-sm text-gray-300"><Trans>Select subtitles to adjust timing and style.</Trans></p>}
         </>}
       </div>
+      </>}
     </Drawer>
   </TrackPanelContext.Provider>;
 }
@@ -854,7 +872,8 @@ export function OptionButtons({
   const { state } = player;
   const { prefs } = usePlaybackPrefs();
   const [subtitleSize] = useSetting(settings.subtitle.size);
-  const subtitles = byLanguage(player.subtitleTracks, {
+  const prepare = useTvOption(settings.performance.prepareMenus);
+  const subtitles = prepare && unifiedTracks ? { shown: [], hidden: [] } : byLanguage(player.subtitleTracks, {
     languages: subtitleLanguages(prefs),
     current: state.subtitle,
     release,

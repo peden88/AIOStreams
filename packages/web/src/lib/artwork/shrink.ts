@@ -241,6 +241,12 @@ function rank() {
 }
 
 let pumping = false;
+let pauseHome = false;
+export function suspendHomeArtwork(value: boolean) {
+  if (pauseHome === value) return;
+  pauseHome = value;
+  if (!value) { scrolls++; pump(); }
+}
 
 /** Hands jobs out after the next frame, when the page's layout is clean to measure. */
 function pump() {
@@ -257,22 +263,25 @@ function pump() {
 function dispatch() {
   rank();
   while (queue.length) {
-    const job = queue[0];
+    // A parked Home job must never block the player's own artwork.
+    const at = pauseHome ? queue.findIndex(job => !job.box.closest('[data-page=home]')) : 0;
+    if (at < 0) return;
+    const job = queue[at];
     if (refused(job.url)) {
-      queue.shift();
+      queue.splice(at, 1);
       job.resolve({ plain: true });
       continue;
     }
     const slot = freeSlot(job.ahead);
     if (!slot) {
       if (broken) {
-        queue.shift();
+        queue.splice(at, 1);
         // eslint-disable-next-line lingui/no-unlocalized-strings -- only logged
         settle(job, { id: job.id, error: 'no worker' });
       } else return;
       continue;
     }
-    queue.shift();
+    queue.splice(at, 1);
     slot.busy++;
     running.set(job.id, { job, slot });
     job.slowTimer = setTimeout(() => {

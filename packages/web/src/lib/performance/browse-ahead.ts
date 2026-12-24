@@ -9,10 +9,11 @@ import { usePageShown } from '@/lib/page-shown';
 import { background } from '@/lib/performance';
 import { useTvOption } from './tv-visuals';
 import { detailTarget, neighbours } from './browse';
+import { artworkConstrained } from './tv-budgets';
 import { beginRender, recordRendered } from './capture';
 
 const speculative = { staleTime: 60_000, retry: false } as const;
-const browsing = () => !document.hidden && !document.documentElement.classList.contains('playing');
+const browsing = () => !artworkConstrained() && !document.hidden && !document.documentElement.classList.contains('playing');
 
 export const HomePrediction = React.createContext<{
   focus(item: BaseItemDto, card: HTMLElement): void;

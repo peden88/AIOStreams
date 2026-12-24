@@ -1027,6 +1027,9 @@ export const settings = {
     ),
   },
   performance: {
+    playbackPriority: local(device<boolean>('aiostreams-tv-playback-priority', true)),
+    prepareMenus: local(device<boolean>('aiostreams-tv-prepare-menus', true)),
+    adaptiveArtwork: local(device<boolean>('aiostreams-tv-adaptive-artwork', true)),
     fastReturn: local(device<boolean>('aiostreams-tv-fast-return', true)),
     fastSeasons: local(device<boolean>('aiostreams-tv-fast-seasons', true)),
     predictDetails: local(device<boolean>('aiostreams-tv-predict-details', true)),

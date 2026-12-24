@@ -38,7 +38,13 @@ const drawn = new Map<string, Kept & { key: string }>();
 const newest = new Map<string, string>();
 let drawnBytes = 0;
 /** Some hundreds of posters at the sizes servers send for a card. */
-const DRAWN_BUDGET = 24_000_000;
+let drawnBudget = 24_000_000;
+export const drawnUsage = () => ({ bytes: drawnBytes, budget: drawnBudget });
+export function setDrawnBudget(bytes: number) {
+  if (drawnBudget === bytes) return;
+  drawnBudget = bytes;
+  trimDrawn();
+}
 
 export function drawnArtwork(url: string): Drawn | undefined {
   const src = newest.get(artworkKey(url));
@@ -108,12 +114,17 @@ export function keepDrawn(url: string, entry: Kept) {
   newest.set(key, entry.src);
   drawn.set(entry.src, { ...entry, key });
   drawnBytes += entry.bytes;
+  trimDrawn(drawnBudget < 24_000_000 ? entry.src : undefined);
+  for (const onCopy of waiting.get(key) ?? []) onCopy(entry.src);
+}
+
+function trimDrawn(incoming?: string) {
   for (const [oldest, old] of drawn) {
-    if (drawnBytes <= DRAWN_BUDGET) break;
+    // Let the new copy finish decoding, even if it alone exceeds the cap.
+    if (drawnBytes <= drawnBudget || oldest === incoming) break;
     drawn.delete(oldest);
     drawnBytes -= old.bytes;
     if (newest.get(old.key) === oldest) newest.delete(old.key);
     drop(old);
   }
-  for (const onCopy of waiting.get(key) ?? []) onCopy(entry.src);
 }

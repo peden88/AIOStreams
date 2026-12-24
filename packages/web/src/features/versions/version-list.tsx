@@ -1,3 +1,4 @@
+import { preparedVersion } from '@/lib/performance/prepared-versions';
 import { memoByIdentity, matchIndex } from '@/lib/performance/filter-index';
 import { visibleFilters } from '@/lib/performance/tv-policy';
 import { useTvOption } from '@/lib/performance/tv-visuals';
@@ -159,8 +160,9 @@ export function Versions({
   const last = showLastVersion && supportsVisualPolish(currentHost().name) && !download && item.Id
     ? findVersion(sources, lastVersions.get(item.Id)) : undefined;
   const indexed = useTvOption(settings.performance.filterIndex);
-  // Scoped to this picker. A refresh with changed source objects recomputes their text.
-  const describe = React.useMemo(() => indexed ? memoByIdentity(versionText) : versionText, [indexed]);
+  const prepared = useTvOption(settings.performance.prepareMenus) && !!request.playing;
+  const describe = React.useMemo(() => !indexed ? versionText :
+    prepared ? preparedVersion : memoByIdentity(versionText), [indexed, prepared]);
   const texts = React.useMemo(
     () => new Map(sources.map((s) => [s, describe(s)])),
     [sources, describe]

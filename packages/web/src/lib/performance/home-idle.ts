@@ -9,16 +9,23 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let until = 0;
 let allowed: (()=>boolean) | undefined;
 let pause = true;
-export const homePaused = () => pause && homeMoving();
+let suspended = false;
+export function suspendHomeWork(value: boolean) {
+  if (suspended === value) return;
+  suspended = value;
+  if (value) { clearTimeout(timer); timer = undefined; }
+  else schedule();
+}
+export const homePaused = () => suspended || (pause && homeMoving());
 export const homeRestRemaining = () => Math.max(0,Math.ceil(until-performance.now()));
 export const homeMoving = () => performance.now() < until;
 export const homeQueueStats = () => ({ pending:pending(), active, moving:homeMoving() });
 let quietUntil = 0;
 function schedule() {
-  if (!allowed || timer || active || !pending()) return;
+  if (suspended || !allowed || timer || active || !pending()) return;
   timer = setTimeout(async ()=>{
     timer = undefined;
-    if (!allowed || !pending()) return;
+    if (suspended || !allowed || !pending()) return;
     if (performance.now() < quietUntil) return schedule();
     if (!allowed()) {
       quietUntil = performance.now()+500;

@@ -196,3 +196,28 @@ export function resourceLimits(p: PerformancePolicy, level: MemoryLevel, paused:
     homeTitles: constrained || paused ? 0 : Math.min(p.homeTitles, level === 'unknown' ? 1 : 5),
   };
 }
+
+/** React to pressure immediately. Require two improving readings per step
+ * to avoid repeated eviction and reload near an Android memory threshold. */
+export function artworkPressure() {
+  let level: MemoryLevel = 'unknown';
+  let better = 0;
+  const rank = { normal: 0, unknown: 0, elevated: 1, pressure: 2 };
+  return (sample: MemorySample) => {
+    const next = memoryLevel(sample);
+    if (next === 'unknown') { better = 0; return level; }
+    if (rank[next] >= rank[level]) { better = 0; level = next; }
+    else if (++better >= 2) {
+      level = level === 'pressure' ? 'elevated' : 'normal';
+      better = 0;
+    }
+    return level;
+  };
+}
+
+export function artworkBudget(level: MemoryLevel, playing: boolean) {
+  if (level === 'pressure') return { bytes: 6_000_000, urls: 80 };
+  if (level === 'elevated' && playing) return { bytes: 8_000_000, urls: 120 };
+  if (level === 'elevated' || playing) return { bytes: 12_000_000, urls: 200 };
+  return { bytes: 24_000_000, urls: 400 };
+}

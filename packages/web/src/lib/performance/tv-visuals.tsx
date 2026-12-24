@@ -1,3 +1,5 @@
+import { ManageImages } from '@/lib/cache/images';
+import { useTvBudgets } from './tv-budgets';
 import React from 'react';
 import { currentHost } from '@/lib/hosts';
 import { tvLayout } from '@/lib/device';
@@ -29,6 +31,9 @@ export function TvVisuals({ children }: { children: React.ReactNode }) {
 
 function TvOptions({ children }: { children: React.ReactNode }) {
   const options = settings.performance;
+  const [memory] = useSetting(options.adaptiveArtwork);
+  const [priority] = useSetting(options.playbackPriority);
+  useTvBudgets(memory, priority);
   const [compact] = useSetting(options.compactHome);
   const [background] = useSetting(options.staticBackground);
   const [posters] = useSetting(options.staticPosters);
@@ -60,7 +65,9 @@ function TvOptions({ children }: { children: React.ReactNode }) {
       <StaticPosters.Provider value={posters}>
         <LeanBackdrops.Provider value={lean}>
           <AdaptiveFollow.Provider value={adaptive}>
-            <CompactHome.Provider value={compact}>{children}</CompactHome.Provider>
+            <ManageImages.Provider value={memory}>
+              <CompactHome.Provider value={compact}>{children}</CompactHome.Provider>
+            </ManageImages.Provider>
           </AdaptiveFollow.Provider>
         </LeanBackdrops.Provider>
       </StaticPosters.Provider>

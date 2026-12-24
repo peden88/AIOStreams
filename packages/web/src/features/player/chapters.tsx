@@ -1,3 +1,5 @@
+import { useTvOption } from '@/lib/performance/tv-visuals';
+import { settings } from '@/lib/settings';
 import { useTvDrawer } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -38,6 +40,7 @@ export function ChaptersSheet({
   open: boolean;
   onClose(): void;
 }) {
+  const prepare = useTvOption(settings.performance.prepareMenus);
   const chapters = player.chapters ?? [];
   const feed = player.thumbnails;
   useChapterPictures(player, open);
@@ -110,7 +113,7 @@ export function ChaptersSheet({
           pictured ? 'grid grid-cols-2 content-start gap-1' : 'space-y-1'
         )}
       >
-        {chapters.map((chapter, i) => (
+        {(!prepare || open) && chapters.map((chapter, i) => (
           <ChapterCard
             key={`${chapter.startMs}-${i}`}
             index={i}
@@ -134,7 +137,12 @@ export function useChapterPictures(
 ) {
   const feed = player.thumbnails;
   const { started, waiting } = player.state;
-  const starts = (player.chapters ?? []).map((c) => c.startMs).join(',');
+  const prepare = useTvOption(settings.performance.prepareMenus);
+  const ready = prepare && (open || (started && !waiting));
+  const positions = React.useMemo(() => ready ? player.chapters?.map(c => c.startMs) : undefined,
+    [ready, player.chapters]);
+  const starts = React.useMemo(() => positions?.join(','), [positions]) ??
+    (player.chapters ?? []).map(c => c.startMs).join(',');
   const latest = useLatest(player);
   const windowPositions = carousel?.positions.join(',');
   const focusMs = carousel?.focusMs;
@@ -153,7 +161,7 @@ export function useChapterPictures(
   }, [feed, started, latest]);
   React.useEffect(() => {
     if (!feed || !starts) return;
-    const all = starts.split(',').map(Number);
+    const all = positions ?? starts.split(',').map(Number);
     if (windowPositions !== undefined) {
       // Preview generation is opportunistic; never compete with buffering.
       if (waiting) feed.keep([]);
@@ -163,7 +171,7 @@ export function useChapterPictures(
     } else if (open) feed.keep(all, latest.current.playhead.positionMs);
     else if (aheadAt === null || waiting) feed.keep([]);
     else feed.keep(nearestFirst(all, aheadAt).slice(0, AHEAD), aheadAt);
-  }, [feed, starts, open, aheadAt, waiting, latest, windowPositions, focusMs]);
+  }, [feed, starts, open, aheadAt, waiting, latest, windowPositions, focusMs, positions]);
   React.useEffect(() => () => feed?.keep([]), [feed]);
 }
 

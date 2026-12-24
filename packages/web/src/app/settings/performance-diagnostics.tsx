@@ -8,6 +8,7 @@ import { playerTimings } from '@/lib/performance/player-input';
 import { background } from '@/lib/performance';
 import { homeQueueStats } from '@/lib/performance/home-idle';
 import type { MemorySample } from '@/lib/performance/policy';
+import { drawnUsage } from '@/lib/artwork/drawn';
 import { artworkJobs } from '@/lib/artwork/shrink';
 import { imageLookups } from '@/lib/cache/images';
 import { SettingsCard } from './_components/settings-card';
@@ -42,6 +43,8 @@ export function PerformanceDiagnostics() {
   const entries = [
     [t`Focus to next frame (median / p95)`, [ms(stats?.focusToFrame.p50Ms), ms(stats?.focusToFrame.p95Ms)].join(' / ')],
     [t`Title ready (median)`, ms(stats?.titleToFrame.p50Ms)],
+    [t`Episodes ready (median)`, ms(stats?.episodesToFrame.p50Ms)],
+    [t`Encoded artwork in use / budget`, mib(drawnUsage().bytes) + ' / ' + mib(drawnUsage().budget)],
     [t`Browsing frames over 33.4 ms`, stats?.slowFrameShare == null ? '—' : stats.slowFrameShare + '%'],
     [t`Artwork cache hits / sampled lookups`, stats ? stats.artworkHits + ' / ' + stats.artworkLookups : '—'],
     [t`Artwork jobs now / peak per queue`, (artworkJobs() + imageLookups()) + ' / ' + (stats?.peakArtwork ?? '—')],
