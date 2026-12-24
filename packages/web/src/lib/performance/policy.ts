@@ -157,6 +157,7 @@ export const shouldPageAhead = (index: number, total: number, lookahead: number)
 
 export type MemoryLevel = 'unknown' | 'normal' | 'elevated' | 'pressure';
 export interface MemorySample {
+  heap?: number;
   available: number;
   total: number;
   threshold: number;

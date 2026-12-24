@@ -4,6 +4,7 @@
  * lines into dots.
  */
 
+import { recordArtwork } from '@/lib/performance/capture';
 import { maybeSaved, noteSaved, saving, schedulePrune } from '@/lib/cache';
 import { artworkKey, drawnArtwork, keepDrawn, type Drawn } from './drawn';
 import type { ShrinkJob, ShrinkReply, WashJob } from './messages';
@@ -61,6 +62,7 @@ const slots: Slot[] = [];
 let broken = false;
 let nextId = 0;
 const queue: Pending[] = [];
+export const artworkJobs = () => queue.length + running.size;
 const running = new Map<number, { job: Pending; slot: Slot }>();
 /** Washes asked of the first worker, which keeps each title's. */
 const washing = new Map<number, (made: Washed | null | undefined) => void>();
@@ -330,6 +332,7 @@ export function shrinkArtwork(
     queue.push(job);
     pump();
   }
+  recordArtwork(!!kept && fits(kept, width, height), artworkJobs());
   return {
     promise,
     cancel: () => {

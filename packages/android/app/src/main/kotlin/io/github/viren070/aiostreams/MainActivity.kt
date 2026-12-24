@@ -1,6 +1,7 @@
 package io.github.viren070.aiostreams
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -275,6 +276,19 @@ class MainActivity : ComponentActivity() {
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
+            "performance-memory" -> {
+                val memory = ActivityManager.MemoryInfo()
+                getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+                val runtime = Runtime.getRuntime()
+                page.send(buildJsonObject {
+                    put("type", "performance-memory")
+                    put("available", memory.availMem)
+                    put("total", memory.totalMem)
+                    put("threshold", memory.threshold)
+                    put("low", memory.lowMemory)
+                    put("heap", runtime.totalMemory() - runtime.freeMemory())
+                })
+            }
             "app-info" -> page.send(buildJsonObject {
                 put("type", "app-info")
                 put("app", BuildConfig.VERSION_NAME)

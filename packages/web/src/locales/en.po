@@ -8091,3 +8091,79 @@ msgstr "Reduce player clock updates"
 #: src/app/settings/interface.tsx
 msgid "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."
 msgstr "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."
+
+#: src/app/settings/interface.tsx
+msgid "Performance · Home"
+msgstr "Performance · Home"
+
+#: src/app/settings/interface.tsx
+msgid "Stagger artwork after scrolling"
+msgstr "Stagger artwork after scrolling"
+
+#: src/app/settings/interface.tsx
+msgid "When scrolling is prioritised, check visible cards first and resume nearby artwork in small batches."
+msgstr "When scrolling is prioritised, check visible cards first and resume nearby artwork in small batches."
+
+#: src/app/settings/interface.tsx
+msgid "Navigation and versions"
+msgstr "Navigation and versions"
+
+#: src/app/settings/interface.tsx
+msgid "Reuse quick filter matches"
+msgstr "Reuse quick filter matches"
+
+#: src/app/settings/interface.tsx
+msgid "Keep matching versions ready until the results or filters change."
+msgstr "Keep matching versions ready until the results or filters change."
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Focus to next frame (median / p95)"
+msgstr "Focus to next frame (median / p95)"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Title ready (median)"
+msgstr "Title ready (median)"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Browsing frames over 33.4 ms"
+msgstr "Browsing frames over 33.4 ms"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Artwork cache hits / sampled lookups"
+msgstr "Artwork cache hits / sampled lookups"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Artwork jobs now / peak per queue"
+msgstr "Artwork jobs now / peak per queue"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Background tasks waiting / running"
+msgstr "Background tasks waiting / running"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Android heap in use"
+msgstr "Android heap in use"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Device memory available"
+msgstr "Device memory available"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Player focus / open / close (session medians)"
+msgstr "Player focus / open / close (session medians)"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Performance diagnostics"
+msgstr "Performance diagnostics"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Start a 60-second sample, browse and return here. Timings use frame callbacks. Only numbers are kept in memory."
+msgstr "Start a 60-second sample, browse and return here. Timings use frame callbacks. Only numbers are kept in memory."
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Stop sample"
+msgstr "Stop sample"
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Start performance sample"
+msgstr "Start performance sample"

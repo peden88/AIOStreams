@@ -369,9 +369,9 @@ export function useNear<T extends Element>(
         if (gate && scroller) {
           const focused = document.activeElement;
           const urgent = !!focused && focused !== document.body && focused.contains(el);
-          const visible = sight && scroller.contains(focused) &&
+          const visible = sight &&
             entry.boundingClientRect.bottom > 0 && entry.boundingClientRect.top < innerHeight;
-          if (gate.defer(urgent, visible, check, el.closest('[data-ui=media-row-item]'))) return;
+          if (gate.defer(urgent, visible && scroller.contains(focused), check, el.closest('[data-ui=media-row-item]'), visible)) return;
         }
         active = false;
         if (scroller) setSight(sight);

@@ -8,6 +8,7 @@ interface Samples {
   glide?: { axis: 'X'|'Y'; until: number };
   requests: Record<Kind, number[]>;
   failures: Record<Kind, number>;
+  hits: number; lookups: number; peakArtwork: number;
   peakRows: number;
   peakElements: number;
   interactions: Record<InteractionKind, number[]>;
@@ -61,6 +62,22 @@ export function recordGlide(axis: 'X'|'Y', duration: number) {
   if (now < capture.until) capture.glide = {axis,until:now+duration};
 }
 
+export function recordArtwork(hit: boolean, outstanding: number) {
+  if (!capture || performance.now() >= capture.until) return;
+  capture.lookups++;
+  if (hit) capture.hits++;
+  capture.peakArtwork = Math.max(capture.peakArtwork, outstanding);
+}
+
+export function stopCapture() {
+  cancelAnimationFrame(frame);
+  longObserver?.disconnect();
+  clearTimeout(captureTimer);
+  stopVisibility?.();
+  stopVisibility = undefined;
+  if (capture) capture.until = performance.now();
+}
+
 export function startCapture() {
   cancelAnimationFrame(frame);
   longObserver?.disconnect();
@@ -71,6 +88,7 @@ export function startCapture() {
     id: ++serial, until: performance.now() + 60_000, frames: [], motion:{X:[], Y:[]},
     requests: { catalog: [], title: [], seasons: [], episodes: [] },
     failures: { catalog: 0, title: 0, seasons: 0, episodes: 0 },
+    hits: 0, lookups: 0, peakArtwork: 0,
     peakRows: 0, peakElements: 0,
     interactions: { focus: [], title: [], episodes: [] },
     cacheHits: { title: 0, episodes: 0 }, longTasks: [],
@@ -110,7 +128,7 @@ export function startCapture() {
       browsing = !!page && page.getAttribute('data-page') !== 'settings';
       if (page && browsing && !document.hidden) {
         current.peakRows = Math.max(current.peakRows, page.querySelectorAll('[data-ui=media-row]').length);
-        current.peakElements = Math.max(current.peakElements, page.getElementsByTagName('*').length);
+        current.peakElements = Math.max(current.peakElements, page.getElementsByTagName?.('*')?.length ?? 0);
       }
     }
     if (browsing && !document.hidden && !document.documentElement.classList.contains('playing')) {
@@ -137,6 +155,9 @@ export function captureStats() {
     verticalGlides: summary(capture.motion.Y),
     framesOver33ms: capture.frames.filter((ms) => ms > 33.4).length,
     slowFrameShare: slowFrameShare(capture.frames),
+    peakArtwork: capture.peakArtwork,
+    artworkHits: capture.hits,
+    artworkLookups: capture.lookups,
     peakRows: capture.peakRows,
     peakElements: capture.peakElements,
     focusToFrame: summary(capture.interactions.focus),

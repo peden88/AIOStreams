@@ -1027,6 +1027,8 @@ export const settings = {
     ),
   },
   performance: {
+    filterIndex: local(device<boolean>('aiostreams-tv-filter-index', true)),
+    artworkBatches: local(device<boolean>('aiostreams-tv-artwork-batches', true)),
     compactHome: local(device<boolean>('aiostreams-tv-compact-home', true)),
     wideOverlay: local(device<boolean>('aiostreams-tv-wide-overlay', true)),
     paceArtwork: local(device<boolean>('aiostreams-tv-pace-artwork', true)),

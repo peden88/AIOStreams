@@ -1,3 +1,4 @@
+import { PerformanceDiagnostics } from './performance-diagnostics';
 import { t } from '@lingui/core/macro';
 import { Switch } from '@aiostreams/ui/switch';
 import { supportsTvVisuals } from '@/lib/performance/tv-visuals';
@@ -254,6 +255,8 @@ function LanguageCard() {
 }
 
 function PerformanceCard() {
+  const [filterIndex, setFilterIndex] = useSetting(settings.performance.filterIndex);
+  const [artworkBatches, setArtworkBatches] = useSetting(settings.performance.artworkBatches);
   const [quietClock, setQuietClock] = useSetting(settings.performance.quietClock);
   const [transformTimeline, setTransformTimeline] = useSetting(settings.performance.transformTimeline);
   const [lazyVersionBadges, setLazyVersionBadges] = useSetting(settings.performance.lazyVersionBadges);
@@ -268,7 +271,38 @@ function PerformanceCard() {
   const [leanBackdrops, setLeanBackdrops] = useSetting(settings.performance.leanBackdrops);
   const [adaptiveHero, setAdaptiveHero] = useSetting(settings.performance.adaptiveHero);
   return (
-    <SettingsCard name="performance" title={t`Performance`} holds="local">
+    <>
+    <SettingsCard name="performance" title={t`Performance · Home`} holds="local">
+      <Switch
+        side="right"
+        label={t`Compact home rows`}
+        help={t`Fit eight posters or three wide cards across the home screen and centre each row below the hero.`}
+        value={compactHome}
+        onValueChange={setCompactHome}
+      />
+      <Switch
+        side="right"
+        label={t`Overlay wide card details`}
+        help={t`Place titles, episode details and a thicker progress bar over the image on Home.`}
+        value={wideOverlay}
+        onValueChange={setWideOverlay}
+      />
+      <Switch
+        side="right"
+        label={t`Adaptive hero timing`}
+        help={t`Update the hero after 140 ms on a single move or 300 ms during fast scrolling.`}
+        value={adaptiveHero}
+        onValueChange={setAdaptiveHero}
+      />
+    </SettingsCard>
+    <SettingsCard name="tv-artwork" title={t`Artwork`} holds="local">
+      <Switch
+        side="right"
+        label={t`Stagger artwork after scrolling`}
+        help={t`When scrolling is prioritised, check visible cards first and resume nearby artwork in small batches.`}
+        value={artworkBatches}
+        onValueChange={setArtworkBatches}
+      />
       <Switch
         side="right"
         label={t`Use a static background`}
@@ -282,6 +316,29 @@ function PerformanceCard() {
         help={t`Skip loading animated posters when a card receives focus.`}
         value={staticPosters}
         onValueChange={setStaticPosters}
+      />
+      <Switch
+        side="right"
+        label={t`Limit hero images`}
+        help={t`Keep the current image visible until its replacement is decoded. Use at most two images per hero.`}
+        value={leanBackdrops}
+        onValueChange={setLeanBackdrops}
+      />
+      <Switch
+        side="right"
+        label={t`Prioritise artwork while scrolling`}
+        help={t`Load the focused card first and wait for fast navigation to stop before fetching nearby artwork.`}
+        value={paceArtwork}
+        onValueChange={setPaceArtwork}
+      />
+    </SettingsCard>
+    <SettingsCard name="tv-navigation" title={t`Navigation and versions`} holds="local">
+      <Switch
+        side="right"
+        label={t`Reuse quick filter matches`}
+        help={t`Keep matching versions ready until the results or filters change.`}
+        value={filterIndex}
+        onValueChange={setFilterIndex}
       />
       <Switch
         side="right"
@@ -299,41 +356,6 @@ function PerformanceCard() {
       />
       <Switch
         side="right"
-        label={t`Limit hero images`}
-        help={t`Keep the current image visible until its replacement is decoded. Use at most two images per hero.`}
-        value={leanBackdrops}
-        onValueChange={setLeanBackdrops}
-      />
-      <Switch
-        side="right"
-        label={t`Adaptive hero timing`}
-        help={t`Update the hero after 140 ms on a single move or 300 ms during fast scrolling.`}
-        value={adaptiveHero}
-        onValueChange={setAdaptiveHero}
-      />
-      <Switch
-        side="right"
-        label={t`Compact home rows`}
-        help={t`Fit eight posters or three wide cards across the home screen and centre each row below the hero.`}
-        value={compactHome}
-        onValueChange={setCompactHome}
-      />
-      <Switch
-        side="right"
-        label={t`Overlay wide card details`}
-        help={t`Place titles, episode details and a thicker progress bar over the image on Home.`}
-        value={wideOverlay}
-        onValueChange={setWideOverlay}
-      />
-      <Switch
-        side="right"
-        label={t`Prioritise artwork while scrolling`}
-        help={t`Load the focused card first and wait for fast navigation to stop before fetching nearby artwork.`}
-        value={paceArtwork}
-        onValueChange={setPaceArtwork}
-      />
-      <Switch
-        side="right"
         label={t`Hide empty quick filters`}
         help={t`Show only filters with matching versions. Return to All if a selected filter loses its matches.`}
         value={hideEmptyFilters}
@@ -346,6 +368,8 @@ function PerformanceCard() {
         value={lazyVersionBadges}
         onValueChange={setLazyVersionBadges}
       />
+    </SettingsCard>
+    <SettingsCard name="tv-player" title={t`Player`} holds="local">
       <Switch
         side="right"
         label={t`Optimise the seek bar`}
@@ -361,6 +385,8 @@ function PerformanceCard() {
         onValueChange={setQuietClock}
       />
     </SettingsCard>
+    <PerformanceDiagnostics />
+    </>
   );
 }
 

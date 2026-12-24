@@ -1,3 +1,4 @@
+import { beginRender, recordRendered } from '@/lib/performance/capture';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { LuffyError } from '@aiostreams/ui/shared/luffy-error';
@@ -47,6 +48,10 @@ export function ItemPage({
 }) {
   const { client } = useSession();
   const item = useItem(itemId, { page: true });
+  React.useLayoutEffect(() => { beginRender('title'); }, [itemId]);
+  React.useLayoutEffect(() => {
+    if (item.data && !item.isPlaceholderData) recordRendered('title', item.dataUpdatedAt);
+  }, [itemId, item.data, item.isPlaceholderData, item.dataUpdatedAt]);
   const data = item.data;
   useShowAhead(itemId, data?.Type === 'Series', seasonId);
   useArtBackground(data);

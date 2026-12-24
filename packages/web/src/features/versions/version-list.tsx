@@ -1,3 +1,4 @@
+import { memoByIdentity, matchIndex } from '@/lib/performance/filter-index';
 import { visibleFilters } from '@/lib/performance/tv-policy';
 import { useTvOption } from '@/lib/performance/tv-visuals';
 import { useAction, useDialogStart } from '@/lib/input';
@@ -157,9 +158,12 @@ export function Versions({
   );
   const last = showLastVersion && supportsVisualPolish(currentHost().name) && !download && item.Id
     ? findVersion(sources, lastVersions.get(item.Id)) : undefined;
+  const indexed = useTvOption(settings.performance.filterIndex);
+  // Scoped to this picker. A refresh with changed source objects recomputes their text.
+  const describe = React.useMemo(() => indexed ? memoByIdentity(versionText) : versionText, [indexed]);
   const texts = React.useMemo(
-    () => new Map(sources.map((s) => [s, versionText(s)])),
-    [sources]
+    () => new Map(sources.map((s) => [s, describe(s)])),
+    [sources, describe]
   );
   const hideEmpty = useTvOption(settings.performance.hideEmptyFilters);
   const lazyBadges = useTvOption(settings.performance.lazyVersionBadges);
@@ -175,17 +179,12 @@ export function Versions({
     if (!lazyBadges) sources.forEach(read);
     return read;
   }, [sources, texts, badges, lazyBadges]);
-  const counted = React.useMemo(
-    () =>
-      quickFilters.map((q) => {
-        const test = compileQuery(q.query, q.fields);
-        const count = test
-          ? sources.filter((s) => test(texts.get(s)!)).length
-          : 0;
-        return { ...q, test, count };
-      }),
-    [quickFilters, sources, texts]
-  );
+  const compiled = React.useMemo(() => quickFilters.map(q => ({
+    ...q, test: compileQuery(q.query, q.fields),
+  })), [quickFilters]);
+  const counted = React.useMemo(() => compiled.map(q => ({
+    ...q, ...matchIndex(sources, q.test, texts, indexed),
+  })), [compiled, sources, texts, indexed]);
   const quick = React.useMemo(() => visibleFilters(counted, hideEmpty), [counted, hideEmpty]);
   const chosen = quick.find((q) => q.name === quickName);
   React.useEffect(() => {
@@ -197,10 +196,14 @@ export function Versions({
     () => placedNotices(info.data, sources),
     [info.data, sources]
   );
-  const shown = React.useMemo(() => sources.filter((s) => {
-    const text = texts.get(s)!;
-    return (!chosen || !!chosen.test?.(text)) && !!typed?.(text);
-  }), [sources, texts, chosen, typed]);
+  const shown = React.useMemo(() => {
+    const candidates = chosen?.matches ?? sources;
+    if (indexed && !filter.trim()) return candidates;
+    return candidates.filter(s => {
+      const text = texts.get(s)!;
+      return (indexed || !chosen || !!chosen.test?.(text)) && !!typed?.(text);
+    });
+  }, [sources, texts, chosen, typed, indexed, filter]);
   const pageKey = `${quickName ?? ''}|${filter}`;
   const [paged, setPaged] = React.useState({ key: pageKey, limit: PAGE });
   const limit = paged.key === pageKey ? paged.limit : PAGE;

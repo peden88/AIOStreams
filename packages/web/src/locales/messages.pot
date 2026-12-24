@@ -8040,3 +8040,79 @@ msgstr ""
 #: src/app/settings/interface.tsx
 msgid "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Performance · Home"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Stagger artwork after scrolling"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "When scrolling is prioritised, check visible cards first and resume nearby artwork in small batches."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Navigation and versions"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Reuse quick filter matches"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Keep matching versions ready until the results or filters change."
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Focus to next frame (median / p95)"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Title ready (median)"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Browsing frames over 33.4 ms"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Artwork cache hits / sampled lookups"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Artwork jobs now / peak per queue"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Background tasks waiting / running"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Android heap in use"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Device memory available"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Player focus / open / close (session medians)"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Performance diagnostics"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Start a 60-second sample, browse and return here. Timings use frame callbacks. Only numbers are kept in memory."
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Stop sample"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Start performance sample"
+msgstr ""

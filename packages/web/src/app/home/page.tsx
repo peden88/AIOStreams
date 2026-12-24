@@ -155,7 +155,8 @@ export function HomePage() {
   const overlay = useTvOption(settings.performance.wideOverlay);
   const pace = useTvOption(settings.performance.paceArtwork);
   const pageShown = usePageShown();
-  const [gate] = React.useState(createArtworkGate);
+  const batches = useTvOption(settings.performance.artworkBatches);
+  const gate = React.useMemo(() => createArtworkGate(batches), [batches]);
   React.useEffect(() => () => gate.reset(), [gate, pace, pageShown]);
   const homeProps = {
     'data-wide-overlay': overlay || undefined,

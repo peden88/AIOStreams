@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordArtwork } from '@/lib/performance/capture';
 import { imageAccept, noteRead, refused } from '@/lib/artwork/reads';
 import { blobAddress, type BlobAddress } from '@/lib/artwork/shrink';
 import { isReachable } from '@/lib/jellyfin/connection';
@@ -17,6 +18,7 @@ interface Lookup {
 }
 
 const lookups = new Map<string, Lookup>();
+export const imageLookups = () => lookups.size;
 /** Images whose host refused to let the page read them, so they load plainly. */
 const unreadable = new Set<string>();
 
@@ -66,9 +68,10 @@ function lookUp(src: string): Lookup {
   const controller = new AbortController();
   const lookup: Lookup = {
     url: (maybeSaved(src) ? readImage(src) : Promise.resolve(null))
-      .then((saved) =>
-        saved ? keep(src, saved.blob) : fetchAndSave(src, controller.signal)
-      )
+      .then((saved) => {
+        if (!controller.signal.aborted) recordArtwork(!!saved, lookups.size);
+        return saved ? keep(src, saved.blob) : fetchAndSave(src, controller.signal);
+      })
       .catch(() => src)
       .finally(() => {
         if (lookups.get(src) === lookup) lookups.delete(src);
