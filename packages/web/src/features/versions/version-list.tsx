@@ -347,13 +347,13 @@ export function Versions({
   const found = sources.length;
   const count = info.data
     ? plural(found, { one: '# version', other: '# versions' })
-    : t`Finding versions`;
+    : '';
   const filterHint = info.data
     ? plural(found, {
         one: 'Filter # version',
         other: 'Filter # versions',
       })
-    : t`Finding versions`;
+    : t`Filter versions`;
   const others = download ? download.items.length - 1 : 0;
   const phoneLandscape = useMediaQuery(
     '(max-height: 500px) and (pointer: coarse)'
@@ -557,6 +557,7 @@ export function Versions({
       <div
         ref={listRef}
         data-ui="versions-list"
+        aria-busy={info.isLoading || undefined}
         data-version-carousel-list={carousel || undefined}
         data-nav-group
         data-nav-resume={carousel || undefined}

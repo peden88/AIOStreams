@@ -15,7 +15,6 @@ import {
 import type { PartyNeighbours } from '@/lib/party/follow';
 import { landscapeUrl } from '@/lib/artwork/urls';
 import {
-  episodeCode,
   fullTitle,
   itemSubtitle,
   itemTitle,
@@ -51,14 +50,6 @@ import type {
 import { CachedImage } from '@/components/cached-image';
 import { PlayerAction } from './buttons';
 import { usePlayhead } from '@/lib/playback/playhead';
-
-/** One notice, which a later press takes over. */
-const NOTICE = 'episode-versions';
-
-/** Sonner adds a toast on a timer but drops one on the next frame, which can come first. */
-function dismissNotice() {
-  setTimeout(() => toast.dismiss(NOTICE));
-}
 
 /** Shorter than this, a video gets no prompt. */
 const MIN_DURATION_MS = 40_000;
@@ -235,7 +226,6 @@ export function useUpNextPrompt({
     return () => {
       mounted.current = false;
       wanted.current = null;
-      dismissNotice();
     };
   }, []);
   /** `previous`, `next`, or the id of a title picked from a list. */
@@ -281,9 +271,6 @@ export function useUpNextPrompt({
             go(title, local.source!.Id!);
             return true;
           }
-          const code = episodeCode(title.ParentIndexNumber, title.IndexNumber);
-          const name = code || title.Name || '';
-          toast.loading(t`Finding versions of ${name}…`, { id: NOTICE });
           const info = await queryClient.fetchQuery(infoOptions(title.Id!));
           if (!current()) return true;
           const versions = playableSources(info);
@@ -317,7 +304,6 @@ export function useUpNextPrompt({
         if (current()) {
           wanted.current = null;
           setLoading(null);
-          dismissNotice();
         }
       }
     },
@@ -623,6 +609,7 @@ export function useUpNextPrompt({
 
   return {
     element,
+    lookupIndicator: loading !== null ? <EpisodeLookupSpinner /> : null,
     asking,
     next,
     previous,
@@ -638,6 +625,29 @@ export function useUpNextPrompt({
     playEntry,
     loading,
   };
+}
+
+/** Only foreground episode lookups need feedback; avoid flashing on a cache hit. */
+function EpisodeLookupSpinner() {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 300);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div
+      data-ui="episode-lookup-spinner"
+      role="status"
+      aria-label={t`Loading`}
+      className="pointer-events-none fixed inset-x-0 top-[calc(1.5rem+env(safe-area-inset-top))] z-30 flex justify-center"
+    >
+      <span
+        aria-hidden="true"
+        className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/30 border-t-white drop-shadow-md"
+      />
+    </div>
+  );
 }
 
 function StillWatching({

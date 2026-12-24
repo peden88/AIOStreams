@@ -1203,6 +1203,7 @@ function Player({
               )}
               {inParty && <PartyLayer />}
               {next.element}
+              {next.lookupIndicator}
             </>
           )}
         </>
