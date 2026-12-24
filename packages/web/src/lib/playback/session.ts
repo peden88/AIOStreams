@@ -41,13 +41,13 @@ function set(next: typeof current) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribePlayback(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
 
 export const usePlayback = () =>
-  React.useSyncExternalStore(subscribe, () => current);
+  React.useSyncExternalStore(subscribePlayback, () => current);
 
 export const playbackNow = () => current;
 

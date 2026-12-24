@@ -75,6 +75,12 @@ class SessionPlayer(private val send: (JsonObject) -> Unit) : SimpleBasePlayer(L
     }
 
     fun onEvent(name: String) {
+        if (name == "start") {
+            positionMs = 0L
+            durationMs = C.TIME_UNSET
+            size = VideoSize.UNKNOWN
+            seeked = false
+        }
         if (name == RESTART) seeked = true
         settle(name)
         invalidateState()

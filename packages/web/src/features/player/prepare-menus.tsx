@@ -6,6 +6,7 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { playableSources } from '@/lib/playback/sources';
 import { preparedVersion } from '@/lib/performance/prepared-versions';
 import { artworkConstrained } from '@/lib/performance/tv-budgets';
+import { playbackNow, titleOf } from '@/lib/playback/session';
 import { settings, useSetting } from '@/lib/settings';
 
 /** Only mounted during steady local VOD playback. Foreground menus always
@@ -24,7 +25,7 @@ export function PrepareMenus({ item, episodes, versions }: {
     if (!id) return;
     let stopped = false;
     let batch: ReturnType<typeof setTimeout> | undefined;
-    const ready = () => !stopped && !document.hidden && !artworkConstrained();
+    const ready = () => !stopped && !document.hidden && !artworkConstrained() && titleOf(playbackNow())?.itemId === id;
     const timer = setTimeout(async () => {
       if (!ready()) return;
       const { options, show } = latest.current;
@@ -45,7 +46,7 @@ export function PrepareMenus({ item, episodes, versions }: {
       const policy = { retry: false, staleTime: 30_000 } as const;
       await query.prefetchQuery({ ...show.episodes(series, season), ...policy });
       if (ready()) await query.prefetchQuery({ ...show.seasons(series), ...policy });
-    }, 3500);
+    }, 20_000);
     return () => { stopped = true; clearTimeout(timer); clearTimeout(batch); };
   }, [id, series, season, episodes, versions, indexed, query]);
   return null;

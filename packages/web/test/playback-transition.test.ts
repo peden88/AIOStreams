@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+const root = new URL('../src/', import.meta.url);
+const source = (path: string) => readFileSync(new URL(path, root), 'utf8');
+const android = (path: string) => readFileSync(new URL('../../android/' + path, import.meta.url), 'utf8');
+function evaluate(code: string, imports: Record<string, unknown> = {}, globals: Record<string, unknown> = {}) {
+  const js = ts.transpileModule(code, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const exports: Record<string, any> = {};
+  runInNewContext(js, {
+    exports, require: (id: string) => imports[id] ?? {},
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    console, ...globals,
+  });
+  return exports;
+}
+
+function bridgeHarness(scoped: boolean) {
+  const listeners = new Set<(message: any) => void>();
+  const messages: any[] = [];
+  const bridge = {
+    send: (message: any) => messages.push(message),
+    subscribe: (listener: (message: any) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const emit = (message: any) => Array.from(listeners).forEach(listener => listener(message));
+  const module = evaluate(source('lib/hosts/shell/player.ts'), {
+    '@lingui/core/macro': { t: String },
+    './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity'] : [] }) },
+    './exo-stats': { exoStats: () => ({}) },
+    '..': { currentHost: () => ({}) },
+    '@/lib/playback/session': { playbackNow: () => ({ itemId: 'two', sourceId: 'two' }), titleOf: (x: unknown) => x },
+    '@/lib/playback/track-picks': { audioCodes: () => [] },
+    '@/lib/jellyfin/user-config': { subtitleLanguages: () => [] },
+    '@/lib/playback/controller': { ownTrackLabel: (title: string) => title },
+    '@/lib/playback/chapters': { parseChapters: (chapters: unknown) => chapters },
+  });
+  function player(id: string) {
+    const events: any[] = [];
+    const engine = module.appEngine((event: any) => events.push(event), {});
+    const file = { item: { Id: id }, source: { Id: id }, url: 'https://test.invalid/' + id,
+      startMs: 0, subtitles: [], prefs: {}, paused: false, subtitleDelayMs: 0, volume: null };
+    engine.load(file);
+    return { engine, events, file, id: messages.findLast(m => m.type === 'player-load')?.loadId };
+  }
+  return { messages, emit, player };
+}
+
+test('actual Android bridge rejects old/untagged events and pre-start state on a new episode', () => {
+  const { messages, player, emit } = bridgeHarness(true);
+  const old = player('one');
+  old.engine.close();
+  assert.equal(messages.findLast(m => m.type === 'player-stop').retainSurface, true);
+  const next = player('two');
+  assert.notEqual(old.id, next.id);
+  assert.equal(messages.filter(m => m.type === 'player-sync').length, 0);
+  assert.equal(messages.filter(m => m.type === 'player-set').length, 0);
+  assert.equal(messages.findLast(m => m.type === 'player-load').initial.paused, false);
+  next.events.length = 0;
+  for (const loadId of [old.id, undefined, next.id]) {
+    emit({ type: 'player-state', loadId, positionMs: 1200000, audio: 'old' });
+    emit({ type: 'player-tracks', loadId, tracks: [] });
+    emit({ type: 'player-event', loadId, name: 'loaded' });
+    emit({ type: 'player-event', loadId, name: 'restart' });
+    emit({ type: 'player-ended', loadId, reason: 'eof' });
+  }
+  assert.equal(next.events.length, 0);
+  emit({ type: 'player-event', loadId: next.id, name: 'start' });
+  emit({ type: 'player-state', loadId: next.id, positionMs: 5, audio: 'new' });
+  emit({ type: 'player-event', loadId: next.id, name: 'loaded' });
+  emit({ type: 'player-event', loadId: next.id, name: 'restart' });
+  emit({ type: 'player-ended', loadId: old.id, reason: 'eof' });
+  assert(next.events.some(e => e.type === 'position' && e.positionMs === 5));
+  assert(next.events.some(e => e.type === 'state' && e.state.started === true));
+  assert(!next.events.some(e => e.type === 'ended'));
+  next.engine.load(next.file);
+  const third = messages.findLast(m => m.type === 'player-load').loadId;
+  assert.notEqual(third, next.id);
+  next.events.length = 0;
+  emit({ type: 'player-event', loadId: next.id, name: 'restart' });
+  assert.equal(next.events.length, 0);
+  next.engine.close();
+});
+
+test('older host keeps its original untagged handshake', () => {
+  const { messages, player, emit } = bridgeHarness(false);
+  const next = player('two');
+  assert.deepEqual(messages.map(m => m.type), ['player-sync', 'player-set', 'player-load']);
+  emit({ type: 'player-event', name: 'restart' });
+  assert(next.events.some(e => e.type === 'state' && e.state.started === true));
+  next.engine.close();
+});
+
+function autoplayHarness() {
+  const file = source('features/player/next-episode.tsx');
+  const ast = ts.createSourceFile('next-episode.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let body: string | undefined, setup: string | undefined;
+  function visit(node: ts.Node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'playOne' &&
+        node.initializer && ts.isCallExpression(node.initializer))
+      body = node.initializer.arguments[0].getText(ast);
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === 'React.useLayoutEffect' &&
+        node.arguments[0]?.getText(ast).includes('wanted.current = null'))
+      setup = node.arguments[0].getText(ast);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert(body && setup);
+  const pending: ((value: any) => void)[] = [], moves: any[] = [];
+  const env = {
+    mounted: { current: true }, leaving: { current: false }, wanted: { current: null },
+    past: { current: true }, group: null, finish() {}, moveOn: (value: any) => moves.push(value),
+    resumeMs: () => 0, setLoading() {}, downloaded: () => null, episodeCode: () => '',
+    toast: { loading() {}, error() {} }, NOTICE: 'test', t: String,
+    queryClient: { fetchQuery: () => new Promise(resolve => pending.push(resolve)) },
+    infoOptions: (id: string) => id, playableSources: (value: unknown) => value,
+    carryOn: (values: any[]) => values[0], source: { Id: 'old' }, fallbackFirst: true, dismissNotice() {},
+  };
+  const actual = evaluate('const playOne=' + body + '; const dispose=(' + setup + ')(); exports.playOne=playOne;exports.dispose=dispose;', {}, env);
+  return { ...actual, moves, pending };
+}
+
+test('unmounted autoplay lookup cannot load another episode', async () => {
+  const h = autoplayHarness();
+  const work = h.playOne('next', { Id: 'episode2' });
+  h.dispose();
+  h.pending[0]([{ Id: 'file2' }]);
+  assert.equal(await work, true);
+  assert.equal(h.moves.length, 0);
+});
+
+test('A/B/A autoplay lookup uses attempt identity, not just the requested key', async () => {
+  const h = autoplayHarness();
+  const a = h.playOne('next', { Id: 'episode2' });
+  const b = h.playOne('previous', { Id: 'episode0' });
+  const c = h.playOne('next', { Id: 'episode2' });
+  h.pending[0]([{ Id: 'outdated' }]);
+  h.pending[1]([{ Id: 'outdated2' }]);
+  await a; await b;
+  assert.equal(h.moves.length, 0);
+  h.pending[2]([{ Id: 'wanted' }]);
+  await c;
+  assert.equal(h.moves.length, 1);
+  assert.equal(h.moves[0].sourceId, 'wanted');
+  h.dispose();
+});
+
+test('actual playback-priority hook stays suspended across page CSS gap and avoids startup trim', () => {
+  let active: object | null = {};
+  let marker = true;
+  let mutation!: () => void, changeSession!: () => void, cleanup!: () => void;
+  const suspend: boolean[] = [], trims: number[] = [];
+  const policy = evaluate(source('lib/performance/policy.ts'));
+  const { useTvBudgets } = evaluate(source('lib/performance/tv-budgets.ts'), {
+    react: { useLayoutEffect: (f: () => () => void) => { cleanup = f(); } },
+    '@/lib/hosts/shell/bridge': { appBridge: () => ({ subscribe: () => () => {} }) },
+    '@/lib/playback/session': { playbackNow: () => active, subscribePlayback: (f: () => void) => { changeSession = f; return () => {}; } },
+    '@/lib/artwork/drawn': { setDrawnBudget: (n: number) => trims.push(n) },
+    '@/lib/artwork/shrink': { suspendHomeArtwork: () => {} },
+    '@/lib/cache/images': { setSavedImageLimit: () => {} },
+    '@/lib/performance': { background: { refresh: () => {} } },
+    './home-idle': { suspendHomeWork: (value: boolean) => suspend.push(value) },
+    './policy': policy,
+  }, {
+    document: { hidden: false, documentElement: { classList: { contains: () => marker } },
+      addEventListener() {}, removeEventListener() {} },
+    MutationObserver: class { constructor(f: () => void) { mutation = f; } observe() {} disconnect() {} },
+  });
+  useTvBudgets(true, true);
+  marker = false; mutation();
+  active = {}; changeSession();
+  marker = true; mutation();
+  assert.deepEqual(suspend, [true]);
+  assert.equal(trims.length, 0);
+  active = null; changeSession();
+  marker = false; mutation();
+  assert.deepEqual(suspend, [true, false]);
+  assert.equal(trims.length, 1);
+  cleanup();
+});
+
+test('native producers establish identity at exact engine start; stale queued callbacks and throttled positions are fenced', () => {
+  const pkg = 'src/main/kotlin/io/github/viren070/aiostreams/';
+  const channel = android('playback/' + pkg + 'playback/PlayerChannel.kt');
+  const exo = android('exoplayer/' + pkg + 'exoplayer/ExoEngine.kt');
+  const mpv = android('mpv/' + pkg + 'mpv/MpvEngine.kt');
+  assert.match(channel, /val owner = activeLoad \?: return[\s\S]*listener === this && loaded\?\.loadId == owner/);
+  assert.match(channel, /owner == loaded\?\.loadId && epoch === listener/);
+  assert.match(channel, /identity != loaded\?\.loadId\) return true/);
+  assert.match(channel, /pendingInitial\?\.takeIf \{ it.first == loadId \}/);
+  assert.match(exo, /player\.stop\(\)[\s\S]*?player\.clearMediaItems\(\)[\s\S]*?listener\?\.onStart\(request\.loadId\)/);
+  assert.match(exo, /setMediaId\(request\.loadId\)/);
+  assert.match(exo, /if \(!firstFrame && player\.currentTracks\.isTypeSelected\(C\.TRACK_TYPE_VIDEO\)\) return/);
+  assert.match(mpv, /commandNode\("loadfile"[\s\S]*?get\("playlist_entry_id"\)/);
+  assert.match(mpv, /data\["playlist_entry_id"\]\?\.asInt\(\)[\s\S]*?loadIds\[entry\][\s\S]*?listener\.onStart\(id\)/);
+});

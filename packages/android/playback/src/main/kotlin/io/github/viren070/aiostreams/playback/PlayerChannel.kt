@@ -52,13 +52,105 @@ class PlayerChannel(
     private val passthrough: (List<String>) -> List<String> = { emptyList() },
     /** The device's trusted roots as PEM, for reading a file's index outside the players. */
     private val trustedRoots: () -> ByteArray? = { null },
-) : Engine.Listener {
+) {
     private val main = Handler(Looper.getMainLooper())
     private var state = PlayerState()
     private var tracks = emptyList<PlayerTrack>()
     private var chapters = emptyList<PlayerChapter>()
     private var heldPosition: PlayerState? = null
     private var positionSentAt = 0L
+    private var listener: ScopedListener? = null
+    private var pendingInitial: Pair<String, Change>? = null
+    private var retainingVideo = false
+    private var retainTimeout: Runnable? = null
+
+    /** All callbacks retain the identity at emission, even while waiting for the main thread.
+     * Engine replacements also invalidate callbacks from the earlier engine. */
+    private inner class ScopedListener : Engine.Listener {
+        @Volatile private var activeLoad: String? = null
+        private fun deliver(action: () -> Unit) {
+            val owner = activeLoad ?: return
+            main.post {
+                if (listener === this && loaded?.loadId == owner) action()
+            }
+        }
+        override fun onStart(loadId: String) {
+            activeLoad = loadId
+            deliver {
+                clearFileState()
+                state = state.copy(positionMs = loaded?.startMs, idle = false, buffering = true,
+                    paused = settled.paused ?: state.paused, volume = settled.volume ?: state.volume,
+                    muted = settled.muted ?: state.muted, speed = settled.speed ?: state.speed)
+                sendScoped(buildJsonObject { put("type", "player-event"); put("name", "start") })
+                session.onEvent("start")
+                receive(state)
+                pendingInitial?.takeIf { it.first == loadId }?.let {
+                    pendingInitial = null
+                    engine.change(it.second)
+                }
+            }
+        }
+        override fun onState(state: PlayerState) = deliver { receive(state) }
+        override fun onTracks(tracks: List<PlayerTrack>) = deliver {
+            this@PlayerChannel.tracks = tracks
+            sendScoped(PlayerProtocol.tracks(tracks))
+        }
+        override fun onChapters(chapters: List<PlayerChapter>) = deliver {
+            this@PlayerChannel.chapters = chapters
+            sendScoped(PlayerProtocol.chapters(chapters))
+        }
+        override fun onEvent(name: String) = deliver {
+            if (name == "loaded") addRequestedSubtitles()
+            if (name == "restart") receive(PlayerState(buffering = false, seeking = false))
+            session.onEvent(name)
+            sendScoped(buildJsonObject { put("type", "player-event"); put("name", name) })
+        }
+        override fun onEnded(reason: String, error: String?, cause: String?) {
+            if (error == null) AppLog.i(TAG, "ended reason=$reason")
+            else AppLog.w(TAG, "ended reason=$reason error=\"$error\" cause=\"$cause\"")
+            deliver {
+                if (reason == "eof") finished = true
+                sendScoped(PlayerProtocol.ended(reason, error, cause))
+            }
+        }
+        override fun onUnplayable(error: String) = deliver {
+            AppLog.w(TAG, "unplayable: $error")
+            if (!fallBack()) sendScoped(PlayerProtocol.ended("error", error, null))
+        }
+        override fun onSubtitleLines(track: String, lines: List<SubtitleLine>) = deliver {
+            sendScoped(PlayerProtocol.subtitleLines(track, lines))
+        }
+        override fun onVideo(width: Int?, height: Int?, frameRate: Double?) = deliver {
+            frameRate?.takeIf { it > 0 }?.let(this@PlayerChannel.frameRate)
+            if (width != null && height != null) session.onVideoSize(width, height)
+        }
+    }
+
+    private fun sendScoped(message: JsonObject) {
+        val id = loaded?.loadId
+        send(if (id == null) message else JsonObject(message + ("loadId" to JsonPrimitive(id))))
+    }
+
+    private fun clearFileState() {
+        state = state.copy(positionMs = null, durationMs = null, buffered = emptyList(),
+            audio = Pick(null), subtitle = Pick(null), passthrough = null, seeking = false)
+        tracks = emptyList()
+        chapters = emptyList()
+        heldPosition = null
+        positionSentAt = 0L
+    }
+
+    private fun startEngine() {
+        val scoped = ScopedListener()
+        listener = scoped
+        engine.start(scoped)
+    }
+
+    private fun clearRetention() {
+        retainingVideo = false
+        retainTimeout?.let(main::removeCallbacks)
+        retainTimeout = null
+    }
 
     // What the page set, which a new engine takes over.
     private var settled = Change()
@@ -93,17 +185,18 @@ class PlayerChannel(
 
     val session = SessionPlayer(send)
 
-    fun start() = engine.start(this)
+    fun start() = startEngine()
 
     /** Hands playback to `next`, releasing the engine it had; with `reload`, at the same place in the file. */
     fun replace(next: Engine, reload: Boolean) {
         val previous = engine.description
         val at = state.positionMs
+        listener = null
         engine.release()
         state = PlayerState()
         heldPosition = null
         engine = next
-        next.start(this)
+        startEngine()
         AppLog.i(TAG, "engine \"$previous\" -> \"${next.description}\"")
         settings?.let { next.setSettings(applied(it)) }
         style?.let(next::setStyle)
@@ -136,18 +229,50 @@ class PlayerChannel(
 
     fun change(change: Change) {
         settled = settled.then(change.copy(audio = null, subtitle = null))
-        engine.change(change)
+        val pending = pendingInitial
+        if (pending != null && pending.first == loaded?.loadId) {
+            pendingInitial = pending.first to pending.second.then(change)
+        } else engine.change(change)
     }
 
     /** False for a message that isn't the player's. */
     fun handle(type: String, message: JsonObject): Boolean {
+        val identity = message.text("loadId")
+        // A late command from a discarded page must never change the new file.
+        if (identity != null && type != "player-load" && type.startsWith("player-") &&
+            identity != loaded?.loadId) return true
         when (type) {
-            "player-load" -> PlayerProtocol.load(message, ::onDevice).onSuccess(::load).onFailure(::reject)
+            "player-load" -> PlayerProtocol.load(message, ::onDevice).onSuccess { request ->
+                val initial = (message["initial"] as? JsonObject)?.let { PlayerProtocol.change(it).getOrNull() }
+                load(request, initial)
+            }.onFailure { error ->
+                reject(error)
+                if (identity != null) send(JsonObject(PlayerProtocol.ended("error", error.message, null) +
+                    ("loadId" to JsonPrimitive(identity))))
+            }
             "player-stop" -> {
                 leave(closed = true)
                 loaded = null
+                pendingInitial = null
+                clearFileState()
+                state = state.copy(idle = true, paused = true, buffering = false)
+                session.onState(state)
                 engine.stop()
                 thumbnailer.execute(::closeThumbnails)
+                clearRetention()
+                if ((message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true) {
+                    retainingVideo = true
+                    // A failed next-episode lookup must not keep an idle HDR surface indefinitely.
+                    val timeout = Runnable {
+                        if (loaded == null) { showVideo(false); frameRate(null) }
+                        clearRetention()
+                    }
+                    retainTimeout = timeout
+                    main.postDelayed(timeout, 15_000)
+                } else {
+                    showVideo(false)
+                    frameRate(null)
+                }
             }
             "player-set" -> PlayerProtocol.change(message).onSuccess(::change).onFailure(::reject)
             "player-seek" -> message.number("positionMs")?.let { engine.seek(it, message.number("snapMs") ?: 0.0) }
@@ -179,12 +304,12 @@ class PlayerChannel(
                     if (it.id != null) withIndex { lines -> reference?.let { track -> sendLines(track, lines) } }
                 }
                 .onFailure(::reject)
-            "player-subtitle-index" -> withIndex { lines -> send(PlayerProtocol.subtitleIndex(ownSubtitles().map { it.id }, lines)) }
+            "player-subtitle-index" -> withIndex { lines -> sendScoped(PlayerProtocol.subtitleIndex(ownSubtitles().map { it.id }, lines)) }
             "player-thumbnail" -> thumbnail(message)
             "player-sync" -> {
-                send(PlayerProtocol.state(state))
-                send(PlayerProtocol.tracks(tracks))
-                send(PlayerProtocol.chapters(chapters))
+                sendScoped(PlayerProtocol.state(state))
+                sendScoped(PlayerProtocol.tracks(tracks))
+                sendScoped(PlayerProtocol.chapters(chapters))
             }
             "player-stats" -> send(buildJsonObject {
                 put("type", "player-stats")
@@ -192,11 +317,11 @@ class PlayerChannel(
                 put("cpuMs", Process.getElapsedCpuTime())
                 put("atMs", SystemClock.elapsedRealtime())
             })
-            "subtitle-file" -> runCatching { addSubtitle(message) }.onFailure(::reject)
+            "subtitle-file" -> runCatching { if (identity == null || identity == loaded?.loadId) addSubtitle(message) }.onFailure(::reject)
             "now-playing" -> {
                 val item = message["item"] as? JsonObject
                 session.setItem(item?.let(::itemOf))
-                if (item == null) {
+                if (item == null && loaded == null && !retainingVideo) {
                     frameRate(null)
                     showVideo(false)
                 }
@@ -208,7 +333,7 @@ class PlayerChannel(
 
     private fun onDevice(url: String) = isLocal(url) || requested(url) != null
 
-    private fun load(page: LoadRequest) {
+    private fun load(page: LoadRequest, initial: Change? = null) {
         if (!page.append) {
             val next = requested(page.url)
             if (next !== asked) leave(closed = false)
@@ -217,67 +342,29 @@ class PlayerChannel(
         }
         val request = asked?.takeIf { it.url == page.url }?.let { page.copy(headers = it.headers + page.headers) } ?: page
         beforeLoad()
+        clearRetention()
+        if (!page.append) {
+            clearFileState()
+            reference = null
+            engine.watchSubtitleLines(null)
+        }
         AppLog.i(
             TAG,
             "load engine=\"${engine.description}\" live=${request.live} append=${request.append} " +
-                "start=${request.startMs.toLong()} url=${request.url}",
+                "start=${request.startMs.toLong()} loadId=${request.loadId} url=${request.url}",
         )
         showVideo(true)
         loaded = request
-        engine.load(request)
-    }
-
-    override fun onUnplayable(error: String) {
-        AppLog.w(TAG, "unplayable: $error")
-        main.post {
-            if (fallBack()) return@post
-            send(PlayerProtocol.ended("error", error, null))
-        }
-    }
-
-    override fun onState(state: PlayerState) {
-        main.post { receive(state) }
-    }
-
-    override fun onTracks(tracks: List<PlayerTrack>) {
-        main.post {
-            this.tracks = tracks
-            send(PlayerProtocol.tracks(tracks))
-        }
-    }
-
-    override fun onChapters(chapters: List<PlayerChapter>) {
-        main.post {
-            this.chapters = chapters
-            send(PlayerProtocol.chapters(chapters))
-        }
-    }
-
-    override fun onEvent(name: String) {
-        main.post {
-            when (name) {
-                // Reports about the last file come before its end and this start.
-                "start" -> state = state.copy(positionMs = null, durationMs = null)
-                "loaded" -> addRequestedSubtitles()
+        // Start paused and apply the new file's initial controls only once its
+        // exact start event arrives (mpv's loadfile returns before that event).
+        if (!request.append) {
+            pendingInitial = initial?.let { request.loadId to it }
+            if (initial != null) {
+                settled = settled.then(initial.copy(audio = null, subtitle = null))
+                engine.change(Change(paused = true))
             }
-            session.onEvent(name)
-            send(buildJsonObject {
-                put("type", "player-event")
-                put("name", name)
-            })
         }
-    }
-
-    override fun onEnded(reason: String, error: String?, cause: String?) {
-        if (error == null) {
-            AppLog.i(TAG, "ended reason=$reason")
-        } else {
-            AppLog.w(TAG, "ended reason=$reason error=\"$error\"${cause?.let { " cause=\"$it\"" }.orEmpty()}")
-        }
-        main.post {
-            if (reason == "eof") finished = true
-            send(PlayerProtocol.ended(reason, error, cause))
-        }
+        engine.load(request)
     }
 
     /** Where the file playing is, while it's the one asked for by [requestId]. */
@@ -299,35 +386,30 @@ class PlayerChannel(
         }
     }
 
-    override fun onSubtitleLines(track: String, lines: List<SubtitleLine>) {
-        main.post { send(PlayerProtocol.subtitleLines(track, lines)) }
-    }
-
-    override fun onVideo(width: Int?, height: Int?, frameRate: Double?) {
-        main.post {
-            frameRate?.takeIf { it > 0 }?.let(this.frameRate)
-            if (width != null && height != null) session.onVideoSize(width, height)
-        }
-    }
-
     /** Positions come several times a second, so they go out at most every [THROTTLE_MS]; the rest at once. */
     private fun receive(update: PlayerState) {
         state = state.then(update)
         session.onState(update)
         val rest = update.copy(positionMs = null, buffered = null)
-        if (rest != PlayerState()) send(PlayerProtocol.state(rest))
+        if (rest != PlayerState()) sendScoped(PlayerProtocol.state(rest))
         if (update.positionMs == null && update.buffered == null) return
         val position = (heldPosition ?: PlayerState()).then(PlayerState(positionMs = update.positionMs, buffered = update.buffered))
         val wait = THROTTLE_MS - (SystemClock.uptimeMillis() - positionSentAt)
         if (wait <= 0) return sendPosition(position)
-        if (heldPosition == null) main.postDelayed({ heldPosition?.let(::sendPosition) }, wait)
+        if (heldPosition == null) {
+            val owner = loaded?.loadId
+            val epoch = listener
+            main.postDelayed({
+                if (owner == loaded?.loadId && epoch === listener) heldPosition?.let(::sendPosition)
+            }, wait)
+        }
         heldPosition = position
     }
 
     private fun sendPosition(position: PlayerState) {
         heldPosition = null
         positionSentAt = SystemClock.uptimeMillis()
-        send(PlayerProtocol.state(position))
+        sendScoped(PlayerProtocol.state(position))
     }
 
     /** Neither engine reads lines from subtitles drawn as pictures, so only the index has theirs. */
@@ -337,7 +419,7 @@ class PlayerChannel(
     private fun withIndex(then: (List<List<SubtitleLine>>?) -> Unit) {
         val load = loaded ?: return then(null)
         indexed?.takeIf { it.first == load.url }?.let { return then(it.second) }
-        waiting += load.url to then
+        waiting += load.url to { lines: List<List<SubtitleLine>>? -> if (loaded?.loadId == load.loadId) then(lines) }
         if (indexing == load.url) return
         indexing = load.url
         reader.execute {
@@ -362,7 +444,7 @@ class PlayerChannel(
     private fun sendLines(track: String, indexed: List<List<SubtitleLine>>?) {
         val own = ownSubtitles()
         val lines = indexed?.takeIf { it.size == own.size }?.getOrNull(own.indexOfFirst { it.id == track })
-        if (!lines.isNullOrEmpty()) send(PlayerProtocol.subtitleLines(track, lines))
+        if (!lines.isNullOrEmpty()) sendScoped(PlayerProtocol.subtitleLines(track, lines))
     }
 
     private fun thumbnail(message: JsonObject) {

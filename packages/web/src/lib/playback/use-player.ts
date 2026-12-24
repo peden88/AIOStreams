@@ -584,11 +584,18 @@ export function usePlayer(
     pictures,
   ]);
 
+  const tvThumbnail = appBridge()?.platform === 'android' && appBridge()?.tv === true;
+  const thumbnailStable = state.started &&
+    (!tvThumbnail || (!state.waiting && !state.paused && !state.reconnecting && !state.error));
+  const preparedFeed = React.useRef<typeof thumbnails>(undefined);
   React.useEffect(() => {
-    if (!thumbnails || !state.started) return;
-    const timer = setTimeout(() => thumbnails.prepare(), THUMBNAIL_INDEX_MS);
+    if (!thumbnails || !thumbnailStable || preparedFeed.current === thumbnails) return;
+    const timer = setTimeout(() => {
+      preparedFeed.current = thumbnails;
+      thumbnails.prepare();
+    }, tvThumbnail ? 10_000 : THUMBNAIL_INDEX_MS);
     return () => clearTimeout(timer);
-  }, [thumbnails, state.started]);
+  }, [thumbnails, thumbnailStable, tvThumbnail]);
 
   const timing = useSubtitleTiming({
     engine,

@@ -69,7 +69,10 @@ interface Engine {
 
         fun onChapters(chapters: List<PlayerChapter>)
 
-        /** `start`, `loaded` or `restart`. */
+        /** A new file has actually started in this engine; earlier callbacks belong to the old file. */
+        fun onStart(loadId: String)
+
+        /** `loaded` or `restart`. */
         fun onEvent(name: String)
 
         /** `cause` is the network error behind a failed load, where there was one. */

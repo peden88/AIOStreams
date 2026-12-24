@@ -59,6 +59,9 @@ class MpvEngine(private val context: Context) : Engine {
     // The page's calls wait on mpv, never the main thread.
     private val calls = Executors.newSingleThreadScheduledExecutor { Thread(it, "mpv-calls") }
     private var listener: Engine.Listener? = null
+    private val loadLock = Any()
+    private val loadIds = LinkedHashMap<Long, String>()
+    private var activeEntry: Long? = null
 
     // mpv aborts on a call made while, or after, it closes.
     private val closing = Any()
@@ -256,7 +259,21 @@ class MpvEngine(private val context: Context) : Engine {
         }
         // A queued file replaces whatever was queued before it.
         if (request.append) mpv.command("playlist-clear")
-        mpv.command("loadfile", playable(request.url), if (request.append) "append" else "replace", "-1", options.joinToString(","))
+        // The command result and START_FILE share mpv's exact playlist entry id.
+        // Synchronise only the mapping; START_FILE can arrive before the call returns.
+        val found = synchronized(loadLock) {
+            val entry = mpv.commandNode("loadfile", playable(request.url), if (request.append) "append" else "replace",
+                "-1", options.joinToString(","))?.get("playlist_entry_id")?.asInt()
+            if (entry != null) {
+                loadIds[entry] = request.loadId
+                while (loadIds.size > 64) loadIds.remove(loadIds.keys.first())
+            }
+            entry
+        }
+        if (found == null) {
+            listener?.onStart(request.loadId)
+            listener?.onEnded("error", "loading failed", null)
+        }
     }
 
     /** mpv can't open a provider's content itself, so it gets the file's descriptor, which it closes. */
@@ -479,10 +496,13 @@ class MpvEngine(private val context: Context) : Engine {
             val listener = listener ?: return
             when (eventId) {
                 MPV.mpvEvent.MPV_EVENT_START_FILE -> {
+                    val entry = data["playlist_entry_id"]?.asInt() ?: return
+                    val id = synchronized(loadLock) { loadIds[entry] } ?: return
+                    activeEntry = entry
                     cause = null
                     synchronized(sent) { sent.clear() }
                     updateFilters { startFile() }
-                    listener.onEvent("start")
+                    listener.onStart(id)
                 }
                 MPV.mpvEvent.MPV_EVENT_FILE_LOADED -> {
                     calls.execute(::watchDrops)
@@ -495,8 +515,17 @@ class MpvEngine(private val context: Context) : Engine {
                 MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> listener.onEvent("restart")
                 MPV.mpvEvent.MPV_EVENT_END_FILE -> {
                     val fields = runCatching { data.asMap() }.getOrNull().orEmpty()
+                    if (fields["playlist_entry_id"]?.asInt() != activeEntry) return
                     val error = fields["file_error"]?.asString()
-                    listener.onEnded(fields["reason"]?.asString() ?: "unknown", error, cause.takeIf { error != null })
+                    val reason = fields["reason"]?.asString() ?: "unknown"
+                    if (reason == "redirect") {
+                        val inserted = fields["playlist_insert_id"]?.asInt()
+                        val earlier = activeEntry
+                        if (inserted != null && earlier != null) synchronized(loadLock) {
+                            loadIds[earlier]?.let { loadIds[inserted] = it }
+                        }
+                    }
+                    listener.onEnded(reason, error, cause.takeIf { error != null })
                     cause = null
                     repeats.flush()
                 }
