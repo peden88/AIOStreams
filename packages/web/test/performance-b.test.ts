@@ -8,6 +8,7 @@ test('prediction goes to the series for an episode and excludes non-title items'
   assert.equal(detailTarget({ Type: 'Movie', Id: 'm' }), 'm');
   assert.equal(detailTarget({ Type: 'TvChannel', Id: 'c' }), undefined);
   assert.equal(detailTarget({ Type: 'Episode', Id: 'e' }), undefined);
+  assert.equal(detailTarget({ Type: 'Episode', SeriesId: null }), undefined);
   const hook = readFileSync(new URL('../src/lib/performance/browse-ahead.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(hook, /PlaybackInfo|requestVersions|MediaSources|\/Items\//);
   assert.match(hook, /card.contains\(document.activeElement\)/);

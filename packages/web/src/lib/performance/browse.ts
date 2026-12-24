@@ -12,8 +12,8 @@ export function episodeWindow(count: number, anchor: number, enabled: boolean) {
   return { start, end: start + 25 };
 }
 
-export function detailTarget(item: { Id?: string; Type?: string; SeriesId?: string }) {
-  if (item.Type === 'Episode') return item.SeriesId;
+export function detailTarget(item: { Id?: string; Type?: string; SeriesId?: string | null }) {
+  if (item.Type === 'Episode') return item.SeriesId ?? undefined;
   if (item.Type === 'Movie' || item.Type === 'Series') return item.Id;
   return undefined;
 }
