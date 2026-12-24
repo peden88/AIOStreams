@@ -73,6 +73,7 @@ export type PlayerFeature =
   | 'miniPlayer'
   | 'skips'
   | 'controlsShown'
+  | 'loadIdentity'
   | 'otherEngine'
   | 'pipControls'
   | 'launch';

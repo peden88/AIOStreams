@@ -139,6 +139,7 @@ class ExoEngine(
 
     // The file playing and what the page asked of it.
     private var url: String? = null
+    private var loadId: String? = null
     private var options = TrackOptions(null)
     private var loaded = false
     private var chosen = false
@@ -147,6 +148,7 @@ class ExoEngine(
 
     /** A load or seek waits for its first frame, which mpv reports as `playback-restart`. */
     private var restarting = false
+    private var firstFrame = false
     private var volume = 100.0
     private var muted = false
     private var skips: List<Skip> = emptyList()
@@ -213,6 +215,7 @@ class ExoEngine(
         // A file that ended or failed is no longer playing, yet still holds its cache and the player's decoders.
         val playing = url != null
         url = null
+        loadId = null
         // A live link still being told apart would start once that answers.
         opens++
         selector.tracksKnown = false
@@ -472,9 +475,17 @@ class ExoEngine(
         nextFreezeSampleMs = 0L
         selector.tracksKnown = false
         if (url != null) listener?.onEnded("stop", null, null)
+        // Settle the prior media item before publishing the next file's identity.
+        // Old callbacks emitted during stop still belong to the previous listener generation.
+        url = null
+        loadId = null
+        player.stop()
+        player.clearMediaItems()
+        reported = PlayerState()
         http.setDefaultRequestProperties(request.headers)
         link.setDefaultRequestProperties(request.headers)
         url = request.url
+        loadId = request.loadId
         // The cache reconnects at an offset, which a live link can't serve.
         cache.play(request.url.takeUnless { request.live })
         options = TrackOptions(request)
@@ -484,13 +495,17 @@ class ExoEngine(
         audioTrack = null
         decoders.clear()
         loaded = false
+        firstFrame = false
         chosen = false
         restarting = true
         skips = emptyList()
         seekMap = null
         subtitles.open(readsTracks = !options.none)
-        listener?.onEvent("start")
-        state(PlayerState(idle = false))
+        listener?.onStart(request.loadId)
+        state(PlayerState(idle = false, paused = !player.playWhenReady, buffering = true,
+            positionMs = request.startMs, buffered = emptyList(), seeking = false,
+            volume = volume / 100, maxVolume = VOLUME_MAX / 100, muted = muted,
+            speed = player.playbackParameters.speed.toDouble(), audio = Pick(null), subtitle = Pick(null)))
         listener?.onChapters(emptyList())
         // Close to what mpv picks, so the first selection rarely changes.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -514,11 +529,21 @@ class ExoEngine(
     }
 
     private fun prepare(request: LoadRequest, mimeType: String?) {
-        val item = MediaItem.Builder().setUri(request.url).setMimeType(mimeType).build()
+        val item = MediaItem.Builder().setMediaId(request.loadId).setUri(request.url).setMimeType(mimeType).build()
         // Any start position, 0 too, moves a live stream off its live edge.
         if (request.live) player.setMediaItem(item) else player.setMediaItem(item, request.startMs.toLong())
         player.prepare()
         updatePolling()
+    }
+
+    private fun reportRestart() {
+        if (!restarting || !loaded || player.playbackState != Player.STATE_READY) return
+        if (!firstFrame && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) return
+        restarting = false
+        seeking = false
+        state(PlayerState(seeking = false))
+        AppLog.i(TAG, "playback restart load=$loadId positionMs=${player.currentPosition}")
+        listener?.onEvent("restart")
     }
 
     private fun chooseTracks() {
@@ -720,6 +745,14 @@ class ExoEngine(
         override fun videoFrame(timeUs: Long) = frames.add(timeUs)
     }
 
+    /** Analytics callbacks can identify the media period that produced them, even after a replacement. */
+    private fun currentEvent(time: AnalyticsListener.EventTime): Boolean {
+        val id = loadId ?: return false
+        if (time.timeline.isEmpty || time.windowIndex !in 0 until time.timeline.windowCount)
+            return player.currentMediaItem?.mediaId == id
+        return time.timeline.getWindow(time.windowIndex, Timeline.Window()).mediaItem.mediaId == id
+    }
+
     private inner class Events : Player.Listener, AnalyticsListener, VideoFrameMetadataListener {
         override fun onPlaybackStateChanged(state: Int) {
             when (state) {
@@ -729,12 +762,7 @@ class ExoEngine(
                         listener?.onEvent("loaded")
                         player.duration.takeIf { it != C.TIME_UNSET }?.let { state(PlayerState(durationMs = it.toDouble())) }
                     }
-                    if (restarting) {
-                        restarting = false
-                        seeking = false
-                        state(PlayerState(seeking = false))
-                        listener?.onEvent("restart")
-                    }
+                    reportRestart()
                     state(PlayerState(buffering = false))
                 }
                 Player.STATE_BUFFERING -> if (loaded && !seeking) state(PlayerState(buffering = true))
@@ -794,7 +822,13 @@ class ExoEngine(
 
         override fun onCues(cueGroup: CueGroup) = subtitles.onCues(cueGroup.cues)
 
-        override fun onRenderedFirstFrame() = subtitles.firstFrameShown()
+        override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            if (!currentEvent(eventTime)) return
+            subtitles.firstFrameShown()
+            if (!firstFrame) AppLog.i(TAG, "first video frame load=$loadId positionMs=${player.currentPosition}")
+            firstFrame = true
+            reportRestart()
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -824,6 +858,7 @@ class ExoEngine(
             format: Format,
             decoderReuseEvaluation: DecoderReuseEvaluation?,
         ) {
+            if (!currentEvent(eventTime)) return
             if (format.frameRate > 0) listener?.onVideo(frameRate = format.frameRate.toDouble())
             subtitles.setHdr(isHdr(format))
             routeVideo()
@@ -836,6 +871,7 @@ class ExoEngine(
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
         ) {
+            if (!currentEvent(eventTime)) return
             decoders["video"] = decoderName
         }
 
@@ -845,10 +881,12 @@ class ExoEngine(
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
         ) {
+            if (!currentEvent(eventTime)) return
             decoders["audio"] = decoderName
         }
 
         override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+            if (!currentEvent(eventTime)) return
             audioTrack = audioTrackConfig
             val passthrough = !Util.isEncodingLinearPcm(audioTrackConfig.encoding)
             if (passthrough) decoders.remove("audio")

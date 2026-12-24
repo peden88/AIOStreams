@@ -2,6 +2,7 @@ package io.github.viren070.aiostreams.playback
 
 import android.net.Uri
 import java.io.File
+import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -32,6 +33,7 @@ data class LoadRequest(
     val audioLanguages: List<String>,
     val subtitleLanguages: List<String>,
     val subtitleMode: SubtitleMode,
+    val loadId: String = UUID.randomUUID().toString(),
 )
 
 /** A track to show, or none at all with a null id. */
@@ -187,7 +189,7 @@ object PlayerProtocol {
         fun list(vararg names: String?) = JsonArray(names.filterNotNull().map { JsonPrimitive(it) })
         put("features", list(
             "audio", "chapters", "stats", "headers", "upscaling", "anyFormat", "miniPlayer", "skips",
-            "controlsShown", "otherEngine", "pictureInPicture".takeIf { pip },
+            "controlsShown", "otherEngine", "loadIdentity", "pictureInPicture".takeIf { pip },
         ))
         put("options", list(
             "engine-choice", "mpv-config", "background-play", "cache-size", "hardware-decoding", "dolby-vision",
@@ -209,6 +211,7 @@ object PlayerProtocol {
             audioLanguages = languages(message["audioLanguages"]),
             subtitleLanguages = languages(message["subtitleLanguages"]),
             subtitleMode = modes[message.text("subtitleMode")] ?: SubtitleMode.DEFAULT,
+            loadId = message.text("loadId")?.takeIf { it.length in 1..128 } ?: UUID.randomUUID().toString(),
         )
     }
 

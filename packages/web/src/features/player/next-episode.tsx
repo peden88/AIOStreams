@@ -228,14 +228,24 @@ export function useUpNextPrompt({
 
   const leaving = React.useRef(false);
   // The latest press wins; a lookup it overtook is dropped when it lands.
-  const wanted = React.useRef<string | null>(null);
+  const wanted = React.useRef<{ key: string } | null>(null);
+  const mounted = React.useRef(true);
+  React.useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      wanted.current = null;
+      dismissNotice();
+    };
+  }, []);
   /** `previous`, `next`, or the id of a title picked from a list. */
   const [loading, setLoading] = React.useState<string | null>(null);
   const past = useLatest(pastPrompt);
   const following = useLatest(useFollowing());
   const playOne = React.useCallback(
     async (key: string, target: BaseItemDto | null, playlist?: string) => {
-      if (!target || leaving.current) return false;
+      if (!mounted.current || leaving.current) return true;
+      if (!target) return false;
       // Moving on past the prompt counts as watched, wherever the server's threshold is.
       const finishing = key === 'next' && past.current;
       if (group) {
@@ -244,8 +254,10 @@ export function useUpNextPrompt({
         else group.play(target, playlist);
         return true;
       }
-      if (wanted.current === key) return true;
-      wanted.current = key;
+      if (wanted.current?.key === key) return true;
+      const attempt = { key };
+      wanted.current = attempt;
+      const current = () => mounted.current && wanted.current === attempt;
       const leave = () => {
         leaving.current = true;
         if (finishing) finish();
@@ -273,12 +285,12 @@ export function useUpNextPrompt({
           const name = code || title.Name || '';
           toast.loading(t`Finding versions of ${name}…`, { id: NOTICE });
           const info = await queryClient.fetchQuery(infoOptions(title.Id!));
-          if (wanted.current !== key) return true;
+          if (!current()) return true;
           const versions = playableSources(info);
           if (!versions.length && key === 'next' && playlist) {
             if (!after) {
               const rest = await following.current(item, playlist);
-              if (wanted.current !== key) return true;
+              if (!current()) return true;
               after = rest.slice(rest.findIndex((e) => e.Id === title.Id) + 1);
             }
             const passed = after.shift();
@@ -294,7 +306,7 @@ export function useUpNextPrompt({
           return true;
         }
       } catch {
-        if (wanted.current !== key) return true;
+        if (!current()) return true;
         toast.error(
           playlist
             ? t`Could not find versions of that title`
@@ -302,7 +314,7 @@ export function useUpNextPrompt({
         );
         return false;
       } finally {
-        if (wanted.current === key) {
+        if (current()) {
           wanted.current = null;
           setLoading(null);
           dismissNotice();
@@ -322,7 +334,6 @@ export function useUpNextPrompt({
       finish,
     ]
   );
-  React.useEffect(() => dismissNotice, []);
   const playNext = React.useCallback(
     () => playOne('next', next, upNext.playlist),
     [playOne, next, upNext.playlist]

@@ -32,7 +32,7 @@ export interface AppTrack {
 export type VideoOutput = 'mpv' | 'system' | 'compatibility';
 
 /** `external` marks what the player in its own window sends. */
-export type ShellMessage =
+export type ShellMessage = { loadId?: string } & (
   | {type:'multiscreen-state';request:string;status:'loading'|'ready'|'closed'|'failed'}
   | {
       type: 'youtube-resolved';
@@ -221,7 +221,7 @@ export type ShellMessage =
       status: number | null;
       size: number | null;
       error: string | null;
-    };
+    });
 
 /** A press on the system's media controls; positions and offsets are milliseconds. */
 export type MediaKey =

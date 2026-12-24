@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { framePressure } from './v3';
 import { appBridge } from '@/lib/hosts/shell/bridge';
+import { playbackNow, subscribePlayback } from '@/lib/playback/session';
 import { PRESETS, memoryLevel, resourceLimits, type MemoryLevel, type MemorySample, type PerformancePolicy } from './policy';
 
 let policy = PRESETS.balanced;
@@ -41,18 +42,28 @@ export function monitorResources() {
   const bridge = appBridge();
   let healthy = 0;
   let last = 0;
-  const unsubscribe = bridge?.subscribe((message) => {
-    if (message.type !== 'performance-memory') return;
-    last = Date.now();
+  let deferred: MemorySample | undefined;
+  const accept = (message: MemorySample) => {
     sample = message;
     const next = memoryLevel(message);
     if (next === 'normal' && level !== 'normal' && ++healthy < 2) return;
     if (next !== 'normal') healthy = 0;
     level = next;
     update();
+  };
+  const unsubscribe = bridge?.subscribe((message) => {
+    if (message.type !== 'performance-memory') return;
+    last = Date.now();
+    if (paused || playbackNow() || document.documentElement.classList.contains('playing')) deferred = message;
+    else accept(message);
   });
   const state = () => {
-    paused = document.hidden || document.documentElement.classList.contains('playing');
+    paused = document.hidden || !!playbackNow() || document.documentElement.classList.contains('playing');
+    if (!paused && deferred) {
+      const reading = deferred;
+      deferred = undefined;
+      accept(reading);
+    }
     update();
   };
   const request = () => {
@@ -67,6 +78,7 @@ export function monitorResources() {
       bridge.send({ type: 'performance-memory' });
     }
   };
+  const stopPlayback = subscribePlayback(state);
   const observer = new MutationObserver(state);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', request);
@@ -102,6 +114,7 @@ export function monitorResources() {
     cancelAnimationFrame(frame);
     document.removeEventListener('keydown', input, true);
     busy = false;
+    stopPlayback();
     observer.disconnect();
     document.removeEventListener('visibilitychange', request);
     unsubscribe?.();

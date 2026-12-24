@@ -33,6 +33,7 @@ import {
   type VideoFrame,
 } from '@/lib/playback/engine';
 import { audioCodes } from '@/lib/playback/track-picks';
+import { playbackNow, titleOf } from '@/lib/playback/session';
 import { currentHost, type Host } from '..';
 import {
   appBridge,
@@ -58,6 +59,9 @@ let linger: ReturnType<typeof setTimeout> | undefined;
 let advanced: { itemId: string; sourceId: string } | null = null;
 /** The engine that loaded last, which alone may stop the one player. */
 let loadedBy: object | null = null;
+let loadSequence = 0;
+// Separate page reloads as well as episodes and in-place reloads.
+const loadPrefix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const SUBTITLE_TYPES = ['srt', 'vtt', 'ass', 'ssa', 'sub', 'sup'];
 /** The apps list an added file under its name, cut to this length. */
@@ -116,8 +120,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
   const has = (feature: PlayerFeature) =>
     !external && features.includes(feature);
   const target = external ? { external: true } : {};
+  const scoped = has('loadIdentity');
+  let loadId: string | undefined;
   const send = (type: string, fields: Record<string, unknown> = {}) =>
-    shell.send({ type, ...fields, ...target });
+    shell.send({ type, ...fields, ...target, ...(scoped && loadId && { loadId }) });
   const report = (state: EngineState) => emit({ type: 'state', state });
 
   let file: EngineFile | null = null;
@@ -142,6 +148,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       startMs: played.startMs,
       live,
       append,
+      ...(scoped && !append && file && { initial: {
+        paused: !!file.paused, subtitleDelayMs: file.subtitleDelayMs,
+        speed: 1, ...file.volume,
+      }}),
       audioLanguages: audioCodes(prefs, played.source),
       subtitleLanguages: subtitleLanguages(prefs),
       // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
@@ -177,6 +187,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       unsubscribe();
       if (!external) loadedBy = self;
       file = next;
+      loadId = scoped ? `${loadPrefix}-${++loadSequence}` : undefined;
       subtitles = next.subtitles;
       tracks = [];
       added.clear();
@@ -184,6 +195,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       retried = false;
       let buffering = false;
       let seeking = false;
+      let opened = !scoped;
       // Set while the launched player may already play this version, until it says whether it is idle.
       let adopting =
         external &&
@@ -194,7 +206,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
 
       unsubscribe = shell.subscribe((m) => {
         const toLaunched = 'external' in m && m.external === true;
-        if (fromPlayer(m) && (moved || toLaunched !== external)) return;
+        if (fromPlayer(m) && (moved || toLaunched !== external || (scoped && m.loadId !== loadId))) return;
+        if (!opened && fromPlayer(m) &&
+            !(m.type === 'player-event' && m.name === 'start') &&
+            !(m.type === 'player-ended' && m.reason === 'error')) return;
         switch (m.type) {
           case 'player-state': {
             const { positionMs, buffered, idle } = m;
@@ -243,6 +258,16 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               chapters: parseChapters(m.chapters),
             });
           case 'player-event':
+            if (scoped && m.name === 'start') {
+              opened = true;
+              buffering = true;
+              seeking = false;
+              tracks = [];
+              emit({ type: 'tracks', tracks: [] });
+              emit({ type: 'chapters', chapters: [] });
+              report({ started: false, loaded: false, waiting: true, audio: null, subtitle: null });
+              return;
+            }
             // The next file it starts is the queued one.
             if (m.name === 'start' && queued) {
               moved = true;
@@ -273,7 +298,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
                         : t`Play with ExoPlayer`,
                     run: () => {
                       retried = true;
-                      shell.send({ type: 'player-retry', name: other });
+                      send('player-retry', { name: other });
                     },
                   }
                 : undefined,
@@ -299,13 +324,16 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
           title: fullTitle(next.item),
         });
       }
-      send('player-sync');
-      // The player keeps pause from the last file.
-      send('player-set', {
-        paused: !!next.paused,
-        subtitleDelayMs: next.subtitleDelayMs,
-        ...next.volume,
-      });
+      // Older hosts and their launched players still use the legacy handshake.
+      // Identity-aware Android loads provide initial settings with the load itself.
+      if (!scoped) {
+        send('player-sync');
+        send('player-set', {
+          paused: !!next.paused,
+          subtitleDelayMs: next.subtitleDelayMs,
+          ...next.volume,
+        });
+      }
       if (!external)
         report({ fullscreen: !!currentHost().fullscreen?.active() });
       if (!adopting) load(next, false);
@@ -317,7 +345,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!external) {
         if (loadedBy !== self) return;
         loadedBy = null;
-        return send('player-stop');
+        const following = titleOf(playbackNow());
+        const transitioning = !!following && !!file &&
+          (following.itemId !== file.item.Id || following.sourceId !== file.source.Id);
+        return send('player-stop', scoped ? { retainSurface: transitioning } : {});
       }
       if (!moved) send('player-set', { paused: true });
       linger = setTimeout(
@@ -383,14 +414,15 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     watchLines: external
       ? undefined
       : (id, onLines) => {
+          const owner = loadId;
           send('player-subtitle-lines', { track: id });
           const stop = shell.subscribe((m) => {
-            if (m.type === 'player-subtitle-lines' && m.track === id)
+            if (m.type === 'player-subtitle-lines' && m.track === id && (!scoped || m.loadId === owner))
               onLines(m.lines);
           });
           return () => {
             stop();
-            send('player-subtitle-lines', { track: null });
+            if (owner === loadId) send('player-subtitle-lines', { track: null });
           };
         },
     // The app gives up on the index well before this; an app that never answers has none to give.
@@ -398,6 +430,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       ? undefined
       : () =>
           new Promise((resolve) => {
+            const owner = loadId;
             const done = (tracks: Record<string, Span[]> | null) => {
               clearTimeout(timer);
               stop();
@@ -405,7 +438,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
             };
             const timer = setTimeout(() => done(null), INDEX_WAIT_MS);
             const stop = shell.subscribe((m) => {
-              if (m.type === 'player-subtitle-index') done(m.tracks);
+              if (m.type === 'player-subtitle-index' && (!scoped || m.loadId === owner)) done(m.tracks);
             });
             send('player-subtitle-index');
           }),
