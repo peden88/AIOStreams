@@ -49,7 +49,7 @@ function paintPanels(panel: string | null) {
 /** Made on the page where no worker can draw. */
 const madeHere = new Map<string, Wash>();
 
-async function washHere(src: string): Promise<WashFrame | null> {
+async function washHere(src: string, request: number): Promise<WashFrame | null> {
   let wash = madeHere.get(src);
   if (!wash) {
     const res = await fetch(src, {
@@ -81,6 +81,7 @@ async function washHere(src: string): Promise<WashFrame | null> {
     wash = await inPieces(
       makeWash(ctx.getImageData(0, 0, GRID_W, GRID_H).data)
     );
+    if (request !== generation) return null;
     madeHere.set(src, wash);
   }
   const image = document.createElement('canvas');
@@ -105,11 +106,12 @@ function retire(was: WashFrame) {
   }
 }
 
-async function frameOf(src: string): Promise<WashFrame | null> {
+async function frameOf(src: string, request: number): Promise<WashFrame | null> {
   const kept = recent.findIndex((f) => f.src === src);
   if (kept !== -1) return recent.splice(kept, 1)[0];
   const made = await washArtwork(src);
-  if (made === undefined) return washHere(src).catch(() => null);
+  if (made === undefined)
+    return request === generation ? washHere(src, request).catch(() => null) : null;
   return (
     made && { src, image: made.bitmap, tint: made.tint, panel: made.panel }
   );
@@ -127,6 +129,23 @@ const REST_MS = 500;
 /** Held while something plays, so the wash takes nothing from it. */
 let paused = false;
 let making: string | undefined;
+let staticBackground = false;
+let generation = 0;
+
+// Keep page registrations intact so switching back restores the current title.
+export function setStaticBackground(on: boolean) {
+  if (staticBackground === on) return;
+  staticBackground = on;
+  generation++;
+  making = undefined;
+  if (on) {
+    releaseArtSelection();
+    madeHere.clear();
+    clearArtBackground();
+  } else {
+    apply();
+  }
+}
 
 let frame: WashFrame | null = null;
 /** False on a page the user keeps it from. */
@@ -199,11 +218,17 @@ let cut: string | undefined;
 const wanted = () => held ?? newest(true) ?? selectedSrc ?? newest(false);
 
 function apply() {
+  if (staticBackground) return;
   const src = wanted();
   // A page without art keeps the last.
   if (paused || !src || src === frame?.src || src === making) return;
   making = src;
-  void frameOf(src).then((next) => {
+  const request = generation;
+  void frameOf(src, request).then((next) => {
+    if (request !== generation) {
+      if (next?.image instanceof ImageBitmap) next.image.close();
+      return;
+    }
     if (making === src) making = undefined;
     if (!next || paused || wanted() !== src) {
       if (next) retire(next);
@@ -302,7 +327,7 @@ export function useArtTarget(item: BaseItemDto) {
   const src = pages.length ? artSrc(client, item) : undefined;
   if (!src) return undefined;
   const rest = () => {
-    if (!visible || selectedSrc === src || restingOn === src) return;
+    if (staticBackground || !visible || selectedSrc === src || restingOn === src) return;
     clearTimeout(restTimer);
     restingOn = src;
     restTimer = setTimeout(() => {

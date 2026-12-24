@@ -1027,6 +1027,12 @@ export const settings = {
     ),
   },
   performance: {
+    staticBackground: local(device<boolean>('aiostreams-tv-static-background', true)),
+    staticPosters: local(device<boolean>('aiostreams-tv-static-posters', true)),
+    skipMenuBlur: local(device<boolean>('aiostreams-tv-skip-menu-blur', true)),
+    reduceTransitions: local(device<boolean>('aiostreams-tv-reduce-transitions', true)),
+    leanBackdrops: local(device<boolean>('aiostreams-tv-lean-backdrops', true)),
+    adaptiveHero: local(device<boolean>('aiostreams-tv-adaptive-hero', true)),
     pauseHomeTasks: local(device<boolean>('aiostreams-pause-home-tasks',true)),
     freezeHomeHero: local(device<boolean>('aiostreams-freeze-home-hero',true)),
     snapshots: local(device<boolean>('aiostreams-home-snapshots', true)),

@@ -31,6 +31,8 @@ import {
   releaseArtSelection,
   useArtBackground,
 } from '@/lib/artwork/background';
+import { AdaptiveFollow, LeanBackdrops } from '@/lib/performance/tv-visuals';
+import { heroDelay, heroSources } from '@/lib/performance/hero-policy';
 import { GlideLayers } from '@/components/shell/glide-layers';
 import {
   TrailerPreview,
@@ -156,7 +158,52 @@ const fadeAll = (all: Layer[]) =>
  * Backdrops stacked as they are shown, each fading in over the ones before,
  * which stay as they are until it is whole, so nothing behind shows through.
  */
-function Backdrops({
+function Backdrops(props: { current: string | undefined; fade?: boolean }) {
+  const lean = React.useContext(LeanBackdrops);
+  if (!lean) return <FadingBackdrops {...props} />;
+  return props.current ? <DecodedBackdrop current={props.current} /> : null;
+}
+
+function DecodedBackdrop({ current }: { current: string }) {
+  const [shown, setShown] = React.useState<string>();
+  const pending = React.useRef<HTMLImageElement>(null);
+
+  async function reveal(image: HTMLImageElement) {
+    const src = image.currentSrc;
+    try {
+      await image.decode();
+    } catch {
+      // A loaded image may still be drawable when decode() is unsupported.
+    }
+    if (pending.current !== image || image.currentSrc !== src) return;
+    setShown(image.naturalWidth ? current : undefined);
+  }
+
+  return (
+    <>
+      {heroSources(shown, current).map((src) => (
+        <CachedImage
+          key={src}
+          ref={src === shown ? undefined : pending}
+          data-ui="hero-backdrop"
+          src={src}
+          alt=""
+          decoding="async"
+          onLoad={src === shown ? undefined : (e) => void reveal(e.currentTarget)}
+          onError={(e) => {
+            if (pending.current === e.currentTarget) setShown(undefined);
+          }}
+          className={cn(
+            'absolute inset-0 h-full w-full object-cover object-top',
+            src !== shown && 'opacity-0'
+          )}
+        />
+      ))}
+    </>
+  );
+}
+
+function FadingBackdrops({
   current,
   fade = true,
 }: {
@@ -1004,17 +1051,24 @@ export function FollowHero({
   }, [picked, userKey]);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const adaptive = React.useContext(AdaptiveFollow);
   const follow = React.useMemo<Follow>(() => {
+    let lastFocus = -Infinity;
     let pointed: BaseItemDto | undefined;
     let pointerPick = false;
     const pick = (item: BaseItemDto, byPointer: boolean) => {
+      const now = performance.now();
+      const delay = adaptive && !byPointer
+        ? heroDelay(now, lastFocus, FOLLOW_DELAY_MS)
+        : FOLLOW_DELAY_MS;
+      if (!byPointer) lastFocus = now;
       pointerPick = byPointer;
       clearTimeout(timer.current);
       setResting(null);
       timer.current = setTimeout(() => {
         setPicked(item);
         setResting(item);
-      }, FOLLOW_DELAY_MS);
+      }, delay);
     };
     return {
       focus: (item) => pick(item, false),
@@ -1031,8 +1085,8 @@ export function FollowHero({
         setResting(null);
       },
     };
-  }, []);
-  React.useEffect(() => () => clearTimeout(timer.current), []);
+  }, [adaptive]);
+  React.useEffect(() => () => clearTimeout(timer.current), [adaptive]);
   // A TV's top bar steps aside while focus is in the rows, showing more of the
   // hero; Back still reaches it.
   React.useEffect(() => {
@@ -1041,7 +1095,10 @@ export function FollowHero({
     const mark = () => {
       const inRows = scroller.contains(document.activeElement);
       root.toggleAttribute('data-in-rows', inRows);
-      if (!inRows && keyboardFocus()) setResting(null);
+      if (!inRows && keyboardFocus()) {
+        if (adaptive) clearTimeout(timer.current);
+        setResting(null);
+      }
     };
     mark();
     document.addEventListener('focusin', mark);
@@ -1049,7 +1106,7 @@ export function FollowHero({
       document.removeEventListener('focusin', mark);
       root.removeAttribute('data-in-rows');
     };
-  }, [scroller]);
+  }, [scroller, adaptive]);
   const item = picked ?? items.find((i) => backdropSrc(client, i)) ?? items[0];
   useArtBackground(item);
   const trailer = useHeroTrailer(resting, true);

@@ -17,6 +17,7 @@ import JellyfinWebApp from './app';
 import { persister } from './lib/cache/persister';
 import { followReachable } from './lib/jellyfin/connection';
 import { startI18n } from './lib/i18n';
+import { TvVisuals } from './lib/performance/tv-visuals';
 import { setupTv } from './lib/tv';
 
 onlineManager.setEventListener(followReachable);
@@ -55,7 +56,7 @@ void startI18n().then(() =>
     <React.StrictMode>
       <I18nProvider i18n={i18n}>
         <QueryClientProvider client={queryClient}>
-          <JellyfinWebApp />
+          <TvVisuals><JellyfinWebApp /></TvVisuals>
         </QueryClientProvider>
       </I18nProvider>
     </React.StrictMode>

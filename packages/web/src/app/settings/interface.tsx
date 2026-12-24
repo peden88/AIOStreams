@@ -1,4 +1,6 @@
 import { t } from '@lingui/core/macro';
+import { Switch } from '@aiostreams/ui/switch';
+import { supportsTvVisuals } from '@/lib/performance/tv-visuals';
 import { Select } from '@aiostreams/ui/select';
 import { touchScreen, tvLayout } from '@/lib/device';
 import { dateFormat } from '@/lib/format';
@@ -251,11 +253,67 @@ function LanguageCard() {
   );
 }
 
+function PerformanceCard() {
+  const [staticBackground, setStaticBackground] = useSetting(settings.performance.staticBackground);
+  const [staticPosters, setStaticPosters] = useSetting(settings.performance.staticPosters);
+  const [skipMenuBlur, setSkipMenuBlur] = useSetting(settings.performance.skipMenuBlur);
+  const [reduceTransitions, setReduceTransitions] = useSetting(settings.performance.reduceTransitions);
+  const [leanBackdrops, setLeanBackdrops] = useSetting(settings.performance.leanBackdrops);
+  const [adaptiveHero, setAdaptiveHero] = useSetting(settings.performance.adaptiveHero);
+  return (
+    <SettingsCard name="performance" title={t`Performance`} holds="local">
+      <Switch
+        side="right"
+        label={t`Use a static background`}
+        help={t`Use the theme colour instead of generating a background from each title.`}
+        value={staticBackground}
+        onValueChange={setStaticBackground}
+      />
+      <Switch
+        side="right"
+        label={t`Use still posters`}
+        help={t`Skip loading animated posters when a card receives focus.`}
+        value={staticPosters}
+        onValueChange={setStaticPosters}
+      />
+      <Switch
+        side="right"
+        label={t`Remove menu blur`}
+        help={t`Turn off background blur in settings, title menus and notifications.`}
+        value={skipMenuBlur}
+        onValueChange={setSkipMenuBlur}
+      />
+      <Switch
+        side="right"
+        label={t`Reduce interface transitions`}
+        help={t`Remove settings transitions and shorten artwork fades.`}
+        value={reduceTransitions}
+        onValueChange={setReduceTransitions}
+      />
+      <Switch
+        side="right"
+        label={t`Limit hero images`}
+        help={t`Keep the current image visible until its replacement is decoded. Use at most two images per hero.`}
+        value={leanBackdrops}
+        onValueChange={setLeanBackdrops}
+      />
+      <Switch
+        side="right"
+        label={t`Adaptive hero timing`}
+        help={t`Update the hero after 140 ms on a single move or 300 ms during fast scrolling.`}
+        value={adaptiveHero}
+        onValueChange={setAdaptiveHero}
+      />
+    </SettingsCard>
+  );
+}
+
 export function InterfaceSection() {
   return (
     <>
       <LanguageCard />
       <NavigationCard />
+      {supportsTvVisuals() && <PerformanceCard />}
     </>
   );
 }

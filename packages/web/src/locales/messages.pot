@@ -7936,3 +7936,51 @@ msgstr ""
 #: src/app/settings/_components/player-controls.tsx
 msgid "You can always use Go live when playback is behind."
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Use a static background"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Use the theme colour instead of generating a background from each title."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Use still posters"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Skip loading animated posters when a card receives focus."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Remove menu blur"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Turn off background blur in settings, title menus and notifications."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Reduce interface transitions"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Remove settings transitions and shorten artwork fades."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Limit hero images"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Keep the current image visible until its replacement is decoded. Use at most two images per hero."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Adaptive hero timing"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
+msgstr ""

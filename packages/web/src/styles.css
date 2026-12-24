@@ -735,3 +735,23 @@ html[data-tv-player] :is(.UI-Drawer__overlay, .UI-Drawer__content)[data-immediat
   animation: none !important;
   transition: none !important;
 }
+
+/* Device switches, separate from the user's theme and profile. */
+html[data-tv-no-blur] :is([data-ui='item-menu'], [data-ui='overview-popover'], [data-sonner-toast], [data-ui='settings-card-body'], [data-ui='settings-tab-group'], [data-ui='settings-tabs']) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-tv-no-blur] :is([data-ui='settings-card-body'], [data-ui='settings-tab-group'], [data-ui='settings-tabs']) {
+  background-image: none !important;
+}
+html[data-tv-less-motion] :is([data-ui='settings-tab'], [data-ui='settings-card-item']) {
+  transition: none !important;
+}
+html[data-tv-less-motion] :is([data-ui='item-backdrop'], [data-ui='hero-backdrops']) {
+  animation: none !important;
+}
+/* Standard layers still rely on end events to release old images. */
+html[data-tv-less-motion] [data-ui='hero-backdrop'] {
+  animation-duration: 10ms !important;
+  transition-duration: 10ms !important;
+}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StaticBackground } from '@/lib/performance/tv-visuals';
 import { cn } from '@aiostreams/ui/core/styling';
 import { currentWash, subscribeWash, takeCut } from '@/lib/artwork/background';
 import { WASH_H, WASH_W } from '@/lib/artwork/wash';
@@ -12,6 +13,11 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * is hidden after, so the screen composites one.
  */
 export function ArtWash({ className }: { className?: string }) {
+  if (React.useContext(StaticBackground)) return null;
+  return <ArtworkLayers className={className} />;
+}
+
+function ArtworkLayers({ className }: { className?: string }) {
   const frame = React.useSyncExternalStore(subscribeWash, currentWash);
   const first = React.useRef<HTMLCanvasElement>(null);
   const second = React.useRef<HTMLCanvasElement>(null);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StaticPosters } from '@/lib/performance/tv-visuals';
 import { motion, useReducedMotion } from 'motion/react';
 import { BiCheck, BiPlay } from 'react-icons/bi';
 import { cn } from '@aiostreams/ui/core/styling';
@@ -432,7 +433,8 @@ export function PosterCard(props: PosterCardProps) {
   // Mounted only while active, so a row of them decodes nothing at rest.
   const [active, setActive] = React.useState(false);
   const still = useReducedMotion();
-  const animated = props.animated && !still ? props.animated : undefined;
+  const staticPosters = React.useContext(StaticPosters);
+  const animated = props.animated && !still && !staticPosters ? props.animated : undefined;
   const [lines] = useSetting(settings.interface.posterLines);
   const showTitle = lines.includes('title');
   const showSubtitle = !!subtitle && lines.includes('year');

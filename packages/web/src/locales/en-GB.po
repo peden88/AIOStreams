@@ -7937,3 +7937,51 @@ msgstr "Whether the rail names each page only while you're in it, all the time, 
 #: src/app/settings/_components/player-controls.tsx
 msgid "You can always use Go live when playback is behind."
 msgstr "You can always use Go live when playback is behind."
+
+#: src/app/settings/interface.tsx
+msgid "Use a static background"
+msgstr "Use a static background"
+
+#: src/app/settings/interface.tsx
+msgid "Use the theme colour instead of generating a background from each title."
+msgstr "Use the theme colour instead of generating a background from each title."
+
+#: src/app/settings/interface.tsx
+msgid "Use still posters"
+msgstr "Use still posters"
+
+#: src/app/settings/interface.tsx
+msgid "Skip loading animated posters when a card receives focus."
+msgstr "Skip loading animated posters when a card receives focus."
+
+#: src/app/settings/interface.tsx
+msgid "Remove menu blur"
+msgstr "Remove menu blur"
+
+#: src/app/settings/interface.tsx
+msgid "Turn off background blur in settings, title menus and notifications."
+msgstr "Turn off background blur in settings, title menus and notifications."
+
+#: src/app/settings/interface.tsx
+msgid "Reduce interface transitions"
+msgstr "Reduce interface transitions"
+
+#: src/app/settings/interface.tsx
+msgid "Remove settings transitions and shorten artwork fades."
+msgstr "Remove settings transitions and shorten artwork fades."
+
+#: src/app/settings/interface.tsx
+msgid "Limit hero images"
+msgstr "Limit hero images"
+
+#: src/app/settings/interface.tsx
+msgid "Keep the current image visible until its replacement is decoded. Use at most two images per hero."
+msgstr "Keep the current image visible until its replacement is decoded. Use at most two images per hero."
+
+#: src/app/settings/interface.tsx
+msgid "Adaptive hero timing"
+msgstr "Adaptive hero timing"
+
+#: src/app/settings/interface.tsx
+msgid "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
+msgstr "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
