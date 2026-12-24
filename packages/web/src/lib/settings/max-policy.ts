@@ -1,6 +1,6 @@
 import type { PlaybackPrefs } from '../jellyfin/user-config';
 
-/** AIOS Max 1.2 factory policy. Wire values use the existing settings codecs.
+/** AIOS Max factory policy. Wire values use the existing settings codecs.
  * Missing entries intentionally retain the standard, platform-aware fallback.
  * The native installation flag is persisted independently of renderer storage.
  */
@@ -22,8 +22,8 @@ export const MAX_SYNCED_DEFAULTS: Readonly<Record<string, string>> = Object.free
   "premiereTypes": "both",
   "premiereUpcoming": "1",
   "premiereAction": "resume",
-  "heroMode": "corner",
-  "heroSeconds": "7",
+  "heroMode": "rotate",
+  "heroSeconds": "5",
   "liveTv": "off",
   "artBackground": "none",
   "serverCss": "0",
@@ -52,6 +52,7 @@ export const MAX_DEVICE_DEFAULTS: Readonly<Record<string, string | number | bool
   "aiostreams-personal-recommendations": true,
   "aiostreams-pinned-sort": "ready",
   "aiostreams-web-interface-episode-layout": "row",
+  "aiostreams-web-interface-card-previews": true,
   "aiostreams-web-interface-trailers-cards": true,
   "aiostreams-web-interface-trailers-hero": true,
   "aiostreams-web-interface-trailers-item": true,

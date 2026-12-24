@@ -7,6 +7,9 @@ test('Max factory policy uses existing codec representations', () => {
   assert.equal(MAX_SYNCED_DEFAULTS.artBackground, 'none');
   assert.equal(MAX_SYNCED_DEFAULTS.mergeNextUp, '0');
   assert.equal(MAX_SYNCED_DEFAULTS.autoPlayFirst, '1');
+  assert.equal(MAX_SYNCED_DEFAULTS.heroMode, 'rotate');
+  assert.equal(MAX_SYNCED_DEFAULTS.heroSeconds, '5');
+  assert.equal(MAX_DEVICE_DEFAULTS['aiostreams-web-interface-card-previews'], true);
   assert.equal(MAX_DEVICE_DEFAULTS['aiostreams-web-usenet'], false);
   assert.equal(MAX_DEVICE_DEFAULTS['aiostreams-web-video-gpu-subtitles'], false);
   assert.equal(MAX_DEVICE_DEFAULTS['aiostreams-web-audio-night-strength'], 0);
@@ -24,6 +27,9 @@ test('factory defaults apply only to new Max installations and supported platfor
     assert.equal(maxDeviceDefault('aiostreams-performance-rows'), undefined);
     bridge({ aiosMax: true, maxFactoryDefaults: true, tv: true, player: { features: ['miniPlayer'] } });
     assert.equal(maxSyncedDefault('language'), 'en');
+    assert.equal(maxSyncedDefault('heroMode'), 'rotate');
+    assert.equal(maxSyncedDefault('heroSeconds'), '5');
+    assert.equal(maxDeviceDefault('aiostreams-web-interface-card-previews'), true);
     assert.equal(maxDeviceDefault('aiostreams-performance-rows'), 8);
     assert.equal(maxDeviceDefault('aiostreams-web-interface-rail-shape'), 'auto-hide');
     assert.equal(maxDeviceDefault('aiostreams-web-player-back'), undefined);

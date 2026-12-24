@@ -27,19 +27,30 @@ test('explicit restore works for an existing Max install, bypasses inherited def
   }});
   const language = store.syncedText('language');
   const autoplay = store.syncedFlag('autoPlayFirst', false);
+  const heroMode = store.syncedChoice('heroMode', ['rotate', 'follow', 'corner'], 'rotate');
+  const heroSeconds = store.syncedChoice('heroSeconds', [5, 7, 9, 12, 15, 20, 30], 9);
+  const cardPreview = store.device('aiostreams-web-interface-card-previews', true, undefined, [
+    { key: 'aiostreams-web-interface-card-preview', read: (old: unknown) => old === 'off' ? false : undefined },
+  ]);
   const rows = store.local(store.device('aiostreams-performance-rows', 5, [5, 8, 12]));
   const rail = store.device('aiostreams-web-interface-rail-shape', 'docked', ['docked', 'auto-hide']);
   const mode = store.local(store.device('aios-max-settings-mode', 'simple', ['simple', 'advanced']));
   const standard = store.device('ordinary', false, [true, false], ['old-ordinary']);
   const vpn = store.device('aiostreams-web-vpn-wireguard', '');
   const lists = store.deviceLists('remote-lists');
-  const storedPrefs = { saved: '1', language: 'ja', autoPlayFirst: '0' };
+  // A new Max installation with no saved values picks the factory defaults.
+  window.aiostreamsApp!.maxFactoryDefaults = true;
+  assert.equal(heroMode.read(), 'rotate');
+  assert.equal(heroSeconds.read(), 5);
+  assert.equal(cardPreview.read(), true);
+  window.aiostreamsApp!.maxFactoryDefaults = false;
+  const storedPrefs = { saved: '1', language: 'ja', autoPlayFirst: '0', heroMode: 'corner', heroSeconds: '7' };
   const writes: unknown[] = [];
   let rejectWrites = false;
   const client = {
     get: async (_path: string, options: { userId: string }) => ({
       CustomPrefs: options.userId === 'everybody'
-        ? { language: 'fr', 'd:aiostreams-web-interface-rail-shape': '"docked"' }
+        ? { language: 'fr', heroMode: 'follow', 'd:aiostreams-web-interface-rail-shape': '"docked"' }
         : storedPrefs,
     }),
     post: async (_path: string, data: unknown) => {
@@ -48,6 +59,7 @@ test('explicit restore works for an existing Max install, bypasses inherited def
     },
   };
   values.set('aiostreams-performance-rows', '12');
+  values.set('aiostreams-web-interface-card-previews', 'false');
   values.set('aios-max-settings-mode', '"advanced"');
   values.set('old-ordinary', 'true');
   values.set('aiostreams-web-vpn-wireguard', '"connection credential"');
@@ -59,6 +71,15 @@ test('explicit restore works for an existing Max install, bypasses inherited def
   assert.equal(rows.read(), 12);
   assert.equal(mode.read(), 'advanced');
   assert.equal(standard.read(), true);
+  assert.equal(heroMode.read(), 'corner');
+  assert.equal(heroSeconds.read(), 7);
+  assert.equal(cardPreview.read(), false);
+  // Updating the factory policy must not overwrite saved choices, even within the factory cohort.
+  window.aiostreamsApp!.maxFactoryDefaults = true;
+  assert.equal(heroMode.read(), 'corner');
+  assert.equal(heroSeconds.read(), 7);
+  assert.equal(cardPreview.read(), false);
+  window.aiostreamsApp!.maxFactoryDefaults = false;
   assert.equal(await store.restoreMaxSettingsDefaults(), 'restored');
   assert.equal(language.read(), 'en');
   assert.equal(autoplay.read(), true);
@@ -66,6 +87,9 @@ test('explicit restore works for an existing Max install, bypasses inherited def
   assert.equal(rail.read(), 'auto-hide');
   assert.equal(mode.read(), 'simple');
   assert.equal(standard.read(), false);
+  assert.equal(heroMode.read(), 'rotate');
+  assert.equal(heroSeconds.read(), 5);
+  assert.equal(cardPreview.read(), true);
   assert.deepEqual(lists.read(), {});
   assert.equal(vpn.read(), 'connection credential');
   assert.equal(values.get('unregistered-login'), '"keep"');

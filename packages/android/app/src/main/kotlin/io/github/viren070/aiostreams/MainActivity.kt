@@ -140,6 +140,7 @@ class MainActivity : ComponentActivity() {
     /** The page's renderer ended, leaving a web view that can't be used. */
     private var pageGone = false
     private var splash: View? = null
+    private lateinit var authBackdrop: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The starting theme's logo would show wherever the page is see-through.
@@ -171,8 +172,17 @@ class MainActivity : ComponentActivity() {
         }
         val splash = View(this).apply { setBackgroundResource(R.drawable.splash) }
         this.splash = splash
+        // The native renderer may resize the auth page around the IME. Draw an
+        // opaque backing beneath it, only while an auth screen is mounted.
+        authBackdrop = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.INVISIBLE
+            isFocusable = false
+            isClickable = false
+        }
         setContentView(FrameLayout(this).apply {
             addView(playback.stage, MATCH_PARENT, MATCH_PARENT)
+            addView(authBackdrop, MATCH_PARENT, MATCH_PARENT)
             addView(page.view, MATCH_PARENT, MATCH_PARENT)
             addView(splash, MATCH_PARENT, MATCH_PARENT)
         })
@@ -296,6 +306,11 @@ class MainActivity : ComponentActivity() {
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
         if (toEngine(type, message)) return
         when (type) {
+            "auth-backdrop" -> runOnUiThread {
+                if (page is RendererPage && !pageGone) {
+                    authBackdrop.visibility = if (message["shown"]?.jsonPrimitive?.booleanOrNull == true) View.VISIBLE else View.INVISIBLE
+                }
+            }
             "performance-memory" -> {
                 val memory = ActivityManager.MemoryInfo()
                 getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
