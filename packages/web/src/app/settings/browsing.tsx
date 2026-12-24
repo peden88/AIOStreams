@@ -1,3 +1,6 @@
+import { isAiosMax } from '@/lib/settings/max-policy';
+import type { Setting } from '@/lib/settings';
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { Button } from '@aiostreams/ui/button';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
@@ -116,7 +119,7 @@ function HomeCard() {
         value={heroMode}
         onValueChange={(value) => setHeroMode(value as HeroMode)}
       />
-      <Select
+      <MaxAdvancedOnly><Select
         label={t`Time on each title`}
         help={t`How long the hero stays on a featured title while it rotates.`}
         options={HERO_SECONDS.map((s) => ({
@@ -125,7 +128,7 @@ function HomeCard() {
         }))}
         value={String(heroSeconds)}
         onValueChange={(v) => setHeroSeconds(Number(v))}
-      />
+      /></MaxAdvancedOnly>
       <Switch
         side="right"
         label={t`Merge continue watching and next up`}
@@ -159,7 +162,7 @@ function HomeCard() {
       />
       {placement !== 'off' && (
         <>
-          <Select
+          <MaxAdvancedOnly><Select
             label={t`Premiere visibility window`}
             help={t`How long after airing to show premieres, and how far ahead when upcoming premieres are enabled.`}
             options={[
@@ -168,8 +171,8 @@ function HomeCard() {
             ]}
             value={String(premiereWindow)}
             onValueChange={(value) => setPremiereWindow(Number(value) as PremiereWindow)}
-          />
-          <Select
+          /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Select
             label={t`Premiere types`}
             options={[
               option('new', t`New series`), option('returning', t`Returning seasons`),
@@ -177,8 +180,8 @@ function HomeCard() {
             ]}
             value={premiereTypes}
             onValueChange={(value) => setPremiereTypes(value as PremiereType)}
-          />
-          <Select
+          /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Select
             label={t`Premiere card action`}
             help={t`Upcoming premieres always open their title page.`}
             options={[
@@ -189,15 +192,15 @@ function HomeCard() {
             ]}
             value={premiereAction}
             onValueChange={(value) => setPremiereAction(value as ContinueAction)}
-          />
-          <Select
+          /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Select
             label={t`Maximum premiere titles`}
             options={[
               option('12', '12'), option('24', '24'), option('48', '48'),
             ]}
             value={String(premiereLimit)}
             onValueChange={(value) => setPremiereLimit(Number(value) as PremiereLimit)}
-          />
+          /></MaxAdvancedOnly>
           <Switch
             side="right"
             label={t`Show upcoming premieres`}
@@ -243,7 +246,8 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
-      <ReleaseOffsetsCard />
+      {isAiosMax() && <MaxBrowsingCards />}
+      <MaxAdvancedOnly><ReleaseOffsetsCard /></MaxAdvancedOnly>
       <SettingsCard
         name="posters-and-grids"
         title={t`Posters and grids`}
@@ -348,13 +352,13 @@ export function BrowsingSection() {
           value={blurSpoilers}
           onValueChange={setBlurSpoilers}
         />
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Mark unaired episodes`}
           help={t`Episodes that haven't aired yet show as unaired, ask before playing, and are passed over when playing on or downloading a season. Turn off if their air dates are often wrong.`}
           value={markUnaired}
           onValueChange={setMarkUnaired}
-        />
+        /></MaxAdvancedOnly>
       </SettingsCard>
     </>
   );
@@ -375,4 +379,62 @@ function ReleaseOffsetsCard() {
       ))}
     </SettingsCard>
   );
+}
+
+/** Registered Max preferences that were previously only in browsing menus. */
+function MaxFlag({ setting, label }: { setting: Setting<boolean>; label: string }) {
+  const [value, setValue] = useSetting(setting);
+  return <Switch side="right" label={label} value={value} onValueChange={setValue} />;
+}
+
+function MaxBrowsingCards() {
+  const [density, setDensity] = useSetting(settings.interface.homeDensity);
+  const [layout, setLayout] = useSetting(settings.interface.libraryLayout);
+  const [action, setAction] = useSetting(settings.interface.continueAction);
+  return <>
+    <SettingsCard name="max-browsing" title={t`Home and library`} holds="local">
+      {supportsVisualPolish(currentHost().name) && <Select
+        label={t`Home row density`}
+        options={[
+          { value: 'compact', label: t`Compact` },
+          { value: 'standard', label: t`Standard` },
+          { value: 'large', label: t`Large` },
+        ]}
+        value={density}
+        onValueChange={value => {
+          if (value === 'compact' || value === 'standard' || value === 'large') setDensity(value);
+        }}
+      />}
+      <Select
+        label={t`Library layout`}
+        options={[{ value: 'grid', label: t`Grid` }, { value: 'list', label: t`List` }]}
+        value={layout}
+        onValueChange={value => setLayout(value === 'list' ? 'list' : 'grid')}
+      />
+      <MaxFlag setting={settings.interface.personalRecommendations} label={t`Personal recommendations`} />
+      <MaxFlag setting={settings.interface.hideWatchedLibrary} label={t`Hide watched titles`} />
+    </SettingsCard>
+    <SettingsCard name="max-continue-action" title={t`Continue watching`} holds="profile">
+      <Select
+        label={t`Continue watching card action`}
+        options={[
+          { value: 'auto', label: t`Automatic` },
+          { value: 'resume', label: t`Resume` },
+          { value: 'versions', label: t`Versions` },
+          { value: 'details', label: t`Details` },
+        ]}
+        value={action}
+        onValueChange={value => {
+          if (value === 'auto' || value === 'resume' || value === 'versions' || value === 'details') setAction(value);
+        }}
+      />
+    </SettingsCard>
+    <SettingsCard name="max-poster-indicators" title={t`Poster indicators`} holds="local">
+      <MaxFlag setting={settings.interface.posterFavourite} label={t`Favourite indicator`} />
+      <MaxFlag setting={settings.interface.posterPinned} label={t`Pinned indicator`} />
+      <MaxFlag setting={settings.interface.posterWatched} label={t`Watched indicator`} />
+      <MaxFlag setting={settings.interface.posterUnwatched} label={t`Unwatched indicator`} />
+      <MaxFlag setting={settings.interface.posterProgress} label={t`Playback progress`} />
+    </SettingsCard>
+  </>;
 }

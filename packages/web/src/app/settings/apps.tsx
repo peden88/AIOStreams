@@ -28,6 +28,11 @@ import {
 } from '@/lib/settings';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
+import { isAiosMax, maxPlaybackProfileDefaults } from '@/lib/settings/max-policy';
+import { usePlaybackPrefs } from '@/lib/jellyfin/user-config';
+import { MaxAdvancedOnly } from './_components/max-mode';
+import { UsageStatsCard } from './about';
+import { usageStatsOffered } from '@/lib/usage-stats';
 
 function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
@@ -217,20 +222,68 @@ export function AppSettingsSection() {
   );
 }
 
+/** These are shared Jellyfin profile settings, not local factory values. */
+function MaxAccountDefaultsCard() {
+  const { prefs, update, loaded, locked } = usePlaybackPrefs();
+  const [confirm, setConfirm] = React.useState(false);
+  return (
+    <SettingsCard name="max-account-defaults" title={t`Account playback defaults`} holds="local">
+      <SettingsRow
+        label={t`Apply AIOS Max playback defaults`}
+        help={t`Set English audio and subtitles, track preferences and automatic next episodes for this account. These changes also affect other apps using this profile.`}
+      >
+        {confirm ? (
+          <div className="flex flex-wrap gap-2">
+            <Button intent="gray-outline" onClick={() => setConfirm(false)}><Trans>Cancel</Trans></Button>
+            <Button intent="white" disabled={!loaded || locked} onClick={() => {
+              if (loaded && !locked) {
+                update(maxPlaybackProfileDefaults(prefs));
+                setConfirm(false);
+              }
+            }}><Trans>Confirm</Trans></Button>
+          </div>
+        ) : (
+          <Button intent="gray-outline" disabled={!loaded || locked} onClick={() => setConfirm(true)}><Trans>Apply</Trans></Button>
+        )}
+      </SettingsRow>
+    </SettingsCard>
+  );
+}
+
+function MaxModeCard() {
+  const [mode, setMode] = useSetting(settings.app.maxSettingsMode);
+  return (
+    <SettingsCard name="max-mode" title={t`Settings mode`} holds="local">
+      <Select
+        label={t`Settings mode`}
+        options={[
+          { value: 'simple', label: t`Simple` },
+          { value: 'advanced', label: t`Advanced` },
+        ]}
+        value={mode}
+        onValueChange={value => setMode(value === 'advanced' ? 'advanced' : 'simple')}
+      />
+    </SettingsCard>
+  );
+}
+
 export function AppSection() {
   const host = currentHost();
   const server = useServerInfo();
   return (
     <>
+      {isAiosMax() && <MaxModeCard />}
+      {isAiosMax() && <MaxAccountDefaultsCard />}
+      {isAiosMax() && usageStatsOffered() && <MaxAdvancedOnly><UsageStatsCard /></MaxAdvancedOnly>}
       {host.renderer?.choose && (
-        <RendererCard
+        <MaxAdvancedOnly><RendererCard
           active={host.renderer.active}
           choose={host.renderer.choose}
-        />
+        /></MaxAdvancedOnly>
       )}
       {host.updates && <UpdatesCard updates={host.updates} />}
-      {host.discord && <DiscordCard discord={host.discord} />}
-      <SettingsCard name="troubleshooting" title={t`Troubleshooting`}>
+      {host.discord && <MaxAdvancedOnly><DiscordCard discord={host.discord} /></MaxAdvancedOnly>}
+      <SettingsCard name="troubleshooting" advancedOnly title={t`Troubleshooting`}>
         {host.openLogs && (
           <SettingsRow
             label={t`Logs`}

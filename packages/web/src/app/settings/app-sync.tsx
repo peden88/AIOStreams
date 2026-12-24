@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -72,10 +73,10 @@ export function AppSyncSection() {
   return <>
     <SettingsCard name="app-sync" title={t`Automatic synchronisation`} description={t`Keep compatible app settings in sync through your existing account. The web interface is unchanged.`}>
       <Switch side="right" label={t`Automatic synchronisation`} value={state.policy.enabled} onValueChange={enabled => { setConfirm(null); setAppSyncPolicy({ enabled }); }} />
-      <Select label={t`Sync mode`} options={[
+      <MaxAdvancedOnly><Select label={t`Sync mode`} options={[
         { value: 'all', label: t`All linked devices` },
         { value: 'type', label: t`By device type` },
-      ]} value={state.policy.mode} onValueChange={mode => { setConfirm(null); setAppSyncPolicy({ mode: mode === 'type' ? 'type' : 'all' }); }} />
+      ]} value={state.policy.mode} onValueChange={mode => { setConfirm(null); setAppSyncPolicy({ mode: mode === 'type' ? 'type' : 'all' }); }} /></MaxAdvancedOnly>
       <SettingsRow label={t`Status`} help={status}>
         <Button intent="gray-outline" className={button} disabled={!state.policy.enabled || busy} onClick={() => void runAppSync()}><Trans>Sync now</Trans></Button>
       </SettingsRow>
@@ -98,28 +99,28 @@ export function AppSyncSection() {
         </div>
       </SettingsRow>}
     </SettingsCard>
-    <SettingsCard name="app-sync-categories" title={t`Settings to synchronise`} description={t`Turn a category off to keep its device settings independent. Existing account preferences still follow the profile.`}>
+    <SettingsCard name="app-sync-categories" advancedOnly title={t`Settings to synchronise`} description={t`Turn a category off to keep its device settings independent. Existing account preferences still follow the profile.`}>
       {CATEGORIES.map(category => <Switch key={category} side="right" label={labels()[category]} value={state.policy.categories.includes(category)}
         onValueChange={enabled => { setConfirm(null); setAppSyncPolicy({ categories: enabled ? [...state.policy.categories, category] : state.policy.categories.filter(c => c !== category) }); }} />)}
     </SettingsCard>
-    <SettingsCard name="app-sync-overrides" title={t`Individual device overrides`} description={t`Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected.`}>
+    <SettingsCard name="app-sync-overrides" advancedOnly title={t`Individual device overrides`} description={t`Excluded settings stay on this device and are neither uploaded nor replaced by automatic sync. Account preferences and shared lists are unaffected.`}>
       <input className="w-full rounded-lg bg-white/5 p-2" value={overrideSearch} onChange={e=>setOverrideSearch(e.target.value)} placeholder={t`Filter setting names`}/>
       {state.overrideKeys.filter(k=>k.toLowerCase().includes(overrideSearch.toLowerCase())).slice(0,overrideSearch?100:20).map(key=><Switch key={key} side="right" label={key.replace(/^aiostreams-/,'').replaceAll('-',' ')} value={state.policy.overrides.includes(key)} onValueChange={on=>setAppSyncPolicy({overrides:on?[...state.policy.overrides,key]:state.policy.overrides.filter(k=>k!==key)})}/>)}
       <p className="text-xs text-[--muted]">{t`Search for additional settings by name.`} · {state.policy.overrides.length}</p>
     </SettingsCard>
-    <SettingsCard name="app-sync-devices" title={t`Linked devices`} description={t`Devices are listed after they synchronise. Forgetting a device disables its app sync when it next connects; it does not sign it out.`}>
+    <SettingsCard name="app-sync-devices" advancedOnly title={t`Linked devices`} description={t`Devices are listed after they synchronise. Forgetting a device disables its app sync when it next connects; it does not sign it out.`}>
       {!Object.values(state.devices).some(device => !device.removed) && <p className="text-sm text-[--muted]"><Trans>No linked devices yet</Trans></p>}
       {Object.entries(state.devices).filter(([, device]) => !device.removed).map(([id, device]) =>
         <SettingsRow key={id} label={device.name} help={new Date(device.seen).toLocaleString()}>
           {id === state.self ? <Trans>This device</Trans> : <Button intent="gray-outline" className={button} disabled={!state.policy.enabled || busy} onClick={() => void runAppSync('forget', id)}><Trans>Forget device</Trans></Button>}
         </SettingsRow>)}
     </SettingsCard>
-    <SettingsCard name="app-sync-clone" title={t`Copy settings from another device`} description={t`Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account.`}>
+    <SettingsCard name="app-sync-clone" advancedOnly title={t`Copy settings from another device`} description={t`Publish a compatible settings snapshot explicitly on the source device. Choose that device here and preview the backup before applying it. Snapshots stay in your existing account.`}>
       <Button intent="gray-outline" disabled={busy||!state.policy.enabled} onClick={()=>{setCloneBusy(true);void Promise.resolve(publishDeviceBackup()).then(ok=>ok?toast.success(t`Device settings snapshot published`):toast.error(t`Device snapshot unavailable`)).catch(()=>toast.error(t`Device snapshot unavailable`)).finally(()=>setCloneBusy(false));}}>{t`Publish this device's snapshot`}</Button>
       <Select label={t`Source device`} value={cloneDevice} options={Object.entries(state.devices).filter(([id,d])=>id!==state.self&&!d.removed).map(([id,d])=>({value:id,label:d.name}))} onValueChange={setCloneDevice}/>
       <Button intent="gray-outline" disabled={busy||!cloneDevice||!state.policy.enabled} onClick={()=>{setCloneBusy(true);void Promise.resolve(readDeviceBackup(cloneDevice)).then(text=>{if(!text){toast.error(t`Device snapshot unavailable`);return;}setRaw(text);inspect(text);}).catch(()=>toast.error(t`Device snapshot unavailable`)).finally(()=>setCloneBusy(false));}}>{t`Preview device snapshot`}</Button>
     </SettingsCard>
-    <SettingsCard name="app-sync-backup" title={t`Settings backup`} description={t`Portable JSON backups exclude authentication, VPN credentials and device-specific outputs. Only import a backup you trust.`}>
+    <SettingsCard name="app-sync-backup" advancedOnly title={t`Settings backup`} description={t`Portable JSON backups exclude authentication, VPN credentials and device-specific outputs. Only import a backup you trust.`}>
       <SettingsRow label={t`Export settings`}>
         <div className="flex flex-wrap gap-2">
           <Button intent="gray-outline" onClick={download}><Trans>Save JSON file</Trans></Button>

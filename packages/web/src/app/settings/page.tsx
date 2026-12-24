@@ -52,7 +52,9 @@ import { BackButton } from '@/components/back-button';
 import { FIT_WINDOW, PAGE_TOP, PageBody } from '@/components/shell/page';
 import { useSession } from '@/lib/jellyfin/session';
 import type { AiostreamsUser, WebActivity } from '@/lib/jellyfin/types';
-import { SettingsLayer, useLayer } from '@/lib/settings';
+import { SettingsLayer, settings, useLayer, useSetting } from '@/lib/settings';
+import { isAiosMax } from '@/lib/settings/max-policy';
+import { MaxSimpleMode } from './_components/max-mode';
 import { ShortcutSettings } from './_components/shortcut-settings';
 import {
   hasWords,
@@ -1001,7 +1003,13 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
   const { client } = useSession();
   const whose = useWhose(who);
   const layer = useLayer(client, whose.target);
-  const all = React.useMemo(sections, []);
+  const [mode] = useSetting(settings.app.maxSettingsMode);
+  const max = isAiosMax();
+  const simple = max && mode === 'simple';
+  const all = React.useMemo(() => sections().filter(section =>
+    !(max && section.id === 'about') &&
+    !(simple && ['shortcuts', 'downloads', 'cache'].includes(section.id))
+  ), [max, simple]);
   const shown = React.useMemo(
     () =>
       whose.target
@@ -1038,6 +1046,7 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
   };
 
   return (
+    <MaxSimpleMode.Provider value={simple}>
     <SettingsLayer value={layer}>
       {whose.target && !layer ? (
         <PageBody>
@@ -1052,5 +1061,6 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
       )}
       <DonationModal open={donation.isOpen} onOpenChange={donation.toggle} />
     </SettingsLayer>
+    </MaxSimpleMode.Provider>
   );
 }

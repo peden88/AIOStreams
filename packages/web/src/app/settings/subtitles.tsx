@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Select } from '@aiostreams/ui/select';
@@ -205,7 +206,7 @@ export function SubtitlesSection() {
           onValueChange={(v) => setFont(v as SubtitleFont)}
         />
         <DeviceOnly>
-          <FilesRow
+          <MaxAdvancedOnly><FilesRow
             label={t`Font file`}
             help={deviceOnly(
               t`Adds a .ttf or .otf font of your own to the fonts above.`
@@ -215,7 +216,7 @@ export function SubtitlesSection() {
             names={fontFile ? [fontFile] : []}
             add={(file) => addFontFile(file, currentHost().subtitleFont)}
             remove={() => removeFontFile(currentHost().subtitleFont)}
-          />
+          /></MaxAdvancedOnly>
         </DeviceOnly>
         <ColorInput
           picker={!tvLayout()}
@@ -309,13 +310,13 @@ export function SubtitlesSection() {
         />
       </SettingsCard>
       <SettingsCard holds="profile" plain>
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Apply to styled subtitles too`}
           help={t`Styled subtitles, common in anime, keep their own fonts and colours unless this is on. Blu-ray and DVD subtitles always keep their look and never grow past their own size. Only in the desktop app.`}
           value={overrideStyled}
           onValueChange={setOverrideStyled}
-        />
+        /></MaxAdvancedOnly>
       </SettingsCard>
     </>
   );

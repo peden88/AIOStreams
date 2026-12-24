@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { plural, t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
@@ -121,8 +122,8 @@ export function PlaybackSection() {
           value={preload}
           onValueChange={setPreload}
         />
-        <QuickFiltersRow />
-        <BadgesRow />
+        <MaxAdvancedOnly><QuickFiltersRow /></MaxAdvancedOnly>
+        <MaxAdvancedOnly><BadgesRow /></MaxAdvancedOnly>
       </SettingsCard>
       <SettingsCard name="next-episode" title={t`Next episode`} holds="profile">
         <Switch
@@ -154,7 +155,7 @@ export function PlaybackSection() {
             onValueChange={(v) => setStillWatching(Number(v))}
           />
         )}
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={
             bingeGroups
@@ -168,7 +169,7 @@ export function PlaybackSection() {
           }
           value={nextFallbackFirst}
           onValueChange={setNextFallbackFirst}
-        />
+        /></MaxAdvancedOnly>
         <Select
           label={t`Show the prompt`}
           help={nextPromptHelp(nextPrompt)}
@@ -241,7 +242,7 @@ export function PlaybackSection() {
         )}
       </SettingsCard>
       <SettingsCard
-        name="watch-parties"
+        name="watch-parties" advancedOnly
         title={t`Watch parties`}
         holds="profile"
       >

@@ -1,3 +1,5 @@
+import type { PlaybackPrefs } from '../jellyfin/user-config';
+
 /** AIOS Max 1.2 factory policy. Wire values use the existing settings codecs.
  * Missing entries intentionally retain the standard, platform-aware fallback.
  * The native installation flag is persisted independently of renderer storage.
@@ -92,3 +94,22 @@ export function maxDeviceDefault(key: string): unknown {
   return MAX_DEVICE_DEFAULTS[key];
 }
 
+/** An explicit, user-confirmed shared-profile setup, never called at startup.
+ * Old servers expose only single-language fields; keep their configuration shape.
+ */
+export function maxPlaybackProfileDefaults(prefs: PlaybackPrefs): PlaybackPrefs {
+  return {
+    AudioLanguagePreference: 'eng',
+    SubtitleLanguagePreference: 'eng',
+    PlayDefaultAudioTrack: false,
+    SubtitleMode: 'Smart',
+    RememberAudioSelections: true,
+    RememberSubtitleSelections: true,
+    EnableNextEpisodeAutoPlay: true,
+    ...(Array.isArray(prefs.AudioLanguages) ? { AudioLanguages: ['eng', 'OriginalLanguage'] } : {}),
+    ...(Array.isArray(prefs.SubtitleLanguages) ? { SubtitleLanguages: ['eng'] } : {}),
+    ...(Array.isArray(prefs.AudioTypes) ? { AudioTypes: ['main', 'description', 'commentary'] } : {}),
+    ...(Array.isArray(prefs.SubtitleTypes) ? { SubtitleTypes: ['normal', 'sdh', 'forced', 'signs'] } : {}),
+    ...(typeof prefs.ListPreferredSubtitlesOnly === 'boolean' ? { ListPreferredSubtitlesOnly: true } : {}),
+  };
+}

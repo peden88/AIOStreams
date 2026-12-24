@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -55,7 +56,7 @@ function PlayerTest() {
   const [bypass, setBypass] = useSetting(settings.theme.bypassPlayerCss);
   const labels = { focus: t`Focus`, open: t`Open`, close: t`Back` };
   return (
-    <SettingsCard name="player-test" title={t`Player response`} holds="local">
+    <SettingsCard name="player-test" advancedOnly title={t`Player response`} holds="local">
       <Switch
         side="right"
         label={t`Bypass custom CSS during playback`}
@@ -148,7 +149,7 @@ export function ThemeSection() {
   return (
     <>
       <SettingsCard name="colours" title={t`Colours`} holds="profile">
-        <div className="space-y-2">
+        <MaxAdvancedOnly><div className="space-y-2">
           <p className="text-sm font-semibold">
             <Trans>Presets</Trans>
           </p>
@@ -184,7 +185,7 @@ export function ThemeSection() {
               );
             })}
           </div>
-        </div>
+        </div></MaxAdvancedOnly>
         <ColorInput
           picker={!tvLayout()}
           swatches={THEME_PRESETS.map((p) => ({
@@ -196,7 +197,7 @@ export function ThemeSection() {
           value={accent}
           onValueChange={(value) => pick({ accent: value, background })}
         />
-        <ColorInput
+        <MaxAdvancedOnly><ColorInput
           picker={!tvLayout()}
           swatches={THEME_PRESETS.map((p) => ({
             value: p.background,
@@ -206,7 +207,7 @@ export function ThemeSection() {
           help={t`Pages and panels take their shades from it. Dark colours read best.`}
           value={background}
           onValueChange={(value) => pick({ accent, background: value })}
-        />
+        /></MaxAdvancedOnly>
         <Combobox
           multiple
           label={t`Background from artwork`}
@@ -247,7 +248,7 @@ export function ThemeSection() {
         )}
       </SettingsCard>
       {currentHost().name === 'android-app' && currentHost().tv && <PlayerTest />}
-      <SettingsCard name="css" title="CSS" holds="profile">
+      <SettingsCard name="css" advancedOnly title="CSS" holds="profile">
         {server.css && (
           <Switch
             side="right"

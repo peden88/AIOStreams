@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_DEVICE_DEFAULTS, MAX_SYNCED_DEFAULTS, maxDeviceDefault, maxSyncedDefault } from '../src/lib/settings/max-policy.ts';
+import { MAX_DEVICE_DEFAULTS, MAX_SYNCED_DEFAULTS, maxDeviceDefault, maxSyncedDefault, maxPlaybackProfileDefaults } from '../src/lib/settings/max-policy.ts';
 
 test('Max factory policy uses existing codec representations', () => {
   assert.equal(MAX_SYNCED_DEFAULTS.language, 'en');
@@ -36,3 +36,16 @@ test('factory defaults apply only to new Max installations and supported platfor
   }
 });
 
+test('account default action respects the server configuration schema', () => {
+  const legacy = maxPlaybackProfileDefaults({});
+  assert.equal(legacy.AudioLanguagePreference, 'eng');
+  assert.equal(legacy.AudioLanguages, undefined);
+  assert.equal(legacy.SubtitleMode, 'Smart');
+  assert.equal(legacy.ListPreferredSubtitlesOnly, undefined);
+  const extended = maxPlaybackProfileDefaults({AudioLanguages:[], SubtitleLanguages:[], AudioTypes:[], SubtitleTypes:[], ListPreferredSubtitlesOnly:false});
+  assert.deepEqual(extended.AudioLanguages, ['eng', 'OriginalLanguage']);
+  assert.deepEqual(extended.SubtitleLanguages, ['eng']);
+  assert.deepEqual(extended.AudioTypes, ['main','description','commentary']);
+  assert.deepEqual(extended.SubtitleTypes, ['normal','sdh','forced','signs']);
+  assert.equal(extended.ListPreferredSubtitlesOnly, true);
+});

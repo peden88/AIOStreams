@@ -1,3 +1,5 @@
+import { isAiosMax } from '@/lib/settings/max-policy';
+import { MaxAdvancedOnly } from './_components/max-mode';
 import type { SkipPromptMode } from '@/lib/performance/v412';
 import React from 'react';
 import { t } from '@lingui/core/macro';
@@ -80,14 +82,15 @@ export function PlayerSection() {
     <>
       {!host.play && <PlayerCard />}
       {!host.play && <StartingCard />}
-      {!host.play && <StreamingCard />}
-      {options.includes('background-play') && <LeavingCard />}
+      {!host.play && <MaxAdvancedOnly><StreamingCard /></MaxAdvancedOnly>}
+      {options.includes('background-play') && <MaxAdvancedOnly><LeavingCard /></MaxAdvancedOnly>}
       <ControlsCard />
-      <PlayerAppearanceCard />
+      {isAiosMax() && <MaxPictureCard />}
+      <MaxAdvancedOnly><PlayerAppearanceCard /></MaxAdvancedOnly>
       <PauseScreenCard />
       <VideoCard />
       {options.includes('mpv-folder') && (
-        <SettingsCard name="mpv" title="mpv">
+        <SettingsCard name="mpv" advancedOnly title="mpv">
           <SettingsRow
             label={t`mpv configuration`}
             help={t`mpv.conf, input.conf, scripts and shaders in this folder apply to the built-in mpv.`}
@@ -103,7 +106,7 @@ export function PlayerSection() {
         </SettingsCard>
       )}
       {options.includes('mpv-config') && engine !== 'exoplayer' && (
-        <MpvConfigCard />
+        <MaxAdvancedOnly><MpvConfigCard /></MaxAdvancedOnly>
       )}
     </>
   );
@@ -240,7 +243,7 @@ function PlayerCard() {
         onValueChange={setPlayer}
       />
       {launched && (
-        <SettingsRow
+        <MaxAdvancedOnly><SettingsRow
           label={t`Your ${name}`}
           help={
             <span className="[overflow-wrap:anywhere]">
@@ -256,10 +259,10 @@ function PlayerCard() {
           >
             <Trans>Choose</Trans>
           </Button>
-        </SettingsRow>
+        </SettingsRow></MaxAdvancedOnly>
       )}
       {player === CUSTOM_LINK && (
-        <TextInput
+        <MaxAdvancedOnly><TextInput
           label={t`Player link`}
           placeholder="vlc://{url}"
           value={link}
@@ -268,7 +271,7 @@ function PlayerCard() {
             comment: 'Each {name} is written in the player link as it is here.',
             message: `${url} is the stream address, ${encodedUrl} the same address URL-encoded, ${scheme} its scheme, ${filename} the file's name, ${subtitles} each external subtitle (its parameter repeats per file), ${srt} the one your settings start with, as SRT, ${title} the title with the episode, ${position} the second to start at (${positionMs} in milliseconds), and ${returnUrl} a link back here for a player that reports where it stopped. Values other than ${url} are URL-encoded. After intent://, ${url} goes without its scheme.`,
           })}
-        />
+        /></MaxAdvancedOnly>
       )}
       {!host.player && canPlayWithWebGpu() && own && (
         <Select
@@ -289,7 +292,7 @@ function PlayerCard() {
         />
       )}
       {mayConvert(user) && own && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Quality`}
           help={t`The most a version may stream at. Above it, the server converts it down, which helps on a slow connection. Original plays every version as it is. The player's own quality menu changes this too.`}
           options={qualityOptions().map(({ id, label }) => ({
@@ -298,34 +301,34 @@ function PlayerCard() {
           }))}
           value={String(quality)}
           onValueChange={(v) => setQuality(Number(v))}
-        />
+        /></MaxAdvancedOnly>
       )}
       {options.includes('cache-size') && own && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Cache size`}
           help={t`How much of the video the player holds in memory: ahead, to ride out a slow connection, and behind, to seek back at once. Automatic sizes it from this device's memory.`}
           options={cacheOptions()}
           value={cacheSize}
           onValueChange={(v) => setCacheSize(v as CacheSize)}
-        />
+        /></MaxAdvancedOnly>
       )}
       {canMinimise() && own && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Back in the player`}
           help={t`The mini player keeps the video going over the pages while you look around. Tap it to open the player again, or close it with its cross.`}
           options={backOptions()}
           value={back}
           onValueChange={(v) => setBack(v as PlayerBack)}
-        />
+        /></MaxAdvancedOnly>
       )}
       {!host.player && !host.tv && canPickPipWindow() && own && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Picture-in-picture`}
           help={pipHelp(pipWindow)}
           options={pipOptions()}
           value={pipWindow}
           onValueChange={(v) => setPipWindow(v as PipWindow)}
-        />
+        /></MaxAdvancedOnly>
       )}
     </SettingsCard>
   );
@@ -388,9 +391,9 @@ function ControlsCard() {
     <SettingsCard name="controls" title={t`Controls`} holds="device">
       {currentHost().name === 'android-app' && currentHost().tv && (
         <DeviceOnly>
-          <Switch side="right" label={t`Vertical player controls`}
+          <MaxAdvancedOnly><Switch side="right" label={t`Vertical player controls`}
             help={t`Show controls on the left for videos and Live TV. Turn off to use the bottom bar.`}
-            value={vertical} onValueChange={setVertical} />
+            value={vertical} onValueChange={setVertical} /></MaxAdvancedOnly>
         </DeviceOnly>
       )}
       <Select
@@ -404,7 +407,7 @@ function ControlsCard() {
         onValueChange={(v) => setSeekStep(Number(v))}
       />
       {!currentHost().tv && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Volume step`}
           help={t`How much the volume keys and the scroll wheel change the volume.`}
           options={VOLUME_STEPS.map((s) => ({
@@ -413,9 +416,9 @@ function ControlsCard() {
           }))}
           value={String(volumeStep)}
           onValueChange={(v) => setVolumeStep(Number(v))}
-        />
+        /></MaxAdvancedOnly>
       )}
-      <Select
+      <MaxAdvancedOnly><Select
         label={t`Held speed`}
         help={t`How fast playback runs while you press and hold the video, or hold Space or Select.`}
         options={HOLD_RATES.map((r) => ({
@@ -424,8 +427,8 @@ function ControlsCard() {
         }))}
         value={String(holdRate)}
         onValueChange={(v) => setHoldRate(Number(v))}
-      />
-      {!currentHost().tv && <GestureSettings />}
+      /></MaxAdvancedOnly>
+      {!currentHost().tv && <MaxAdvancedOnly><GestureSettings /></MaxAdvancedOnly>}
       <Switch
         side="right"
         label={t`Show the time`}
@@ -434,8 +437,8 @@ function ControlsCard() {
         onValueChange={setClock}
       />
       {currentHost().name === 'android-app' && currentHost().tv && (
-        <DeviceOnly><Switch side="right" help={t`Kept on this device.`} label={t`Remember picture fit for each movie or series`}
-          value={rememberFit} onValueChange={setRememberFit} /></DeviceOnly>
+        <DeviceOnly><MaxAdvancedOnly><Switch side="right" help={t`Kept on this device.`} label={t`Remember picture fit for each movie or series`}
+          value={rememberFit} onValueChange={setRememberFit} /></MaxAdvancedOnly></DeviceOnly>
       )}
       <Switch
         side="right"
@@ -446,7 +449,7 @@ function ControlsCard() {
       />
       {supportsEpisodeCarousel(currentHost().name) && (
         <DeviceOnly>
-          <Select
+          <MaxAdvancedOnly><Select
             label={t`Episode picker style`}
             help={t`Choose how episodes are presented during video playback.`}
             options={[
@@ -455,12 +458,12 @@ function ControlsCard() {
             ]}
             value={episodePickerStyle}
             onValueChange={value => setEpisodePickerStyle(value as EpisodePickerStyle)}
-          />
+          /></MaxAdvancedOnly>
         </DeviceOnly>
       )}
       {supportsEpisodeCarousel(currentHost().name) && (
         <DeviceOnly>
-          <Select
+          <MaxAdvancedOnly><Select
             label={t`Chapter picker style`}
             help={t`Choose how chapters are presented during video playback.`}
             options={[
@@ -469,41 +472,41 @@ function ControlsCard() {
             ]}
             value={chapterPickerStyle}
             onValueChange={value => setChapterPickerStyle(value as EpisodePickerStyle)}
-          />
+          /></MaxAdvancedOnly>
         </DeviceOnly>
       )}
       {supportsEpisodeCarousel(currentHost().name) && (
         <DeviceOnly>
-          <Select label={t`Version picker style`} help={t`Choose how versions are presented during video playback.`}
+          <MaxAdvancedOnly><Select label={t`Version picker style`} help={t`Choose how versions are presented during video playback.`}
             options={[
               { value: 'carousel', label: t`Horizontal version carousel` },
               { value: 'classic', label: t`Classic version picker` },
-            ]} value={versionPickerStyle} onValueChange={value => setVersionPickerStyle(value as EpisodePickerStyle)} />
+            ]} value={versionPickerStyle} onValueChange={value => setVersionPickerStyle(value as EpisodePickerStyle)} /></MaxAdvancedOnly>
         </DeviceOnly>
       )}
       <DeviceOnly>
-        <PlayerControlSettings mode="vod" />
+        <MaxAdvancedOnly><PlayerControlSettings mode="vod" /></MaxAdvancedOnly>
       </DeviceOnly>
       {currentHost().tv && <>
-        <Switch side="right" label={t`Live TV channel carousel`}
+        <MaxAdvancedOnly><Switch side="right" label={t`Live TV channel carousel`}
           help={t`Browse channels with left and right while the player controls are hidden. Press OK to tune.`}
-          value={carousel} onValueChange={setCarousel} />
-        <Switch side="right" label={t`Channel switching banner`} value={channelBanner} onValueChange={setChannelBanner} />
+          value={carousel} onValueChange={setCarousel} /></MaxAdvancedOnly>
+        <MaxAdvancedOnly><Switch side="right" label={t`Channel switching banner`} value={channelBanner} onValueChange={setChannelBanner} /></MaxAdvancedOnly>
         {supportsVisualPolish(currentHost().name) && <>
-          <Switch side="right" label={t`Extended channel switching information`} help={t`Include the next programme, remaining time and favourite status.`} value={bannerDetails} onValueChange={setBannerDetails} />
-          <Switch side="right" label={t`Recover frozen live playback`} help={t`Experimental: reconnect if an advancing live playhead stops while the player reports playing.`} value={frozenRecovery} onValueChange={setFrozenRecovery} />
-          <Switch side="right" label={t`Remember last channel group`} value={rememberGroup} onValueChange={setRememberGroup} />
-          <Switch side="right" label={t`Restore last channel on opening Live TV`} value={rememberChannel} onValueChange={setRememberChannel} />
+          <MaxAdvancedOnly><Switch side="right" label={t`Extended channel switching information`} help={t`Include the next programme, remaining time and favourite status.`} value={bannerDetails} onValueChange={setBannerDetails} /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Switch side="right" label={t`Recover frozen live playback`} help={t`Experimental: reconnect if an advancing live playhead stops while the player reports playing.`} value={frozenRecovery} onValueChange={setFrozenRecovery} /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Switch side="right" label={t`Remember last channel group`} value={rememberGroup} onValueChange={setRememberGroup} /></MaxAdvancedOnly>
+          <MaxAdvancedOnly><Switch side="right" label={t`Restore last channel on opening Live TV`} value={rememberChannel} onValueChange={setRememberChannel} /></MaxAdvancedOnly>
         </>}
-        <Select label={t`Channel switching delay`} value={String(channelDelay)}
+        <MaxAdvancedOnly><Select label={t`Channel switching delay`} value={String(channelDelay)}
           options={[{ value: '0', label: t`Instant` }, { value: '500', label: '0.5 s' }, { value: '1000', label: '1 s' }]}
-          onValueChange={(v) => setChannelDelay(Number(v))} />
-        <Select label={t`Channel carousel timeout`} value={String(channelTimeout)}
+          onValueChange={(v) => setChannelDelay(Number(v))} /></MaxAdvancedOnly>
+        <MaxAdvancedOnly><Select label={t`Channel carousel timeout`} value={String(channelTimeout)}
           options={[{ value: '0', label: t`Never` }, ...[5, 10, 15].map((n) => ({ value: String(n), label: seconds(n) }))]}
-          onValueChange={(v) => setChannelTimeout(Number(v))} />
+          onValueChange={(v) => setChannelTimeout(Number(v))} /></MaxAdvancedOnly>
       </>}
       <DeviceOnly>
-        <PlayerControlSettings mode="live" />
+        <MaxAdvancedOnly><PlayerControlSettings mode="live" /></MaxAdvancedOnly>
       </DeviceOnly>
     </SettingsCard>
   );
@@ -528,51 +531,51 @@ function PlayerAppearanceCard() {
   const timeoutHelp = t`How long the controls stay visible after normal interaction.`;
   return (
     <SettingsCard name="player-appearance" title={t`Player appearance`} holds="local">
-      <Select label={t`Skip prompt visibility`} help={t`Choose when manual skip prompts appear during a detected segment.`}
+      <MaxAdvancedOnly><Select label={t`Skip prompt visibility`} help={t`Choose when manual skip prompts appear during a detected segment.`}
         options={[
           { value: 'timeout', label: t`Existing timeout` },
           { value: 'segment', label: t`Throughout the segment` },
           { value: 'controls', label: t`Only with player controls` },
-        ]} value={skipPromptMode} onValueChange={v => setSkipPromptMode(v as SkipPromptMode)} />
-      <Switch side="right" label={t`Last played version indicator`} value={showLastVersion} onValueChange={setShowLastVersion} />
-      <Select
+        ]} value={skipPromptMode} onValueChange={v => setSkipPromptMode(v as SkipPromptMode)} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><Switch side="right" label={t`Last played version indicator`} value={showLastVersion} onValueChange={setShowLastVersion} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><Select
         label={t`VOD carousel height`}
         help={t`Height of the episode, chapter and version carousels. Small screens may need more room.`}
         options={CAROUSEL_HEIGHTS.map(s => ({ value: String(s), label: t`${s}%` }))}
         value={String(vodHeight)}
         onValueChange={v => setVodHeight(Number(v) as CarouselHeight)}
-      />
-      <Select
+      /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><Select
         label={t`VOD carousel background opacity`} help={opacityHelp}
         options={opacityOptions} value={String(vodOpacity)}
         onValueChange={v => setVodOpacity(Number(v) as CarouselOpacity)}
-      />
+      /></MaxAdvancedOnly>
       {host.tv && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Live TV carousel height`}
           help={t`Minimum height of the Live TV browsing panel. Small screens may need more room.`}
           options={LIVE_CAROUSEL_HEIGHTS.map(s => ({ value: String(s), label: s === 0 ? t`Automatic` : t`${s}%` }))}
           value={String(liveHeight)}
           onValueChange={v => setLiveHeight(Number(v) as LiveCarouselHeight)}
-        />
+        /></MaxAdvancedOnly>
       )}
       {host.tv && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Live TV carousel background opacity`} help={opacityHelp}
           options={opacityOptions} value={String(liveOpacity)}
           onValueChange={v => setLiveOpacity(Number(v) as CarouselOpacity)}
-        />
+        /></MaxAdvancedOnly>
       )}
-      <Select
+      <MaxAdvancedOnly><Select
         label={t`VOD controls auto-hide`} help={timeoutHelp}
         options={timeOptions} value={String(vodTimeout)}
         onValueChange={v => setVodTimeout(Number(v) as ControlTimeout)}
-      />
-      <Select
+      /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><Select
         label={t`Live TV controls auto-hide`} help={timeoutHelp}
         options={timeOptions} value={String(liveTimeout)}
         onValueChange={v => setLiveTimeout(Number(v) as ControlTimeout)}
-      />
+      /></MaxAdvancedOnly>
     </SettingsCard>
   );
 }
@@ -598,11 +601,11 @@ function PauseScreenCard() {
     >
       <PauseScreenFieldSwitch field="enabled" label={t`Show pause screen`}
         help={t`Turn off to leave the paused picture unobstructed. Your individual choices are kept.`} />
-      <PauseScreenFieldSwitch field="background" label={t`Dimmed background`} />
-      <PauseScreenFieldSwitch field="title" label={t`Show or movie logo and title`} />
-      <PauseScreenFieldSwitch field="episodeNumber" label={t`Season and episode number`} />
-      <PauseScreenFieldSwitch field="episodeTitle" label={t`Episode title`} />
-      <PauseScreenFieldSwitch field="synopsis" label={t`Synopsis`} />
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="background" label={t`Dimmed background`} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="title" label={t`Show or movie logo and title`} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="episodeNumber" label={t`Season and episode number`} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="episodeTitle" label={t`Episode title`} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="synopsis" label={t`Synopsis`} /></MaxAdvancedOnly>
       <Switch
         side="right" label={t`Pause screen playback details`}
         help={t`Enable the selected source and playback information below. Your individual choices are kept.`}
@@ -612,8 +615,8 @@ function PauseScreenCard() {
       <PauseScreenFieldSwitch field="dynamicRange" label={t`Source HDR or SDR format`} />
       <PauseScreenFieldSwitch field="videoCodec" label={t`Source video codec`} />
       <PauseScreenFieldSwitch field="audio" label={t`Selected audio format and channels`} />
-      <PauseScreenFieldSwitch field="playMethod" label={t`Playback method`} />
-      <PauseScreenFieldSwitch field="remaining" label={t`Remaining playback time`} />
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="playMethod" label={t`Playback method`} /></MaxAdvancedOnly>
+      <MaxAdvancedOnly><PauseScreenFieldSwitch field="remaining" label={t`Remaining playback time`} /></MaxAdvancedOnly>
       <PauseScreenFieldSwitch field="finish" label={t`Estimated finish time`} />
       <PauseScreenFieldSwitch field="progress" label={t`Playback progress`} />
     </SettingsCard>
@@ -653,58 +656,58 @@ function VideoCard() {
   return (
     <SettingsCard name="video" title={t`Video`} holds="device">
       {decoding && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Hardware decoding`}
           help={t`Decodes on the graphics card. Turn it off if video shows artefacts or stays black.`}
           value={hardwareDecoding}
           onValueChange={setHardwareDecoding}
-        />
+        /></MaxAdvancedOnly>
       )}
       {options.includes('dolby-vision') && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Dolby Vision`}
           help={t`Plays Dolby Vision where the screen shows it. Turn it off to play the HDR10 picture most of these videos also carry, if Dolby Vision looks dim or flickers. Videos with no HDR10 picture still play in Dolby Vision.`}
           value={dolbyVision}
           onValueChange={setDolbyVision}
-        />
+        /></MaxAdvancedOnly>
       )}
       {(shell ? canUpscale() : webGpu) && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Anime upscaling`}
           help={t`Sharpens the lines and cleans up the compression in anime as it plays, most of all in older and lower-resolution shows. It applies to titles marked as anime. With a keyboard, U in the player switches it for what's playing. Uses more power, and turns itself off for a video this device can't keep up with. HDR videos, and videos about as large as the screen, stay as they are.`}
           value={upscaling}
           onValueChange={setUpscaling}
-        />
+        /></MaxAdvancedOnly>
       )}
       {info?.superResolution && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Super resolution`}
           help={t`Has the graphics card sharpen video as it enlarges it to fill the screen. Some cards also turn SDR video into HDR on a screen in HDR mode, and some need these turned on in their own app first. HDR videos stay as they are, and Anime upscaling takes over for anime where it's on. Uses more power, and turns itself off for a video this device can't keep up with.`}
           value={superResolution}
           onValueChange={setSuperResolution}
-        />
+        /></MaxAdvancedOnly>
       )}
       {webGpu && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`HDR output`}
           help={t`Shows HDR video in HDR on a screen that can show it, instead of converting it to SDR. Leave it off on a screen without HDR.`}
           value={hdrOutput}
           onValueChange={setHdrOutput}
-        />
+        /></MaxAdvancedOnly>
       )}
       {webGpu && (
-        <ShaderFilesRow
+        <MaxAdvancedOnly><ShaderFilesRow
           help={t`Shader files (.wgsl) for the WebGPU engine, applied in name order to what plays. They stay in this browser. Heavy ones can make video stutter.`}
           accept=".wgsl"
           read={shaderNames}
           add={addShader}
           remove={removeShader}
-        />
+        /></MaxAdvancedOnly>
       )}
       {options.includes('frame-rate') && (
         <Switch
@@ -716,7 +719,7 @@ function VideoCard() {
         />
       )}
       {options.includes('tunneling') && picked !== 'mpv' && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Tunneled playback`}
           help={
@@ -726,10 +729,10 @@ function VideoCard() {
           }
           value={tunneling}
           onValueChange={setTunneling}
-        />
+        /></MaxAdvancedOnly>
       )}
       {options.includes('gpu-subtitles') && picked !== 'mpv' && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Draw subtitles on the graphics card`}
           help={
@@ -739,9 +742,9 @@ function VideoCard() {
           }
           value={gpuSubtitles}
           onValueChange={setGpuSubtitles}
-        />
+        /></MaxAdvancedOnly>
       )}
-      {options.includes('video-output') && <VideoOutputRows />}
+      {options.includes('video-output') && <MaxAdvancedOnly><VideoOutputRows /></MaxAdvancedOnly>}
     </SettingsCard>
   );
 }
@@ -838,6 +841,28 @@ function MpvConfigCard() {
         add={addMpvShader}
         remove={removeMpvShader}
       />
+    </SettingsCard>
+  );
+}
+
+function MaxPictureCard() {
+  const [fit, setFit] = useSetting(settings.video.fit);
+  const [timeLeft, setTimeLeft] = useSetting(settings.controls.timeLeft);
+  return (
+    <SettingsCard name="max-picture" title={t`Picture and playback time`} holds="device">
+      <Select
+        label={t`Picture fit`}
+        options={[
+          { value: 'fit', label: t`Fit` },
+          { value: 'crop', label: t`Crop` },
+          { value: 'stretch', label: t`Stretch` },
+        ]}
+        value={fit}
+        onValueChange={value => {
+          if (value === 'fit' || value === 'crop' || value === 'stretch') setFit(value);
+        }}
+      />
+      <Switch side="right" label={t`Show time remaining`} value={timeLeft} onValueChange={setTimeLeft} />
     </SettingsCard>
   );
 }

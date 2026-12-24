@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -109,7 +110,7 @@ export function AccountSection() {
           </SettingsRow>
         )}
         {configure && (
-          <SettingsRow
+          <MaxAdvancedOnly><SettingsRow
             label={t`Configuration`}
             help={t`Addons, catalogs and profiles are set up on the configuration page.`}
           >
@@ -120,7 +121,7 @@ export function AccountSection() {
             >
               <Trans>Open</Trans>
             </Button>
-          </SettingsRow>
+          </SettingsRow></MaxAdvancedOnly>
         )}
       </SettingsCard>
       {several && (

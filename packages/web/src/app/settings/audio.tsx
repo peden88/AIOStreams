@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
@@ -90,14 +91,14 @@ export function AudioSection() {
             />
           )}
           {Array.isArray(prefs.AudioTypes) && (
-            <LanguageList
+            <MaxAdvancedOnly><LanguageList
               label={t`Audio types`}
               help={t`When a version has more than one kind of audio track, the first of these it has plays.`}
               options={audioTypeOptions()}
               value={audioTypes(prefs)}
               fixed
               onChange={(next) => update({ AudioTypes: next })}
-            />
+            /></MaxAdvancedOnly>
           )}
           <Switch
             side="right"
@@ -137,7 +138,7 @@ function OutputCard() {
   const passing = passes && passthrough !== 'off';
   return (
     <SettingsCard name="output" title={t`Output`} holds="device">
-      {options.includes('audio-device') && !layer && <AudioDeviceSelect />}
+      {options.includes('audio-device') && !layer && <MaxAdvancedOnly><AudioDeviceSelect /></MaxAdvancedOnly>}
       {options.includes('audio-channels') && (
         <Select
           label={t`Channels`}
@@ -169,7 +170,7 @@ function OutputCard() {
         />
       )}
       {passing && (
-        <Combobox
+        <MaxAdvancedOnly><Combobox
           multiple
           label={t`Formats`}
           help={t`Only the ones your TV or receiver decodes; this app decodes the rest. DTS-HD needs DTS too.`}
@@ -188,16 +189,16 @@ function OutputCard() {
               ) as Record<PassthroughFormat, boolean>
             )
           }
-        />
+        /></MaxAdvancedOnly>
       )}
       {passing && formats.ac3 && info?.ac3Encoder !== false && (
-        <Switch
+        <MaxAdvancedOnly><Switch
           side="right"
           label={t`Turn other surround sound into Dolby Digital`}
           help={t`For a receiver on an optical or ARC link, which gets other surround formats as stereo otherwise.`}
           value={ac3Encode}
           onValueChange={setAc3Encode}
-        />
+        /></MaxAdvancedOnly>
       )}
     </SettingsCard>
   );
@@ -253,7 +254,7 @@ function SoundCard() {
         />
       )}
       {options.includes('audio-delay') && (
-        <Slider
+        <MaxAdvancedOnly><Slider
           label={t`Delay: ${delayLabel}`}
           help={t`Below zero plays the sound earlier, as for wireless headphones that lag behind the picture.`}
           min={-AUDIO_DELAY_LIMIT_MS}
@@ -261,7 +262,7 @@ function SoundCard() {
           step={AUDIO_DELAY_STEP_MS}
           value={[delay]}
           onValueChange={([v]) => setDelay(v)}
-        />
+        /></MaxAdvancedOnly>
       )}
     </SettingsCard>
   );

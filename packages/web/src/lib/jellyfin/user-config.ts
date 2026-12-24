@@ -78,6 +78,7 @@ export function usePlaybackPrefs() {
   return {
     prefs,
     isLoading: query.isLoading,
+    loaded: query.isSuccess && query.data != null,
     locked,
     update: (patch: PlaybackPrefs) => {
       if (!locked)

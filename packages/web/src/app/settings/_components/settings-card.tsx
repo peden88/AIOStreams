@@ -4,6 +4,7 @@ import { Card } from '@aiostreams/ui/card';
 import { cn } from '@aiostreams/ui/core/styling';
 import { t } from '@lingui/core/macro';
 import { useSettingsLayer, type Layer } from '@/lib/settings';
+import { MaxSimpleMode } from './max-mode';
 
 const searchIndex = new WeakMap<HTMLElement, {raw:string; text:string}>();
 const fold = (text: string) =>
@@ -62,6 +63,7 @@ export function SettingsCard({
   holds,
   locked,
   plain,
+  advancedOnly,
   children,
 }: {
   /** `data-name`, which custom CSS matches, so it stays in English. */
@@ -73,15 +75,17 @@ export function SettingsCard({
   locked?: boolean;
   /** Says nothing of where it is kept, as the card before it does. */
   plain?: boolean;
+  advancedOnly?: boolean;
   children: React.ReactNode;
 }) {
   const words = React.useContext(SettingsSearch);
+  const simple = React.useContext(MaxSimpleMode);
   const layer = useSettingsLayer();
   const root = React.useRef<HTMLDivElement>(null);
   // By the text each line shows, so a search covers whatever this device lists.
   React.useLayoutEffect(() => {
     const card = root.current;
-    if (!card || !words.length) return;
+    if (!card || (!words.length && !simple)) return;
     const sync = () => {
       const items = card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]');
       const heading = fold(title ?? '');
@@ -93,7 +97,8 @@ export function SettingsCard({
           entry = {raw, text:fold(raw)};
           searchIndex.set(item,entry);
         }
-        const hide = !words.every(word => heading.includes(word) || entry.text.includes(word));
+        const empty = simple && !raw.trim() && !item.querySelector('button,input,select,textarea,[role=button],[role=switch]');
+        const hide = empty || !words.every(word => heading.includes(word) || entry.text.includes(word));
         if (item.hidden !== hide) item.hidden = hide;
         visible ||= !hide;
       }
@@ -107,8 +112,8 @@ export function SettingsCard({
       card.hidden = false;
       for (const item of card.querySelectorAll<HTMLElement>('[data-ui=settings-card-item]')) item.hidden = false;
     };
-  }, [words,title,layer,holds]);
-  if (!holdsIn(layer, holds) || !React.Children.toArray(children).length)
+  }, [words,title,layer,holds,simple,advancedOnly]);
+  if ((simple && advancedOnly) || !holdsIn(layer, holds) || !React.Children.toArray(children).length)
     return null;
   const where = holds && !plain && holdsText(layer, holds, locked);
   if (where)

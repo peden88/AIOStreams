@@ -996,6 +996,7 @@ export const settings = {
     ),
   },
   app: {
+    maxSettingsMode: local(device<'simple' | 'advanced'>('aios-max-settings-mode', 'simple', ['simple', 'advanced'])),
     updateChannel: local(
       device<UpdateChannelSetting>(
         'aiostreams-web-app-update-channel',

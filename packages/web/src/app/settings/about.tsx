@@ -132,7 +132,7 @@ export function AboutSection() {
   );
 }
 
-function UsageStatsCard() {
+export function UsageStatsCard() {
   const [on] = useSetting(settings.app.usageStats);
   return (
     <SettingsCard name="usage-stats" title={t`Usage statistics`} holds="local">

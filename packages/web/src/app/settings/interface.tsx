@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { PerformanceDiagnostics } from './performance-diagnostics';
 import { t } from '@lingui/core/macro';
 import { Switch } from '@aiostreams/ui/switch';
@@ -69,7 +70,7 @@ function NavigationCard() {
     (tv ? tvNavigation : touch ? touchNavigation : desktopNavigation) === 'top';
   return (
     <SettingsCard name="navigation" title={t`Navigation`} holds="device">
-      <Select
+      <MaxAdvancedOnly><Select
         label={t`TV layout`}
         help={t`Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it.`}
         options={[
@@ -82,7 +83,7 @@ function NavigationCard() {
           setLayout(value as TvLayout);
           location.reload();
         }}
-      />
+      /></MaxAdvancedOnly>
       <Select
         label={t`Start on`}
         help={t`The page the app opens on. A link still opens what it points to.`}
@@ -106,7 +107,7 @@ function NavigationCard() {
         />
       )}
       {!tv && touch && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`On wide screens`}
           help={t`Where the navigation goes when the screen is wide enough for a sidebar, such as a tablet held sideways.`}
           options={[
@@ -118,10 +119,10 @@ function NavigationCard() {
           onValueChange={(value) =>
             setTouchNavigation(value as TouchNavigation)
           }
-        />
+        /></MaxAdvancedOnly>
       )}
       {!tv && !touch && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`On wide screens`}
           help={t`Where the navigation goes when the window is wide enough for a sidebar.`}
           options={[
@@ -132,9 +133,9 @@ function NavigationCard() {
           onValueChange={(value) =>
             setDesktopNavigation(value as DesktopNavigation)
           }
-        />
+        /></MaxAdvancedOnly>
       )}
-      <NavigationItems />
+      <MaxAdvancedOnly><NavigationItems /></MaxAdvancedOnly>
       {rail && (
         <Select
           label={t`Rail`}
@@ -443,7 +444,7 @@ export function InterfaceSection() {
     <>
       <LanguageCard />
       <NavigationCard />
-      {supportsTvVisuals() && <PerformanceCard />}
+      {supportsTvVisuals() && <MaxAdvancedOnly><PerformanceCard /></MaxAdvancedOnly>}
     </>
   );
 }

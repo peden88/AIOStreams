@@ -1,3 +1,4 @@
+import { MaxAdvancedOnly } from './_components/max-mode';
 import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Switch } from '@aiostreams/ui/switch';
@@ -26,7 +27,7 @@ export function StartingCard() {
         onValueChange={setEnabled}
       />
       {enabled && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Versions starting at once`}
           help={t`When a version is slow to start, the next one starts beside it, and the first to be ready plays. A version from an addon's link counts as ready once the addon has found the file, which can add it to your debrid service.`}
           options={[1, 2, 3].map((n) => ({
@@ -35,10 +36,10 @@ export function StartingCard() {
           }))}
           value={String(parallel)}
           onValueChange={(v) => setParallel(Number(v))}
-        />
+        /></MaxAdvancedOnly>
       )}
       {racing && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Start the next after`}
           options={FAILOVER_STAGGERS.map((s) => ({
             value: String(s),
@@ -46,10 +47,10 @@ export function StartingCard() {
           }))}
           value={String(stagger)}
           onValueChange={(v) => setStagger(Number(v))}
-        />
+        /></MaxAdvancedOnly>
       )}
       {racing && (
-        <Select
+        <MaxAdvancedOnly><Select
           label={t`Wait for the one chosen`}
           help={t`How long a later version that is ready waits for an earlier one still starting.`}
           options={FAILOVER_GRACES.map((s) => ({
@@ -58,7 +59,7 @@ export function StartingCard() {
           }))}
           value={String(grace)}
           onValueChange={(v) => setGrace(Number(v))}
-        />
+        /></MaxAdvancedOnly>
       )}
     </SettingsCard>
   );
