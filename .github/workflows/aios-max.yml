@@ -1,0 +1,160 @@
+name: AIOS Max Android
+
+# AIOS-Max is intentionally self-contained. No upstream jobs or scheduled publishing.
+on:
+  push:
+    branches: [AIOS-Max]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aios-max-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'peden88/AIOStreams' && github.ref == 'refs/heads/AIOS-Max'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      source: ${{ steps.plan.outputs.source }}
+      code: ${{ steps.plan.outputs.code }}
+      rollback: ${{ steps.plan.outputs.rollback }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: control
+          persist-credentials: false
+      - name: Select this exact commit or an existing Max release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash control/.github/aios-max/release.sh plan
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.plan.outputs.source }}
+          path: source
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: source/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: source
+        run: pnpm install --frozen-lockfile --filter "@aiostreams/web..."
+      - name: Run regression suites and typecheck
+        working-directory: source
+        run: |
+          pnpm -F @aiostreams/web test
+          pnpm -F @aiostreams/core test
+          pnpm -F @aiostreams/core build
+          pnpm -F @aiostreams/web typecheck
+      - name: Standalone web production build
+        working-directory: source
+        run: pnpm -F @aiostreams/web build:standalone
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk,cargo-about@0.9.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: source/packages/android/natives/rust
+      - name: Install Android SDK, NDK and CMake
+        working-directory: source
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
+          "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)" >/dev/null
+      - name: Assemble unsigned Max APKs
+        working-directory: source/packages/android
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          CODE: ${{ steps.plan.outputs.code }}
+        run: |
+          ./gradlew --no-configuration-cache :app:assembleRelease \
+            -Paiostreams.aiosMax=true "-Paiostreams.version=$VERSION" "-Paiostreams.versionCode=$CODE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AIOS-Max-unsigned
+          path: source/packages/android/app/build/outputs/apk/release/*-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      CODE: ${{ needs.build.outputs.code }}
+      SOURCE: ${{ needs.build.outputs.source }}
+      ROLLBACK: ${{ needs.build.outputs.rollback }}
+      PUBLISH: ${{ needs.build.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/aios-max
+      - uses: actions/download-artifact@v8
+        with:
+          name: AIOS-Max-unsigned
+          path: unsigned
+      - name: Rehearse signing and verify all ABIs with a disposable key
+        if: needs.build.outputs.publish != 'true'
+        run: bash .github/aios-max/release.sh sign
+      - name: Sign release with the dedicated AIOS Max certificate
+        if: needs.build.outputs.publish == 'true'
+        env:
+          AIOS_MAX_SIGNING: ${{ secrets.AIOS_MAX_SIGNING }}
+        run: bash .github/aios-max/release.sh sign
+      - uses: actions/upload-artifact@v7
+        if: needs.build.outputs.publish == 'true'
+        with:
+          name: AIOS-Max-signed
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: [build, verify]
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/aios-max
+      - uses: actions/download-artifact@v8
+        with:
+          name: AIOS-Max-signed
+          path: out
+      - name: Verify the signer and advance only the Max feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.build.outputs.source }}
+          CODE: ${{ needs.build.outputs.code }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PUBLISH: ${{ needs.build.outputs.publish }}
+        run: bash .github/aios-max/release.sh publish

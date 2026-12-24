@@ -6544,3 +6544,11 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "Diese Installation erhält nur Updates für AIOS Max."

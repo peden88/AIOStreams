@@ -23,6 +23,7 @@ data class AppIdentity(
     val torrents: Boolean,
     /** Usenet releases streamed by the app's own engine. */
     val usenet: Boolean,
+    val aiosMax: Boolean = false,
 )
 
 /**

@@ -6584,3 +6584,11 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "Instalasi ini hanya menerima pembaruan AIOS Max."

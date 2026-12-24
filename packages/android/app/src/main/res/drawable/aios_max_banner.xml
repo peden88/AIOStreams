@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same mark as ic_launcher_foreground, centred at (544, 306) in a 16:9 TV tile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="1088"
+    android:viewportHeight="612">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0h1088v612H0Z" />
+    <group
+        android:translateX="4"
+        android:translateY="-234">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M508.34,338.5h3.14c65.24,0,106.01,70.62,73.39,127.12l-160.44,277.88h0c-66.63,0-108.27,-72.13 -74.96,-129.83l158.87,-275.17Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M547.53,644.5a97.36,99 0,1 0,194.72 0a97.36,99 0,1 0,-194.72 0Z" />
+    </group>
+</vector>

@@ -6471,3 +6471,11 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο�
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "Βίντεο YouTube"
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "Αυτή η εγκατάσταση λαμβάνει μόνο ενημερώσεις του AIOS Max."

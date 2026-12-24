@@ -6622,3 +6622,11 @@ msgstr "你的观看历史和统计数据。"
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "此版本仅接收 AIOS Max 更新。"

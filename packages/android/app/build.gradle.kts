@@ -37,7 +37,10 @@ val combinedNightly = providers.gradleProperty("aiostreams.combinedNightly")
 
 val performanceNightly = providers.gradleProperty("aiostreams.performanceNightly")
     .map(String::toBoolean).getOrElse(false)
-require(!(combinedNightly && performanceNightly)) { "Choose exactly one isolated distribution" }
+// AIOS Max is the default distribution on this branch, including local builds.
+val aiosMax = providers.gradleProperty("aiostreams.aiosMax")
+    .map(String::toBoolean).getOrElse(!combinedNightly && !performanceNightly)
+require(listOf(combinedNightly, performanceNightly, aiosMax).count { it } <= 1) { "Choose exactly one isolated distribution" }
 
 val inspectable = providers.gradleProperty("aiostreams.inspectable").map(String::toBoolean).getOrElse(false)
 
@@ -46,22 +49,26 @@ android {
 
     defaultConfig {
         applicationId = when {
+            aiosMax -> "io.github.peden88.aiosmax"
             performanceNightly -> "io.github.viren070.aiostreams.performance"
             combinedNightly -> "io.github.viren070.aiostreams.combinednightly"
             else -> "io.github.viren070.aiostreams"
         }
         // CI names nightlies and counts builds; release-please keeps version.txt.
         versionName = providers.gradleProperty("aiostreams.version")
-            .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("version.txt")).asText.map(String::trim))
+            .orElse(providers.fileContents(rootProject.layout.projectDirectory.file(if (aiosMax) "max-version.txt" else "version.txt")).asText.map(String::trim))
             .get()
         versionCode = providers.gradleProperty("aiostreams.versionCode").map(String::toInt).getOrElse(1)
         buildConfigField("String", "WEB_URL", "\"\"")
         val feed = providers.gradleProperty("aiostreams.updateFeed")
-            .getOrElse(if (combinedNightly || performanceNightly) "https://github.com/peden88/AIOStreams/releases/download" else "https://github.com/Viren070/AIOStreams/releases/download")
+            .getOrElse(if (aiosMax || combinedNightly || performanceNightly) "https://github.com/peden88/AIOStreams/releases/download" else "https://github.com/Viren070/AIOStreams/releases/download")
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         buildConfigField("boolean", "COMBINED_NIGHTLY", combinedNightly.toString())
+        manifestPlaceholders["launcherBanner"] = if (aiosMax) "@drawable/aios_max_banner" else "@drawable/banner"
+        buildConfigField("boolean", "AIOS_MAX", aiosMax.toString())
         buildConfigField("boolean", "PERFORMANCE_NIGHTLY", performanceNightly.toString())
         resValue("string", "app_name", when {
+            aiosMax -> "AIOS Max"
             performanceNightly -> "AIOStreams Performance"
             combinedNightly -> "AIOStreams Combined Nightly"
             else -> "AIOStreams"
@@ -100,7 +107,7 @@ android {
         debug {
             // Beside a released copy, which a differently signed build can't replace.
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "AIOStreams Debug")
+            resValue("string", "app_name", if (aiosMax) "AIOS Max Debug" else "AIOStreams Debug")
             val webUrl = providers.gradleProperty("aiostreams.webUrl").getOrElse("")
             buildConfigField("String", "WEB_URL", "\"$webUrl\"")
         }

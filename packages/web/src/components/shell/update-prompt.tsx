@@ -8,6 +8,7 @@ import { tvLayout } from '@/lib/device';
 import { usePlayback, playbackNow } from '@/lib/playback/session';
 import { settings, useSetting } from '@/lib/settings';
 import type { AppUpdates } from '@/lib/hosts';
+import { appBridge } from '@/lib/hosts/shell/bridge';
 import { applyLabel, updateStatus } from '@/lib/hosts/shell/updates';
 
 /** Offered once a run; Settings keeps offering them. */
@@ -17,7 +18,10 @@ const autoAttempted = new Set<string>();
 export function UpdatePrompt({ updates }: { updates: AppUpdates }) {
   const update = updates.useStatus();
   const ready = update?.state === 'ready' ? update : null;
-  const [autoInstall] = useSetting(settings.app.combinedAutoInstall);
+  const max = appBridge()?.aiosMax === true;
+  const [autoInstall] = useSetting(
+    max ? settings.app.maxAutoInstall : settings.app.combinedAutoInstall
+  );
   const [performanceAutoInstall] = useSetting(
     settings.app.performanceAutoInstall
   );
@@ -28,7 +32,7 @@ export function UpdatePrompt({ updates }: { updates: AppUpdates }) {
     !!updates.applyAutomatically &&
     (ready.performanceNightly
       ? performanceAutoInstall
-      : !!ready.combinedNightly && autoInstall);
+      : (max || !!ready.combinedNightly) && autoInstall);
   const [asking, setAsking] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (!automatic || !version || playing || autoAttempted.has(version)) return;

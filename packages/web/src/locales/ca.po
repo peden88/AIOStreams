@@ -6466,3 +6466,11 @@ msgstr "El teu historial de visualitzacions i totals."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "Vídeo de Youtube"
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "Aquesta instal·lació només rep actualitzacions d’AIOS Max."

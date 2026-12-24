@@ -14,6 +14,7 @@ export interface AppFacts {
   version: string;
   /** `windows`, `macos`, `linux`, `android`, or `tizen` and `webos` for the TV apps. */
   platform: string;
+  aiosMax?: boolean;
   systemVersion?: string;
   tv?: boolean;
   /** The Android app on a device with a speech recogniser. */

@@ -6466,3 +6466,11 @@ msgstr "Tvoja povijest gledanja i ukupna statistika."
 #: src/lib/playback/links.ts
 msgid "YouTube video"
 msgstr "Videozapis s YouTubea"
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr "AIOS Max"
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr "Ova instalacija prima samo ažuriranja za AIOS Max."

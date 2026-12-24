@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
             hours24 = DateFormat.is24HourFormat(this),
             torrents = true,
             usenet = true,
+            aiosMax = BuildConfig.AIOS_MAX,
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)

@@ -8172,3 +8172,11 @@ msgstr ""
 #: src/app/settings/performance-diagnostics.tsx
 msgid "Encoded artwork in use / budget"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "This installation only receives AIOS Max updates."
+msgstr ""

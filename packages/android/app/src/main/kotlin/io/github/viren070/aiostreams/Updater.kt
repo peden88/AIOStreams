@@ -47,8 +47,12 @@ class Updater(
     private val main = Handler(Looper.getMainLooper())
     private val client = OkHttpClient()
     private val folder = File(activity.cacheDir, "updates")
-    private val isolated = BuildConfig.COMBINED_NIGHTLY || BuildConfig.PERFORMANCE_NIGHTLY
-    private val installed = if (isolated || "-nightly" in BuildConfig.VERSION_NAME) "nightly" else "stable"
+    private val isolated = BuildConfig.AIOS_MAX || BuildConfig.COMBINED_NIGHTLY || BuildConfig.PERFORMANCE_NIGHTLY
+    private val installed = when {
+        BuildConfig.AIOS_MAX -> "stable"
+        isolated || "-nightly" in BuildConfig.VERSION_NAME -> "nightly"
+        else -> "stable"
+    }
     private var channel = installed
     private var ready: Ready? = null
     private var applying = false
@@ -138,6 +142,7 @@ class Updater(
         report("checking")
         try {
             val feedTag = when {
+                BuildConfig.AIOS_MAX -> "android-aios-max"
                 BuildConfig.PERFORMANCE_NIGHTLY -> "android-performance"
                 BuildConfig.COMBINED_NIGHTLY -> "android-combined-nightly"
                 channel == "nightly" -> "android-nightly"
@@ -145,6 +150,12 @@ class Updater(
             }
             val feed = "${BuildConfig.UPDATE_FEED}/$feedTag"
             val update = Json.parseToJsonElement(fetch("$feed/update.json").use { it.body.string() }).jsonObject
+            if (BuildConfig.AIOS_MAX) {
+                require(update["package"]?.jsonPrimitive?.contentOrNull == activity.packageName) { "Wrong update package" }
+                require(update["releaseTag"]?.jsonPrimitive?.contentOrNull == "aios-max-${update.getValue("versionCode").jsonPrimitive.long}") {
+                    "Invalid AIOS Max release"
+                }
+            }
             val version = update["version"]!!.jsonPrimitive.content
             // Android installs nothing older, so leaving nightlies waits for the next release.
             if (update["versionCode"]!!.jsonPrimitive.long <= BuildConfig.VERSION_CODE) return@execute report("current")
@@ -153,7 +164,10 @@ class Updater(
                 ?: return@execute report("error", error = activity.getString(R.string.update_no_build))
             val apk = apks[abi]!!.jsonObject.let { if (isolated) it else it["packed"]?.jsonObject ?: it }
             val name = apk["name"]!!.jsonPrimitive.content
-            val apkFeed = if (isolated) {
+            val apkFeed = if (BuildConfig.AIOS_MAX) {
+                require(name == "AIOS-Max-$abi.apk") { "Wrong AIOS Max APK" }
+                "${BuildConfig.UPDATE_FEED}/${update.getValue("releaseTag").jsonPrimitive.content}"
+            } else if (isolated) {
                 val tag = update["releaseTag"]!!.jsonPrimitive.content
                 val prefix = if (BuildConfig.PERFORMANCE_NIGHTLY) "performance" else "combined-nightly"
                 require(Regex("$prefix-[0-9]+").matches(tag)) { "Invalid isolated release tag" }

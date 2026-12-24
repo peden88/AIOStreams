@@ -35,6 +35,7 @@ export function appSyncAvailable() {
   return __STANDALONE__ && ['android-app', 'desktop'].includes(currentHost().name);
 }
 function category(key: string): Category | undefined {
+  if (key === 'aios-max-auto-install') return undefined;
   if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
   if (['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','smartRows'].includes(key)) return 'personalisation';

@@ -1004,6 +1004,9 @@ export const settings = {
         ['aiostreams-desktop-update-channel']
       )
     ),
+    maxAutoInstall: local(
+      device<boolean>('aios-max-auto-install', true)
+    ),
     performanceAutoInstall: local(
       device<boolean>('aiostreams-web-performance-auto-install', true)
     ),

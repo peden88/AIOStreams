@@ -18,6 +18,7 @@ import {
   type DiscordStatus,
   type Host,
 } from '@/lib/hosts';
+import { appBridge } from '@/lib/hosts/shell/bridge';
 import { applyLabel, updateStatus } from '@/lib/hosts/shell/updates';
 import {
   settings,
@@ -30,8 +31,9 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
 
 function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const [setting, setSetting] = useSetting(settings.app.updateChannel);
+  const max = appBridge()?.aiosMax === true;
   const [autoInstall, setAutoInstall] = useSetting(
-    settings.app.combinedAutoInstall
+    max ? settings.app.maxAutoInstall : settings.app.combinedAutoInstall
   );
   const [performanceAutoInstall, setPerformanceAutoInstall] = useSetting(
     settings.app.performanceAutoInstall
@@ -43,18 +45,22 @@ function UpdatesCard({ updates }: { updates: AppUpdates }) {
   const button = 'w-full rounded-full sm:w-auto';
   return (
     <SettingsCard name="updates" title={t`Updates`} holds="local">
-      {update?.combinedNightly || update?.performanceNightly ? (
+      {max || update?.combinedNightly || update?.performanceNightly ? (
         <>
           <SettingsRow
             label={t`Channel`}
             help={
-              update.performanceNightly
+              max
+                ? t`This installation only receives AIOS Max updates.`
+                : update?.performanceNightly
                 ? t`This installation only receives Performance updates.`
                 : t`This installation only receives updates from the combined nightly feed.`
             }
           >
             <span>
-              {update.performanceNightly ? (
+              {max ? (
+                <Trans>AIOS Max</Trans>
+              ) : update?.performanceNightly ? (
                 <Trans>Performance</Trans>
               ) : (
                 <Trans>Combined Nightly</Trans>
@@ -66,10 +72,10 @@ function UpdatesCard({ updates }: { updates: AppUpdates }) {
             label={t`Automatically install updates`}
             help={t`Install when the app is idle and not playing. Android may still ask for approval.`}
             value={
-              update.performanceNightly ? performanceAutoInstall : autoInstall
+              update?.performanceNightly ? performanceAutoInstall : autoInstall
             }
             onValueChange={
-              update.performanceNightly
+              update?.performanceNightly
                 ? setPerformanceAutoInstall
                 : setAutoInstall
             }
