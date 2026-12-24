@@ -8181,3 +8181,91 @@ msgstr "AIOS Max"
 #: src/app/settings/apps.tsx
 msgid "This installation only receives AIOS Max updates."
 msgstr "This installation only receives AIOS Max updates."
+
+#: src/app/settings/apps.tsx
+msgid "Account playback defaults"
+msgstr "Account playback defaults"
+
+#: src/app/settings/apps.tsx
+msgid "Apply AIOS Max playback defaults"
+msgstr "Apply AIOS Max playback defaults"
+
+#: src/app/settings/apps.tsx
+msgid "Set English audio and subtitles, track preferences and automatic next episodes for this account. These changes also affect other apps using this profile."
+msgstr "Set English audio and subtitles, track preferences and automatic next episodes for this account. These changes also affect other apps using this profile."
+
+#: src/app/settings/apps.tsx
+msgid "Apply"
+msgstr "Apply"
+
+#: src/app/settings/apps.tsx
+msgid "Settings mode"
+msgstr "Settings mode"
+
+#: src/app/settings/apps.tsx
+msgid "Simple"
+msgstr "Simple"
+
+#: src/app/settings/browsing.tsx
+msgid "Home and library"
+msgstr "Home and library"
+
+#: src/app/settings/browsing.tsx
+msgid "Home row density"
+msgstr "Home row density"
+
+#: src/app/settings/browsing.tsx
+msgid "Compact"
+msgstr "Compact"
+
+#: src/app/settings/browsing.tsx
+msgid "Standard"
+msgstr "Standard"
+
+#: src/app/settings/browsing.tsx
+msgid "Library layout"
+msgstr "Library layout"
+
+#: src/app/settings/browsing.tsx
+msgid "Grid"
+msgstr "Grid"
+
+#: src/app/settings/browsing.tsx
+msgid "Personal recommendations"
+msgstr "Personal recommendations"
+
+#: src/app/settings/browsing.tsx
+msgid "Hide watched titles"
+msgstr "Hide watched titles"
+
+#: src/app/settings/browsing.tsx
+msgid "Continue watching card action"
+msgstr "Continue watching card action"
+
+#: src/app/settings/browsing.tsx
+msgid "Poster indicators"
+msgstr "Poster indicators"
+
+#: src/app/settings/browsing.tsx
+msgid "Favourite indicator"
+msgstr "Favourite indicator"
+
+#: src/app/settings/browsing.tsx
+msgid "Pinned indicator"
+msgstr "Pinned indicator"
+
+#: src/app/settings/browsing.tsx
+msgid "Watched indicator"
+msgstr "Watched indicator"
+
+#: src/app/settings/browsing.tsx
+msgid "Unwatched indicator"
+msgstr "Unwatched indicator"
+
+#: src/app/settings/player.tsx
+msgid "Picture and playback time"
+msgstr "Picture and playback time"
+
+#: src/app/settings/player.tsx
+msgid "Show time remaining"
+msgstr "Show time remaining"

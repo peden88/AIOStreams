@@ -8180,3 +8180,91 @@ msgstr ""
 #: src/app/settings/apps.tsx
 msgid "This installation only receives AIOS Max updates."
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Account playback defaults"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Apply AIOS Max playback defaults"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Set English audio and subtitles, track preferences and automatic next episodes for this account. These changes also affect other apps using this profile."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Apply"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Settings mode"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Simple"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Home and library"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Home row density"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Compact"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Standard"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Library layout"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Grid"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Personal recommendations"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Hide watched titles"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Continue watching card action"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Poster indicators"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Favourite indicator"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Pinned indicator"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Watched indicator"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Unwatched indicator"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Picture and playback time"
+msgstr ""
+
+#: src/app/settings/player.tsx
+msgid "Show time remaining"
+msgstr ""
