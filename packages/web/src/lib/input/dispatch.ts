@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import { beginPlayerInput, commitPlayerInput } from '@/lib/performance/player-input';
 import { menuPressGuard, selectOnPress } from './player-buttons';
 import { useLatest } from '@/hooks/use-latest';
+import { currentHost } from '@/lib/hosts';
+import { createHomeRepeat } from './home-repeat';
 import { tvLayout } from '@/lib/device';
 import { usePageShown } from '@/lib/page-shown';
 import { action, actionsFor, type ActionId } from './actions';
@@ -156,7 +158,10 @@ export function noteInput(): void {
   inputs++;
 }
 
+const homeRepeat = createHomeRepeat();
+
 const onPointer = () => {
+  homeRepeat.stop();
   inputs++;
   keys = false;
   markPointerFocus(true);
@@ -334,6 +339,7 @@ function playerButtonKey(e: KeyboardEvent, input: string, start: number): boolea
 }
 
 function onKeyUp(e: KeyboardEvent): void {
+  homeRepeat.release(e.key);
   down.delete(e.key);
   if (menuPress.release(e.key)) {
     swallow(e);
@@ -348,6 +354,7 @@ function onKeyUp(e: KeyboardEvent): void {
 }
 
 function onBlur(): void {
+  homeRepeat.stop();
   down.clear();
   menuPress.reset();
   holding?.release(true);
@@ -416,6 +423,10 @@ function onKey(e: KeyboardEvent, early: boolean): void {
     if (e.repeat || (at !== undefined && e.timeStamp - at < REPEAT_GAP_MS))
       repeats.add(e);
     down.set(e.key, e.timeStamp);
+    if (homeRepeat.keyDown(e.key, repeats.has(e))) {
+      swallow(e);
+      return;
+    }
     if (playerButtonKey(e, input, start)) {
       swallow(e);
       return;
@@ -454,6 +465,21 @@ function onKey(e: KeyboardEvent, early: boolean): void {
       : !!dispatch(input, repeats.has(e))
   );
   if (!handled) return;
+  if (early && e.isTrusted && !repeats.has(e) && arrows[input] && tvLayout() &&
+      target && currentHost().name === 'android-app' && currentHost().tv) {
+    const rows = target.closest('[data-ui=home-rows]');
+    if (rows && rows.contains(document.activeElement)) {
+      homeRepeat.start(e.key, () => {
+        const at = document.activeElement;
+        if (document.hidden || recorder || holding || !rows.isConnected || !at ||
+            !rows.contains(at) || at.closest('[inert], [aria-hidden=true]') ||
+            document.documentElement.classList.contains('playing') ||
+            inKeyedList(at) || ownsKey(at, input) || overlayOpen()) return false;
+        // Same bindings, row navigation and glide as a native auto-repeat.
+        return !!dispatch(input, true) && rows.contains(document.activeElement);
+      });
+    }
+  }
   if (input.split('+').pop()!.startsWith('Media'))
     mediaKeyAt = performance.now();
   e.preventDefault();
@@ -513,6 +539,7 @@ function onWheel(e: WheelEvent): void {
 export function startInput(target: Window = window): () => void {
   const early = (e: KeyboardEvent) => onKey(e, true);
   const late = (e: KeyboardEvent) => onKey(e, false);
+  target.document.addEventListener('visibilitychange', homeRepeat.stop);
   target.addEventListener('keydown', early, true);
   target.addEventListener('keydown', late);
   target.addEventListener('keyup', onKeyUp, true);
@@ -521,6 +548,8 @@ export function startInput(target: Window = window): () => void {
   target.addEventListener('pointerdown', onPointer, true);
   target.addEventListener('focusin', onFocus, true);
   return () => {
+    homeRepeat.stop();
+    target.document.removeEventListener('visibilitychange', homeRepeat.stop);
     target.removeEventListener('focusin', onFocus, true);
     target.removeEventListener('pointerdown', onPointer, true);
     target.removeEventListener('keyup', onKeyUp, true);
