@@ -1,7 +1,7 @@
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ColorInput } from '@aiostreams/ui/color-input';
 import { Textarea } from '@aiostreams/ui/textarea';
 import {
@@ -10,12 +10,10 @@ import {
   THEME_PRESETS,
 } from '@aiostreams/ui/utils/palette';
 import { Button } from '@aiostreams/ui/button';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { cn } from '@aiostreams/ui/core/styling';
-import { currentHost } from '@/lib/hosts';
-import { playerTimings } from '@/lib/performance/player-input';
 import { tvLayout } from '@/lib/device';
 import {
   settings,
@@ -25,6 +23,7 @@ import {
   type ArtPage,
   type GlassSurface,
 } from '@/lib/settings';
+import { currentHost } from '@/lib/hosts';
 import { canRefract } from '@/components/shell/glass-surface';
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { focusOn, keyboardFocus } from '@/lib/input';
@@ -51,39 +50,34 @@ const presetName = (name: string) =>
     Ocean: t`Ocean`,
   })[name] ?? name;
 
-function PlayerTest() {
-  const [bypass, setBypass] = useSetting(settings.theme.bypassPlayerCss);
-  const labels = { focus: t`Focus`, open: t`Open`, close: t`Back` };
+function cssHelp(): React.ReactNode {
+  if (currentHost().app?.system === 'tvos')
+    return CUSTOM_CSS_OFF
+      ? t`Off for now. Fix or clear it here, then hold Play/Pause on the remote to reload with it.`
+      : t`Applied on top of the theme. If it ever hides the page, hold Play/Pause on the remote to reload without it.`;
+  if (CUSTOM_CSS_OFF)
+    return (
+      <Trans>
+        Off for this visit, since the address ends in <code>?safe</code>. Fix or
+        clear it here, then open the app without it.
+      </Trans>
+    );
   return (
-    <SettingsCard name="player-test" title={t`Player response`} holds="local">
-      <Switch
-        side="right"
-        label={t`Bypass custom CSS during playback`}
-        help={t`Temporarily ignore personal, community and server CSS in the full-screen player. Your saved styles stay unchanged.`}
-        value={bypass}
-        onValueChange={setBypass}
-      />
-      {[false, true].map(off => {
-        const rows = (['focus', 'open', 'close'] as const).map(phase => {
-          const stats = playerTimings(off, phase);
-          if (!stats) return null;
-          const { count, work, frame } = stats;
-          return (
-            <div key={phase} className="flex justify-between gap-4 tabular-nums">
-              <span>{labels[phase]} ({count})</span>
-              <span>{work} / {frame} ms</span>
-            </div>
-          );
-        });
-        return rows.some(Boolean) && (
-          <div key={String(off)} className="space-y-1 p-3 text-sm">
-            <strong>{off ? t`CSS bypassed` : t`Normal CSS`}</strong>
-            <p>{t`Median time from app input to UI update / next frame callback (ms). Up to 60 samples per action since launch.`}</p>
-            {rows}
-          </div>
-        );
-      })}
-    </SettingsCard>
+    <Trans>
+      Applied on top of the theme. Parts of the app carry a <code>data-ui</code>{' '}
+      attribute to style them by, such as{' '}
+      <code>[data-ui=&quot;progress-bar&quot;]</code>. If it ever hides the
+      page, add <code>?safe</code> to the address to turn it off. See the{' '}
+      <Anchor
+        href={CSS_DOCS_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="text-[--brand] hover:underline"
+      >
+        guide
+      </Anchor>{' '}
+      for every selector and examples.
+    </Trans>
   );
 }
 
@@ -246,7 +240,6 @@ export function ThemeSection() {
           />
         )}
       </SettingsCard>
-      {currentHost().name === 'android-app' && currentHost().tv && <PlayerTest />}
       <SettingsCard name="css" title="CSS" holds="profile">
         {server.css && (
           <Switch
@@ -261,31 +254,7 @@ export function ThemeSection() {
         <Textarea
           data-ui="custom-css-editor"
           label={t`Custom CSS`}
-          help={
-            CUSTOM_CSS_OFF ? (
-              <Trans>
-                Off for this visit, since the address ends in <code>?safe</code>
-                . Fix or clear it here, then open the app without it.
-              </Trans>
-            ) : (
-              <Trans>
-                Applied on top of the theme. Parts of the app carry a{' '}
-                <code>data-ui</code> attribute to style them by, such as{' '}
-                <code>[data-ui=&quot;progress-bar&quot;]</code>. If it ever
-                hides the page, add <code>?safe</code> to the address to turn it
-                off. See the{' '}
-                <Anchor
-                  href={CSS_DOCS_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[--brand] hover:underline"
-                >
-                  guide
-                </Anchor>{' '}
-                for every selector and examples.
-              </Trans>
-            )
-          }
+          help={cssHelp()}
           value={draft}
           onValueChange={setDraft}
           maxLength={MAX_CUSTOM_CSS}

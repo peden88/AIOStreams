@@ -1,4 +1,3 @@
-import { previewVolume } from '@/lib/performance/v413';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
@@ -10,7 +9,8 @@ import { savedSubtitleDelay } from '@/lib/subtitles/delay';
 import { subtitleUrl, textSubtitles } from '@/lib/subtitles/tracks';
 import { SUBTITLE_LIFT_MS, subtitleHeight } from '@/lib/subtitles/style';
 import type { MediaStream } from '@/lib/jellyfin/types';
-import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
+import { currentHost } from '@/lib/hosts';
+import { appLog } from '@/lib/hosts/shell/bridge';
 import { streamRows } from '@/lib/streams';
 import { useLatest } from '@/hooks/use-latest';
 import type { Chapter } from './chapters';
@@ -192,6 +192,7 @@ export function usePlayer(
     headers: opts.headers,
     startMs: from,
     paused: opts.startPaused,
+    preview: opts.preview,
     item: opts.item,
     source,
     prefs: opts.prefs,
@@ -201,9 +202,6 @@ export function usePlayer(
       ? null
       : {
           ...storedVolume(Infinity),
-          ...(latest.current.previewVolumePercent !== undefined && {
-            volume: previewVolume(storedVolume(Infinity).volume, latest.current.previewVolumePercent),
-          }),
           ...(latest.current.muted !== undefined && {
             muted: latest.current.muted,
           }),
@@ -223,7 +221,7 @@ export function usePlayer(
   };
   const setVolume = (volume: number, muted = volume === 0) => {
     engine.setVolume(volume, muted);
-    if (!engine.ownVolume && latest.current.previewVolumePercent === undefined) storage.set(VOLUME_KEY, { volume, muted });
+    if (!engine.ownVolume) storage.set(VOLUME_KEY, { volume, muted });
     patch({ volume, muted });
   };
   const restart = () => {
@@ -421,12 +419,6 @@ export function usePlayer(
   const shownHeight = React.useRef<number | null>(null);
   React.useEffect(() => {
     const set = engine.setStyle;
-    const bridge = appBridge();
-    // Avoid sending a new subtitle layout every frame alongside the native TV overlay.
-    const snapSubtitleLift =
-      bridge?.platform === 'android' &&
-      bridge.tv === true &&
-      bridge.renderer?.active === true;
     let frame = 0;
     const apply = () => {
       const lifted = placing ? 0 : lift.get();
@@ -437,7 +429,6 @@ export function usePlayer(
       cancelAnimationFrame(frame);
       if (
         from === height ||
-        snapSubtitleLift ||
         matchMedia('(prefers-reduced-motion: reduce)').matches
       ) {
         shownHeight.current = height;
@@ -501,29 +492,14 @@ export function usePlayer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, startMs]);
 
-  const { muted, previewVolumePercent } = opts;
-  const loadedSound = React.useRef({ muted, previewVolumePercent });
+  const { muted } = opts;
+  const loadedMuted = React.useRef(muted);
   React.useEffect(() => {
-    const previous = loadedSound.current;
-    if (previous.muted === muted && previous.previewVolumePercent === previewVolumePercent) return;
-    loadedSound.current = { muted, previewVolumePercent };
-    if (previous.previewVolumePercent === undefined && previewVolumePercent === undefined) {
-      if (muted === undefined) return;
-      engine.setVolume(live.current.volume, muted);
-      patch({ muted });
-      return;
-    }
-    if (engine.ownVolume) return;
-    const saved = storedVolume(Infinity);
-    const previewChanged = previous.previewVolumePercent !== previewVolumePercent;
-    if (muted === undefined && !previewChanged) return;
-    const volume = previewChanged
-      ? (previewVolumePercent === undefined ? saved.volume : previewVolume(saved.volume, previewVolumePercent))
-      : live.current.volume;
-    const silent = muted ?? saved.muted;
-    engine.setVolume(volume, silent);
-    patch({ volume, muted: silent });
-  }, [engine, muted, previewVolumePercent, patch]);
+    if (muted === undefined || muted === loadedMuted.current) return;
+    loadedMuted.current = muted;
+    engine.setVolume(live.current.volume, muted);
+    patch({ muted });
+  }, [engine, muted, patch]);
 
   const { stream } = opts;
   React.useEffect(() => {
@@ -584,18 +560,11 @@ export function usePlayer(
     pictures,
   ]);
 
-  const tvThumbnail = appBridge()?.platform === 'android' && appBridge()?.tv === true;
-  const thumbnailStable = state.started &&
-    (!tvThumbnail || (!state.waiting && !state.paused && !state.reconnecting && !state.error));
-  const preparedFeed = React.useRef<typeof thumbnails>(undefined);
   React.useEffect(() => {
-    if (!thumbnails || !thumbnailStable || preparedFeed.current === thumbnails) return;
-    const timer = setTimeout(() => {
-      preparedFeed.current = thumbnails;
-      thumbnails.prepare();
-    }, tvThumbnail ? 10_000 : THUMBNAIL_INDEX_MS);
+    if (!thumbnails || !state.started) return;
+    const timer = setTimeout(() => thumbnails.prepare(), THUMBNAIL_INDEX_MS);
     return () => clearTimeout(timer);
-  }, [thumbnails, thumbnailStable, tvThumbnail]);
+  }, [thumbnails, state.started]);
 
   const timing = useSubtitleTiming({
     engine,
@@ -669,7 +638,9 @@ export function usePlayer(
       return text === null ? null : plainLines(parseSubtitle(text));
     },
     autoSync: timing.autoSync,
-    subtitleFiles: engine.subtitleFiles,
+    subtitleFiles: currentHost().noFilePicker
+      ? undefined
+      : engine.subtitleFiles,
     toggleFullscreen:
       engine.toggleFullscreen && (() => engine.toggleFullscreen!()),
     togglePictureInPicture:
