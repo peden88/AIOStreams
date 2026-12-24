@@ -448,6 +448,7 @@ function SearchResults({
 }
 
 function DonateButton({ onClick }: { onClick(): void }) {
+  if (isAiosMax()) return null;
   return (
     <div className="flex basis-full justify-center py-1">
       <Button
@@ -1059,7 +1060,7 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
       ) : (
         <NarrowSettings {...shared} picked={picked} />
       )}
-      <DonationModal open={donation.isOpen} onOpenChange={donation.toggle} />
+      {!max && <DonationModal open={donation.isOpen} onOpenChange={donation.toggle} />}
     </SettingsLayer>
     </MaxSimpleMode.Provider>
   );

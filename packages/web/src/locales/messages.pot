@@ -8268,3 +8268,35 @@ msgstr ""
 #: src/app/settings/player.tsx
 msgid "Show time remaining"
 msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "AIOS Max settings defaults restored."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Could not restore all settings defaults."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Device settings restored, but the profile settings could not be saved."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Restore AIOS Max preferences for this device and signed-in profile? Your sign-in, library, watch history, connection credentials and App Sync setup are kept. Shared account playback defaults are separate. The app may restart."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Restore all settings defaults"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Restore defaults"
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Return Simple and Advanced app settings to the configured AIOS Max defaults."
+msgstr ""
+
+#: src/app/settings/apps.tsx
+msgid "Settings are not ready. Try again in a moment."
+msgstr ""

@@ -81,11 +81,20 @@ export const MAX_DEVICE_DEFAULTS: Readonly<Record<string, string | number | bool
 });
 
 export function maxSyncedDefault(key: string): string | undefined {
-  return usesMaxFactoryDefaults() ? MAX_SYNCED_DEFAULTS[key] : undefined;
+  return usesMaxFactoryDefaults() ? maxFactorySyncedDefault(key) : undefined;
+}
+
+/** Explicit restore also works on installations predating the factory cohort. */
+export function maxFactorySyncedDefault(key: string): string | undefined {
+  return isAiosMax() ? MAX_SYNCED_DEFAULTS[key] : undefined;
 }
 
 export function maxDeviceDefault(key: string): unknown {
-  if (!usesMaxFactoryDefaults()) return undefined;
+  return usesMaxFactoryDefaults() ? maxFactoryDeviceDefault(key) : undefined;
+}
+
+export function maxFactoryDeviceDefault(key: string): unknown {
+  if (!isAiosMax()) return undefined;
   const bridge = window.aiostreamsApp;
   if (key === 'aiostreams-web-interface-rail-shape')
     return bridge?.tv ? 'auto-hide' : undefined;

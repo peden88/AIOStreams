@@ -1,7 +1,7 @@
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { storage } from '@/lib/storage';
-import { maxDeviceDefault, maxSyncedDefault } from './max-policy';
+import { isAiosMax, maxDeviceDefault, maxSyncedDefault, maxFactoryDeviceDefault, maxFactorySyncedDefault } from './max-policy';
 
 /**
  * Where a setting lives: with the profile, on the device with a default for
@@ -26,6 +26,8 @@ export interface PortableSetting {
   valid(raw: string): boolean;
   write(raw: string): void;
   defaultRaw(): string;
+  /** Max factory value, independent of inherited defaults and install cohort. */
+  factoryRaw?(): string;
 }
 export const portableSettings = new Map<string, PortableSetting>();
 type Synced = Record<string, string>;
@@ -48,8 +50,9 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+let batchDepth = 0;
 function announce() {
-  listeners.forEach((l) => l());
+  if (!batchDepth) listeners.forEach((l) => l());
 }
 
 const LayerContext = React.createContext<Layer | null>(null);
@@ -196,8 +199,9 @@ function push(
     )
     .then(() => {
       if (own && session === target && nativeRevision === revision) nativeDirty = false;
+      return true;
     })
-    .catch(() => undefined);
+    .catch(() => false);
 }
 
 /** Read the existing profile settings without writing or interrupting a local edit. */
@@ -392,6 +396,7 @@ export function synced<T>(
     kind: () => setting.kind,
     read: () => JSON.stringify(format(setting.read()) ?? null),
     defaultRaw: () => JSON.stringify(format(parse(live.inherited()[key] ?? maxSyncedDefault(key))) ?? null),
+    factoryRaw: () => JSON.stringify(format(parse(maxFactorySyncedDefault(key))) ?? null),
     valid(raw) {
       try {
         const value: unknown = JSON.parse(raw);
@@ -518,6 +523,10 @@ export function device<T extends string | number | boolean>(
     const proposed = maxDeviceDefault(key);
     return ok(proposed) ? proposed : standard();
   };
+  const factory = () => {
+    const proposed = maxFactoryDeviceDefault(key);
+    return ok(proposed) ? proposed : standard();
+  };
   const defaultIn = (doc: Synced): T | undefined => {
     const raw =
       setting.kind === 'local' ? undefined : doc[deviceDefaultKey(key)];
@@ -558,6 +567,7 @@ export function device<T extends string | number | boolean>(
     kind: () => setting.kind,
     read: () => JSON.stringify(setting.read()),
     defaultRaw: () => JSON.stringify(defaultIn(everyoneDoc) ?? initial()),
+    factoryRaw: () => JSON.stringify(factory()),
     valid(raw) {
       try { return ok(JSON.parse(raw)); } catch { return false; }
     },
@@ -610,6 +620,7 @@ export function deviceLists(
     kind: () => setting.kind,
     read: () => JSON.stringify(setting.read()),
     defaultRaw: () => '{}',
+    factoryRaw: () => '{}',
     valid(raw) {
       try {
         const value: unknown = JSON.parse(raw);
@@ -662,3 +673,40 @@ export function record<K extends string, V>(
 }
 
 const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
+
+/** Restore the installed Max policy, not the current server's inherited values.
+ * Never clear storage or reset account/library records. Keep private connection
+ * material and notification/consent bookkeeping; reset the VPN mode itself.
+ * Shared account playback defaults and App Sync connection policy are separate.
+ */
+export async function restoreMaxSettingsDefaults(): Promise<'restored' | 'unavailable' | 'profile-save-failed'> {
+  if (!isAiosMax() || !session || readyGeneration !== generation) return 'unavailable';
+  const target = session;
+  const mine = generation;
+  // Do not race an older debounced profile write with this explicit reset.
+  flushPush();
+  await saving;
+  if (session !== target || generation !== mine) return 'unavailable';
+  const preserve = new Set(['aiostreams-web-vpn-wireguard', 'aiostreams-web-app-usage-stats-noticed']);
+  const changes: [PortableSetting, string][] = [];
+  for (const [key, codec] of portableSettings) {
+    if (preserve.has(key) || !codec.factoryRaw) continue;
+    const raw = codec.factoryRaw();
+    if (!codec.valid(raw)) return 'unavailable';
+    if (codec.read() !== raw) changes.push([codec, raw]);
+  }
+  batchDepth++;
+  try {
+    for (const [codec, raw] of changes) codec.write(raw);
+  } finally {
+    batchDepth--;
+    announce();
+  }
+  const changedProfile = changes.some(([codec]) => codec.kind() === 'synced');
+  flushPush();
+  // A second restore can retry a previously failed profile save even when the
+  // local values already match the factory settings.
+  if (!changedProfile && nativeDirty) push(current, target);
+  const saved = await saving;
+  return saved === false && nativeDirty ? 'profile-save-failed' : 'restored';
+}

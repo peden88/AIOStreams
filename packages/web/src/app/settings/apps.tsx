@@ -29,6 +29,8 @@ import {
 import { useServerInfo } from '@/lib/jellyfin/server-info';
 import { SettingsCard, SettingsRow } from './_components/settings-card';
 import { isAiosMax, maxPlaybackProfileDefaults } from '@/lib/settings/max-policy';
+import { restoreMaxSettingsDefaults } from '@/lib/settings/store';
+import { ConfirmationDialog, useConfirmationDialog } from '@aiostreams/ui/shared/confirmation-dialog';
 import { usePlaybackPrefs } from '@/lib/jellyfin/user-config';
 import { MaxAdvancedOnly } from './_components/max-mode';
 import { UsageStatsCard } from './about';
@@ -267,12 +269,58 @@ function MaxModeCard() {
   );
 }
 
+function MaxRestoreDefaultsCard() {
+  const renderer = currentHost().renderer;
+  const [resetting, setResetting] = React.useState(false);
+  const restore = async () => {
+    setResetting(true);
+    try {
+      const result = await restoreMaxSettingsDefaults();
+      if (result === 'unavailable') {
+        toast.error(t`Settings are not ready. Try again in a moment.`);
+        return;
+      }
+      if (result === 'profile-save-failed') {
+        toast.error(t`Device settings restored, but the profile settings could not be saved.`);
+        return;
+      }
+      toast.success(t`AIOS Max settings defaults restored.`);
+      // Use the existing native handoff, which retains storage and crash fallback.
+      if (renderer?.choose && !renderer.active) renderer.choose(true);
+    } catch {
+      toast.error(t`Could not restore all settings defaults.`);
+    } finally {
+      setResetting(false);
+    }
+  };
+  const confirm = useConfirmationDialog({
+    title: t`Restore all settings defaults`,
+    description: t`Restore AIOS Max preferences for this device and signed-in profile? Your sign-in, library, watch history, connection credentials and App Sync setup are kept. Shared account playback defaults are separate. The app may restart.`,
+    actionText: t`Restore defaults`,
+    onConfirm: () => void restore(),
+  });
+  return (
+    <SettingsCard name="max-restore-defaults" title={t`Restore all settings defaults`} holds="local">
+      <SettingsRow label={t`Restore all settings defaults`}
+        help={t`Return Simple and Advanced app settings to the configured AIOS Max defaults.`}>
+        <Button data-ui="max-restore-defaults" intent="gray-outline"
+          className="w-full rounded-full sm:w-auto" loading={resetting}
+          disabled={resetting} onClick={confirm.open}>
+          <Trans>Restore defaults</Trans>
+        </Button>
+      </SettingsRow>
+      <ConfirmationDialog {...confirm} />
+    </SettingsCard>
+  );
+}
+
 export function AppSection() {
   const host = currentHost();
   const server = useServerInfo();
   return (
     <>
       {isAiosMax() && <MaxModeCard />}
+      {isAiosMax() && <MaxRestoreDefaultsCard />}
       {isAiosMax() && <MaxAccountDefaultsCard />}
       {isAiosMax() && usageStatsOffered() && <MaxAdvancedOnly><UsageStatsCard /></MaxAdvancedOnly>}
       {host.renderer?.choose && (
