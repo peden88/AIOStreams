@@ -24,6 +24,7 @@ data class AppIdentity(
     /** Usenet releases streamed by the app's own engine. */
     val usenet: Boolean,
     val aiosMax: Boolean = false,
+    val maxFactoryDefaults: Boolean = false,
 )
 
 /**

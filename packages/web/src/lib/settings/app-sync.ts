@@ -4,6 +4,7 @@ import { COLLECTIONS,mergeCollection } from './collection-merge';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { currentHost } from '@/lib/hosts';
 import { storage } from '@/lib/storage';
+import { isAiosMax, usesMaxFactoryDefaults } from './max-policy';
 import { readSeriesTracks, seriesTracksKey } from '@/lib/playback/series-tracks';
 import { libraryKey, readPersonalLists, readSavedSearches, readFeedback, readFollowedSeries, readLibraryStatuses, readExcludedGenres, readCatalogLayouts } from '@/lib/performance/personal-library';
 import { pinnedProfileKey, readPinnedShows } from '@/lib/jellyfin/pinned-shows';
@@ -22,7 +23,7 @@ export type Category = typeof CATEGORIES[number];
 type Mode = 'all' | 'type';
 type Policy = { enabled: boolean; mode: Mode; categories: Category[]; overrides: string[] };
 type State = { policy: Policy; status: 'off' | 'waiting' | 'syncing' | 'ready' | 'empty' | 'offline' | 'paused'; last?: number; devices: Record<string, Device>; history: number; self: string; overrideKeys: string[]; pending: number };
-const defaults = (): Policy => ({ enabled: false, mode: 'all', categories: ['appearance', 'controls', 'personalisation', 'playback'], overrides: [] });
+const defaults = (): Policy => ({ enabled: usesMaxFactoryDefaults(), mode: 'all', categories: usesMaxFactoryDefaults() ? [...CATEGORIES] : ['appearance', 'controls', 'personalisation', 'playback'], overrides: [] });
 const initial = (): State => ({ policy: defaults(), status: 'off', devices: {}, history: 0, self: '', overrideKeys: [], pending: 0 });
 let state = initial();
 let active: Controller | undefined;
@@ -35,7 +36,9 @@ export function appSyncAvailable() {
   return __STANDALONE__ && ['android-app', 'desktop'].includes(currentHost().name);
 }
 function category(key: string): Category | undefined {
-  if (key === 'aios-max-auto-install') return undefined;
+  if (key === 'aios-max-auto-install' || key === 'aios-max-settings-mode') return undefined;
+  // Max has its own update channel; never import or export another app's update choices.
+  if (isAiosMax() && /auto-install|update-channel/i.test(key)) return undefined;
   if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
   if (['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','smartRows'].includes(key)) return 'personalisation';
@@ -86,7 +89,7 @@ function codecs(client: JellyfinClient, userId: string): Map<string, PortableSet
 }
 function readPolicy(key: string): Policy {
   const raw = storage.get<Partial<Policy>>(key);
-  return { enabled: raw?.enabled === true, mode: raw?.mode === 'type' ? 'type' : 'all',
+  return { enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : defaults().enabled, mode: raw?.mode === 'type' ? 'type' : 'all',
     categories: Array.isArray(raw?.categories) ? CATEGORIES.filter(c => raw.categories!.includes(c)) : defaults().categories,
     overrides: Array.isArray(raw?.overrides) ? [...new Set(raw.overrides.filter(k=>typeof k==='string'&&k.length<=180))].slice(0,300) : [] };
 }

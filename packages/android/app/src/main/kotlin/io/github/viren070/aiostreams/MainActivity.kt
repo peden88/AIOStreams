@@ -86,7 +86,25 @@ class MainActivity : ComponentActivity() {
     private val youtube = YouTube { message -> runOnUiThread { page.send(message) } }
     private lateinit var controller: ListenableFuture<MediaController>
     private val screen = PlayerWindow(this)
-    private val renderer by lazy { RendererChoice(this, byDefault = onTv()) { webViewUsable(this) } }
+    // Persist the installation cohort once; an upgrade or renderer restart must
+    // never turn an existing installation into a fresh factory-default install.
+    private val maxFactoryDefaults by lazy {
+        if (!BuildConfig.AIOS_MAX) false else {
+            val prefs = getSharedPreferences("aios-max-factory", MODE_PRIVATE)
+            if (prefs.contains("v12")) prefs.getBoolean("v12", false) else {
+                val fresh = runCatching {
+                    @Suppress("DEPRECATION")
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    info.firstInstallTime == info.lastUpdateTime
+                }.getOrDefault(false)
+                prefs.edit().putBoolean("v12", fresh).commit()
+                fresh
+            }
+        }
+    }
+    private val renderer by lazy {
+        RendererChoice(this, byDefault = onTv() || maxFactoryDefaults) { webViewUsable(this) }
+    }
     private val levels by lazy { Levels(this) }
     private val watchNext by lazy { WatchNext(this) }
     private val trustedRoots by lazy { MpvEngine.trustedRoots(this).toByteArray() }
@@ -200,6 +218,7 @@ class MainActivity : ComponentActivity() {
             torrents = true,
             usenet = true,
             aiosMax = BuildConfig.AIOS_MAX,
+            maxFactoryDefaults = maxFactoryDefaults,
         )
         Engines.send = { json -> runOnUiThread { page.send(json) } }
         Engines.start(this)

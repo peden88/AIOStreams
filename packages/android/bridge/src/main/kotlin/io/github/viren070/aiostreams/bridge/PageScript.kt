@@ -27,6 +27,7 @@ fun pageScript(context: Context, identity: AppIdentity, storage: String?, render
               version: ${JsonPrimitive(identity.version)},
               platform: 'android',
               aiosMax: ${identity.aiosMax},
+              maxFactoryDefaults: ${identity.maxFactoryDefaults},
               tv: ${identity.tv},
               voice: ${identity.voice},
               player: ${identity.player},

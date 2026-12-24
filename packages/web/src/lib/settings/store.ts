@@ -1,6 +1,7 @@
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { storage } from '@/lib/storage';
+import { maxDeviceDefault, maxSyncedDefault } from './max-policy';
 
 /**
  * Where a setting lives: with the profile, on the device with a default for
@@ -368,7 +369,7 @@ export function synced<T>(
     read(layer = live) {
       const own = layer.own()[key];
       const raw =
-        own === BUILT_IN ? undefined : (own ?? layer.inherited()[key]);
+        own === BUILT_IN ? undefined : (own ?? layer.inherited()[key] ?? (layer === live ? maxSyncedDefault(key) : undefined));
       let last = seen.get(layer);
       if (!last || last.raw !== raw) {
         last = { raw, value: parse(raw) };
@@ -381,16 +382,16 @@ export function synced<T>(
       const inherited = layer.inherited()[key];
       layer.set(
         key,
-        raw === inherited
-          ? undefined
-          : (raw ?? (inherited === undefined ? undefined : BUILT_IN))
+        raw === undefined && (inherited !== undefined || (layer === live && maxSyncedDefault(key) !== undefined))
+          ? BUILT_IN
+          : raw === inherited ? undefined : raw
       );
     },
   };
   portableSettings.set(key, {
     kind: () => setting.kind,
     read: () => JSON.stringify(format(setting.read()) ?? null),
-    defaultRaw: () => JSON.stringify(format(parse(live.inherited()[key])) ?? null),
+    defaultRaw: () => JSON.stringify(format(parse(live.inherited()[key] ?? maxSyncedDefault(key))) ?? null),
     valid(raw) {
       try {
         const value: unknown = JSON.parse(raw);
@@ -505,14 +506,18 @@ export function device<T extends string | number | boolean>(
   was: Was<T>[] = []
 ): Setting<T> {
   DEVICE_KEYS.add(key);
-  const initial = () =>
+  const standard = () =>
     typeof fallback === 'function' ? fallback() : fallback;
   const ok = (value: unknown): value is T =>
-    typeof value === typeof initial() &&
+    typeof value === typeof standard() &&
     (!valid ||
       (typeof valid === 'function'
         ? valid(value as T)
         : valid.includes(value as T)));
+  const initial = () => {
+    const proposed = maxDeviceDefault(key);
+    return ok(proposed) ? proposed : standard();
+  };
   const defaultIn = (doc: Synced): T | undefined => {
     const raw =
       setting.kind === 'local' ? undefined : doc[deviceDefaultKey(key)];
