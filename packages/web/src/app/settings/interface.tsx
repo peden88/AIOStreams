@@ -254,6 +254,13 @@ function LanguageCard() {
 }
 
 function PerformanceCard() {
+  const [quietClock, setQuietClock] = useSetting(settings.performance.quietClock);
+  const [transformTimeline, setTransformTimeline] = useSetting(settings.performance.transformTimeline);
+  const [lazyVersionBadges, setLazyVersionBadges] = useSetting(settings.performance.lazyVersionBadges);
+  const [hideEmptyFilters, setHideEmptyFilters] = useSetting(settings.performance.hideEmptyFilters);
+  const [paceArtwork, setPaceArtwork] = useSetting(settings.performance.paceArtwork);
+  const [wideOverlay, setWideOverlay] = useSetting(settings.performance.wideOverlay);
+  const [compactHome, setCompactHome] = useSetting(settings.performance.compactHome);
   const [staticBackground, setStaticBackground] = useSetting(settings.performance.staticBackground);
   const [staticPosters, setStaticPosters] = useSetting(settings.performance.staticPosters);
   const [skipMenuBlur, setSkipMenuBlur] = useSetting(settings.performance.skipMenuBlur);
@@ -303,6 +310,55 @@ function PerformanceCard() {
         help={t`Update the hero after 140 ms on a single move or 300 ms during fast scrolling.`}
         value={adaptiveHero}
         onValueChange={setAdaptiveHero}
+      />
+      <Switch
+        side="right"
+        label={t`Compact home rows`}
+        help={t`Fit eight posters or three wide cards across the home screen and centre each row below the hero.`}
+        value={compactHome}
+        onValueChange={setCompactHome}
+      />
+      <Switch
+        side="right"
+        label={t`Overlay wide card details`}
+        help={t`Place titles, episode details and a thicker progress bar over the image on Home.`}
+        value={wideOverlay}
+        onValueChange={setWideOverlay}
+      />
+      <Switch
+        side="right"
+        label={t`Prioritise artwork while scrolling`}
+        help={t`Load the focused card first and wait for fast navigation to stop before fetching nearby artwork.`}
+        value={paceArtwork}
+        onValueChange={setPaceArtwork}
+      />
+      <Switch
+        side="right"
+        label={t`Hide empty quick filters`}
+        help={t`Show only filters with matching versions. Return to All if a selected filter loses its matches.`}
+        value={hideEmptyFilters}
+        onValueChange={setHideEmptyFilters}
+      />
+      <Switch
+        side="right"
+        label={t`Load version badges on demand`}
+        help={t`Match badges only for versions in the current page or carousel window.`}
+        value={lazyVersionBadges}
+        onValueChange={setLazyVersionBadges}
+      />
+      <Switch
+        side="right"
+        label={t`Optimise the seek bar`}
+        help={t`Scale played and buffered ranges without changing their layout during playback.`}
+        value={transformTimeline}
+        onValueChange={setTransformTimeline}
+      />
+      <Switch
+        side="right"
+        label={t`Reduce player clock updates`}
+        help={t`Pause the clock while controls are hidden and update the end time only when its displayed minute changes.`}
+        value={quietClock}
+        onValueChange={setQuietClock}
       />
     </SettingsCard>
   );

@@ -1,3 +1,7 @@
+import { CompactHome, useTvOption } from '@/lib/performance/tv-visuals';
+import { createArtworkGate } from '@/lib/performance/tv-policy';
+import { HomeArtwork } from '@/hooks/use-in-view';
+import { CompactRow } from '@/components/media/media-row';
 import { StableMediaRow } from './stable-media-row';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
@@ -147,8 +151,21 @@ export function HomePage() {
   const canFollow = pointer || tvLayout();
   const follow = heroMode !== 'rotate' && canFollow;
 
+  const compact = React.useContext(CompactHome);
+  const overlay = useTvOption(settings.performance.wideOverlay);
+  const pace = useTvOption(settings.performance.paceArtwork);
+  const pageShown = usePageShown();
+  const [gate] = React.useState(createArtworkGate);
+  React.useEffect(() => () => gate.reset(), [gate, pace, pageShown]);
+  const homeProps = {
+    'data-wide-overlay': overlay || undefined,
+    onFocusCapture: pace ? (event: React.FocusEvent<HTMLDivElement>) =>
+      gate.moved(performance.now(), event.target.closest('[data-ui=media-row]'),
+        event.target.closest('[data-ui=media-row-item]')) : undefined,
+  };
   const rows = (
-    <>
+    <HomeArtwork.Provider value={pace ? (pageShown ? gate : false) : null}>
+      <CompactRow.Provider value={compact}>
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
@@ -191,7 +208,8 @@ export function HomePage() {
           <LibraryRow key={view.Id} view={view} first={i === 0} />
         ))
       )}
-    </>
+    </CompactRow.Provider>
+    </HomeArtwork.Provider>
   );
 
   // Without catalogs the pinned hero would stand empty over the message.
@@ -204,6 +222,7 @@ export function HomePage() {
       >
         <div
           data-ui="home-rows"
+          {...homeProps}
           data-nav-start
           className="space-y-10 px-4 pb-16 pt-8 lg:ps-0 lg:pe-10"
         >
@@ -216,6 +235,7 @@ export function HomePage() {
       <Hero items={heroItems} loading={heroLoading} />
       <div
         data-ui="home-rows"
+        {...homeProps}
         data-nav-start
         className={cn(
           heroItems.length || heroLoading

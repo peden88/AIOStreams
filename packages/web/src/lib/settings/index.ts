@@ -1027,6 +1027,13 @@ export const settings = {
     ),
   },
   performance: {
+    compactHome: local(device<boolean>('aiostreams-tv-compact-home', true)),
+    wideOverlay: local(device<boolean>('aiostreams-tv-wide-overlay', true)),
+    paceArtwork: local(device<boolean>('aiostreams-tv-pace-artwork', true)),
+    hideEmptyFilters: local(device<boolean>('aiostreams-tv-hide-empty-filters', true)),
+    lazyVersionBadges: local(device<boolean>('aiostreams-tv-lazy-version-badges', true)),
+    transformTimeline: local(device<boolean>('aiostreams-tv-transform-timeline', true)),
+    quietClock: local(device<boolean>('aiostreams-tv-quiet-clock', true)),
     staticBackground: local(device<boolean>('aiostreams-tv-static-background', true)),
     staticPosters: local(device<boolean>('aiostreams-tv-static-posters', true)),
     skipMenuBlur: local(device<boolean>('aiostreams-tv-skip-menu-blur', true)),

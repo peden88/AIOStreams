@@ -1,6 +1,9 @@
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { cn } from '@aiostreams/ui/core/styling';
+import { settings } from '@/lib/settings';
+import { useTvOption } from '@/lib/performance/tv-visuals';
+import { timelineFill } from '@/lib/performance/tv-policy';
 import { clock } from '@/lib/format';
 import { isRepeat } from '@/lib/input';
 import { useLive, type Live } from '@/lib/live-value';
@@ -45,6 +48,7 @@ export function SeekBar({
   onStep(direction: number, held: boolean): void;
   onTogglePlay(): void;
 }) {
+  const transform = useTvOption(settings.performance.transformTimeline);
   // Held still while the controls hide.
   const live = useControlsShown();
   const positionMs = usePlayhead(playhead, (h) => h.positionMs, live);
@@ -127,7 +131,7 @@ export function SeekBar({
             key={r.startMs}
             data-ui="seek-bar-buffered"
             className="absolute inset-y-0 bg-white/30"
-            style={{
+            style={transform ? timelineFill(r.startMs, r.endMs, durationMs) : {
               left: percent(r.startMs),
               width: percent(r.endMs - r.startMs),
             }}
@@ -148,7 +152,7 @@ export function SeekBar({
         <div
           data-ui="seek-bar-progress"
           className="absolute inset-y-0 left-0 bg-brand-400"
-          style={{ width: percent(shown) }}
+          style={transform ? timelineFill(0, shown, durationMs) : { width: percent(shown) }}
         />
         {chapters.map(
           (c) =>

@@ -9,6 +9,13 @@ export function supportsTvVisuals() {
   return host.name === 'android-app' && !!host.tv && tvLayout();
 }
 
+export function useTvOption(option: import('@/lib/settings').Setting<boolean>) {
+  const [enabled] = useSetting(option);
+  return enabled && supportsTvVisuals();
+}
+
+export const CompactHome = React.createContext(false);
+
 // One setting subscription per option, independent of the number of cards.
 export const StaticPosters = React.createContext(false);
 export const StaticBackground = React.createContext(false);
@@ -22,6 +29,7 @@ export function TvVisuals({ children }: { children: React.ReactNode }) {
 
 function TvOptions({ children }: { children: React.ReactNode }) {
   const options = settings.performance;
+  const [compact] = useSetting(options.compactHome);
   const [background] = useSetting(options.staticBackground);
   const [posters] = useSetting(options.staticPosters);
   const [blur] = useSetting(options.skipMenuBlur);
@@ -34,19 +42,23 @@ function TvOptions({ children }: { children: React.ReactNode }) {
   }, [background]);
   React.useLayoutEffect(() => {
     const root = document.documentElement;
+    root.toggleAttribute('data-tv-compact', compact);
     root.toggleAttribute('data-tv-no-blur', blur);
     root.toggleAttribute('data-tv-less-motion', motion);
     return () => {
+      root.removeAttribute('data-tv-compact');
       root.removeAttribute('data-tv-no-blur');
       root.removeAttribute('data-tv-less-motion');
     };
-  }, [blur, motion]);
+  }, [compact, blur, motion]);
 
   return (
     <StaticBackground.Provider value={background}>
       <StaticPosters.Provider value={posters}>
         <LeanBackdrops.Provider value={lean}>
-          <AdaptiveFollow.Provider value={adaptive}>{children}</AdaptiveFollow.Provider>
+          <AdaptiveFollow.Provider value={adaptive}>
+            <CompactHome.Provider value={compact}>{children}</CompactHome.Provider>
+          </AdaptiveFollow.Provider>
         </LeanBackdrops.Provider>
       </StaticPosters.Provider>
     </StaticBackground.Provider>

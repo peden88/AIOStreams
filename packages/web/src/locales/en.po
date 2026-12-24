@@ -8035,3 +8035,59 @@ msgstr "Adaptive hero timing"
 #: src/app/settings/interface.tsx
 msgid "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
 msgstr "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
+
+#: src/app/settings/interface.tsx
+msgid "Compact home rows"
+msgstr "Compact home rows"
+
+#: src/app/settings/interface.tsx
+msgid "Fit eight posters or three wide cards across the home screen and centre each row below the hero."
+msgstr "Fit eight posters or three wide cards across the home screen and centre each row below the hero."
+
+#: src/app/settings/interface.tsx
+msgid "Overlay wide card details"
+msgstr "Overlay wide card details"
+
+#: src/app/settings/interface.tsx
+msgid "Place titles, episode details and a thicker progress bar over the image on Home."
+msgstr "Place titles, episode details and a thicker progress bar over the image on Home."
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise artwork while scrolling"
+msgstr "Prioritise artwork while scrolling"
+
+#: src/app/settings/interface.tsx
+msgid "Load the focused card first and wait for fast navigation to stop before fetching nearby artwork."
+msgstr "Load the focused card first and wait for fast navigation to stop before fetching nearby artwork."
+
+#: src/app/settings/interface.tsx
+msgid "Hide empty quick filters"
+msgstr "Hide empty quick filters"
+
+#: src/app/settings/interface.tsx
+msgid "Show only filters with matching versions. Return to All if a selected filter loses its matches."
+msgstr "Show only filters with matching versions. Return to All if a selected filter loses its matches."
+
+#: src/app/settings/interface.tsx
+msgid "Load version badges on demand"
+msgstr "Load version badges on demand"
+
+#: src/app/settings/interface.tsx
+msgid "Match badges only for versions in the current page or carousel window."
+msgstr "Match badges only for versions in the current page or carousel window."
+
+#: src/app/settings/interface.tsx
+msgid "Optimise the seek bar"
+msgstr "Optimise the seek bar"
+
+#: src/app/settings/interface.tsx
+msgid "Scale played and buffered ranges without changing their layout during playback."
+msgstr "Scale played and buffered ranges without changing their layout during playback."
+
+#: src/app/settings/interface.tsx
+msgid "Reduce player clock updates"
+msgstr "Reduce player clock updates"
+
+#: src/app/settings/interface.tsx
+msgid "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."
+msgstr "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."

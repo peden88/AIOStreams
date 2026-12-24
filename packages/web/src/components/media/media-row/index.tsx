@@ -10,6 +10,10 @@ import { useRushed } from './rushed';
 import { ITEM_WIDTH, Placeholder, Slide, type RowShape } from './slide';
 import { useWindow, within } from './window';
 
+import { compactColumns } from '@/lib/performance/tv-policy';
+
+export const CompactRow = React.createContext(false);
+
 const RUSHED_CARDS = 2;
 
 /** A poster caption's height, which a `--row-card-h` cap leaves room for. */
@@ -68,13 +72,15 @@ export function MediaRow({
   const restoreKey = useEntryKey(id);
   const [start] = React.useState(startIndex ?? 0);
   const [lines] = useSetting(settings.interface.posterLines);
-  const width = itemClass ?? ITEM_WIDTH[shape];
+  const compact = React.useContext(CompactRow);
+  const columns = compact && !itemClass ? compactColumns(shape) : undefined;
+  const width = itemClass ?? (columns ? 'tv-home-slide' : ITEM_WIDTH[shape]);
   const items = React.useMemo(
     () => React.Children.toArray(children),
     [children]
   );
   const empty = !loading && !items.length;
-  const { drawn, fading, onView } = useWindow(items.length, start, shape);
+  const { drawn, fading, onView } = useWindow(items.length, start, shape, columns);
   const section = React.useRef<HTMLElement>(null);
   const ref = React.useMemo(() => mergeRefs([section, rowRef]), [rowRef]);
   const rushed = useRushed(section, !loading && !empty);
@@ -115,7 +121,7 @@ export function MediaRow({
           <Slide key="loading" className={width}>
             <LoadingCard onHeld={setHeld}>{placeholder}</LoadingCard>
           </Slide>,
-          ...placeholders(waiting || empty ? 0 : 7),
+          ...placeholders(waiting || empty ? 0 : (columns ?? 8) - 1),
         ]
       : [...items.map(card), ...placeholders(loadingMore ? 4 : 0)];
   const head = (
@@ -151,7 +157,8 @@ export function MediaRow({
       data-nav-group
       data-nav-box
       data-nav-resume
-      style={{ '--poster-text': posterText(lines) } as React.CSSProperties}
+      data-compact-row={columns}
+      style={{ '--poster-text': posterText(lines), '--tv-columns': columns } as React.CSSProperties}
     >
       {native ? (
         <>
@@ -161,7 +168,7 @@ export function MediaRow({
             start={start}
             onEnd={onEndReached}
             onView={onView}
-            cardsKey={`${cards.length} ${drawn} ${rushed}`}
+            cardsKey={`${cards.length} ${drawn} ${rushed} ${columns ?? 0}`}
           >
             {cards}
           </NativeRow>

@@ -1,3 +1,5 @@
+import { visibleFilters } from '@/lib/performance/tv-policy';
+import { useTvOption } from '@/lib/performance/tv-visuals';
 import { useAction, useDialogStart } from '@/lib/input';
 import { versionCarouselStart, versionCarouselIndex, versionCarouselStep } from '@/lib/performance/version-carousel';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
@@ -83,6 +85,20 @@ export interface Request {
 
 const FILTER_FROM = 8;
 
+/** If refreshed results remove the focused pill, keep navigation in this row. */
+function restoreFilterFocus(button: HTMLButtonElement | null) {
+  if (!button) return;
+  return () => {
+    if (document.activeElement !== button) return;
+    const group = button.closest('[data-ui=versions-quick]');
+    queueMicrotask(() => {
+      if (button.isConnected || !group?.isConnected || document.activeElement !== document.body) return;
+      const all = group.querySelector<HTMLElement>('[data-ui=versions-quick-filter]');
+      if (all) focusOn(all);
+    });
+  };
+}
+
 /** Opens with no field focused, so a phone's keyboard stays down. */
 export function focusSelf(e: Event) {
   e.preventDefault();
@@ -145,11 +161,21 @@ export function Versions({
     () => new Map(sources.map((s) => [s, versionText(s)])),
     [sources]
   );
-  const shownBadges = React.useMemo(
-    () => new Map(sources.map((s) => [s, matchBadges(texts.get(s)!, badges)])),
-    [sources, texts, badges]
-  );
-  const quick = React.useMemo(
+  const hideEmpty = useTvOption(settings.performance.hideEmptyFilters);
+  const lazyBadges = useTvOption(settings.performance.lazyVersionBadges);
+  const badgesFor = React.useMemo(() => {
+    const cache = new Map<SourceInfo, ReturnType<typeof matchBadges>>();
+    const read = (source: SourceInfo) => {
+      const known = cache.get(source);
+      if (known) return known;
+      const result = matchBadges(texts.get(source)!, badges);
+      cache.set(source, result);
+      return result;
+    };
+    if (!lazyBadges) sources.forEach(read);
+    return read;
+  }, [sources, texts, badges, lazyBadges]);
+  const counted = React.useMemo(
     () =>
       quickFilters.map((q) => {
         const test = compileQuery(q.query, q.fields);
@@ -160,17 +186,21 @@ export function Versions({
       }),
     [quickFilters, sources, texts]
   );
+  const quick = React.useMemo(() => visibleFilters(counted, hideEmpty), [counted, hideEmpty]);
   const chosen = quick.find((q) => q.name === quickName);
+  React.useEffect(() => {
+    if (hideEmpty && !refreshing && quickName !== null && !chosen) setQuickName(null);
+  }, [hideEmpty, refreshing, quickName, chosen]);
   const typed = React.useMemo(() => compileQuery(filter), [filter]);
   const filtered = !!filter.trim() || !!chosen;
   const notices = React.useMemo(
     () => placedNotices(info.data, sources),
     [info.data, sources]
   );
-  const shown = sources.filter((s) => {
+  const shown = React.useMemo(() => sources.filter((s) => {
     const text = texts.get(s)!;
     return (!chosen || !!chosen.test?.(text)) && !!typed?.(text);
-  });
+  }), [sources, texts, chosen, typed]);
   const pageKey = `${quickName ?? ''}|${filter}`;
   const [paged, setPaged] = React.useState({ key: pageKey, limit: PAGE });
   const limit = paged.key === pageKey ? paged.limit : PAGE;
@@ -356,7 +386,8 @@ export function Versions({
         : t`Pick the version to download.`}
     </p>
   );
-  const quickRow = !!quick.length && !!sources.length && (
+  // Keep All as a stable focus target when the last matching pill goes away.
+  const quickRow = !!counted.length && !!sources.length && (
     <PillRow
       data-ui="versions-quick"
       data-nav-group
@@ -376,6 +407,7 @@ export function Versions({
       {quick.map((q) => (
         <Button
           key={q.name}
+          ref={hideEmpty ? restoreFilterFocus : undefined}
           data-ui="versions-quick-filter"
           size="sm"
           intent={chosen === q ? 'white' : 'gray-subtle'}
@@ -574,6 +606,7 @@ export function Versions({
         {rows.map((source, rowIndex) => {
           if (isNotice(source))
             return <Notice key={source.Id} notice={source} />;
+          const matched = badgesFor(source);
           const carouselIndex = carouselCards ? windowStart + rowIndex : undefined;
           const link = directUrl(client, item.Id!, source);
           const actions = [
@@ -692,12 +725,12 @@ export function Versions({
                       {source.aiostreams.description}
                     </span>
                   )}
-                  {!!shownBadges.get(source)?.length && (
+                  {!!matched.length && (
                     <span
                       data-ui="version-badges"
                       className="flex flex-wrap gap-1 pt-1"
                     >
-                      {shownBadges.get(source)!.map((badge) => (
+                      {matched.map((badge) => (
                         <BadgeChip
                           key={badge.image ?? badge.label}
                           badge={badge}

@@ -7984,3 +7984,59 @@ msgstr ""
 #: src/app/settings/interface.tsx
 msgid "Update the hero after 140 ms on a single move or 300 ms during fast scrolling."
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Compact home rows"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Fit eight posters or three wide cards across the home screen and centre each row below the hero."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Overlay wide card details"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Place titles, episode details and a thicker progress bar over the image on Home."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise artwork while scrolling"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Load the focused card first and wait for fast navigation to stop before fetching nearby artwork."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Hide empty quick filters"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Show only filters with matching versions. Return to All if a selected filter loses its matches."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Load version badges on demand"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Match badges only for versions in the current page or carousel window."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Optimise the seek bar"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Scale played and buffered ranges without changing their layout during playback."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Reduce player clock updates"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Pause the clock while controls are hidden and update the end time only when its displayed minute changes."
+msgstr ""

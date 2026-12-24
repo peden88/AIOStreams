@@ -1,3 +1,4 @@
+import { useTvOption } from '@/lib/performance/tv-visuals';
 import type { PlayingRelease } from '@/lib/subtitles/tracks';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -1298,8 +1299,13 @@ export function PlayerTime({
 }
 
 function PlayerClock() {
+  const quiet = useTvOption(settings.performance.quietClock);
+  const visible = useControlsShown();
+  const running = !quiet || visible;
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => {
+    if (!running) return;
+    if (quiet) setNow(new Date());
     let timer = 0;
     const next = () => {
       setNow(new Date());
@@ -1307,7 +1313,7 @@ function PlayerClock() {
     };
     timer = window.setTimeout(next, 60_000 - (Date.now() % 60_000));
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [quiet, running]);
   return (
     <p
       data-ui="player-clock"
@@ -1323,8 +1329,16 @@ function EndsAt({
   rate,
   ...props
 }: TimeProps & { durationMs: number; rate: number }) {
-  const at = usePlayedMs(props);
+  const quiet = useTvOption(settings.performance.quietClock);
   const live = useControlsShown();
+  const preview = useLive(props.at);
+  const end = (position: number) => Date.now() +
+    Math.max(0, durationMs - position) / (rate || 1);
+  // Subscribe to the displayed minute instead of redrawing every second.
+  // A scrub overrides it immediately, including while playback is paused.
+  const value = usePlayhead(props.playhead, (head) => quiet
+    ? Math.floor(end(head.positionMs) / 60_000)
+    : Math.floor(head.positionMs / 1000), live && preview == null);
   // The end moves on while paused.
   const [, tick] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
@@ -1333,9 +1347,8 @@ function EndsAt({
     return () => window.clearInterval(timer);
   }, [live]);
   if (durationMs <= 0) return null;
-  const endsAt = clockTime(
-    Date.now() + Math.max(0, durationMs - at) / (rate || 1)
-  );
+  const endsAt = clockTime(preview != null ? end(preview) :
+    quiet ? value * 60_000 : end(value * 1000));
   return (
     <p
       data-ui="player-ends"

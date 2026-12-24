@@ -1,4 +1,5 @@
 import React from 'react';
+import type { createArtworkGate } from '@/lib/performance/tv-policy';
 import { currentHost } from '@/lib/hosts';
 import { glideShift } from '@/lib/input/glide';
 import { readSoon } from '@/lib/read-soon';
@@ -15,6 +16,10 @@ export const ScrollRoot = React.createContext<Element | null>(null);
  */
 export const RowScroller =
   React.createContext<React.RefObject<Element | null> | null>(null);
+
+// null: original loading policy. false: home is covered by another page.
+export const HomeArtwork =
+  React.createContext<ReturnType<typeof createArtworkGate> | false | null>(null);
 
 const ROW_MARGIN = '0px 100%';
 
@@ -344,24 +349,41 @@ export function useNear<T extends Element>(
   const ref = React.useRef<T>(null);
   const root = React.useContext(ScrollRoot);
   const row = React.useContext(RowScroller);
+  const gate = React.useContext(HomeArtwork);
   const [near, setNear] = React.useState(already);
   const [sight, setSight] = React.useState(true);
   React.useEffect(() => {
     const el = ref.current;
-    if (near || !el) return;
+    if (near || !el || gate === false) return;
     const scroller = row?.current;
-    const stop = watch(
-      el,
-      scroller ?? root,
-      scroller ? ROW_MARGIN : rootMargin,
-      (entry) => {
-        if (!entry.isIntersecting) return;
+    let active = true;
+    let stop: () => void;
+    const check = () => {
+      if (!active) return;
+      stop = watch(el, scroller ?? root, scroller ? ROW_MARGIN : rootMargin, (entry) => {
+        if (!active || !entry.isIntersecting) return;
         stop();
-        if (scroller) setSight(inRowSight(entry));
+        const sight = !scroller || inRowSight(entry);
+        // Keep visible posters moving horizontally. When crossing rows only
+        // the focused card starts immediately. Re-measure after the burst.
+        if (gate && scroller) {
+          const focused = document.activeElement;
+          const urgent = !!focused && focused !== document.body && focused.contains(el);
+          const visible = sight && scroller.contains(focused) &&
+            entry.boundingClientRect.bottom > 0 && entry.boundingClientRect.top < innerHeight;
+          if (gate.defer(urgent, visible, check, el.closest('[data-ui=media-row-item]'))) return;
+        }
+        active = false;
+        if (scroller) setSight(sight);
         setNear(true);
-      }
-    );
-    return stop;
-  }, [near, root, row, rootMargin]);
+      });
+    };
+    check();
+    return () => {
+      active = false;
+      stop();
+      gate?.forget(check);
+    };
+  }, [near, root, row, rootMargin, gate]);
   return [ref, near, sight] as const;
 }

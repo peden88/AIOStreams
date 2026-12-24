@@ -755,3 +755,68 @@ html[data-tv-less-motion] [data-ui='hero-backdrop'] {
   animation-duration: 10ms !important;
   transition-duration: 10ms !important;
 }
+
+/* The same slide geometry applies to loaded, windowed and placeholder cards. */
+[data-compact-row] .tv-home-slide {
+  flex: 0 0 calc((100% - 6px) / var(--tv-columns));
+  max-width: none;
+  padding-inline-start: .5rem;
+}
+[data-compact-row] [data-nav-self-scroll] { margin-inline-end: -8px; }
+[data-compact-row] [data-nav-row] { margin-inline-start: -.5rem; }
+html[data-tv-compact] [data-ui='home-rows'] { gap: 2px; }
+html[data-tv-compact] [data-ui='home-rows'] [data-ui='media-row-title'] {
+  text-shadow: 0 1px 4px #000c;
+}
+html[data-tv-compact] [data-ui='hero-rows'][data-scroll-restoration-id='home-rows'] {
+  container-type: size;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+html[data-tv-compact] [data-ui='hero-rows'] [data-ui='home-rows'] { padding-top: 0; }
+html[data-tv-compact] [data-ui='hero-rows'] [data-ui='home-rows'] [data-ui='media-row'] {
+  min-height: calc(100dvh - var(--hero-h) - 26px);
+  min-height: calc(100cqh - 26px);
+  margin: 24px 0 0;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-bottom: 12px;
+}
+[data-wide-overlay] [data-shape='wide'] { --poster-text: 0rem !important; }
+[data-wide-overlay] [data-ui='wide-card'],
+[data-wide-overlay] [data-ui='wide-card'] [data-focus='own'],
+[data-wide-overlay] [data-ui='wide-card-image'] { position: relative; }
+[data-wide-overlay] [data-ui='wide-card-image']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(0deg,#000e,#0007 5rem,transparent 9rem);
+}
+[data-wide-overlay] [data-ui='media-row'] [data-ui='progress-bar'] {
+  scale: 1 2;
+  transform-origin: bottom;
+}
+[data-wide-overlay] [data-ui='wide-card-image'] [data-ui='progress-bar'] { z-index: 4; }
+[data-wide-overlay] [data-ui='wide-card-text'] {
+  position: absolute;
+  inset-inline: .8rem;
+  bottom: 1rem;
+  z-index: 3;
+  align-items: flex-end;
+  text-shadow: 0 1px 3px #000;
+}
+[data-wide-overlay] [data-ui='wide-card-subtitle'] { color: #d6d6dc; }
+[data-wide-overlay] [data-ui='wide-card-meta'] {
+  color: #fff;
+  font-weight: 600;
+  background: #0009;
+  padding: 2px 6px;
+  border-radius: 5px;
+  text-shadow: none;
+}

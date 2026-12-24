@@ -18,7 +18,8 @@ interface Windowing {
 
 const WINDOWING: Windowing = { over: 40, ahead: 24, margin: 12 };
 
-function windowing(shape: RowShape): Windowing {
+function windowing(shape: RowShape, columns?: number): Windowing {
+  if (columns) return { over: columns + 2, ahead: columns + 2, margin: 3 };
   if (!currentHost().tv) return WINDOWING;
   const screenful = shape === 'wide' ? 6 : 10;
   return { over: screenful, ahead: screenful, margin: 3 };
@@ -29,8 +30,8 @@ function windowing(shape: RowShape): Windowing {
  * it has been scrolled, letting go of those left behind. Only the first ones
  * fade in; later ones are drawn ahead of the view.
  */
-export function useWindow(count: number, start: number, shape: RowShape) {
-  const { over, ahead, margin } = windowing(shape);
+export function useWindow(count: number, start: number, shape: RowShape, columns?: number) {
+  const { over, ahead, margin } = windowing(shape, columns);
   const [first] = React.useState<Range>([
     Math.max(0, start - margin),
     start + ahead,
