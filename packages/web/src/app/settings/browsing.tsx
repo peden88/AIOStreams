@@ -8,7 +8,7 @@ import { premierePlacement, type ContinueAction, type PremierePlacement, type Pr
 import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
-import { Switch } from '@aiostreams/ui/switch';
+import { Switch } from '@/components/switch';
 import { touchScreen } from '@/lib/device';
 import { currentHost } from '@/lib/hosts';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';

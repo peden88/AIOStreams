@@ -8,7 +8,7 @@ import { supportsVisualPolish } from '@/lib/performance/visual-polish';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   BiBarChartAlt2,
   BiChevronLeft,
@@ -61,6 +61,7 @@ import { focusOn, keyboardFocus, tab } from '@/lib/input';
 import { clock } from '@/lib/format';
 import { cn } from '@aiostreams/ui/core/styling';
 import { backdropUrl, landscapeUrl } from '@/lib/artwork/urls';
+import { openLink } from '@/lib/links';
 import { itemPath, navigate } from '@/lib/paths';
 import { settings, useSetting } from '@/lib/settings';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
@@ -879,7 +880,7 @@ function Notice({ notice }: { notice: SourceInfo }) {
                 className="rounded-full"
                 icon={<BiLinkExternal />}
                 aria-label={t`Open link`}
-                onClick={() => window.open(externalUrl, '_blank', 'noopener')}
+                onClick={() => openLink(externalUrl)}
               />
             }
           >

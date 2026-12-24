@@ -42,7 +42,7 @@ import {
   type AppTrack,
   type ShellMessage,
 } from './bridge';
-import { exoStats } from './exo-stats';
+import { sentStats } from './player-stats';
 import { passthroughFormats } from './sound';
 
 const statsPages = (): Track[] => [
@@ -147,6 +147,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       headers: live ? liveHeaders(played.headers) : played.headers,
       startMs: played.startMs,
       live,
+      preview: !!file?.preview,
       append,
       ...(scoped && !append && file && { initial: {
         paused: !!file.paused, subtitleDelayMs: file.subtitleDelayMs,
@@ -175,7 +176,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       server: subtitles.find((s) => subtitleAddress(s) === t.url)?.id,
     }));
 
-  const exoPlayerStats = exoStats();
+  const sent = sentStats();
   const showOverlay = (page: string | null) => {
     statsPage = page;
     send('player-stats-overlay', { page });
@@ -475,8 +476,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       },
     },
     get stats() {
-      return playsWithExoPlayer()
-        ? exoPlayerStats
+      return playsWithExoPlayer() || has('sendsStats')
+        ? sent
         : { pages: statsPages(), draw: showOverlay };
     },
     picksTracks: true,
@@ -594,6 +595,7 @@ export function playerSettings() {
     dialogueBoost: audio.dialogueBoost.read(),
     nightMode: audio.nightMode.read(),
     ac3Encode: audio.ac3Encode.read(),
+    objectAudio: audio.objectAudio.read(),
     cacheMb: Number(settings.player.cacheSize.read()) || 0,
     upscaling: upscalingOn(),
     frameRate: video.frameRate.read(),

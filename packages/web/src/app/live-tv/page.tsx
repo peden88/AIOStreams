@@ -37,7 +37,7 @@ import {
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
 import { airTime, dayLabel } from '@/lib/format';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { lastVersions } from '@/lib/playback/sources';
 import {
   canPreview,
