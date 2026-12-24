@@ -1,3 +1,4 @@
+import { useEpisodeMemory } from './episode-memory';
 import { useTvDrawer, useDrawerBody } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -47,7 +48,8 @@ export function EpisodeCarouselSheet({
   // Focus changes redraw only the synopsis, never the entire windowed row.
   const [highlighted] = React.useState(() => createLive<string | undefined>(undefined));
   const shownSeasons = seasons.data?.Items ?? [];
-  const seasonId = picked ?? playingSeasonId(item, shownSeasons);
+  const memory = useEpisodeMemory(item, open, shownSeasons);
+  const seasonId = picked ?? memory.position?.season ?? playingSeasonId(item, shownSeasons);
   const episodes = useEpisodes(seriesId, open ? seasonId : undefined);
   const list = React.useRef<HTMLDivElement>(null);
   const header = React.useRef<HTMLDivElement>(null);
@@ -58,7 +60,9 @@ export function EpisodeCarouselSheet({
   const items = React.useMemo(() =>
     ready ? filterCarouselEpisodes(episodes.data?.Items ?? [], filter, item.Id) : [],
     [episodes.data, filter, item.Id, ready]);
-  const startIndex = episodeStartIndex(items, item.Id);
+  const saved = memory.position;
+  const startIndex = saved && saved.season === seasonId && items.some(e => e.Id === saved.episode)
+    ? episodeStartIndex(items, saved.episode) : episodeStartIndex(items, item.Id);
   const waiting = !ready || episodes.isLoading || (!seasonId && seasons.isLoading);
 
   const close = () => {
@@ -70,6 +74,7 @@ export function EpisodeCarouselSheet({
   };
 
   const jumpToCurrent = (event: React.MouseEvent<HTMLButtonElement>) => {
+    memory.reset();
     pendingJump.current = event.currentTarget;
     lastCard.current = null;
     highlighted.set(undefined);
@@ -211,7 +216,10 @@ export function EpisodeCarouselSheet({
                 playhead={playhead}
                 durationMs={durationMs}
                 loading={loadingId === episode.Id}
-                onHighlight={() => highlighted.set(episode.Id)}
+                onHighlight={() => {
+                  memory.remember(seasonId, episode.Id);
+                  highlighted.set(episode.Id);
+                }}
                 onPick={() => {
                   switch (episodeCarouselChoice(episode, item.Id)) {
                     case 'close': close(); break;

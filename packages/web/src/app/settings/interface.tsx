@@ -255,6 +255,9 @@ function LanguageCard() {
 }
 
 function PerformanceCard() {
+  const [fastReturn, setFastReturn] = useSetting(settings.performance.fastReturn);
+  const [fastSeasons, setFastSeasons] = useSetting(settings.performance.fastSeasons);
+  const [predictDetails, setPredictDetails] = useSetting(settings.performance.predictDetails);
   const [filterIndex, setFilterIndex] = useSetting(settings.performance.filterIndex);
   const [artworkBatches, setArtworkBatches] = useSetting(settings.performance.artworkBatches);
   const [quietClock, setQuietClock] = useSetting(settings.performance.quietClock);
@@ -273,6 +276,13 @@ function PerformanceCard() {
   return (
     <>
     <SettingsCard name="performance" title={t`Performance · Home`} holds="local">
+      <Switch
+        side="right"
+        label={t`Predictive title details`}
+        help={t`After focus rests for 400 ms, load title details, artwork and the opening season. No stream searches.`}
+        value={predictDetails}
+        onValueChange={setPredictDetails}
+      />
       <Switch
         side="right"
         label={t`Compact home rows`}
@@ -333,6 +343,20 @@ function PerformanceCard() {
       />
     </SettingsCard>
     <SettingsCard name="tv-navigation" title={t`Navigation and versions`} holds="local">
+      <Switch
+        side="right"
+        label={t`Fast screen return`}
+        help={t`Restore the focused card and row positions on retained Home and title screens.`}
+        value={fastReturn}
+        onValueChange={setFastReturn}
+      />
+      <Switch
+        side="right"
+        label={t`Faster episodes and seasons`}
+        help={t`Prepare neighbouring seasons, limit long episode lists and remember the last episode browsed.`}
+        value={fastSeasons}
+        onValueChange={setFastSeasons}
+      />
       <Switch
         side="right"
         label={t`Reuse quick filter matches`}

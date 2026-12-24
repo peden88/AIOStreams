@@ -1,3 +1,4 @@
+import { HomePrediction, useHomePrediction } from '@/lib/performance/browse-ahead';
 import { CompactHome, useTvOption } from '@/lib/performance/tv-visuals';
 import { createArtworkGate } from '@/lib/performance/tv-policy';
 import { HomeArtwork } from '@/hooks/use-in-view';
@@ -155,6 +156,7 @@ export function HomePage() {
   const overlay = useTvOption(settings.performance.wideOverlay);
   const pace = useTvOption(settings.performance.paceArtwork);
   const pageShown = usePageShown();
+  const prediction = useHomePrediction(pageShown);
   const batches = useTvOption(settings.performance.artworkBatches);
   const gate = React.useMemo(() => createArtworkGate(batches), [batches]);
   React.useEffect(() => () => gate.reset(), [gate, pace, pageShown]);
@@ -166,6 +168,7 @@ export function HomePage() {
   };
   const rows = (
     <HomeArtwork.Provider value={pace ? (pageShown ? gate : false) : null}>
+      <HomePrediction.Provider value={prediction}>
       <CompactRow.Provider value={compact}>
       <EpisodeRow
         id="resume"
@@ -210,6 +213,7 @@ export function HomePage() {
         ))
       )}
     </CompactRow.Provider>
+    </HomePrediction.Provider>
     </HomeArtwork.Provider>
   );
 

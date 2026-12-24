@@ -1027,6 +1027,9 @@ export const settings = {
     ),
   },
   performance: {
+    fastReturn: local(device<boolean>('aiostreams-tv-fast-return', true)),
+    fastSeasons: local(device<boolean>('aiostreams-tv-fast-seasons', true)),
+    predictDetails: local(device<boolean>('aiostreams-tv-predict-details', true)),
     filterIndex: local(device<boolean>('aiostreams-tv-filter-index', true)),
     artworkBatches: local(device<boolean>('aiostreams-tv-artwork-batches', true)),
     compactHome: local(device<boolean>('aiostreams-tv-compact-home', true)),

@@ -61,6 +61,7 @@ import {
   useStraightPlay,
   useVersionPicker,
 } from '@/features/versions/version-picker';
+import { HomePrediction } from '@/lib/performance/browse-ahead';
 import { useHeroTarget } from './hero';
 import { useCardPreview } from './card-preview';
 import { useArtTarget } from '@/lib/artwork/background';
@@ -225,6 +226,7 @@ export function ItemMenu({
   children,
   ...target
 }: MenuTarget & { children: React.ReactNode }) {
+  const prediction = React.useContext(HomePrediction);
   const heroTarget = useHeroTarget(target.item);
   const preview = useCardPreview(target.item);
   const art = useArtTarget(target.item);
@@ -241,11 +243,13 @@ export function ItemMenu({
       art?.onPointerLeave();
     },
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      prediction?.focus(target.item, e.currentTarget);
       heroTarget?.onFocus();
       preview?.onFocus(e);
       art?.onFocus(e);
     },
     onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      prediction?.leave();
       preview?.onBlur(e);
       art?.onBlur();
     },

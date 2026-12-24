@@ -1,3 +1,4 @@
+import { useSeasonAhead } from '@/lib/performance/browse-ahead';
 import React from 'react';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -86,6 +87,7 @@ export const Seasons = React.memo(function Seasons({
   const rateSeason =
     !tvLayout() && list.filter((s) => (s.IndexNumber ?? 0) > 0).length > 1;
   const episodes = useEpisodes(series.Id!, seasonId);
+  useSeasonAhead(series.Id!, list, seasonId, !!episodes.data, episodes.dataUpdatedAt);
   const items = episodes.data?.Items ?? [];
   const loading = seasons.isLoading || episodes.isLoading;
   const summary = seasonSummary(season, items);

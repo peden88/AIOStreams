@@ -35,6 +35,7 @@ function TvOptions({ children }: { children: React.ReactNode }) {
   const [blur] = useSetting(options.skipMenuBlur);
   const [motion] = useSetting(options.reduceTransitions);
   const [lean] = useSetting(options.leanBackdrops);
+  const [restore] = useSetting(options.fastReturn);
   const [adaptive] = useSetting(options.adaptiveHero);
 
   React.useLayoutEffect(() => {
@@ -42,15 +43,17 @@ function TvOptions({ children }: { children: React.ReactNode }) {
   }, [background]);
   React.useLayoutEffect(() => {
     const root = document.documentElement;
+    root.toggleAttribute('data-tv-fast-return', restore);
     root.toggleAttribute('data-tv-compact', compact);
     root.toggleAttribute('data-tv-no-blur', blur);
     root.toggleAttribute('data-tv-less-motion', motion);
     return () => {
+      root.removeAttribute('data-tv-fast-return');
       root.removeAttribute('data-tv-compact');
       root.removeAttribute('data-tv-no-blur');
       root.removeAttribute('data-tv-less-motion');
     };
-  }, [compact, blur, motion]);
+  }, [compact, blur, motion, restore]);
 
   return (
     <StaticBackground.Provider value={background}>

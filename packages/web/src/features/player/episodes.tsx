@@ -1,3 +1,5 @@
+import { useEpisodeMemory } from './episode-memory';
+import { episodeWindow } from '@/lib/performance/browse';
 import { useTvDrawer, useDrawerBody } from './tv-drawer';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -36,28 +38,42 @@ export function EpisodesSheet({
   const seriesId = item.SeriesId!;
   const seasons = useSeasons(seriesId, open);
   const [picked, setPicked] = React.useState<string>();
-  const seasonId = picked ?? item.SeasonId ?? seasons.data?.Items?.[0]?.Id;
+  const shownSeasons = seasons.data?.Items ?? [];
+  const memory = useEpisodeMemory(item, open, shownSeasons);
+  const seasonId = picked ?? memory.position?.season ?? item.SeasonId ?? shownSeasons[0]?.Id;
   const episodes = useEpisodes(seriesId, open ? seasonId : undefined);
   const list = React.useRef<HTMLDivElement>(null);
   const picker = useVersionPicker();
 
   const items = ready ? episodes.data?.Items ?? [] : [];
-  const playing = items.some((e) => e.Id === item.Id);
+  const saved = memory.position;
+  const target = saved && saved.season === seasonId &&
+    items.some(e => e.Id === saved.episode && !unavailableKind(e)) ? saved.episode : item.Id;
+  const initial = items.findIndex(e => e.Id === target);
+  const playing = initial >= 0;
+  const [anchor, setAnchor] = React.useState<number>();
+  React.useLayoutEffect(() => { setAnchor(undefined); }, [seasonId, open, item.Id]);
+  const { start, end } = episodeWindow(items.length, anchor ?? initial, memory.enabled);
+  const windowed = end - start < items.length;
+  // Include a reachable neighbour across any run of unavailable episodes.
+  let first = start, after = end;
+  while (first > 0 && unavailableKind(items[first])) first--;
+  while (after < items.length && unavailableKind(items[after - 1])) after++;
+  const step = 6.5; // 6.25 rem per row plus the 0.25 rem gap
   // After the dialog focuses its first button.
   React.useEffect(() => {
     if (!open || !playing) return;
     const timer = setTimeout(() => {
       const box = list.current;
-      const row = box?.querySelector<HTMLElement>('[data-current]');
+      const row = box?.querySelector<HTMLElement>('[data-episode-start]');
       if (!box || !row) return;
       box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
       const at = keyboardFocus();
       if (at && box.closest('[role=dialog]')?.contains(at)) focusOn(row);
     });
     return () => clearTimeout(timer);
-  }, [open, playing]);
+  }, [open, playing, seasonId, target]);
 
-  const shownSeasons = seasons.data?.Items ?? [];
   useTvDrawer('episodes', open, () => { onClose(); setPicked(undefined); });
   return (
     <Drawer
@@ -119,6 +135,17 @@ export function EpisodesSheet({
           key={seasonId}
           ref={list}
           data-ui="player-episodes-list"
+          style={windowed ? {
+            paddingTop: `${0.5 + first * step}rem`,
+            paddingBottom: `calc(${0.5 + (items.length - after) * step}rem + env(safe-area-inset-bottom))`,
+            overflowAnchor: 'none',
+          } : undefined}
+          onScroll={windowed ? (event) => {
+            const box = event.currentTarget;
+            const size = parseFloat(getComputedStyle(document.documentElement).fontSize) * step;
+            const middle = Math.floor((box.scrollTop + box.clientHeight / 2) / size);
+            if (middle < start + 5 || middle >= end - 5) setAnchor(middle);
+          } : undefined}
           data-nav-group
           className="relative min-h-0 flex-1 space-y-1 overflow-y-auto border-t border-white/5 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
         >
@@ -127,10 +154,17 @@ export function EpisodesSheet({
               <Trans>Could not load the episodes.</Trans>
             </p>
           )}
-          {items.map((episode) => (
+          {items.slice(first, after).map((episode, offset) => (
             <EpisodeRow
               key={episode.Id}
               episode={episode}
+              start={episode.Id === target}
+              windowed={windowed}
+              onFocus={() => {
+                memory.remember(seasonId, episode.Id);
+                const index = first + offset;
+                if (windowed && (index < start + 5 || index >= end - 5)) setAnchor(index);
+              }}
               current={episode.Id === item.Id}
               loading={loadingId === episode.Id}
               onPick={() =>
@@ -148,11 +182,17 @@ export function EpisodesSheet({
 
 function EpisodeRow({
   episode,
+  start,
+  windowed,
+  onFocus,
   current,
   loading,
   onPick,
 }: {
   episode: BaseItemDto;
+  start: boolean;
+  windowed: boolean;
+  onFocus(): void;
   current: boolean;
   loading: boolean;
   onPick(): void;
@@ -164,6 +204,9 @@ function EpisodeRow({
       data-ui="player-episode"
       {...episodeState(episode)}
       data-current={current || undefined}
+      data-episode-start={start || undefined}
+      onFocus={onFocus}
+      style={windowed ? { height: '6.25rem' } : undefined}
       data-focus="own"
       aria-current={current || undefined}
       disabled={unavailable}

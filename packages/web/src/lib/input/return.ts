@@ -55,12 +55,34 @@ function find(spot: Spot): HTMLElement | null {
   );
 }
 
+// A discarded page takes its retained nodes with it. Ordinary identity
+// matching remains authoritative if a refresh replaced or recycled the card.
+function retainedSpot(el: HTMLElement, spot: Spot) {
+  const row = el.closest<HTMLElement>('[data-nav-self-scroll]');
+  const vertical = el.closest<HTMLElement>('[data-ui=hero-rows]');
+  const left = row?.scrollLeft;
+  const top = vertical?.scrollTop;
+  return { spot, restore() {
+    if (!el.isConnected || !shown(el) || el.matches(':disabled') ||
+        !el.getClientRects().length || inOverlay(el)) return null;
+    const now = spotOf(el);
+    if (now.row !== spot.row || now.href !== spot.href ||
+        (!spot.href && now.label !== spot.label)) return null;
+    if (row?.contains(el) && left !== undefined && row.scrollLeft !== left) row.scrollLeft = left;
+    if (vertical?.contains(el) && top !== undefined && vertical.scrollTop !== top) vertical.scrollTop = top;
+    return el;
+  } };
+}
+
+const fastReturn = () => document.documentElement.hasAttribute('data-tv-fast-return');
+
 /**
  * Going back to a page puts the keyboard or remote back where it left it; a
  * page they open starts on its `data-nav-start`, where it has one.
  */
 export function returnFocus(router: AnyRouter): () => void {
   const spots = new Map<string, Spot>();
+  const retained = new WeakMap<Element, ReturnType<typeof retainedSpot>>();
   let frame = 0;
   // A menu or dialog the page opened can be what navigates, so the page's own element is kept.
   let onPage: HTMLElement | null = null;
@@ -73,8 +95,12 @@ export function returnFocus(router: AnyRouter): () => void {
     if (!fromLocation) return;
     if (!usingKeys()) spots.delete(keyOf(fromLocation));
     // A redirect as the next page opens leaves again, after the page is gone.
-    else if (onPage?.isConnected)
-      spots.set(keyOf(fromLocation), spotOf(onPage));
+    else if (onPage?.isConnected) {
+      const spot = spotOf(onPage);
+      spots.set(keyOf(fromLocation), spot);
+      const page = fastReturn() && onPage.closest('[data-page=home], [data-page=item]');
+      if (page && shown(page)) retained.set(page, retainedSpot(onPage, spot));
+    }
   });
   const arrive = router.subscribe(
     'onRendered',
@@ -90,6 +116,14 @@ export function returnFocus(router: AnyRouter): () => void {
           ? spotOf(onPage)
           : undefined;
       const opened = performance.now();
+      const restore = () => {
+        if (!fastReturn()) return null;
+        for (const page of document.querySelectorAll('[data-page=home], [data-page=item]')) {
+          const saved = retained.get(page);
+          if (saved && saved.spot === spot) return saved.restore();
+        }
+        return null;
+      };
       // Rows and catalogs can render a while after the page; anything focused meanwhile wins.
       const look = () => {
         const active = document.activeElement;
@@ -98,7 +132,7 @@ export function returnFocus(router: AnyRouter): () => void {
           return;
         const waited = performance.now() - opened;
         const el = spot
-          ? (find(spot) ?? (waited > GONE_MS ? startOf() : null))
+          ? (restore() ?? find(spot) ?? (waited > GONE_MS ? startOf() : null))
           : ((same && find(same)) ?? startOf());
         if (el) focusOn(el);
         else if (waited < RETRY_MS) frame = requestAnimationFrame(look);

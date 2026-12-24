@@ -8167,3 +8167,27 @@ msgstr "Stop sample"
 #: src/app/settings/performance-diagnostics.tsx
 msgid "Start performance sample"
 msgstr "Start performance sample"
+
+#: src/app/settings/interface.tsx
+msgid "Predictive title details"
+msgstr "Predictive title details"
+
+#: src/app/settings/interface.tsx
+msgid "After focus rests for 400 ms, load title details, artwork and the opening season. No stream searches."
+msgstr "After focus rests for 400 ms, load title details, artwork and the opening season. No stream searches."
+
+#: src/app/settings/interface.tsx
+msgid "Fast screen return"
+msgstr "Fast screen return"
+
+#: src/app/settings/interface.tsx
+msgid "Restore the focused card and row positions on retained Home and title screens."
+msgstr "Restore the focused card and row positions on retained Home and title screens."
+
+#: src/app/settings/interface.tsx
+msgid "Faster episodes and seasons"
+msgstr "Faster episodes and seasons"
+
+#: src/app/settings/interface.tsx
+msgid "Prepare neighbouring seasons, limit long episode lists and remember the last episode browsed."
+msgstr "Prepare neighbouring seasons, limit long episode lists and remember the last episode browsed."
