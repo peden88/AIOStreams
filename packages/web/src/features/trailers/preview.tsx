@@ -213,6 +213,8 @@ export interface TrailerPreviewProps {
   full?: boolean;
   /** Fades out at its bottom and start into a background taken from artwork. */
   soft?: boolean;
+  /** Blend all four edges of the inline hero, including on a solid page background. */
+  featherPerimeter?: boolean;
   /** Whether the picture shows, so what covers it can fade. */
   onShown?: (shown: boolean, trailer: Trailer) => void;
   onEnded(end: TrailerEnd): void;
@@ -254,7 +256,8 @@ export function TrailerPreview(props: TrailerPreviewProps) {
   );
   const next = React.useCallback(() => setAt((i) => i + 1), []);
   const washShown = useWashShown();
-  const soft = !!props.soft && washShown;
+  const featherPerimeter = !!props.featherPerimeter && !full;
+  const soft = !!props.soft && (washShown || featherPerimeter);
 
   const none =
     details.isError || (!!known && !trailer) ||
@@ -283,6 +286,7 @@ export function TrailerPreview(props: TrailerPreviewProps) {
     radius: props.radius ?? 0,
     over: !!props.over,
     soft,
+    featherPerimeter,
     muted,
     onShown: (shown: boolean) => props.onShown?.(shown, trailer),
     onFailed: next,
@@ -320,6 +324,7 @@ interface PreviewProps {
   over: boolean;
   muted: boolean;
   soft: boolean;
+  featherPerimeter: boolean;
   onShown?: (shown: boolean) => void;
   onFailed(): void;
   onEnded(): void;
@@ -348,6 +353,7 @@ function PlayedPreview({
   over,
   muted,
   soft,
+  featherPerimeter,
   full,
   previewVolumePercent,
   several,
@@ -441,7 +447,8 @@ function PlayedPreview({
   useVideoHole(
     host && shown && !full && !over ? hole : null,
     radius,
-    soft ? FADE : 0
+    soft ? FADE : 0,
+    featherPerimeter
   );
   usePlayerPage(full);
   React.useEffect(() => {
@@ -469,7 +476,7 @@ function PlayedPreview({
                     width: frame.width,
                     height: frame.height,
                     clipPath: clipTo(frame, hole, radius),
-                    ...(soft && fadeMask(frame, hole, FADE)),
+                    ...(soft && fadeMask(frame, hole, FADE, featherPerimeter)),
                   }
             }
             className={cn(
@@ -534,6 +541,7 @@ function EmbeddedPreview({
   over,
   muted,
   soft,
+  featherPerimeter,
   onShown,
   onFailed,
   onEnded,
@@ -588,7 +596,7 @@ function EmbeddedPreview({
         width: hole.width,
         height: hole.height,
         borderRadius: radius,
-        ...(soft && fadeMask(hole, hole, FADE)),
+        ...(soft && fadeMask(hole, hole, FADE, featherPerimeter)),
       }}
       className={cn(
         'pointer-events-none fixed overflow-hidden transition-opacity duration-500',

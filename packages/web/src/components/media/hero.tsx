@@ -692,6 +692,7 @@ function HeroTrailer({
           spot={spot}
           within={spot.parentElement ?? undefined}
           soft
+          featherPerimeter
           onShown={(on) => {
             setShown(on);
             onShown(on);
