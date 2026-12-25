@@ -1,0 +1,11 @@
+# Real container names, no leading slash. List each only once in these three arrays.
+# Managers stop first. Applications stop next. Stores stop last and start first.
+managers=(dockhand)
+apps=(aiostreams aiometadata)
+stores=(postgres redis)
+# Subsets of stores. Use () if not present. Include every dedicated instance.
+postgres=(postgres)
+redis=(redis)
+# Absolute host paths including all Compose files, .env, secrets and proxy configs.
+# Mounted data is included automatically. Do not include the backup directory.
+paths=(/opt/stacks/aiostreams /opt/stacks/aiometadata /opt/dockhand)
