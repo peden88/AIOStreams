@@ -24,7 +24,7 @@ import {
   usePlaybackInfoOptions,
   useSegments,
 } from '@/lib/jellyfin/playback-info';
-import { useRefreshAll } from '@/lib/jellyfin/watch-state';
+import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
 import {
   findVersion,
   lastVersionOf,
@@ -566,9 +566,7 @@ function useReporting(
     };
   });
   const reporter = React.useRef<PlaybackReporter | null>(null);
-  const refreshAll = useRefreshAll();
-  const refresh = React.useRef(refreshAll);
-  refresh.current = refreshAll;
+  const refreshWatch = useRefreshWatchState();
   const { started, paused, stream } = player.state;
   const session = stream ? stream.playSessionId : playSessionId;
   const liveStreamId = stream?.liveStreamId;
@@ -612,7 +610,10 @@ function useReporting(
       window.removeEventListener('pagehide', onHide);
       // The position it leaves is what the pages behind offer to resume; live keeps none.
       void current.stop().then(() => {
-        if (!live) refresh.current();
+        if (!live) void refreshWatch(
+          new Map([[item.Id!, { ItemId: item.Id }]]),
+          [item.SeriesId, item.SeasonId].filter((id): id is string => !!id)
+        );
       });
       reporter.current = null;
     };
@@ -621,6 +622,8 @@ function useReporting(
     client,
     user.Id,
     item.Id,
+    item.SeriesId,
+    item.SeasonId,
     source.Id,
     session,
     live,

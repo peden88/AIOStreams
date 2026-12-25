@@ -1,3 +1,4 @@
+import { watchPlan, type Changes } from './watch-changes';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { useFeature } from './server-info';
@@ -17,11 +18,16 @@ const NOT_WATCH_STATE = new Set(['playback-info', 'segments']);
 export function useRefreshWatchState() {
   const queryClient = useQueryClient();
   const key = useKey();
-  return () =>
-    queryClient.invalidateQueries({
+  return (changes?: Changes | null, parents: string[] = []) => {
+    const affected = changes?.size
+      ? watchPlan(queryClient.getQueryCache().findAll({ queryKey: key }), changes, parents)
+      : undefined;
+    return queryClient.invalidateQueries({
       queryKey: key,
-      predicate: (query) => !NOT_WATCH_STATE.has(String(query.queryKey[3])),
+      predicate: (query) => !NOT_WATCH_STATE.has(String(query.queryKey[3])) &&
+        (!affected || affected(query)),
     });
+  };
 }
 
 function useRefreshEdited() {

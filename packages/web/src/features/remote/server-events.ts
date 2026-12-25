@@ -1,3 +1,4 @@
+import { addChanges, type Changes } from '@/lib/jellyfin/watch-changes';
 import React from 'react';
 import { inBrowser } from '@/lib/hosts';
 import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
@@ -32,16 +33,23 @@ const ignored = (command: RemoteCommand) =>
  * nothing plays, and hands on what other devices send.
  */
 export function useServerEvents(playing: boolean): void {
-  const { client } = useSession();
+  const { client, user } = useSession();
   const refresh = useLatest(useRefreshWatchState());
   const isPlaying = useLatest(playing);
-  const held = React.useRef(false);
+  const pending = React.useRef<Changes | null>(new Map());
+  const flush = React.useCallback(() => {
+    if (isPlaying.current || pending.current?.size === 0) return;
+    const changes = pending.current;
+    pending.current = new Map();
+    void refresh.current(changes);
+  }, [refresh, isPlaying]);
   React.useEffect(() => {
     const token = client.token;
     if (!token) return;
     let socket: WebSocket | undefined;
     let closed = false;
     let failures = 0;
+    let connected = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let settle: ReturnType<typeof setTimeout> | undefined;
     let keepAlive: ReturnType<typeof setInterval> | undefined;
@@ -50,6 +58,12 @@ export function useServerEvents(playing: boolean): void {
       const ws = new WebSocket(socketUrl(client.base, token, client.deviceId));
       socket = ws;
       ws.onopen = () => {
+        if (closed) return;
+        if (connected) {
+          pending.current = null;
+          flush();
+        }
+        connected = true;
         failures = 0;
         // Servers keep what a device can do only while its socket is open.
         void client
@@ -57,6 +71,7 @@ export function useServerEvents(playing: boolean): void {
           .catch(() => {});
       };
       ws.onmessage = (event) => {
+        if (closed) return;
         let message: { MessageType?: string; Data?: unknown };
         try {
           message = JSON.parse(String(event.data));
@@ -72,9 +87,10 @@ export function useServerEvents(playing: boolean): void {
               ws.send(JSON.stringify({ MessageType: 'KeepAlive' }));
           }, seconds * 500);
         } else if (message.MessageType === 'UserDataChanged') {
-          if (isPlaying.current) return void (held.current = true);
+          pending.current = addChanges(pending.current, message.Data, user.Id);
+          if (isPlaying.current) return;
           clearTimeout(settle);
-          settle = setTimeout(() => void refresh.current(), SETTLE_MS);
+          settle = setTimeout(flush, SETTLE_MS);
         } else {
           const command = commandOf(message.MessageType, message.Data);
           if (command && !ignored(command)) sendRemote(command);
@@ -90,16 +106,15 @@ export function useServerEvents(playing: boolean): void {
     connect();
     return () => {
       closed = true;
+      pending.current = new Map();
       clearTimeout(retry);
       clearTimeout(settle);
       clearInterval(keepAlive);
       socket?.close();
     };
-  }, [client, refresh, isPlaying]);
+  }, [client, user.Id, flush, isPlaying]);
 
   React.useEffect(() => {
-    if (playing || !held.current) return;
-    held.current = false;
-    void refresh.current();
-  }, [playing, refresh]);
+    if (!playing) flush();
+  }, [playing, flush]);
 }
