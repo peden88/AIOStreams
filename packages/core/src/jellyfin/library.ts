@@ -263,6 +263,8 @@ export async function getCatalogPage(
   let pageSize = 0;
   /* Set once a page arrives at a size the batched skips did not assume. */
   let variablePages = false;
+  // Each merged page writes the per-source cursor needed by its successor.
+  const independentPages = !catalog.id.startsWith('aiostreams.merged.');
 
   const cursorKey =
     opts.cursorKey && canSkip
@@ -320,7 +322,11 @@ export async function getCatalogPage(
     /* Skip pages are independent, so once the first has shown the page size
      * the rest of the walk runs a few at a time. */
     const ahead =
-      canSkip && !opts.singlePage && pageSize > 0 && !variablePages
+      independentPages &&
+      canSkip &&
+      !opts.singlePage &&
+      pageSize > 0 &&
+      !variablePages
         ? Math.min(
             WALK_CONCURRENCY,
             Math.max(1, Math.ceil((wantEnd - offset) / pageSize))
