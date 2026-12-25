@@ -1,3 +1,5 @@
+import { scheduleBatch } from './schedule-batch';
+import type { ServerInfo } from './server-info';
 import React from 'react';
 import { loadEpisodePages } from './episode-pages';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -57,14 +59,21 @@ export async function loadReleaseSchedules(
 ): Promise<ReleaseSchedule[]> {
   const schedules: ReleaseSchedule[] = [];
   const queue = [...offsets];
+  const info = query.getQueryData<ServerInfo>(['jf-server-info', client.base, client.token]);
+  const batch = info?.features.seriesSchedules === 1
+    ? scheduleBatch(ids => client.get('/AIOStreams/Series/Schedules', { userId, Ids: ids.join(',') }))
+    : undefined;
   const worker = async () => {
     for (let offset = queue.shift(); offset; offset = queue.shift()) {
       const current = offset;
       try {
         const loaded = await query.fetchQuery({
           queryKey: ['jf', client.base, userId, 'release-schedule', current.series.Id],
-          staleTime: 60_000,
+          staleTime: batch ? 5 * 60_000 : 60_000,
           queryFn: async ({ signal }) => {
+            const compact = await batch?.(current.series.Id!);
+            signal.throwIfAborted();
+            if (compact) return compact;
             const [series, episodes] = await Promise.all([
               loadReleaseSeries(client, userId, current.series.Id!, signal),
               loadReleaseEpisodes(client, userId, current.series.Id!, signal),

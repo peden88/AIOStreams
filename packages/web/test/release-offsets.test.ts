@@ -116,3 +116,7 @@ test('profile storage is isolated, validates saved settings and resetting an ali
   assert.equal(reset[0].series.Id, conflicting.Id);
   assert.deepEqual(readReleaseOffsets([null, { days: 8, series }, { days: 0, series }, { days: -7, series: { Id: 7, Type: 'Series' } }]), []);
 });
+
+test('an empty schedule cannot erase the server calendar', () => {
+  assert.deepEqual(reconcileReleaseCalendar([e11], [schedule(1, [])], parents, now(1), now(31)), [e11]);
+});

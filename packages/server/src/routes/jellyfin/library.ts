@@ -1,3 +1,4 @@
+import { scheduleFor } from './schedules.js';
 import { Router, type Request, type Response } from 'express';
 import {
   buildContentItem,
@@ -1340,6 +1341,26 @@ router.get(
     }
     const seasons = (await seasonsForSeries(ctx, d.descriptor))?.seasons ?? [];
     send(req, res, seasons, seasons.length, 0);
+  })
+);
+
+router.get(
+  '/AIOStreams/Series/Schedules',
+  jf(async (req, res, ctx) => {
+    const ids = [...new Set(qlist(req, 'Ids'))];
+    if (!ids.length || ids.length > 3) {
+      res.status(400).json({ Message: 'Expected one to three series IDs' });
+      return;
+    }
+    res.set('Cache-Control', 'private, no-store');
+    const results = await mapLimited(ids, 3, async (id) => {
+      const d = await decodeForRequest(ctx, id);
+      if (d?.kind !== 'descriptor' || d.descriptor.k !== 'series') return null;
+      const data = await episodesForSeries(ctx, d.descriptor, undefined, true);
+      if (!data) return null;
+      return { id, ...scheduleFor(data.seriesItem, data.episodes) };
+    });
+    res.json({ schedules: results.filter(Boolean) });
   })
 );
 

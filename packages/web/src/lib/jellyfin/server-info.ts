@@ -15,6 +15,7 @@ export type Feature =
   | 'dropped'
   | 'refreshVersions'
   | 'versions'
+  | 'seriesSchedules'
   | 'genreRequired'
   | 'fillers'
   | 'parties'

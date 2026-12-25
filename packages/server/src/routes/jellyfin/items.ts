@@ -510,7 +510,8 @@ export async function seasonsForSeries(
 export async function episodesForSeries(
   ctx: JellyfinRequestContext,
   d: { t: string; i: string },
-  season?: number
+  season?: number,
+  schedule = false
 ): Promise<{
   meta: ParsedMeta;
   seriesItem: JellyfinItem;
@@ -524,7 +525,11 @@ export async function episodesForSeries(
   );
   const pairs = groups.flatMap((g) => g.videos.map((v) => ({ g, v })));
   const refs = pairs.map(({ g, v }) => episodeRef(meta, g, v));
-  const states = await watchRowsFor(ctx.watch, refs);
+  const parent = schedule ? contentRefOf({ k: 'series', t: d.t, i: d.i }) : undefined;
+  const states = await watchRowsFor(ctx.watch, parent ? [parent, ...refs] : refs);
+  if (parent) {
+    seriesItem.UserData = userDataFromRow(seriesItem.Id, states.get(itemKeyFor(parent)));
+  }
   const episodes = pairs.map(({ g, v }, i) =>
     buildEpisode(
       ctx.build,

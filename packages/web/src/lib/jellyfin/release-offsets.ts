@@ -153,6 +153,7 @@ export function reconcileReleaseCalendar(
   from: number, to: number
 ): BaseItemDto[] {
   const kept = raw.filter(item => !schedules.some(s => {
+    if (!s.episodes.length) return false;
     const id = seriesOf(item);
     return id === s.series.Id || id === s.offset.series.Id || (id && parents.has(id) && sameReleaseSeries(s.series, parents.get(id)!));
   }));
