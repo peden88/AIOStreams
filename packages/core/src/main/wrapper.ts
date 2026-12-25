@@ -781,7 +781,15 @@ export class Wrapper {
         throw new Error(await failureOf(res));
       }
 
-      const data: unknown = await res.json();
+      const data = await res.json();
+      const digital = res.headers.get('x-aiometadata-digital-release');
+      if (resource === 'meta' && type === 'movie' && digital &&
+          /^\d{4}-\d{2}-\d{2}$/.test(digital) && Number.isFinite(Date.parse(digital)) &&
+          new Date(digital).toISOString().slice(0, 10) === digital &&
+          data && typeof data === 'object' && 'meta' in data &&
+          data.meta && typeof data.meta === 'object') {
+        return validator({ ...data, meta: { ...data.meta, aioDigitalRelease: digital } });
+      }
       return validator(data);
     };
 

@@ -644,8 +644,11 @@ export function buildContentItem(
   const animatedPoster = address(meta.animatedPoster);
   const backgroundVideo =
     jellyfinType === 'BoxSet' ? address(meta.backgroundVideo) : undefined;
-  if (animatedPoster || backgroundVideo || enrichment.ratings.length)
+  const digitalRelease = jellyfinType === 'Movie' && typeof meta.aioDigitalRelease === 'string'
+    ? meta.aioDigitalRelease : undefined;
+  if (digitalRelease || animatedPoster || backgroundVideo || enrichment.ratings.length)
     item.aiostreams = {
+      ...(digitalRelease && { digitalRelease }),
       ...(animatedPoster && { animatedPoster }),
       ...(backgroundVideo && { backgroundVideo }),
       ...(enrichment.ratings.length && { ratings: enrichment.ratings }),

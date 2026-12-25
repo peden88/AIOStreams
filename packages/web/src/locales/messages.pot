@@ -8222,3 +8222,7 @@ msgstr ""
 #: src/app/settings/interface.tsx
 msgid "Show frequently used title actions first in the context menu."
 msgstr ""
+
+#: src/app/item/_components/details.tsx
+msgid "First digital release worldwide"
+msgstr ""

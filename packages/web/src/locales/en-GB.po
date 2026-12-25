@@ -8223,3 +8223,7 @@ msgstr "Prioritise title menu actions"
 #: src/app/settings/interface.tsx
 msgid "Show frequently used title actions first in the context menu."
 msgstr "Show frequently used title actions first in the context menu."
+
+#: src/app/item/_components/details.tsx
+msgid "First digital release worldwide"
+msgstr "First digital release worldwide"

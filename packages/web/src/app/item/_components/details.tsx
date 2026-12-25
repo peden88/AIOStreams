@@ -34,6 +34,9 @@ function airsLine(
 }
 
 export function Details({ item }: { item: BaseItemDto }) {
+  const digital = (item as { aiostreams?: { digitalRelease?: string } }).aiostreams?.digitalRelease;
+  const date = item.Type === 'Movie' && digital && /^\d{4}-\d{2}-\d{2}$/.test(digital)
+    ? new Date(digital) : null;
   const airs = airsLine(item.AirDays, item.AirTime);
   const released = item.PremiereDate
     ? dateFormat({ day: 'numeric', month: 'long', year: 'numeric' }).format(
@@ -47,6 +50,13 @@ export function Details({ item }: { item: BaseItemDto }) {
         'released',
         item.Type === 'Series' ? t`First aired` : t`Released`,
         released,
+      ],
+      [
+        'digital',
+        t`First digital release worldwide`,
+        date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === digital
+          ? dateFormat({ day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+          : null,
       ],
       [
         'airs',
