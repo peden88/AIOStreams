@@ -1,4 +1,4 @@
-import { scheduleFor } from './schedules.js';
+import { parentSummary, scheduleFor } from './schedules.js';
 import { Router, type Request, type Response } from 'express';
 import {
   buildContentItem,
@@ -525,7 +525,12 @@ async function handleItems(
       )
     );
     const end = qs(req, 'Limit') ? startIndex + limit : items.length;
-    send(req, res, items.slice(startIndex, end), items.length, startIndex);
+    const page = items.slice(startIndex, end);
+    if (!resolve && qs(req, 'AioParentSummary') === '1') {
+      res.json(listResult(page.map(parentSummary), items.length, startIndex));
+      return;
+    }
+    send(req, res, page, items.length, startIndex);
     return;
   }
 

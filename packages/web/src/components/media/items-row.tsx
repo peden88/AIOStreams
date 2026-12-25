@@ -1,3 +1,4 @@
+import { HOME_SIZE } from '@/lib/jellyfin/home-page';
 import React from 'react';
 import { BiChevronRight } from 'react-icons/bi';
 import { useSession } from '@/lib/jellyfin/session';
@@ -11,7 +12,7 @@ import { MediaRow } from './media-row';
 import { PosterCard } from './cards';
 import { ItemMenu } from './item-menu';
 
-export const ROW_PAGE = 20;
+export const ROW_PAGE = HOME_SIZE;
 
 /**
  * A row of a parent's items, fetched and drawn once near the screen and paged

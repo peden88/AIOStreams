@@ -127,7 +127,7 @@ export function HomePage() {
     .filter((s) => s.startsWith('view:'))
     .map((s) => s.slice(5));
   const heroViews = viewIds.flatMap((id) => all.find((v) => v.Id === id) ?? []);
-  const heads = useLibraryHeads(heroViews, HERO_ITEMS);
+  const heads = useLibraryHeads(heroViews, HERO_ITEMS, onHome[0]?.Id ?? undefined);
   const headOf = new Map(heroViews.map((view, i) => [view.Id, heads[i]]));
   const heroItems = interleave(
     sources.map((s) =>

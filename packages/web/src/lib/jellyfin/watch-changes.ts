@@ -33,7 +33,7 @@ function* cards(data: unknown): Generator<BaseItemDto> {
   }
 }
 
-const fixed = new Set(['head', 'search', 'person-items', 'similar']);
+const fixed = new Set(['head', 'home-first', 'search', 'person-items', 'similar']);
 const single = new Set(['item', 'release-parent', 'release-schedule', 'episodes', 'seasons', 'adjacent-episodes']);
 
 export function watchPlan(cache: Cached[], changes: Changes, parents: string[] = []) {

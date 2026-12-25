@@ -69,7 +69,7 @@ export function useContinueWatching(
   const key = useKey();
   const query = useQueryClient();
   const { offsets } = useReleaseOffsets();
-  const { stock } = useServerInfo();
+  const { stock, features } = useServerInfo();
   const shown = usePageShown();
   const { days, types, limit, upcoming } = options;
   const showPremieres = placement !== 'off';
@@ -120,6 +120,7 @@ export function useContinueWatching(
         const batch = ids.slice(i, i + 100);
         const result = await client.get<BaseItemDtoQueryResult>('/Items', {
           userId: user.Id, Ids: batch.join(','), Fields: 'ProviderIds,ChildCount', Limit: batch.length,
+          AioParentSummary: features.parentSummary === 1 ? 1 : undefined,
         }, signal);
         items.push(...(result.Items ?? EMPTY));
       }

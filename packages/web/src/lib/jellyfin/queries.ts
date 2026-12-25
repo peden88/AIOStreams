@@ -1,3 +1,4 @@
+import { homePage, HOME_SIZE } from './home-page';
 import { usePageShown } from '@/lib/page-shown';
 import { useReleaseOffsets, releaseKey, loadReleaseSchedules, offsetForSeries, releaseParents } from './use-release-offsets';
 import { adjustEpisode, reconcileReleaseCalendar, reconcileReleaseFeed, releaseNext } from './release-offsets';
@@ -189,6 +190,10 @@ export interface ItemPagesOptions {
 export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
   const { client, user } = useSession();
   const pageSize = opts.pageSize ?? PAGE;
+  const query = useQueryClient();
+  const { stock } = useServerInfo();
+  const share = !stock && pageSize === HOME_SIZE && opts.recursive &&
+    !opts.genre && !opts.genreId && !opts.filter && !opts.sortBy;
   return useInfiniteQuery({
     queryKey: [
       ...useKey(),
@@ -206,7 +211,9 @@ export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
     meta: { cache: 'home' },
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      client.get<BaseItemDtoQueryResult>('/Items', {
+      !pageParam && share && opts.types
+      ? homePage(query, client, user.Id!, parentId, opts.types)
+      : client.get<BaseItemDtoQueryResult>('/Items', {
         userId: user.Id,
         ParentId: parentId,
         StartIndex: pageParam,
@@ -235,7 +242,7 @@ export function useItemPages(parentId: string, opts: ItemPagesOptions = {}) {
   });
 }
 
-export function useLibraryHeads(views: BaseItemDto[], limit: number) {
+export function useLibraryHeads(views: BaseItemDto[], limit: number, firstRow?: string) {
   const { client, user } = useSession();
   const key = useKey();
   const queryClient = useQueryClient();
@@ -248,6 +255,10 @@ export function useLibraryHeads(views: BaseItemDto[], limit: number) {
       meta: { cache: 'home' },
       queryFn: async () => {
         const required = genreRequired && needsGenre(view);
+        if (!stock && genreRequired && !required && view.Id && view.Id === firstRow && limit <= HOME_SIZE) {
+          const page = await homePage(queryClient, client, user.Id!, view.Id, libraryTypes(view));
+          return { ...page, Items: page.Items?.slice(0, limit) };
+        }
         // A server with the feature flags every library that needs a genre.
         const offered =
           genreRequired && !required

@@ -55,3 +55,9 @@ export function scheduleFor(series: JellyfinItem, episodes: JellyfinItem[]) {
     ),
   };
 }
+
+/** Matching and watch-state checks on the premiere shelf need no media or artwork. */
+export function parentSummary(item: JellyfinItem) {
+  const { Id, Type, Name, ChildCount, ProviderIds, UserData } = item;
+  return { Id, Type, Name, ChildCount, ProviderIds, UserData };
+}

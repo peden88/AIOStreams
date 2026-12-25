@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { scheduleFor } from '../src/routes/jellyfin/schedules.js';
+import { parentSummary, scheduleFor } from '../src/routes/jellyfin/schedules.js';
 
 test('schedules keep progress and virtual state but exclude paths, people and internal descriptors', () => {
   const series = {
@@ -31,4 +31,11 @@ test('schedules keep progress and virtual state but exclude paths, people and in
     UserData: { Played: true },
   });
   expect(JSON.stringify(result)).not.toMatch(/Path|People|_aio/);
+});
+
+test('parent projection retains progress without artwork or media', () => {
+  const source = { Name:'A', Type:'Series', IsFolder:true, ServerId:'x', Id:'s',
+    ProviderIds:{ Imdb:'tt1' }, UserData:{ Played:true }, ChildCount:3, MediaSources:[{}],ImageTags:{} };
+  expect(parentSummary(source)).toEqual({ Name:'A', Type:'Series', Id:'s', ProviderIds:source.ProviderIds,
+    ChildCount:3, UserData:source.UserData });
 });
