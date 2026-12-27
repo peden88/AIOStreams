@@ -1,4 +1,4 @@
-import { notePlayRequest } from '@/lib/performance/playback-tv';
+import { androidTvPlayback, notePlayRequest } from '@/lib/performance/playback-tv';
 import { useDrawerBody, useTvDrawer } from '@/features/player/tv-drawer';
 import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY } from '@/features/player/carousel-layout';
 import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTouchScreen } from '@/lib/device';
 import {
   PRELOADED_MS,
+  useVersionWarmup,
   usePlaybackInfoOptions,
 } from '@/lib/jellyfin/playback-info';
 import { useItem } from '@/lib/jellyfin/queries';
@@ -124,18 +125,21 @@ export function PickOnArrival({
 /** With the setting on, asks for the item's versions before Play does. */
 export function usePreloadVersions(item: BaseItemDto | undefined) {
   const [preload] = useSetting(settings.playback.preloadVersions);
+  const [cancelObsolete] = useSetting(settings.performance.cancelObsolete);
+  const warm = useVersionWarmup();
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
   const downloaded = useFindDownloaded();
   const id = item?.Id;
   const local = !!item && !!downloaded(item);
   React.useEffect(() => {
-    if (preload && id && !local)
-      void queryClient.prefetchQuery({
-        ...infoOptions(id),
-        staleTime: PRELOADED_MS,
-      });
-  }, [preload, id, local, queryClient, infoOptions]);
+    if (!preload || !id || local) return;
+    if (cancelObsolete && androidTvPlayback() && item?.Type !== 'TvChannel') return warm(id);
+    void queryClient.prefetchQuery({
+      ...infoOptions(id),
+      staleTime: PRELOADED_MS,
+    });
+  }, [preload, id, item?.Type, local, queryClient, infoOptions, cancelObsolete, warm]);
 }
 
 export function useVersionPicker(): PickerValue {

@@ -259,6 +259,9 @@ function PerformanceCard() {
   const [boundTrickplay, setBoundTrickplay] = useSetting(settings.performance.boundTrickplay);
   const [adaptiveNext, setAdaptiveNext] = useSetting(settings.performance.adaptiveNext);
   const [playbackMetrics, setPlaybackMetrics] = useSetting(settings.performance.playbackMetrics);
+  const [cancelObsolete, setCancelObsolete] = useSetting(settings.performance.cancelObsolete);
+  const [subtitlePriority, setSubtitlePriority] = useSetting(settings.performance.subtitlePriority);
+  const [releasePlayback, setReleasePlayback] = useSetting(settings.performance.releasePlayback);
   const [playbackPriority, setPlaybackPriority] = useSetting(settings.performance.playbackPriority);
   const [prepareMenus, setPrepareMenus] = useSetting(settings.performance.prepareMenus);
   const [adaptiveArtwork, setAdaptiveArtwork] = useSetting(settings.performance.adaptiveArtwork);
@@ -416,6 +419,27 @@ function PerformanceCard() {
       />
     </SettingsCard>
     <SettingsCard name="tv-player" title={t`Player`} holds="local">
+      <Switch
+        side="right"
+        label={t`Cancel unused version searches`}
+        help={t`Stop a title preload after leaving its page. Keep searches needed by the player or version picker.`}
+        value={cancelObsolete}
+        onValueChange={setCancelObsolete}
+      />
+      <Switch
+        side="right"
+        label={t`Prioritise selected subtitles`}
+        help={t`Load matching subtitles first and wait to read attached fonts until a styled track needs them.`}
+        value={subtitlePriority}
+        onValueChange={setSubtitlePriority}
+      />
+      <Switch
+        side="right"
+        label={t`Release previous playback resources`}
+        help={t`Clear old preview images, subtitle data and unused streams when a video changes or stops.`}
+        value={releasePlayback}
+        onValueChange={setReleasePlayback}
+      />
       <Switch
         side="right"
         label={t`Progress-aware recovery`}

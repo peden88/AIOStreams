@@ -34,6 +34,8 @@ data class LoadRequest(
     val subtitleLanguages: List<String>,
     val subtitleMode: SubtitleMode,
     val loadId: String = UUID.randomUUID().toString(),
+    val subtitlePriority: Boolean = false,
+    val releasePlayback: Boolean = false,
 )
 
 /** A track to show, or none at all with a null id. */
@@ -208,6 +210,8 @@ object PlayerProtocol {
             startMs = message.number("startMs") ?: 0.0,
             live = message.flag("live") == true,
             append = message.flag("append") == true,
+            subtitlePriority = message.flag("subtitlePriority") == true,
+            releasePlayback = message.flag("releasePlayback") == true,
             audioLanguages = languages(message["audioLanguages"]),
             subtitleLanguages = languages(message["subtitleLanguages"]),
             subtitleMode = modes[message.text("subtitleMode")] ?: SubtitleMode.DEFAULT,

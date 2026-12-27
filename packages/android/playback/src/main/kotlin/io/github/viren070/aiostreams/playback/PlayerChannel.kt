@@ -146,6 +146,18 @@ class PlayerChannel(
         engine.start(scoped)
     }
 
+    /** Executed once at stop or replacement. Surface handoff is independent. */
+    private fun retireMedia() {
+        if (loaded?.releasePlayback != true) return
+        mediaGeneration++
+        indexed = null
+        indexing = null
+        waiting.clear()
+        reference = null
+        synchronized(thumbnailImages) { thumbnailImages.clear() }
+        thumbnailer.execute(::closeThumbnails)
+    }
+
     private fun clearRetention() {
         retainingVideo = false
         retainTimeout?.let(main::removeCallbacks)
@@ -164,6 +176,7 @@ class PlayerChannel(
     private val waiting = mutableListOf<Pair<String, (List<List<SubtitleLine>>?) -> Unit>>()
     private val reader = Executors.newSingleThreadExecutor { Thread(it, "subtitle-index") }
 
+    @Volatile private var mediaGeneration = 0L
     /** The file seek-bar thumbnails come from and its handle, used only on [thumbnailer]. */
     private var thumbnails: Pair<String, Long>? = null
     private var thumbnailFiles = 0
@@ -252,13 +265,15 @@ class PlayerChannel(
             }
             "player-stop" -> {
                 leave(closed = true)
+                val retiring = loaded?.releasePlayback == true
+                retireMedia()
                 loaded = null
                 pendingInitial = null
                 clearFileState()
                 state = state.copy(idle = true, paused = true, buffering = false)
                 session.onState(state)
                 engine.stop()
-                thumbnailer.execute(::closeThumbnails)
+                if (!retiring) thumbnailer.execute(::closeThumbnails)
                 clearRetention()
                 if ((message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true) {
                     retainingVideo = true
@@ -344,6 +359,7 @@ class PlayerChannel(
         beforeLoad()
         clearRetention()
         if (!page.append) {
+            retireMedia()
             clearFileState()
             reference = null
             engine.watchSubtitleLines(null)
@@ -422,12 +438,15 @@ class PlayerChannel(
         waiting += load.url to { lines: List<List<SubtitleLine>>? -> if (loaded?.loadId == load.loadId) then(lines) }
         if (indexing == load.url) return
         indexing = load.url
+        val generation = mediaGeneration
         reader.execute {
+            if (generation != mediaGeneration) return@execute
             val headers = load.headers.flatMap { listOf(it.key, it.value) }.toTypedArray()
             val lines = runCatching { indexLines(SubtitleTimeline.read(load.url, headers, trustedRoots())) }
                 .onFailure { AppLog.w(TAG, "couldn't read the subtitle index", it) }
                 .getOrNull()
             main.post {
+                if (generation != mediaGeneration) return@post
                 if (indexing == load.url) indexing = null
                 val ready = waiting.filter { it.first == load.url }
                 waiting.removeAll(ready)
@@ -459,19 +478,23 @@ class PlayerChannel(
         val headers = (message["headers"] as? JsonObject).orEmpty()
             .flatMap { (name, value) -> listOf(name, (value as? JsonPrimitive)?.contentOrNull.orEmpty()) }
             .toTypedArray()
+        val generation = mediaGeneration
         thumbnailer.execute {
+            if (generation != mediaGeneration) return@execute
             val handle = thumbnails?.takeIf { it.first == url }?.second ?: runCatching {
                 closeThumbnails()
                 val file = ++thumbnailFiles
                 Thumbnails.open(url, headers, trustedRoots()) { at, jpeg, error ->
                     val src = jpeg?.let {
                         "/thumbnail/$file-$at.jpg".also { path ->
-                            synchronized(thumbnailImages) { thumbnailImages[path] = it }
+                            synchronized(thumbnailImages) {
+                                if (generation == mediaGeneration) thumbnailImages[path] = it
+                            }
                         }
                     }
-                    main.post { sendThumbnail(url, at, src, error) }
+                    main.post { if (generation == mediaGeneration) sendThumbnail(url, at, src, error) }
                 }
-            }.onFailure { main.post { sendThumbnail(url, -1, null, it.toString()) } }
+            }.onFailure { main.post { if (generation == mediaGeneration) sendThumbnail(url, -1, null, it.toString()) } }
                 .getOrNull()?.also { thumbnails = url to it }
             handle?.let { if (position == null) Thumbnails.prepare(it) else Thumbnails.want(it, position, showing) }
         }

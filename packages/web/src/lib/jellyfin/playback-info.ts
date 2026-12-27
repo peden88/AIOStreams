@@ -1,3 +1,4 @@
+import { claimVersions, warmVersions } from '../performance/version-warmup';
 import React from 'react';
 import {
   queryOptions,
@@ -54,6 +55,7 @@ export async function requestPlaybackInfo(
   userId: string,
   itemId: string,
   opts: {
+    signal?: AbortSignal;
     refresh?: boolean;
     sourceId?: string;
     profile?: object;
@@ -93,7 +95,8 @@ export async function requestPlaybackInfo(
         ...(support.usenet && { EnableUsenet: true }),
       },
       { userId, ...listed },
-      opts.purpose
+      opts.purpose,
+      opts.signal
     );
   let info = await ask();
   // A server that converts weighs a file by the sound named, else it can skip
@@ -116,6 +119,7 @@ function usePlaybackInfoRequest() {
     (
       itemId: string,
       opts: {
+        signal?: AbortSignal;
         refresh?: boolean;
         sourceId?: string;
         kept?: boolean;
@@ -134,6 +138,7 @@ function usePlaybackInfoRequest() {
 }
 
 export function usePlaybackInfoOptions() {
+  const cache = useQueryClient();
   const request = usePlaybackInfoRequest();
   const key = useKey();
   const maxBitrate = useMaxBitrate();
@@ -158,15 +163,34 @@ export function usePlaybackInfoOptions() {
           ...(p2p ? ['p2p'] : []),
           ...(usenet ? ['usenet'] : []),
         ],
-        queryFn: () => request(itemId, { sourceId, ...opts }),
+        queryFn: ({ queryKey }) =>
+          (!sourceId && !opts.purpose && !opts.full && !opts.addonSubtitles
+            ? claimVersions(cache, queryKey) : undefined) ??
+          request(itemId, { sourceId, ...opts }),
         staleTime: 10 * 60_000,
       }),
-    [key, request, maxBitrate, p2p, usenet]
+    [cache, key, request, maxBitrate, p2p, usenet]
   );
 }
 
 /** About as long as the server reuses a list by default. */
 export const PRELOADED_MS = 3 * 60_000;
+
+export function useVersionWarmup() {
+  const cache = useQueryClient();
+  const request = usePlaybackInfoRequest();
+  const options = usePlaybackInfoOptions();
+  return React.useCallback((id: string) => {
+    const { queryKey } = options(id);
+    const before = cache.getQueryState(queryKey);
+    if (before && (before.fetchStatus !== 'idle' ||
+      (!before.isInvalidated && Date.now() - before.dataUpdatedAt < PRELOADED_MS))) return;
+    return warmVersions(cache, queryKey, signal => request(id, { signal }), value => {
+      // A manual refresh, invalidation or another fetch always wins.
+      if (cache.getQueryState(queryKey) === before) cache.setQueryData(queryKey, value);
+    });
+  }, [cache, options, request]);
+}
 
 /**
  * The version list asks on every open, as the server decides when a result is

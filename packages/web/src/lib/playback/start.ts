@@ -232,7 +232,8 @@ export function useEngineStart(
   client: JellyfinClient,
   itemId: string,
   source: SourceInfo | undefined,
-  enabled: boolean
+  enabled: boolean,
+  adopted?: EngineStream
 ): { opened: Opened | null; status?: string; failed: boolean } {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
@@ -244,6 +245,9 @@ export function useEngineStart(
   const [stats, setStats] = React.useState<StreamStats | null>(null);
   const latest = React.useRef({ source, infoOptions });
   latest.current = { source, infoOptions };
+  const claimed = React.useRef(adopted);
+  // The parent commits ownership before the startup effect's passive cleanup.
+  React.useLayoutEffect(() => { claimed.current = adopted; }, [adopted]);
   const id = enabled ? source?.Id : undefined;
   React.useEffect(() => {
     const { source, infoOptions } = latest.current;
@@ -253,10 +257,21 @@ export function useEngineStart(
         .fetchQuery(infoOptions(itemId))
         .then((info) => nextVersions(itemId, playableSources(info), source));
     const run = race(client, itemId, source, rest, setStats);
-    void run.done.then((opened) =>
-      setState({ for: id, opened, failed: !opened })
-    );
-    return run.cancel;
+    const host = currentHost();
+    const cleanup = host.name === 'android-app' && host.tv && !source.IsInfiniteStream &&
+      settings.performance.releasePlayback.read();
+    let closed = false;
+    let ready: EngineStream | undefined;
+    void run.done.then((opened) => {
+      if (closed) return opened?.stream?.close();
+      ready = opened?.stream;
+      setState({ for: id, opened, failed: !opened });
+    });
+    return () => {
+      closed = true;
+      run.cancel();
+      if (cleanup && ready && ready !== claimed.current) ready.close();
+    };
   }, [client, queryClient, itemId, id]);
   const current = state.for === id ? state : { opened: null, failed: false };
   return { ...current, status: waitingText(stats) };

@@ -44,6 +44,10 @@ internal class Subtitles(
     private val lines = SubtitleLines()
     private val fontsDir = File(context.cacheDir, "attached-fonts")
     private var fonts: AttachedFonts? = null
+    private var attachments: Attachments? = null
+    private var deferFonts = false
+    private var needsFonts = false
+    private var releasePlayback = false
     private var view: SubtitleView? = null
     private var style = SubtitleStyle()
     private var stage = StageLayout()
@@ -93,17 +97,37 @@ internal class Subtitles(
     }
 
     /** Lets go of the last file's subtitles; [readsTracks] is false where the page wants none of the file's own. */
-    fun open(readsTracks: Boolean) {
-        close()
+    fun open(readsTracks: Boolean, priority: Boolean, cleanup: Boolean) {
+        clearFile()
+        resetTracks()
+        deferFonts = priority
+        releasePlayback = cleanup
+        readBack = if (readsTracks) MatroskaHost.ANY_TRACK else null
+    }
+
+    private fun resetTracks() {
         started = false
         frames.clear()
         ass.reset()
         texts.reset()
         lines.reset()
-        readBack = if (readsTracks) MatroskaHost.ANY_TRACK else null
+        text = null
+        readBack = null
+        lastFrameUs = 0L
+        lastFrameAtNs = 0L
+        shownCues = emptyList()
+        view?.setCues(emptyList())
     }
 
     fun close() {
+        clearFile()
+        if (releasePlayback) resetTracks()
+        releasePlayback = false
+    }
+
+    private fun clearFile() {
+        attachments = null
+        needsFonts = false
         fonts?.close()
         fonts = null
         fontsDir.deleteRecursively()
@@ -113,6 +137,15 @@ internal class Subtitles(
 
     fun loadFonts(found: Attachments) {
         if (fonts != null) return
+        attachments = found
+        startFontsIfNeeded()
+    }
+
+    // Track selection and Matroska discovery can arrive in either order.
+    private fun startFontsIfNeeded() {
+        if (fonts != null || (deferFonts && !needsFonts)) return
+        val found = attachments ?: return
+        attachments = null
         val dir = File(fontsDir, System.nanoTime().toString())
         fonts = AttachedFonts(found, fontSource, dir, ass.sink(), ::fontsMayLoad).also { it.start() }
     }
@@ -162,6 +195,8 @@ internal class Subtitles(
     /** Once the engine has [chosen] the file's tracks, seeks read back for the one shown alone. */
     fun show(format: Format?, chosen: Boolean) {
         val shown = external
+        needsFonts = if (shown != null) !shown.script.converted else format != null && isAss(format)
+        if (chosen && needsFonts) startFontsIfNeeded()
         val id = format?.id?.substringAfter(':')
         val drawnByLibass = format != null && drawnByLibass(format)
         ass.select(shown?.key ?: id.takeIf { drawnByLibass })

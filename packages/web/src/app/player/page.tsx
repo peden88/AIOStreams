@@ -100,6 +100,7 @@ import {
   usePlaybackPrefs,
   type PlaybackPrefs,
 } from '@/lib/jellyfin/user-config';
+import { preferredSubtitle } from '@/lib/subtitles/tracks';
 import { fullTitle, ticksToMs } from '@/lib/format';
 import { navigate, to, versionsPath } from '@/lib/paths';
 import {
@@ -313,8 +314,8 @@ export function PlayerPage({
   const youTube = useYouTubeStream(youTubeId);
   const fromEngine =
     !playing && !local && !!source && streamsFromEngine(source);
-  const engine = useEngineStart(client, itemId, source, fromEngine);
   const engineStream = playing?.engine?.stream;
+  const engine = useEngineStart(client, itemId, source, fromEngine, engineStream);
   React.useEffect(() => () => engineStream?.close(), [engineStream]);
   const opened = engine.opened;
   const won = opened && opened.source.Id !== source?.Id ? opened : null;
@@ -1023,7 +1024,18 @@ function Player({
       pictures: trickplayFeed(client, item, source, limited ? lowPlaybackMemory : undefined),
     };
   }, [local, youTube, client, item, source, limited]);
-  const laterSubtitles = useLaterSubtitles(item.Id!, source, !local?.local);
+  // Leave the lookup immediate if the preferred track might only exist in an
+  // addon. Otherwise give the current file first use of the connection.
+  const [priority] = useSetting(settings.performance.subtitlePriority);
+  const deferExtras = React.useMemo(() =>
+    priority && androidTvPlayback() && !local?.local && !launched && !youTube &&
+    !source.IsInfiniteStream && item.Type !== 'TvChannel' &&
+    (prefs.SubtitleMode === 'None' || !!preferredSubtitle(
+      (source.MediaStreams ?? []).filter(s => s.Type === 'Subtitle'), prefs
+    )), [priority, local, launched, youTube, source, item.Type, prefs]);
+  const [extrasReady, setExtrasReady] = React.useState(false);
+  const laterSubtitles = useLaterSubtitles(item.Id!, source,
+    !local?.local && (!deferExtras || extrasReady));
   const own = usePlayer(engines, {
     trace,
     client,
@@ -1061,6 +1073,16 @@ function Player({
     chapters: fromServer.chapters,
     pictures: fromServer.pictures,
   });
+  React.useEffect(() => {
+    if (!deferExtras || extrasReady) return;
+    // A paused start may never render a frame. Keep alternate tracks reachable.
+    if (own.state.started || own.state.paused) {
+      setExtrasReady(true);
+      return;
+    }
+    const timer = setTimeout(() => setExtrasReady(true), 4000);
+    return () => clearTimeout(timer);
+  }, [deferExtras, extrasReady, own.state.started, own.state.paused]);
   usePlaybackMemory(own.state.started && !mini && !launched && item.Type !== 'TvChannel', trace);
   const player = usePartyPlayer(own, playlistItemId);
   close.current = player.close;

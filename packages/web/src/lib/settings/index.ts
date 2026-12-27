@@ -1028,6 +1028,9 @@ export const settings = {
     ),
   },
   performance: {
+    cancelObsolete: local(device<boolean>('aiostreams-tv-cancelObsolete', true)),
+    subtitlePriority: local(device<boolean>('aiostreams-tv-subtitlePriority', true)),
+    releasePlayback: local(device<boolean>('aiostreams-tv-releasePlayback', true)),
     progressRecovery: local(device<boolean>('aiostreams-tv-progressRecovery', true)),
     boundTrickplay: local(device<boolean>('aiostreams-tv-boundTrickplay', true)),
     adaptiveNext: local(device<boolean>('aiostreams-tv-adaptiveNext', true)),

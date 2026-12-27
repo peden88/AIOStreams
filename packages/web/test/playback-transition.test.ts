@@ -20,10 +20,11 @@ function evaluate(code: string, imports: Record<string, unknown> = {}, globals: 
   return exports;
 }
 
-function bridgeHarness(scoped: boolean) {
+function bridgeHarness(scoped: boolean, tv = false, enabled = true) {
   const listeners = new Set<(message: any) => void>();
   const messages: any[] = [];
   const bridge = {
+    platform: 'android', tv,
     send: (message: any) => messages.push(message),
     subscribe: (listener: (message: any) => void) => {
       listeners.add(listener);
@@ -32,6 +33,9 @@ function bridgeHarness(scoped: boolean) {
   };
   const emit = (message: any) => Array.from(listeners).forEach(listener => listener(message));
   const module = evaluate(source('lib/hosts/shell/player.ts'), {
+    '@/lib/settings': { settings: { performance: {
+      subtitlePriority: { read: () => enabled }, releasePlayback: { read: () => enabled },
+    } } },
     '@lingui/core/macro': { t: String },
     './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity'] : [] }) },
     './player-stats': evaluate(source('lib/hosts/shell/player-stats.ts'), {
@@ -52,7 +56,7 @@ function bridgeHarness(scoped: boolean) {
     engine.load(file);
     return { engine, events, file, id: messages.findLast(m => m.type === 'player-load')?.loadId };
   }
-  return { messages, emit, player };
+  return { messages, emit, player, listeners };
 }
 
 test('actual Android bridge rejects old/untagged events and pre-start state on a new episode', () => {
@@ -98,6 +102,43 @@ test('older host keeps its original untagged handshake', () => {
   emit({ type: 'player-event', name: 'restart' });
   assert(next.events.some(e => e.type === 'state' && e.state.started === true));
   next.engine.close();
+});
+
+test('Performance E retires index subscribers on replacement and scopes thumbnail commands', async () => {
+  const { messages, player, listeners } = bridgeHarness(true, true);
+  const entry = player('file');
+  const request = messages.find(m => m.type === 'player-load');
+  assert.equal(request.subtitlePriority, true);
+  assert.equal(request.releasePlayback, true);
+  const original = listeners.size;
+  const index = entry.engine.subtitleIndex();
+  assert.equal(listeners.size, original + 1);
+  entry.engine.load(entry.file);
+  assert.equal(listeners.size, original);
+  assert.equal(await index, null);
+  const next = messages.findLast(m => m.type === 'player-load');
+  const reader = entry.engine.thumbnails(entry.file, () => {});
+  reader.prepare();
+  assert.equal(messages.at(-1).loadId, next.loadId);
+  entry.engine.load(entry.file);
+  const retry = messages.findLast(m => m.type === 'player-load');
+  reader.want(1000);
+  assert.equal(messages.at(-1).loadId, retry.loadId);
+  reader.stop();
+  const other = entry.engine.subtitleIndex();
+  entry.engine.close();
+  assert.equal(listeners.size, 0);
+  assert.equal(await other, null);
+});
+
+test('Performance E does not enable subtitle and cleanup policies on older hosts, phones or opted-out TVs', () => {
+  for (const [scoped, tv, enabled] of [[false,true,true], [true,false,true], [true,true,false]]) {
+    const { messages, player } = bridgeHarness(scoped, tv, enabled);
+    const entry = player('file');
+    const request = messages.find(m => m.type === 'player-load');
+    assert.ok(!request.subtitlePriority && !request.releasePlayback);
+    entry.engine.close();
+  }
 });
 
 function autoplayHarness() {

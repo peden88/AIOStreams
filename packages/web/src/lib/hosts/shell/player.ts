@@ -121,6 +121,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     !external && features.includes(feature);
   const target = external ? { external: true } : {};
   const scoped = has('loadIdentity');
+  const tv = scoped && shell.platform === 'android' && shell.tv === true;
+  const releasePrevious = tv && settings.performance.releasePlayback.read();
   let loadId: string | undefined;
   const send = (type: string, fields: Record<string, unknown> = {}) =>
     shell.send({ type, ...fields, ...target, ...(scoped && loadId && { loadId }) });
@@ -138,6 +140,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
   let statsPage: string | null = null;
   let fullscreen = false;
   let unsubscribe = () => {};
+  const pendingIndexes = new Set<() => void>();
+  const retireIndexes = () => {
+    for (const cancel of pendingIndexes) cancel();
+  };
 
   const load = (played: PlayedFile, append: boolean) => {
     const prefs = file?.prefs ?? {};
@@ -148,6 +154,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       startMs: played.startMs,
       live,
       preview: !!file?.preview,
+      ...(tv && !live && !file?.preview && {
+        subtitlePriority: settings.performance.subtitlePriority.read(),
+        releasePlayback: releasePrevious,
+      }),
       append,
       ...(scoped && !append && file && { initial: {
         paused: !!file.paused, subtitleDelayMs: file.subtitleDelayMs,
@@ -185,6 +195,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
 
   return {
     load(next) {
+      retireIndexes();
       unsubscribe();
       if (!external) loadedBy = self;
       file = next;
@@ -344,6 +355,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!adopting) load(next, false);
     },
     close() {
+      retireIndexes();
       unsubscribe();
       unsubscribe = () => {};
       if (statsPage) showOverlay(null);
@@ -436,7 +448,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       : () =>
           new Promise((resolve) => {
             const owner = loadId;
+            const cancel = () => done(null);
             const done = (tracks: Record<string, Span[]> | null) => {
+              pendingIndexes.delete(cancel);
               clearTimeout(timer);
               stop();
               resolve(tracks);
@@ -445,27 +459,29 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
             const stop = shell.subscribe((m) => {
               if (m.type === 'player-subtitle-index' && (!scoped || m.loadId === owner)) done(m.tracks);
             });
+            if (releasePrevious) pendingIndexes.add(cancel);
             send('player-subtitle-index');
           }),
     thumbnails: external
       ? undefined
-      : ({ url, headers }, onThumbnail) => ({
-          want: (positionMs, showingMs) =>
-            shell.send({
-              type: 'player-thumbnail',
-              url,
-              headers,
-              positionMs,
-              showingMs,
-            }),
-          prepare: () => shell.send({ type: 'player-thumbnail', url, headers }),
+      : ({ url, headers }, onThumbnail) => {
+        const thumbnail = (positionMs?: number, showingMs?: number) => {
+          // A retry can keep the same feed but issue a new native load ID.
+          if (releasePrevious && file?.url !== url) return;
+          shell.send({ type: 'player-thumbnail', url, headers, positionMs, showingMs,
+            ...(releasePrevious && loadId && { loadId }) });
+        };
+        return {
+          want: thumbnail,
+          prepare: () => thumbnail(),
           stop: shell.subscribe((m) => {
-            if (m.type !== 'player-thumbnail' || m.url !== url) return;
+            if (m.type !== 'player-thumbnail' || m.url !== url || (releasePrevious && file?.url !== url)) return;
             onThumbnail(
               m.src ? { positionMs: m.positionMs ?? 0, src: m.src } : null
             );
           }),
-        }),
+        };
+      },
     subtitleFiles: {
       types: SUBTITLE_TYPES,
       add: async (picked) => {

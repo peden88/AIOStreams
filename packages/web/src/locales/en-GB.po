@@ -8291,3 +8291,27 @@ msgstr "Video / audio decoder initialisation"
 #: src/app/settings/interface.tsx
 msgid "Wait for a healthy buffer before opening the next stream. Release it if playback stalls."
 msgstr "Wait for a healthy buffer before opening the next stream. Release it if playback stalls."
+
+#: src/app/settings/interface.tsx
+msgid "Cancel unused version searches"
+msgstr "Cancel unused version searches"
+
+#: src/app/settings/interface.tsx
+msgid "Clear old preview images, subtitle data and unused streams when a video changes or stops."
+msgstr "Clear old preview images, subtitle data and unused streams when a video changes or stops."
+
+#: src/app/settings/interface.tsx
+msgid "Load matching subtitles first and wait to read attached fonts until a styled track needs them."
+msgstr "Load matching subtitles first and wait to read attached fonts until a styled track needs them."
+
+#: src/app/settings/interface.tsx
+msgid "Prioritise selected subtitles"
+msgstr "Prioritise selected subtitles"
+
+#: src/app/settings/interface.tsx
+msgid "Release previous playback resources"
+msgstr "Release previous playback resources"
+
+#: src/app/settings/interface.tsx
+msgid "Stop a title preload after leaving its page. Keep searches needed by the player or version picker."
+msgstr "Stop a title preload after leaving its page. Keep searches needed by the player or version picker."

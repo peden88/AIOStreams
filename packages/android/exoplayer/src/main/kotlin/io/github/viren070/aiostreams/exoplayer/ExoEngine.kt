@@ -142,6 +142,7 @@ class ExoEngine(
 
     // The file playing and what the page asked of it.
     private var url: String? = null
+    @Volatile
     private var loadId: String? = null
     private var options = TrackOptions(null)
     private var loaded = false
@@ -263,12 +264,14 @@ class ExoEngine(
     override fun addSubtitle(url: String, title: String?, language: String?, replace: Int?, select: Boolean) = post {
         replace?.let(::removeSubtitle)
         subtitles.externals.find { it.url == url }?.let { if (select) selectSubtitle(it.id); return@post }
-        val file = this.url
+        val file = this.url ?: return@post
+        val owner = loadId ?: return@post
         loader.execute {
+            if (loadId != owner) return@execute
             runCatching {
                 val script = SubtitleScript.read(read(url))
-                main.post {
-                    if (this.url != file) return@post
+                main.post deliver@{
+                    if (loadId != owner || this.url != file) return@deliver
                     val id = subtitles.nextId(tracks.count("sub"))
                     subtitles.add(ExternalSubtitle(id, url, title, language, script))
                     if (select) selectSubtitle(id) else reportTracks()
@@ -509,7 +512,7 @@ class ExoEngine(
         restarting = true
         skips = emptyList()
         seekMap = null
-        subtitles.open(readsTracks = !options.none)
+        subtitles.open(readsTracks = !options.none, priority = request.subtitlePriority, cleanup = request.releasePlayback)
         listener?.onStart(request.loadId)
         state(PlayerState(idle = false, paused = !player.playWhenReady, buffering = true,
             positionMs = request.startMs, buffered = emptyList(), seeking = false,
@@ -741,7 +744,8 @@ class ExoEngine(
         override fun skipping(uri: Uri, position: Long, length: Long) = cache.skipping(uri, position, length)
 
         override fun attachments(found: Attachments) {
-            main.post { if (found.uri.toString() == url) subtitles.loadFonts(found) }
+            val owner = loadId ?: return
+            main.post { if (owner == loadId && found.uri.toString() == url) subtitles.loadFonts(found) }
         }
 
         override fun route(profile: Int) = dolbyVisionRoute(profile, caps, useDolbyVision)
