@@ -1,3 +1,5 @@
+import { clearPlaybackSample, playbackSample } from '@/lib/performance/playback-sample';
+import { settings, useSetting } from '@/lib/settings';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Button } from '@aiostreams/ui/button';
@@ -40,6 +42,9 @@ export function PerformanceDiagnostics() {
   }, [active, page]);
   const jobs = background.stats();
   const home = homeQueueStats();
+  const [metrics] = useSetting(settings.performance.playbackMetrics);
+  React.useEffect(() => { if (!metrics) clearPlaybackSample(); }, [metrics]);
+  const video = metrics && playbackSample();
   const entries = [
     [t`Focus to next frame (median / p95)`, [ms(stats?.focusToFrame.p50Ms), ms(stats?.focusToFrame.p95Ms)].join(' / ')],
     [t`Title ready (median)`, ms(stats?.titleToFrame.p50Ms)],
@@ -53,6 +58,17 @@ export function PerformanceDiagnostics() {
     [t`Device memory available`, mib(memory?.available)],
     [t`Player focus / open / close (session medians)`, (['focus', 'open', 'close'] as const)
       .map(phase => ms((playerTimings(false, phase) ?? playerTimings(true, phase))?.frame)).join(' / ')],
+    ...(video ? [
+      [t`Play to version ready`, ms(video.source)],
+      [t`Play to player load`, ms(video.load)],
+      [t`Play to tracks / file ready`, ms(video.tracks) + ' / ' + ms(video.loaded)],
+      [t`Play to first frame`, ms(video.frame)],
+      [t`Next episode to first frame`, ms(video.transition)],
+      [t`Video / audio decoder initialisation`, ms(video.videoDecoder) + ' / ' + ms(video.audioDecoder)],
+      [t`Subtitle setup (synchronous)`, ms(video.subtitleSetup)],
+      [t`Rebuffers / time waiting`, video.stalls + ' / ' + ms(video.stalledMs)],
+      [t`Peak sampled Android heap`, mib(video.peakHeap)],
+    ] : []),
   ];
   return (
     <SettingsCard name="tv-diagnostics" title={t`Performance diagnostics`} holds="local"

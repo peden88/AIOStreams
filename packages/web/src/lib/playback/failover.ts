@@ -1,3 +1,5 @@
+import type { Playhead } from './playhead';
+import { stallWatch } from '../performance/playback-policy';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import type { SourceInfo } from '@/lib/jellyfin/types';
@@ -65,7 +67,8 @@ export interface Failover {
 export function useFailover(
   enabled: boolean,
   startMs: number,
-  state: Pick<PlayerState, 'started' | 'waiting' | 'paused' | 'error'>,
+  state: Pick<PlayerState, 'started' | 'waiting' | 'paused' | 'error' | 'seeking'>,
+  progress: Playhead | undefined,
   actions: Actions
 ): Failover {
   const latest = useLatest({ enabled, state, actions });
@@ -113,9 +116,18 @@ export function useFailover(
   const stuck = enabled && started && waiting && !paused && !error;
   React.useEffect(() => {
     if (!stuck) return;
+    if (progress) {
+      const expired = stallWatch(performance.now(), progress, !!state.seeking);
+      const watch = setInterval(() => {
+        if (!expired(performance.now())) return;
+        clearInterval(watch);
+        failover.stall();
+      }, 1000);
+      return () => clearInterval(watch);
+    }
     const timer = setTimeout(() => failover.stall(), STALL_MS);
     return () => clearTimeout(timer);
-  }, [failover, stuck]);
+  }, [failover, stuck, progress, progress && state.seeking]);
   React.useEffect(() => {
     if (!waiting) failover.moving();
   }, [failover, waiting]);

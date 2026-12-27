@@ -1,3 +1,5 @@
+import { androidTvPlayback, consumePlayRequest, lowPlaybackMemory, startPlaybackTrace, usePlaybackMemory } from '@/lib/performance/playback-tv';
+import type { PlaybackTrace } from '@/lib/performance/playback-sample';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -157,6 +159,7 @@ import { openPartySheet } from '@/features/party/sheet-state';
 import { usePlaylistEdits, usePlaylistName } from '@/lib/playlists';
 
 interface PlayerProps {
+  trace?: PlaybackTrace;
   vertical?: boolean;
   mini: boolean;
   item: BaseItemDto;
@@ -238,6 +241,8 @@ export function PlayerPage({
   playlist?: string;
   mini: boolean;
 }) {
+  const [trace] = React.useState(() => mini ? undefined : startPlaybackTrace(itemId));
+  React.useLayoutEffect(() => { if (trace) consumePlayRequest(); }, [trace]);
   const download = useDownloadOf(itemId);
   // A finished download plays its own file, with or without the server.
   const local =
@@ -285,6 +290,9 @@ export function PlayerPage({
   const sources = local ? [local.source!] : playableSources(info.data);
   const source = named ? sources.find((s) => s.Id === named) : sources[0];
   const channel = item.data?.Type === 'TvChannel';
+  React.useLayoutEffect(() => {
+    if (source && trace && !channel) trace.mark('source', performance.now());
+  }, [trace, source, channel]);
   const gone =
     !playing &&
     !!item.data &&
@@ -405,6 +413,7 @@ export function PlayerPage({
           <Player
             key={restart?.n}
             {...playing}
+            trace={channel || playing.launched || restart ? undefined : trace}
             vertical={vertical}
             startMs={restart?.at ?? startMs}
             playlist={playlist}
@@ -889,6 +898,7 @@ function useShownSegments(
  * drive it.
  */
 function Player({
+  trace,
   vertical = false,
   item,
   source,
@@ -1003,16 +1013,19 @@ function Player({
     !engine &&
     !launched;
   // A download plays offline, and a YouTube video has none of these.
+  const [boundTrickplay] = useSetting(settings.performance.boundTrickplay);
+  const limited = boundTrickplay && androidTvPlayback();
   const fromServer = React.useMemo(() => {
     if (local?.local || youTube) return {};
     const chapters = serverChapters(item);
     return {
       chapters: chapters.length ? chapters : undefined,
-      pictures: trickplayFeed(client, item, source),
+      pictures: trickplayFeed(client, item, source, limited ? lowPlaybackMemory : undefined),
     };
-  }, [local, youTube, client, item, source]);
+  }, [local, youTube, client, item, source, limited]);
   const laterSubtitles = useLaterSubtitles(item.Id!, source, !local?.local);
   const own = usePlayer(engines, {
+    trace,
     client,
     item,
     url: local?.local
@@ -1048,6 +1061,7 @@ function Player({
     chapters: fromServer.chapters,
     pictures: fromServer.pictures,
   });
+  usePlaybackMemory(own.state.started && !mini && !launched && item.Type !== 'TvChannel', trace);
   const player = usePartyPlayer(own, playlistItemId);
   close.current = player.close;
   const position = useLatest(() => player.playhead.positionMs);

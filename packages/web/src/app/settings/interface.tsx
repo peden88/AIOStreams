@@ -255,6 +255,10 @@ function LanguageCard() {
 }
 
 function PerformanceCard() {
+  const [progressRecovery, setProgressRecovery] = useSetting(settings.performance.progressRecovery);
+  const [boundTrickplay, setBoundTrickplay] = useSetting(settings.performance.boundTrickplay);
+  const [adaptiveNext, setAdaptiveNext] = useSetting(settings.performance.adaptiveNext);
+  const [playbackMetrics, setPlaybackMetrics] = useSetting(settings.performance.playbackMetrics);
   const [playbackPriority, setPlaybackPriority] = useSetting(settings.performance.playbackPriority);
   const [prepareMenus, setPrepareMenus] = useSetting(settings.performance.prepareMenus);
   const [adaptiveArtwork, setAdaptiveArtwork] = useSetting(settings.performance.adaptiveArtwork);
@@ -412,6 +416,34 @@ function PerformanceCard() {
       />
     </SettingsCard>
     <SettingsCard name="tv-player" title={t`Player`} holds="local">
+      <Switch
+        side="right"
+        label={t`Progress-aware recovery`}
+        help={t`Allow more time for a seek or a growing video buffer. Keep a limit on each wait.`}
+        value={progressRecovery}
+        onValueChange={setProgressRecovery}
+      />
+      <Switch
+        side="right"
+        label={t`Limit seek preview memory`}
+        help={t`Release older Jellyfin preview sheets and use smaller images under memory pressure.`}
+        value={boundTrickplay}
+        onValueChange={setBoundTrickplay}
+      />
+      <Switch
+        side="right"
+        label={t`Adaptive next episode loading`}
+        help={t`Wait for a healthy buffer before opening the next stream. Release it if playback stalls.`}
+        value={adaptiveNext}
+        onValueChange={setAdaptiveNext}
+      />
+      <Switch
+        side="right"
+        label={t`Measure playback performance`}
+        help={t`Keep timings and sampled heap use for the latest video on this device until the app closes.`}
+        value={playbackMetrics}
+        onValueChange={setPlaybackMetrics}
+      />
       <Switch
         side="right"
         label={t`Prioritise playback`}

@@ -36,6 +36,7 @@ export interface PlayerState {
   loaded: boolean;
   paused: boolean;
   waiting: boolean;
+  seeking?: boolean;
   durationMs: number;
   volume: number;
   /** Above 1 where the player can boost past the file's own level. */
@@ -220,6 +221,7 @@ export interface QueuedItem {
 }
 
 export interface PlayerOptions {
+  trace?: import('../performance/playback-sample').PlaybackTrace;
   client: JellyfinClient;
   item: BaseItemDto;
   source: SourceInfo;

@@ -1028,6 +1028,10 @@ export const settings = {
     ),
   },
   performance: {
+    progressRecovery: local(device<boolean>('aiostreams-tv-progressRecovery', true)),
+    boundTrickplay: local(device<boolean>('aiostreams-tv-boundTrickplay', true)),
+    adaptiveNext: local(device<boolean>('aiostreams-tv-adaptiveNext', true)),
+    playbackMetrics: local(device<boolean>('aiostreams-tv-playbackMetrics', true)),
     playbackPriority: local(device<boolean>('aiostreams-tv-playback-priority', true)),
     prepareMenus: local(device<boolean>('aiostreams-tv-prepare-menus', true)),
     adaptiveArtwork: local(device<boolean>('aiostreams-tv-adaptive-artwork', true)),

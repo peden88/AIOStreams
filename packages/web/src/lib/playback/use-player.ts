@@ -1,5 +1,6 @@
 import { previewVolume } from '@/lib/performance/v413';
 import { t } from '@lingui/core/macro';
+import { androidTvPlayback } from '../performance/playback-tv';
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { clock } from '@/lib/format';
@@ -297,7 +298,10 @@ export function usePlayer(
       },
     });
   };
-  const failover = useFailover(!liveSource, startMs, state, {
+  const [progressRecovery] = useSetting(settings.performance.progressRecovery);
+  const progress = progressRecovery && androidTvPlayback() && !opts.preview && !opts.launched
+    ? playhead : undefined;
+  const failover = useFailover(!liveSource, startMs, state, progress, {
     positionMs: () => playhead.positionMs,
     load: (at) => {
       restart();
@@ -322,15 +326,18 @@ export function usePlayer(
   handle.current = (event) => {
     switch (event.type) {
       case 'state':
+        if (event.state.started) opts.trace?.mark('frame', performance.now());
         return patch(event.state);
       case 'position':
         return playhead.set(event);
       case 'tracks':
+        if (event.tracks.length) opts.trace?.mark('tracks', performance.now());
         live.current.tracks = event.tracks;
         return setTracks(event.tracks);
       case 'chapters':
         return setChapters(event.chapters);
       case 'loaded': {
+        opts.trace?.mark('loaded', performance.now());
         patch({ loaded: true });
         const kept = carried.current;
         carried.current = null;
@@ -497,11 +504,21 @@ export function usePlayer(
     const file = latestFile.current(startMs);
     if (file.volume) patch(file.volume);
     carried.current = null;
+    opts.trace?.publish();
+    opts.trace?.mark('load', performance.now());
     (engineAt.current ? use(0) : active.current).load(file);
     return () => active.current.close();
     // Reloading restarts playback, so only a new url or start does it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, startMs]);
+
+  const rebuffer = state.started && state.waiting && !state.seeking && !state.paused && !state.error;
+  React.useEffect(() => {
+    const trace = opts.trace;
+    if (!trace || !rebuffer) return;
+    trace.waiting(true, performance.now());
+    return () => trace.waiting(false, performance.now());
+  }, [opts.trace, rebuffer]);
 
   const { muted, previewVolumePercent } = opts;
   const loadedSound = React.useRef({ muted, previewVolumePercent });

@@ -3,6 +3,8 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { toast } from '@/lib/toast';
 import { useQueryClient } from '@tanstack/react-query';
+import { androidTvPlayback, lowPlaybackMemory, notePlayRequest } from '@/lib/performance/playback-tv';
+import { preparation, type Preparation } from '@/lib/performance/playback-policy';
 import { tvLayout } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
@@ -321,8 +323,11 @@ export function useUpNextPrompt({
     ]
   );
   const playNext = React.useCallback(
-    () => playOne('next', next, upNext.playlist),
-    [playOne, next, upNext.playlist]
+    () => {
+      if (next?.Id && !group && !wanted.current && !leaving.current) notePlayRequest(next.Id, true);
+      return playOne('next', next, upNext.playlist);
+    },
+    [playOne, next, upNext.playlist, group]
   );
   const playPrevious = React.useCallback(
     () => playOne('previous', previous, upNext.playlist),
@@ -363,12 +368,34 @@ export function useUpNextPrompt({
     wasPaused.current = paused;
   }, [external, paused]);
 
-  const listDue =
+  const listWindow =
     !!next &&
     durationMs >= MIN_DURATION_MS &&
     (at !== null || autoplay) &&
     pastList;
-  const openDue = listDue && autoplay && !asksFirst(stillWatching) && pastOpen;
+  const [adaptiveNext] = useSetting(settings.performance.adaptiveNext);
+  const adaptive = adaptiveNext && androidTvPlayback() && !external && !group;
+  const [stage, setStage] = React.useState<Preparation>('none');
+  const { started, waiting, error, rate } = player.state;
+  const stable = listWindow && !dismissed && started && !paused && !waiting && !error;
+  React.useEffect(() => {
+    if (!adaptive || !stable) {
+      setStage('none');
+      return;
+    }
+    let last: Preparation = 'none';
+    const update = () => {
+      const nextStage = preparation(playhead, durationMs, rate, last, lowPlaybackMemory());
+      if (nextStage !== last) setStage(nextStage);
+      last = nextStage;
+    };
+    setStage('none');
+    update();
+    return playhead.subscribe(update);
+  }, [adaptive, stable, playhead, durationMs, rate]);
+  const listDue = listWindow && (!adaptive || (stable && stage !== 'none'));
+  const openDue = listDue && autoplay && !asksFirst(stillWatching) && pastOpen &&
+    (!adaptive || stage === 'open');
   React.useEffect(() => {
     if (listDue && next && !downloaded(next))
       void queryClient.prefetchQuery(infoOptions(next.Id!));

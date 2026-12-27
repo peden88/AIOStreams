@@ -8222,3 +8222,71 @@ msgstr ""
 #: src/app/settings/interface.tsx
 msgid "Show frequently used title actions first in the context menu."
 msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Adaptive next episode loading"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Allow more time for a seek or a growing video buffer. Keep a limit on each wait."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Keep timings and sampled heap use for the latest video on this device until the app closes."
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Limit seek preview memory"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Measure playback performance"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Next episode to first frame"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Peak sampled Android heap"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Play to first frame"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Play to player load"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Play to tracks / file ready"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Play to version ready"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Progress-aware recovery"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Rebuffers / time waiting"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Release older Jellyfin preview sheets and use smaller images under memory pressure."
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Subtitle setup (synchronous)"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Video / audio decoder initialisation"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Wait for a healthy buffer before opening the next stream. Release it if playback stalls."
+msgstr ""

@@ -79,6 +79,7 @@ export type EngineState = Partial<
     | 'loaded'
     | 'paused'
     | 'waiting'
+    | 'seeking'
     | 'durationMs'
     | 'volume'
     | 'maxVolume'

@@ -1,3 +1,4 @@
+import { notePlayRequest } from '@/lib/performance/playback-tv';
 import { useDrawerBody, useTvDrawer } from '@/features/player/tv-drawer';
 import { useVodCarouselContent, VOD_CAROUSEL_OVERLAY } from '@/features/player/carousel-layout';
 import { supportsEpisodeCarousel } from '@/lib/performance/episode-carousel';
@@ -195,6 +196,7 @@ export function VersionPickerProvider({
         chosenPlayer().kind !== 'link' &&
         party.state()?.status !== 'live'
       ) {
+        notePlayRequest(item.Id!);
         navigate(to.play(item.Id!, last?.id ?? '', startMs, playlist), {
           replace,
         });
@@ -253,6 +255,7 @@ export function VersionPickerProvider({
           chosenPlayer().kind !== 'link' &&
           (!version || version === local.source!.Id)
         ) {
+          notePlayRequest(item.Id!);
           navigate(to.play(item.Id!, local.source!.Id!, startMs, playlist), {
             replace,
           });

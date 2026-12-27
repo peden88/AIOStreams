@@ -224,6 +224,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               ...(m.paused !== undefined && { paused: m.paused }),
               ...((m.buffering !== undefined || m.seeking !== undefined) && {
                 waiting: buffering || seeking,
+                seeking,
               }),
               ...(m.volume !== undefined && { volume: m.volume }),
               ...(m.maxVolume !== undefined && { maxVolume: m.maxVolume }),
@@ -266,7 +267,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               tracks = [];
               emit({ type: 'tracks', tracks: [] });
               emit({ type: 'chapters', chapters: [] });
-              report({ started: false, loaded: false, waiting: true, audio: null, subtitle: null });
+              report({ started: false, loaded: false, waiting: true, seeking: false, audio: null, subtitle: null });
               return;
             }
             // The next file it starts is the queued one.
@@ -274,8 +275,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               moved = true;
               advanced = { itemId: queued.itemId, sourceId: queued.source.Id! };
               emit({ type: 'advanced', next: queued });
-            } else if (m.name === 'restart')
-              report({ started: true, waiting: false });
+            } else if (m.name === 'restart') {
+              seeking = false;
+              buffering = false;
+              report({ started: true, waiting: false, seeking: false });
+            }
             else if (m.name === 'loaded') emit({ type: 'loaded' });
             return;
           case 'player-ended': {

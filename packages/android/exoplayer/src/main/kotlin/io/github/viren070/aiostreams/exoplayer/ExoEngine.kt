@@ -135,6 +135,9 @@ class ExoEngine(
     private var reported = PlayerState()
     private var stage: Stage? = null
     private var nextFreezeSampleMs = 0L
+    private var videoInitMs: Long? = null
+    private var audioInitMs: Long? = null
+    private var subtitleSetupMs: Long? = null
     private val decoders = ConcurrentHashMap<String, String>()
 
     // The file playing and what the page asked of it.
@@ -397,6 +400,9 @@ class ExoEngine(
     override fun stats(): JsonObject = onMain {
         buildJsonObject {
             put("engine", "exoplayer")
+            videoInitMs?.let { put("videoInitMs", it) }
+            audioInitMs?.let { put("audioInitMs", it) }
+            subtitleSetupMs?.let { put("subtitleSetupMs", it) }
             for ((type, name) in decoders) put("${type}Decoder", name)
             player.videoFormat?.let { video ->
                 put("videoMime", video.sampleMimeType)
@@ -494,6 +500,9 @@ class ExoEngine(
         dolbyVision = null
         audioTrack = null
         decoders.clear()
+        videoInitMs = null
+        audioInitMs = null
+        subtitleSetupMs = null
         loaded = false
         firstFrame = false
         chosen = false
@@ -593,7 +602,13 @@ class ExoEngine(
         if (shown) selectSubtitle(null) else reportTracks()
     }
 
-    private fun showSubtitles() = subtitles.show(tracks.format("sub"), chosen)
+    private fun showSubtitles() {
+        val format = tracks.format("sub")
+        val measure = format != null && chosen && subtitleSetupMs == null
+        val start = if (measure) System.nanoTime() else 0L
+        subtitles.show(format, chosen)
+        if (measure) subtitleSetupMs = (System.nanoTime() - start) / 1_000_000L
+    }
 
     private fun read(url: String): ByteArray {
         val source = data.createDataSource()
@@ -873,6 +888,7 @@ class ExoEngine(
         ) {
             if (!currentEvent(eventTime)) return
             decoders["video"] = decoderName
+            if (videoInitMs == null) videoInitMs = initializationDurationMs
         }
 
         override fun onAudioDecoderInitialized(
@@ -883,6 +899,7 @@ class ExoEngine(
         ) {
             if (!currentEvent(eventTime)) return
             decoders["audio"] = decoderName
+            if (audioInitMs == null) audioInitMs = initializationDurationMs
         }
 
         override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {

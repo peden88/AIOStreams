@@ -1,3 +1,4 @@
+import { notePlayRequest } from '@/lib/performance/playback-tv';
 import { t } from '@lingui/core/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { currentHost } from '@/lib/hosts';
@@ -128,6 +129,7 @@ export function usePlay() {
         opts.onExternal?.();
       return;
     }
+    notePlayRequest(item.Id!);
     navigate(to.play(item.Id!, source.Id, startMs, playlist), {
       replace: opts.replace,
     });
