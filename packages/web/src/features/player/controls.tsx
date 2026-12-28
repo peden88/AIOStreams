@@ -17,7 +17,7 @@ import {
   LuSkipBack,
   LuSkipForward,
 } from 'react-icons/lu';
-import { LoadingSpinner } from '@aiostreams/ui/loading-spinner';
+import { FloatingLoadingSpinner } from '@/components/loading-indicator';
 import { cn } from '@aiostreams/ui/core/styling';
 import { touchScreen, tvLayout } from '@/lib/device';
 import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
@@ -589,9 +589,6 @@ export function PlayerControls({
     {
       id: 'play',
       element:
-        state.waiting && !state.error && !(vertical && scrubbing) ? (
-          <LoadingSpinner containerClass="size-16 flex-none" iconClass="me-0" />
-        ) : (
           !tv && (
             <MiddleButton
               name="play"
@@ -602,8 +599,7 @@ export function PlayerControls({
             >
               {state.paused ? <LuPlay /> : <LuPause />}
             </MiddleButton>
-          )
-        ),
+          ),
     },
     { id: 'forward', element: middleButton(buttons.forward) },
     { id: 'next', element: middleButton(buttons.next) },
@@ -820,6 +816,9 @@ export function PlayerControls({
         )}
       </div>
 
+      {state.waiting && !state.error && !(vertical && scrubbing) && !loadingEpisode && (
+        <FloatingLoadingSpinner name="player-buffering-spinner" />
+      )}
       {!touch && <div className="contents max-lg:hidden">{flash}</div>}
       {seekFlash}
       {notice ||

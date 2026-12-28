@@ -30,3 +30,19 @@ test('each TV rendering switch is local, independent and linked to its setting',
     assert.ok(provider.includes('useSetting(options.' + key + ')'));
   }
 });
+
+test('foreground loading uses the same small ring and leaves countdown text above the green fill', () => {
+  const read = (path: string) => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
+  const indicator = read('components/loading-indicator.tsx');
+  assert.ok(indicator.includes('h-7 w-7'));
+  assert.ok(indicator.includes('pointer-events-none'));
+  assert.ok(indicator.includes('max(56px'));
+  assert.ok(indicator.includes('max(72px'));
+  assert.ok(indicator.includes('showSpinner={false}'));
+  assert.ok(read('features/player/cover.tsx').includes('<LoadingRing'));
+  assert.ok(read('features/player/controls.tsx').includes('<FloatingLoadingSpinner name="player-buffering-spinner"'));
+  assert.ok(!read('features/player/controls.tsx').includes('<LoadingSpinner'));
+  assert.ok(read('features/player/next-episode.tsx').includes('<FloatingLoadingSpinner name="episode-lookup-spinner"'));
+  assert.ok(read('app.tsx').includes('<AppLoadingOverlay'));
+  assert.ok(read('features/player/vertical-player.css').includes('background: #4ade80;'));
+});

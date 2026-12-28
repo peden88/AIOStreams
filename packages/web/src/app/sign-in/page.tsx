@@ -8,7 +8,8 @@ import { Button } from '@aiostreams/ui/button';
 import { TextInput } from '@aiostreams/ui/text-input';
 import { PasswordInput } from '@aiostreams/ui/password-input';
 import { cn } from '@aiostreams/ui/core/styling';
-import { LoadingOverlay, LoadingSpinner } from '@aiostreams/ui/loading-spinner';
+import { LoadingSpinner } from '@aiostreams/ui/loading-spinner';
+import { AppLoadingOverlay } from '@/components/loading-indicator';
 import { UserAvatar } from '@/components/user-avatar';
 import { BrandLogo } from '@/components/brand-logo';
 import {
@@ -530,7 +531,7 @@ export function SignInScreen({
   const [chosen, setChosen] = React.useState<UserDto | null>(null);
   const [typing, setTyping] = React.useState(false);
   const [quickConnect, setQuickConnect] = React.useState(false);
-  if (listed.isLoading) return <LoadingOverlay />;
+  if (listed.isLoading) return <AppLoadingOverlay />;
   if (quickConnect)
     return (
       <QuickConnectPage

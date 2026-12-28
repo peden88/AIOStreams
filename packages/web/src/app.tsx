@@ -7,7 +7,7 @@ import { useLingui } from '@lingui/react';
 import { ThemeProvider } from 'next-themes';
 import { Toaster } from '@aiostreams/ui/toaster';
 import { DirectionProvider } from '@aiostreams/ui/core/direction';
-import { LoadingOverlay } from '@aiostreams/ui/loading-spinner';
+import { AppLoadingOverlay } from './components/loading-indicator';
 import {
   asksWho,
   enterOn,
@@ -273,7 +273,7 @@ function SharedPicker({
 }) {
   const queryClient = useQueryClient();
   const profiles = usePickerProfiles(base);
-  if (!profiles.some((p) => p.server.base === base)) return <LoadingOverlay />;
+  if (!profiles.some((p) => p.server.base === base)) return <AppLoadingOverlay />;
   return (
     <>
       <UserPicker
@@ -339,7 +339,7 @@ function Session({
   let screen: React.ReactNode;
   switch (phase.kind) {
     case 'loading':
-      screen = <LoadingOverlay />;
+      screen = <AppLoadingOverlay />;
       break;
     case 'unreachable':
       screen = (
@@ -353,7 +353,7 @@ function Session({
     case 'signed-out':
       // The form asks for what this server takes, so it waits to know.
       screen = infoQuery.isLoading ? (
-        <LoadingOverlay />
+        <AppLoadingOverlay />
       ) : infoQuery.isError ? (
         <Unreachable
           address={serverAddress(base)}

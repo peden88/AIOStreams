@@ -418,7 +418,7 @@ export function PlayerPage({
         ? t`This version didn't start.`
         : t`This version is no longer available.`;
   // The Android player prepares behind this cover and signals restart once
-  // both the first frame and the one-second episode introduction are ready.
+  // both the first frame and the 600 ms episode introduction are ready.
   const episodeCover = !restart && !!(incoming || warm || playing?.episodeToken);
   if (mini && !playing)
     return <MiniPlayer item={item.data} error={loading ? undefined : failed} />;

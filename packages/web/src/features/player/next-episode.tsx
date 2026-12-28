@@ -53,6 +53,7 @@ import type {
   SourceInfo,
 } from '@/lib/jellyfin/types';
 import { CachedImage } from '@/components/cached-image';
+import { FloatingLoadingSpinner } from '@/components/loading-indicator';
 import { PlayerAction } from './buttons';
 import { usePlayhead } from '@/lib/playback/playhead';
 
@@ -707,19 +708,7 @@ function EpisodeLookupSpinner() {
     return () => clearTimeout(timer);
   }, []);
   if (!visible) return null;
-  return (
-    <div
-      data-ui="episode-lookup-spinner"
-      role="status"
-      aria-label={t`Loading`}
-      className="pointer-events-none fixed inset-x-0 top-[calc(1.5rem+env(safe-area-inset-top))] z-30 flex justify-center"
-    >
-      <span
-        aria-hidden="true"
-        className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/30 border-t-white drop-shadow-md"
-      />
-    </div>
-  );
+  return <FloatingLoadingSpinner name="episode-lookup-spinner" />;
 }
 
 function StillWatching({

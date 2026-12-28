@@ -178,7 +178,7 @@ test('only a supporting Android TV load can prepare, retire and adopt episode by
   next.engine.close();
 });
 
-test('prepared playback loads immediately but waits 1000 ms after paint to reveal once', t => {
+test('prepared playback loads immediately but waits 600 ms after paint to reveal once', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { player, messages } = bridgeHarness(true, true, true, true, true);
   const { engine, file } = player('two');
@@ -189,7 +189,7 @@ test('prepared playback loads immediately but waits 1000 ms after paint to revea
   assert.equal(load.holdForCover, true);
   assert.equal(load.initial.paused, false);
   t.mock.timers.tick(16);
-  t.mock.timers.tick(999);
+  t.mock.timers.tick(599);
   assert.equal(messages.at(-1), load);
   t.mock.timers.tick(1);
   assert.equal(messages.at(-1).type, 'player-reveal-episode');
@@ -211,7 +211,7 @@ test('leaving, replacing, or pausing before startup cannot release a different l
   t.mock.timers.tick(16);
   engine.load({ ...file, episodeToken: 'b' });
   t.mock.timers.tick(16);
-  t.mock.timers.tick(999);
+  t.mock.timers.tick(599);
   engine.close();
   t.mock.timers.tick(2000);
   assert.ok(!messages.some(m => m.type === 'player-reveal-episode'));

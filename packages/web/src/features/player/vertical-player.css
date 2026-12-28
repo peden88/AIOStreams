@@ -210,18 +210,6 @@
   border-radius: 12px;
   background: #0e0e12b3;
 }
-[data-vertical-cover] [data-ui=player-cover-bar] {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: none;
-  border: 2px solid #fff3;
-  border-top-color: white;
-  border-right-color: white;
-  animation: vertical-player-spin .9s linear infinite;
-}
-[data-vertical-cover] [data-ui=player-cover-bar] > div { display: none; }
 [data-vertical-cover] [data-ui=player-cover-status] {
   position: static;
   transform: none;
@@ -233,7 +221,6 @@
   font-size: 14px;
   color: #ddd;
 }
-@keyframes vertical-player-spin { to { transform: rotate(1turn); } }
 
 /* Next Up uses the existing autoplay timer. White recedes as green fills. */
 [data-vertical-player] [data-ui=next-episode-card] {
@@ -298,7 +285,7 @@
   margin: 8px 0 0;
   border-radius: 12px;
   overflow: hidden;
-  background: #bdeec9;
+  background: #4ade80;
   transform: scaleX(-1);
   pointer-events: none;
   z-index: 1;

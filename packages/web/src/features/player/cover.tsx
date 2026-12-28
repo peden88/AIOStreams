@@ -4,6 +4,7 @@ import { useSession } from '@/lib/jellyfin/session';
 import { backdropUrl, logoUrl } from '@/lib/artwork/urls';
 import { itemSubtitle, itemTitle } from '@/lib/format';
 import { CachedImage } from '@/components/cached-image';
+import { LoadingRing } from '@/components/loading-indicator';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 
 /**
@@ -105,12 +106,8 @@ export function Cover({
           </p>
         )}
         <div className="relative mt-4" data-ui="cover-progress" data-status={!!status || undefined}>
-          {episode ? (
-            <div
-              data-ui="episode-cover-spinner"
-              aria-hidden="true"
-              className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/30 border-t-white drop-shadow-md"
-            />
+          {episode || vertical ? (
+            <LoadingRing data-ui={episode ? 'episode-cover-spinner' : 'player-cover-spinner'} />
           ) : (
             <div
               data-ui="player-cover-bar"

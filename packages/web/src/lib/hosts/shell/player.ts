@@ -54,7 +54,7 @@ const statsPages = (): Track[] => [
 
 /** How long a player in its own window waits for the next episode's page. */
 const LINGER_MS = 10_000;
-const EPISODE_COVER_MS = 1000;
+const EPISODE_COVER_MS = 600;
 let linger: ReturnType<typeof setTimeout> | undefined;
 /** What a launched player moved on to by itself, which the next page takes over. */
 let advanced: { itemId: string; sourceId: string } | null = null;
