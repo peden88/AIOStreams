@@ -6587,3 +6587,232 @@ msgstr "תעדוף פעולות בתפריט הכותר"
 #: src/app/settings/interface.tsx
 msgid "Show frequently used title actions first in the context menu."
 msgstr "הצגת פעולות הכותר הנפוצות בראש תפריט ההקשר."
+
+#: src/app/settings/smart-home.tsx
+msgid "{n} or more ready"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "{n}/10 or higher"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "After catalogs"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Airing today"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Any date"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Any number"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Any rating"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Any release status"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Any watch state"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Before catalogs"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Completed"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Create row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Create up to {MAX_SMART_ROWS} personal Home rows. Rules, order and visibility follow the signed-in profile when App Sync personalisation is enabled. Catalog rules use a bounded sample of up to 100 titles, not an exhaustive library scan."
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Dropped"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Earliest release"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Enable Personalisation in App Sync & Backup on each device to share these rows."
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Followed shows"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Genre or tag"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Home placement"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Last 30 days"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Last 7 days"
+msgstr ""
+
+#: src/app/home/smart-home-rows.tsx
+msgid "Manage rows"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Maximum titles"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Minimum rating"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Minimum ready episodes"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Most ready episodes"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Movies and episodes"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Movies and shows"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "My smart row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Newest release"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Next 30 days"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Next 7 days"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "No smart rows yet."
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "On hold"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Optional exact metadata genre or tag, such as Animation or Anime."
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Personalisation sync is enabled on this device."
+msgstr ""
+
+#: src/app/home/pinned-shows-row.tsx
+#: src/app/settings/smart-home.tsx
+msgid "Pinned Shows"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Planned"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Recent unwatched movies"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Recently added"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Release calendar"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Release status"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Release window"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Remove row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Remove this smart row on synced devices too?"
+msgstr ""
+
+#: src/app/home/smart-home-rows.tsx
+msgid "Retry smart row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Row name"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Save row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Show row"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Shows only"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Shows with 3+ episodes ready"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Smart Home Builder"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Source order"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Title type"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Unavailable source"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Unwatched (legacy)"
+msgstr ""
+
+#: src/app/settings/smart-home.tsx
+msgid "Watch state"
+msgstr ""

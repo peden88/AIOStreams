@@ -1,3 +1,4 @@
+import { SmartHomeBuilder } from './smart-home';
 import { Button } from '@aiostreams/ui/button';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
 import { supportsVisualPolish } from '@/lib/performance/visual-polish';
@@ -243,6 +244,7 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
+      <SmartHomeBuilder />
       <ReleaseOffsetsCard />
       <SettingsCard
         name="posters-and-grids"
