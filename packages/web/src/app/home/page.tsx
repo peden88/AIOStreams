@@ -4,6 +4,7 @@ import { createArtworkGate } from '@/lib/performance/tv-policy';
 import { HomeArtwork } from '@/hooks/use-in-view';
 import { CompactRow } from '@/components/media/media-row';
 import { StableMediaRow } from './stable-media-row';
+import { SmartHomeRows } from './smart-home-rows';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
 import { useContinueWatching, usePremierePreferences } from '@/lib/jellyfin/use-continue-watching';
@@ -203,6 +204,7 @@ export function HomePage() {
         items={premiereItems} loading={premieresLoading} premiereIds={premiereIds} dropSeriesIds={dropSeriesIds} />}
       <LiveRow />
       <UpcomingRow premieres={selectedPremieres} series={series} />
+      <SmartHomeRows placement="before" views={all} />
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
           <NoCatalogs />
@@ -212,6 +214,7 @@ export function HomePage() {
           <LibraryRow key={view.Id} view={view} first={i === 0} />
         ))
       )}
+      <SmartHomeRows placement="after" views={all} />
     </CompactRow.Provider>
     </HomePrediction.Provider>
     </HomeArtwork.Provider>

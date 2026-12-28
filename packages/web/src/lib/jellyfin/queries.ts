@@ -323,7 +323,7 @@ export function useUpcoming() {
 }
 
 /** The library's episodes airing between two dates, aired ones included. */
-export function useCalendar(from: Date, to: Date, enabled = true) {
+export function useCalendar(from: Date, to: Date, enabled = true, refreshMs?: number) {
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
   const query = useQueryClient();
@@ -331,6 +331,8 @@ export function useCalendar(from: Date, to: Date, enabled = true) {
     queryKey: [...useKey(), 'calendar', from.getTime(), to.getTime(), ...releaseKey(offsets)],
     meta: { cache: 'home' },
     enabled,
+    refetchInterval: enabled && refreshMs ? refreshMs : false,
+    refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Items', {
         userId: user.Id, IncludeItemTypes: 'Episode,Movie', Recursive: true,

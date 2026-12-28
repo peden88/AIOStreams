@@ -1,3 +1,4 @@
+import { SmartHomeBuilder } from './smart-home';
 import { isAiosMax } from '@/lib/settings/max-policy';
 import type { Setting } from '@/lib/settings';
 import { MaxAdvancedOnly } from './_components/max-mode';
@@ -246,6 +247,7 @@ export function BrowsingSection() {
   return (
     <>
       <HomeCard />
+      <SmartHomeBuilder />
       {isAiosMax() && <MaxBrowsingCards />}
       <MaxAdvancedOnly><ReleaseOffsetsCard /></MaxAdvancedOnly>
       <SettingsCard

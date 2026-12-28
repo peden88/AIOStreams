@@ -8343,3 +8343,227 @@ msgstr "Return Simple and Advanced app settings to the configured AIOS Max defau
 #: src/app/settings/apps.tsx
 msgid "Settings are not ready. Try again in a moment."
 msgstr "Settings are not ready. Try again in a moment."
+
+#: src/app/settings/smart-home.tsx
+msgid "{n} or more ready"
+msgstr "{n} or more ready"
+
+#: src/app/settings/smart-home.tsx
+msgid "{n}/10 or higher"
+msgstr "{n}/10 or higher"
+
+#: src/app/settings/smart-home.tsx
+msgid "After catalogs"
+msgstr "After catalogs"
+
+#: src/app/settings/smart-home.tsx
+msgid "Airing today"
+msgstr "Airing today"
+
+#: src/app/settings/smart-home.tsx
+msgid "Any date"
+msgstr "Any date"
+
+#: src/app/settings/smart-home.tsx
+msgid "Any number"
+msgstr "Any number"
+
+#: src/app/settings/smart-home.tsx
+msgid "Any rating"
+msgstr "Any rating"
+
+#: src/app/settings/smart-home.tsx
+msgid "Any release status"
+msgstr "Any release status"
+
+#: src/app/settings/smart-home.tsx
+msgid "Any watch state"
+msgstr "Any watch state"
+
+#: src/app/settings/smart-home.tsx
+msgid "Before catalogs"
+msgstr "Before catalogs"
+
+#: src/app/settings/smart-home.tsx
+msgid "Completed"
+msgstr "Completed"
+
+#: src/app/settings/smart-home.tsx
+msgid "Create row"
+msgstr "Create row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Create up to {MAX_SMART_ROWS} personal Home rows. Rules, order and visibility follow the signed-in profile when App Sync personalisation is enabled. Catalog rules use a bounded sample of up to 100 titles, not an exhaustive library scan."
+msgstr "Create up to {MAX_SMART_ROWS} personal Home rows. Rules, order and visibility follow the signed-in profile when App Sync personalisation is enabled. Catalog rules use a bounded sample of up to 100 titles, not an exhaustive library scan."
+
+#: src/app/settings/smart-home.tsx
+msgid "Dropped"
+msgstr "Dropped"
+
+#: src/app/settings/smart-home.tsx
+msgid "Earliest release"
+msgstr "Earliest release"
+
+#: src/app/settings/smart-home.tsx
+msgid "Enable Personalisation in App Sync & Backup on each device to share these rows."
+msgstr "Enable Personalisation in App Sync & Backup on each device to share these rows."
+
+#: src/app/settings/smart-home.tsx
+msgid "Followed shows"
+msgstr "Followed shows"
+
+#: src/app/settings/smart-home.tsx
+msgid "Genre or tag"
+msgstr "Genre or tag"
+
+#: src/app/settings/smart-home.tsx
+msgid "Home placement"
+msgstr "Home placement"
+
+#: src/app/settings/smart-home.tsx
+msgid "Last 30 days"
+msgstr "Last 30 days"
+
+#: src/app/settings/smart-home.tsx
+msgid "Last 7 days"
+msgstr "Last 7 days"
+
+#: src/app/home/smart-home-rows.tsx
+msgid "Manage rows"
+msgstr "Manage rows"
+
+#: src/app/settings/smart-home.tsx
+msgid "Maximum titles"
+msgstr "Maximum titles"
+
+#: src/app/settings/smart-home.tsx
+msgid "Minimum rating"
+msgstr "Minimum rating"
+
+#: src/app/settings/smart-home.tsx
+msgid "Minimum ready episodes"
+msgstr "Minimum ready episodes"
+
+#: src/app/settings/smart-home.tsx
+msgid "Most ready episodes"
+msgstr "Most ready episodes"
+
+#: src/app/settings/smart-home.tsx
+msgid "Movies and episodes"
+msgstr "Movies and episodes"
+
+#: src/app/settings/smart-home.tsx
+msgid "Movies and shows"
+msgstr "Movies and shows"
+
+#: src/app/settings/smart-home.tsx
+msgid "My smart row"
+msgstr "My smart row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Newest release"
+msgstr "Newest release"
+
+#: src/app/settings/smart-home.tsx
+msgid "Next 30 days"
+msgstr "Next 30 days"
+
+#: src/app/settings/smart-home.tsx
+msgid "Next 7 days"
+msgstr "Next 7 days"
+
+#: src/app/settings/smart-home.tsx
+msgid "No smart rows yet."
+msgstr "No smart rows yet."
+
+#: src/app/settings/smart-home.tsx
+msgid "On hold"
+msgstr "On hold"
+
+#: src/app/settings/smart-home.tsx
+msgid "Optional exact metadata genre or tag, such as Animation or Anime."
+msgstr "Optional exact metadata genre or tag, such as Animation or Anime."
+
+#: src/app/settings/smart-home.tsx
+msgid "Personalisation sync is enabled on this device."
+msgstr "Personalisation sync is enabled on this device."
+
+#: src/app/settings/smart-home.tsx
+msgid "Planned"
+msgstr "Planned"
+
+#: src/app/settings/smart-home.tsx
+msgid "Recent unwatched movies"
+msgstr "Recent unwatched movies"
+
+#: src/app/settings/smart-home.tsx
+msgid "Recently added"
+msgstr "Recently added"
+
+#: src/app/settings/smart-home.tsx
+msgid "Release calendar"
+msgstr "Release calendar"
+
+#: src/app/settings/smart-home.tsx
+msgid "Release status"
+msgstr "Release status"
+
+#: src/app/settings/smart-home.tsx
+msgid "Release window"
+msgstr "Release window"
+
+#: src/app/settings/smart-home.tsx
+msgid "Remove row"
+msgstr "Remove row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Remove this smart row on synced devices too?"
+msgstr "Remove this smart row on synced devices too?"
+
+#: src/app/home/smart-home-rows.tsx
+msgid "Retry smart row"
+msgstr "Retry smart row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Row name"
+msgstr "Row name"
+
+#: src/app/settings/smart-home.tsx
+msgid "Save row"
+msgstr "Save row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Show row"
+msgstr "Show row"
+
+#: src/app/settings/smart-home.tsx
+msgid "Shows only"
+msgstr "Shows only"
+
+#: src/app/settings/smart-home.tsx
+msgid "Shows with 3+ episodes ready"
+msgstr "Shows with 3+ episodes ready"
+
+#: src/app/settings/smart-home.tsx
+msgid "Smart Home Builder"
+msgstr "Smart Home Builder"
+
+#: src/app/settings/smart-home.tsx
+msgid "Source order"
+msgstr "Source order"
+
+#: src/app/settings/smart-home.tsx
+msgid "Title type"
+msgstr "Title type"
+
+#: src/app/settings/smart-home.tsx
+msgid "Unavailable source"
+msgstr "Unavailable source"
+
+#: src/app/settings/smart-home.tsx
+msgid "Unwatched (legacy)"
+msgstr "Unwatched (legacy)"
+
+#: src/app/settings/smart-home.tsx
+msgid "Watch state"
+msgstr "Watch state"
