@@ -73,6 +73,7 @@ function SegmentActionSelect({ type }: { type: SegmentType }) {
 export function PlaybackSection() {
   const { prefs, update, locked } = usePlaybackPrefs();
   const [autoPlay, setAutoPlay] = useSetting(settings.playback.autoPlayFirst);
+  const [gapless] = useSetting(settings.performance.gaplessEpisodes);
   const [preload, setPreload] = useSetting(settings.playback.preloadVersions);
   const [nextPrompt, setNextPrompt] = useSetting(settings.next.prompt);
   const [nextLead, setNextLead] = useSetting(settings.next.lead);
@@ -129,7 +130,7 @@ export function PlaybackSection() {
           side="right"
           label={t`Play it automatically`}
           help={
-            bingeGroups
+            bingeGroups && !gapless
               ? t`Counts down, then plays the next episode in the same kind of version. Off, the prompt waits for you.`
               : t`Counts down, then plays the next episode. Off, the prompt waits for you.`
           }
@@ -162,9 +163,11 @@ export function PlaybackSection() {
               : t`Play the first version`
           }
           help={
-            bingeGroups
-              ? t`Otherwise the next episode's version list opens when none is like the one you watched.`
-              : t`Otherwise the next episode's version list opens when it has more than one.`
+            gapless
+              ? t`Gapless playback always uses the first playable version for the next episode. This setting applies to other transitions.`
+              : bingeGroups
+                ? t`Otherwise the next episode's version list opens when none is like the one you watched.`
+                : t`Otherwise the next episode's version list opens when it has more than one.`
           }
           value={nextFallbackFirst}
           onValueChange={setNextFallbackFirst}

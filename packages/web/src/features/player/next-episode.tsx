@@ -89,14 +89,16 @@ function promptAt(
 }
 
 /**
- * The version of what plays next that carries on from this one: the one in
- * the same binge group, else the only or first one when allowed.
+ * Gapless Next follows the same server order as the unfiltered Versions list.
+ * Other transitions keep the viewer's binge-group and fallback preferences.
  */
 function carryOn(
   sources: SourceInfo[],
   current: SourceInfo,
-  fallbackFirst: boolean
+  fallbackFirst: boolean,
+  rankedNext: boolean
 ): SourceInfo | undefined {
+  if (rankedNext) return sources.find((s) => !!s.Id);
   const group = current.aiostreams?.bingeGroup;
   const same = group
     ? sources.find((s) => s.aiostreams?.bingeGroup === group)
@@ -266,12 +268,14 @@ export function useUpNextPrompt({
         leaving.current = true;
         if (finishing) finish();
       };
-      const go = (title: BaseItemDto, sourceId: string) =>
+      const rankedNext = key === 'next' && gapless;
+      const go = (title: BaseItemDto, sourceId: string, ranked = false) =>
         moveOn({
           itemId: title.Id!,
           sourceId,
           startMs: resumeMs(title),
           playlist,
+          rankedNext: ranked || undefined,
         });
       setLoading(key);
       try {
@@ -285,7 +289,9 @@ export function useUpNextPrompt({
             go(title, local.source!.Id!);
             return true;
           }
-          const info = await queryClient.fetchQuery(infoOptions(title.Id!));
+          const info = await queryClient.fetchQuery(
+            infoOptions(title.Id!, undefined, { rankedNext })
+          );
           if (!current()) return true;
           const versions = playableSources(info);
           if (!versions.length && key === 'next' && playlist) {
@@ -301,11 +307,11 @@ export function useUpNextPrompt({
             }
           }
           leave();
-          const version = carryOn(versions, source, fallbackFirst);
+          const version = carryOn(versions, source, fallbackFirst, rankedNext);
           if (version) {
-            if (key === 'next' && gapless && !lowPlaybackMemory())
+            if (rankedNext && !lowPlaybackMemory())
               prepared.current?.transfer(title.Id!, version.Id!);
-            go(title, version.Id!);
+            go(title, version.Id!, rankedNext);
           } else listVersionsFromPlayer(versionsPath(title, playlist));
           return true;
         }
@@ -415,8 +421,8 @@ export function useUpNextPrompt({
     (!adaptive || stage === 'open');
   React.useEffect(() => {
     if (listDue && next && !downloaded(next))
-      void queryClient.prefetchQuery(infoOptions(next.Id!));
-  }, [listDue, next, queryClient, infoOptions, downloaded]);
+      void queryClient.prefetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }));
+  }, [listDue, next, queryClient, infoOptions, downloaded, gapless]);
   React.useEffect(() => {
     if (!openDue || !next || downloaded(next)) return;
     let current = true;
@@ -424,9 +430,9 @@ export function useUpNextPrompt({
     if (gapless) void queryClient.prefetchQuery(itemOptions.current(next.Id!));
     let opened: EngineStream | null = null;
     queryClient
-      .fetchQuery(infoOptions(next.Id!))
+      .fetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }))
       .then(async (info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst);
+        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
         if (!current || !target?.Id) return;
         const options = infoOptions(next.Id!, target.Id);
         if (!gapless || !prepare) {
@@ -489,7 +495,7 @@ export function useUpNextPrompt({
     queryClient
       .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
       .then(async (info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst);
+        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
         // The player can't read a torrent's address; it plays on through a start.
         if (!current || !target || streamsFromEngine(target)) return;
         const url = await playerUrl(client, next.Id!, target);
@@ -510,6 +516,7 @@ export function useUpNextPrompt({
   }, [
     queues,
     canQueue,
+    gapless,
     next,
     queryClient,
     infoOptions,

@@ -8547,8 +8547,12 @@ msgstr ""
 msgid "Gapless episode playback (experimental)"
 msgstr ""
 
+#: src/app/settings/playback.tsx
+msgid "Gapless playback always uses the first playable version for the next episode. This setting applies to other transitions."
+msgstr ""
+
 #: src/app/settings/interface.tsx
-msgid "Prepare one episode ahead during autoplay and reuse its stream. Uses extra data. Changes in video or audio format may still cause a pause."
+msgid "Prepare the first playable version in the server's list for the next episode. Uses extra data. Changes in video or audio format may still cause a pause."
 msgstr ""
 
 #: src/app/settings/performance-diagnostics.tsx

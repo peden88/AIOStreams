@@ -234,12 +234,14 @@ export function pageEngines(
 export function PlayerPage({
   itemId,
   sourceId,
+  rankedNext,
   startMs,
   playlist,
   mini,
 }: {
   itemId: string;
   sourceId: string;
+  rankedNext?: boolean;
   startMs: number;
   playlist?: string;
   mini: boolean;
@@ -290,6 +292,8 @@ export function PlayerPage({
     []
   );
   const [covered, setCovered] = React.useState(true);
+  const firstAttempt = !!rankedNext && !instead && !restart && !mini && !local &&
+    androidTvPlayback() && settings.performance.gaplessEpisodes.read();
   const sources = local ? [local.source!] : playableSources(info.data);
   const source = named ? sources.find((s) => s.Id === named) : sources[0];
   const channel = item.data?.Type === 'TvChannel';
@@ -305,9 +309,10 @@ export function PlayerPage({
   let standIn: SourceInfo | undefined;
   if (gone && info.data && !instead && !channel) {
     const last = lastVersions.get(itemId);
-    standIn =
-      findVersion(sources, last?.id === named ? last : undefined) ??
-      (autoPlay ? sources[0] : undefined);
+    standIn = firstAttempt
+      ? (settings.failover.enabled.read() ? sources[0] : undefined)
+      : findVersion(sources, last?.id === named ? last : undefined) ??
+        (autoPlay ? sources[0] : undefined);
     if (standIn) setInstead(standIn.Id!);
   }
   const missing = gone && !standIn;
@@ -333,7 +338,7 @@ export function PlayerPage({
   // An adopted stream is owned here even if item loading fails before Player mounts.
   React.useEffect(() => () => prepared?.stream?.close(), [prepared]);
   const engineStream = playing?.episodeToken ? undefined : playing?.engine?.stream;
-  const engine = useEngineStart(client, itemId, source, fromEngine && !incoming && !warm, engineStream);
+  const engine = useEngineStart(client, itemId, source, fromEngine && !incoming && !warm, engineStream, firstAttempt);
   React.useEffect(() => () => engineStream?.close(), [engineStream]);
   const opened = warm?.stream ? warm : engine.opened;
   const won = opened && opened.source.Id !== source?.Id ? opened : null;
@@ -346,7 +351,7 @@ export function PlayerPage({
     !playing.source.IsInfiniteStream
       ? playing.source
       : undefined;
-  const standby = useStandby(client, itemId, fromLink, covered);
+  const standby = useStandby(client, itemId, fromLink, covered && !firstAttempt);
   const winner = won ?? standby;
   // A later version that won plays under its own id, which switching versions goes by.
   React.useEffect(() => {

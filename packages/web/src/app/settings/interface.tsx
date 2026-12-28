@@ -465,7 +465,7 @@ function PerformanceCard() {
       <Switch
         side="right"
         label={t`Gapless episode playback (experimental)`}
-        help={t`Prepare one episode ahead during autoplay and reuse its stream. Uses extra data. Changes in video or audio format may still cause a pause.`}
+        help={t`Prepare the first playable version in the server's list for the next episode. Uses extra data. Changes in video or audio format may still cause a pause.`}
         value={gapless}
         onValueChange={setGapless}
       />

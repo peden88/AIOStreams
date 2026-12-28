@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { QueryClient, queryOptions } from '@tanstack/react-query';
 
 const root = new URL('../src/', import.meta.url);
 const source = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -216,11 +217,17 @@ test('leaving, replacing, or pausing before startup cannot release a different l
   assert.ok(!messages.some(m => m.type === 'player-reveal-episode'));
 });
 
-function autoplayHarness(gapless = false) {
+function autoplayHarness(gapless = false, fallbackFirst = true) {
   const file = source('features/player/next-episode.tsx');
   const ast = ts.createSourceFile('next-episode.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let body: string | undefined, setup: string | undefined;
+  let body: string | undefined, setup: string | undefined, select: string | undefined;
+  let prefetch: string | undefined;
   function visit(node: ts.Node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'carryOn')
+      select = node.getText(ast);
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === 'React.useEffect' &&
+        node.arguments[0]?.getText(ast).includes('prepared.current = candidate'))
+      prefetch = node.arguments[0].getText(ast);
     if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'playOne' &&
         node.initializer && ts.isCallExpression(node.initializer))
       body = node.initializer.arguments[0].getText(ast);
@@ -230,23 +237,167 @@ function autoplayHarness(gapless = false) {
     ts.forEachChild(node, visit);
   }
   visit(ast);
-  assert(body && setup);
+  assert(body && setup && select && prefetch);
   const pending: ((value: any) => void)[] = [], moves: any[] = [];
   const transfers: string[][] = [];
+  const lists: string[] = [];
+  const sources = evaluate(source('lib/playback/sources.ts'), {
+    '@/lib/storage': { storedMap: () => ({}) },
+  });
+  const warmed: string[] = [];
   const env = {
+    openDue: true, next: { Id: 'episode2' }, client: {}, itemOptions: { current: () => ({}) },
+    prepare() {}, openFromEngine: () => null, directUrl() {}, requiredHeaders() {}, transcodes: () => false,
+    prepareEpisode: (_client: object, _item: string, selected: { Id: string }) => {
+      warmed.push(selected.Id);
+      return { release() {}, transfer: (...args: string[]) => transfers.push(args) };
+    },
     gapless, lowPlaybackMemory: () => false,
     prepared: { current: { transfer: (...args: string[]) => transfers.push(args) } },
     mounted: { current: true }, leaving: { current: false }, wanted: { current: null },
     past: { current: true }, group: null, finish() {}, moveOn: (value: any) => moves.push(value),
     resumeMs: () => 0, setLoading() {}, downloaded: () => null, episodeCode: () => '',
     toast: { loading() {}, error() {} }, NOTICE: 'test', t: String,
-    queryClient: { fetchQuery: () => new Promise(resolve => pending.push(resolve)) },
-    infoOptions: (id: string) => id, playableSources: (value: unknown) => value,
-    carryOn: (values: any[]) => values[0], source: { Id: 'old' }, fallbackFirst: true, dismissNotice() {},
+    queryClient: {
+      prefetchQuery() {}, getQueryData: (id: string) => [{ Id: id }],
+      fetchQuery: () => new Promise(resolve => pending.push(resolve)),
+    },
+    infoOptions: (id: string, named: string | undefined) => ({ queryKey: named ?? id }),
+    playableSources: (values: unknown[]) => sources.playableSources({ MediaSources: values }),
+    versionsPath: (item: { Id: string }) => item.Id,
+    listVersionsFromPlayer: (id: string) => lists.push(id),
+    source: { Id: 'old', aiostreams: { bingeGroup: 'previous' } }, fallbackFirst,
   };
-  const actual = evaluate('const playOne=' + body + '; const dispose=(' + setup + ')(); exports.playOne=playOne;exports.dispose=dispose;', {}, env);
-  return { ...actual, moves, pending, transfers };
+  const actual = evaluate(`
+    ${select}
+    exports.playOne = ${body};
+    exports.dispose = (${setup})();
+    exports.preload = ${prefetch};
+  `, {}, env);
+  return { ...actual, moves, pending, transfers, lists, warmed };
 }
+
+test('gapless Next always follows server order, even with a previous group match far down the list', async () => {
+  const ranked = [
+    { Type: 'Placeholder', Id: 'statistics' },
+    { Id: 'english-first', aiostreams: { bingeGroup: 'new' } },
+    ...Array.from({ length: 100 }, (_, i) => ({ Id: String(i) })),
+    { Id: 'lower', aiostreams: { bingeGroup: 'previous' } },
+  ];
+  for (const fallbackFirst of [true, false]) {
+    const h = autoplayHarness(true, fallbackFirst);
+    const opening = h.playOne('next', { Id: 'episode2' });
+    assert.deepEqual(h.moves, []);
+    h.pending[0](ranked);
+    assert.equal(await opening, true);
+    assert.deepEqual(h.transfers, [['episode2', 'english-first']]);
+    assert.equal(h.moves[0].sourceId, 'english-first');
+    assert.equal(h.moves[0].rankedNext, true);
+    h.dispose();
+  }
+  for (const key of ['next', 'previous', 'episode2']) {
+    const h = autoplayHarness(key !== 'next');
+    const opening = h.playOne(key, { Id: 'episode2' });
+    h.pending[0](ranked);
+    await opening;
+    assert.equal(h.moves[0].sourceId, 'lower');
+    assert.equal(h.moves[0].rankedNext, undefined);
+    h.dispose();
+  }
+});
+
+test('preparation follows rank one and Next rechecks the list before transferring a warm stream', async () => {
+  const h = autoplayHarness(true);
+  const release = h.preload();
+  const previous = { Id: 'lower', aiostreams: { bingeGroup: 'previous' } };
+  h.pending[0]([{ Id: 'top' }, previous]);
+  await new Promise(resolve => setImmediate(resolve));
+  h.pending[1]([{ Id: 'top' }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.warmed, ['top']);
+  const work = h.playOne('next', { Id: 'episode2' });
+  h.pending[2]([{ Id: 'new-top' }, { Id: 'top' }, previous]);
+  await work;
+  assert.deepEqual(h.transfers, [['episode2', 'new-top']]);
+  assert.equal(h.moves[0].sourceId, 'new-top');
+  release();
+  h.dispose();
+});
+
+test('a gapless list containing only notices opens Versions without transferring anything', async () => {
+  const h = autoplayHarness(true);
+  const work = h.playOne('next', { Id: 'episode2' });
+  h.pending[0]([{ Type: 'Placeholder', Id: 'error' }]);
+  await work;
+  assert.deepEqual(h.lists, ['episode2']);
+  assert.deepEqual(h.moves, []);
+  assert.deepEqual(h.transfers, []);
+  h.dispose();
+});
+
+test('gapless requests all versions, waits for an active list refresh and reuses the completed ranking', async () => {
+  const cache = new QueryClient();
+  const calls: any[] = [];
+  const fresh = Promise.withResolvers<unknown>();
+  const client = { post: (_url: string, body: unknown) => { calls.push(body); return fresh.promise; } };
+  const { usePlaybackInfoOptions } = evaluate(source('lib/jellyfin/playback-info.ts'), {
+    react: { useCallback: (fn: unknown) => fn },
+    '@tanstack/react-query': { queryOptions, useQueryClient: () => cache },
+    './session': { useSession: () => ({ client, user: { Id: 'user' } }) },
+    './queries': { useKey: () => ['jf', 'server', 'user'] },
+    '@/lib/settings': { settings: { player: {}, p2p: {}, usenet: {} }, useSetting: () => [false] },
+    '@/lib/playback/player-choice': { playerSupport: () => ({ torrent: true, usenet: true }) },
+    '@/lib/playback/device-profile': { deviceProfile: () => ({}) },
+    '../performance/version-warmup': { claimVersions: () => undefined },
+  });
+  const info = usePlaybackInfoOptions();
+  const normal = info('episode2');
+  const ranked = info('episode2', undefined, { rankedNext: true });
+  cache.setQueryData(normal.queryKey, { MediaSources: [{ Id: 'old-first' }] });
+  const refresh = cache.fetchQuery({ ...normal, staleTime: 0 });
+  const opening = cache.fetchQuery(ranked);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].AllVersions, true);
+  assert.equal(calls[0].Fresh, true);
+  assert.equal(calls[0].MediaSourceId, undefined);
+  fresh.resolve({ MediaSources: [{ Id: 'episode2', aiostreams: { id: 'new-first' } }, { Id: 'old-first' }] });
+  await refresh;
+  assert.equal((await opening as any).MediaSources[0].Id, 'new-first');
+  assert.equal((await cache.fetchQuery(ranked) as any).MediaSources[0].Id, 'new-first');
+  assert.equal(calls.length, 1);
+  cache.clear();
+});
+
+test('a faster backup cannot displace a slow top stream, but can recover from failure', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const fail of [false, true]) {
+    const first = Promise.withResolvers<string>();
+    const attempts: string[] = [];
+    const streams = { open: (id: string) => {
+      attempts.push(id);
+      return { ready: id === 'first' ? first.promise : Promise.resolve('backup-url'),
+        stats: () => () => {}, close() {} };
+    } };
+    const setting = (value: unknown) => ({ read: () => value });
+    const { race } = evaluate(source('lib/playback/start.ts') + '\nexports.race = race;', {
+      '@/lib/settings': { settings: { failover: {
+        enabled: setting(true), parallel: setting(3), stagger: setting(1), grace: setting(1),
+      } } },
+      '@/lib/hosts': { currentHost: () => ({ streams }) },
+      '@/lib/streams': { engineSource: (s: any) => s.Id },
+      '@/lib/hosts/shell/bridge': { appLog() {} },
+      './failover': { noteFailed() {} },
+    });
+    const run = race({}, 'episode2', { Id: 'first' }, async () => [{ Id: 'backup' }], () => {}, 0, true);
+    t.mock.timers.tick(8000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(attempts, ['first']);
+    if (fail) first.reject(new Error('unavailable'));
+    else first.resolve('top-url');
+    assert.equal((await run.done).source.Id, fail ? 'backup' : 'first');
+    assert.deepEqual(attempts, fail ? ['first', 'backup'] : ['first']);
+  }
+});
 
 test('only the winning next lookup authorises the selected stream', async () => {
   const h = autoplayHarness(true);
