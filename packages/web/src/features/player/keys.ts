@@ -14,6 +14,7 @@ import {
   onAction,
   type ActionId,
 } from '@/lib/input';
+import { overlayOpen } from '@/lib/input/focus';
 import { useLatest } from '@/hooks/use-latest';
 import { toggleStats, type PlayerController } from '@/lib/playback/controller';
 import { canUpscale } from '@/lib/playback/player-choice';
@@ -55,6 +56,8 @@ interface PlayerKeys {
   ready: boolean;
   /** A live stream, which Select doesn't pause while the controls are hidden. */
   live?: boolean;
+  /** Only the built-in vertical controls on an on-demand video. */
+  verticalSeek?: { menuOpen: boolean; scrubbing: boolean };
   visible(): boolean;
   /** Up from a wake alone, which `hide` puts away. */
   woken(): boolean;
@@ -237,12 +240,29 @@ export function usePlayerKeys(keys: PlayerKeys): void {
       return 'quiet';
     };
 
+    // A drawer can already be open while focus is still on its trigger.
+    // Check both local panels and portalled menus (including Versions).
+    const canSeekHorizontally = (focus: HTMLElement | null) => {
+      const rail = k().verticalSeek;
+      if (!rail || rail.menuOpen || overlayOpen()) return false;
+      if (!k().visible()) return !focus;
+      // A hold started with the controls hidden can reveal a scrub without focus.
+      if (!focus) return rail.scrubbing;
+      return k().root.current?.contains(focus) &&
+        focus.matches('[data-vertical-row] [data-ui=player-button]') &&
+        !focus.matches(':disabled, [aria-disabled=true], [aria-expanded=true]') &&
+        !focus.closest('[inert], [aria-hidden=true]');
+    };
+
     const actions: Partial<
       Record<ActionId, (input: string, repeat: boolean) => Outcome>
     > = {
       'player.controls': () => {
         if (k().carousel?.confirm()) return 'quiet';
-        if (keyboardFocus()) return false;
+        const focus = keyboardFocus();
+        // OK completes a held seek before the focused button can open a menu.
+        if (focus && !(k().verticalSeek?.scrubbing && canSeekHorizontally(focus)))
+          return false;
         if (k().endScrub(true)) return;
         const { skipSegment } = k();
         if (
@@ -345,8 +365,11 @@ export function usePlayerKeys(keys: PlayerKeys): void {
     const stops = Object.entries(actions).map(([id, run]) =>
       onAction(id as ActionId, (input, repeat) => {
         if (!k().ready) return id === 'player.stop' ? k().onBack() : undefined;
-        // A control with keyboard focus moves on to the next with the arrows.
-        if (keyboardFocus() && movesFocus(input) && !k().carousel?.active) return false;
+        const focus = keyboardFocus();
+        if (k().verticalSeek && (input === 'ArrowLeft' || input === 'ArrowRight') &&
+            (id === 'player.skipBack' || id === 'player.skipForward')) {
+          if (!canSeekHorizontally(focus)) return false;
+        } else if (focus && movesFocus(input) && !k().carousel?.active) return false;
         const outcome = run(input, repeat);
         if (outcome === false) return false;
         if (outcome !== 'quiet') k().wake();

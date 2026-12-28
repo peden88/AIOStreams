@@ -224,15 +224,15 @@ export function PlayerControls({
   const ready = state.started || !!player.external;
   const carousel = useChannelCarousel(item.Id!, channel, tv && ready && !locked && !player.external && !channels);
   useExtraControlRows(root, bottomBar, ready && !vertical && !defaultBarOrder);
-  const busy =
+  const menuOpen =
     menus > 0 ||
     picking !== null ||
     byEar ||
     episodes ||
     chapters ||
     listing ||
-    channels ||
-    scrubbing === 'remote';
+    channels;
+  const busy = menuOpen || scrubbing === 'remote';
   const pauseScreenFits =
     ready &&
     !player.external &&
@@ -415,6 +415,9 @@ export function PlayerControls({
     root,
     ready,
     live,
+    verticalSeek: vertical && !live
+      ? { menuOpen, scrubbing: scrubbing === 'remote' }
+      : undefined,
     visible: shown.get,
     woken: () => shown.get() && !player.external && !busy,
     wake,
@@ -481,7 +484,7 @@ export function PlayerControls({
       icon: loadingEpisode === 'previous' ? spinner : <LuSkipBack />,
       onClick: step ? () => step(-1) : onPrevious,
     },
-    // A remote's arrows skip with the controls hidden, and the seek bar's with them up.
+    // The remote uses Left/Right on the video, timeline and vertical buttons.
     back: !touch &&
       !tv &&
       !live && {

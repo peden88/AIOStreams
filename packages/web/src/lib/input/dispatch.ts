@@ -319,8 +319,13 @@ function playerButtonKey(e: KeyboardEvent, input: string, start: number): boolea
       !document.documentElement.hasAttribute('data-tv-player') ||
       !button.closest('[data-ui=player-controls][data-visible] [data-direct-nav]') ||
       button.closest('[inert], [aria-hidden=true], [data-ui=multiscreen]') ||
-      button.matches(':disabled, [aria-disabled=true]') || overlayOpen()) return false;
+      button.matches(':disabled, [aria-disabled=true]')) return false;
   const dir = input.startsWith('Arrow') ? arrows[input] : undefined;
+  // A single vertical column has no horizontal neighbour. Let the player
+  // handle the bound skip action without measuring the whole rail on repeat.
+  if ((dir === 'left' || dir === 'right') &&
+      button.closest('[data-vertical-row]:not([data-channel])')) return false;
+  if (overlayOpen()) return false;
   if (dir && actionsFor('Hold+' + input).length === 0) {
     return throttled(e, input, () => {
       beginPlayerInput('focus', start);
