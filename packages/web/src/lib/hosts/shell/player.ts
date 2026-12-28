@@ -54,6 +54,7 @@ const statsPages = (): Track[] => [
 
 /** How long a player in its own window waits for the next episode's page. */
 const LINGER_MS = 10_000;
+const EPISODE_COVER_MS = 1000;
 let linger: ReturnType<typeof setTimeout> | undefined;
 /** What a launched player moved on to by itself, which the next page takes over. */
 let advanced: { itemId: string; sourceId: string } | null = null;
@@ -145,10 +146,33 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     for (const cancel of pendingIndexes) cancel();
   };
 
+  let shownEpisode: string | undefined;
+  let cancelCover = () => {};
   const load = (played: PlayedFile, append: boolean) => {
     const prefs = file?.prefs ?? {};
     const live = !!played.source.IsInfiniteStream;
+    const token = file?.episodeToken;
+    const cover = tv && has('episodeCover') && !append && !live && !file?.preview &&
+      !file?.paused && !!token && token !== shownEpisode;
+    if (cover) {
+      shownEpisode = token;
+      const owner = loadId;
+      // Start the clock at paint, not at the previous episode's Next press.
+      // Decoding proceeds while Android holds the playback clock still.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const frame = requestAnimationFrame(() => {
+        timer = setTimeout(() => {
+          if (loadedBy === self && owner === loadId) send('player-reveal-episode');
+        }, EPISODE_COVER_MS);
+      });
+      cancelCover = () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+        cancelCover = () => {};
+      };
+    }
     send('player-load', {
+      ...(cover && { holdForCover: true }),
       url: played.url,
       headers: live ? liveHeaders(played.headers) : played.headers,
       startMs: played.startMs,
@@ -199,6 +223,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
 
   return {
     load(next) {
+      cancelCover();
       retireIndexes();
       unsubscribe();
       if (!external) loadedBy = self;
@@ -300,6 +325,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
           case 'player-ended': {
             if (m.reason === 'eof' && !queued) emit({ type: 'ended' });
             if (m.reason !== 'error') return;
+            cancelCover();
             const other = playsWithExoPlayer() ? 'mpv' : 'exoplayer';
             const offer =
               !retried &&
@@ -359,6 +385,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!adopting) load(next, false);
     },
     close() {
+      cancelCover();
       retireIndexes();
       unsubscribe();
       unsubscribe = () => {};

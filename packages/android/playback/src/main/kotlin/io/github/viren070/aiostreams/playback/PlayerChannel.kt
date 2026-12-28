@@ -61,6 +61,13 @@ class PlayerChannel(
     private var positionSentAt = 0L
     private var listener: ScopedListener? = null
     private var pendingInitial: Pair<String, Change>? = null
+    // Keep the user's requested pause state in settled. Only the physical
+    // engine is held while the next episode's cover is on screen.
+    private enum class EpisodeCover { NONE, LOADING, READY }
+    private var cover = EpisodeCover.NONE
+    private fun duringCover(change: Change) =
+        if (cover != EpisodeCover.NONE && change.paused == false) change.copy(paused = true) else change
+
     private var retainingVideo = false
     private var retainTimeout: Runnable? = null
 
@@ -86,11 +93,16 @@ class PlayerChannel(
                 receive(state)
                 pendingInitial?.takeIf { it.first == loadId }?.let {
                     pendingInitial = null
-                    engine.change(it.second)
+                    engine.change(duringCover(it.second))
                 }
             }
         }
-        override fun onState(state: PlayerState) = deliver { receive(state) }
+        override fun onState(state: PlayerState) = deliver {
+            // A physical hold is invisible to remote Play/Pause and the pause screen.
+            if (cover != EpisodeCover.NONE && state.paused != null)
+                receive(state.copy(paused = settled.paused))
+            else receive(state)
+        }
         override fun onTracks(tracks: List<PlayerTrack>) = deliver {
             this@PlayerChannel.tracks = tracks
             sendScoped(PlayerProtocol.tracks(tracks))
@@ -101,21 +113,24 @@ class PlayerChannel(
         }
         override fun onEvent(name: String) = deliver {
             if (name == "loaded") addRequestedSubtitles()
-            if (name == "restart") receive(PlayerState(buffering = false, seeking = false))
-            session.onEvent(name)
-            sendScoped(buildJsonObject { put("type", "player-event"); put("name", name) })
+            if (cover != EpisodeCover.NONE && name == "restart") cover = EpisodeCover.READY
+            else reportEvent(name)
         }
         override fun onEnded(reason: String, error: String?, cause: String?) {
             if (error == null) AppLog.i(TAG, "ended reason=$reason")
             else AppLog.w(TAG, "ended reason=$reason error=\"$error\" cause=\"$cause\"")
             deliver {
+                cover = EpisodeCover.NONE
                 if (reason == "eof") finished = true
                 sendScoped(PlayerProtocol.ended(reason, error, cause))
             }
         }
         override fun onUnplayable(error: String) = deliver {
             AppLog.w(TAG, "unplayable: $error")
-            if (!fallBack()) sendScoped(PlayerProtocol.ended("error", error, null))
+            if (!fallBack()) {
+                cover = EpisodeCover.NONE
+                sendScoped(PlayerProtocol.ended("error", error, null))
+            }
         }
         override fun onSubtitleLines(track: String, lines: List<SubtitleLine>) = deliver {
             sendScoped(PlayerProtocol.subtitleLines(track, lines))
@@ -124,6 +139,12 @@ class PlayerChannel(
             frameRate?.takeIf { it > 0 }?.let(this@PlayerChannel.frameRate)
             if (width != null && height != null) session.onVideoSize(width, height)
         }
+    }
+
+    private fun reportEvent(name: String) {
+        if (name == "restart") receive(PlayerState(buffering = false, seeking = false))
+        session.onEvent(name)
+        sendScoped(buildJsonObject { put("type", "player-event"); put("name", name) })
     }
 
     private fun sendScoped(message: JsonObject) {
@@ -213,7 +234,8 @@ class PlayerChannel(
         AppLog.i(TAG, "engine \"$previous\" -> \"${next.description}\"")
         settings?.let { next.setSettings(applied(it)) }
         style?.let(next::setStyle)
-        next.change(settled)
+        if (cover == EpisodeCover.READY) cover = EpisodeCover.LOADING
+        next.change(duringCover(settled))
         reference?.let(next::watchSubtitleLines)
         if (reload) loaded?.let { load ->
             val from = if (load.live) null else at?.takeIf { it > 0 }
@@ -242,10 +264,12 @@ class PlayerChannel(
 
     fun change(change: Change) {
         settled = settled.then(change.copy(audio = null, subtitle = null))
+        if (cover != EpisodeCover.NONE && change.paused != null)
+            receive(PlayerState(paused = change.paused))
         val pending = pendingInitial
         if (pending != null && pending.first == loaded?.loadId) {
             pendingInitial = pending.first to pending.second.then(change)
-        } else engine.change(change)
+        } else engine.change(duringCover(change))
     }
 
     /** False for a message that isn't the player's. */
@@ -257,11 +281,19 @@ class PlayerChannel(
         when (type) {
             "player-load" -> PlayerProtocol.load(message, ::onDevice).onSuccess { request ->
                 val initial = (message["initial"] as? JsonObject)?.let { PlayerProtocol.change(it).getOrNull() }
-                load(request, initial)
+                val hold = (message["holdForCover"] as? JsonPrimitive)?.booleanOrNull == true
+                load(request, initial, hold)
             }.onFailure { error ->
                 reject(error)
                 if (identity != null) send(JsonObject(PlayerProtocol.ended("error", error.message, null) +
                     ("loadId" to JsonPrimitive(identity))))
+            }
+            "player-reveal-episode" -> if (identity != null && cover != EpisodeCover.NONE) {
+                val ready = cover == EpisodeCover.READY
+                cover = EpisodeCover.NONE
+                // A user pause or Android background pause during the hold wins.
+                change(Change(paused = settled.paused))
+                if (ready) reportEvent("restart")
             }
             "player-prepare-next" -> if (identity != null && loaded?.live == false) {
                 PlayerProtocol.load(message) { false }.getOrNull()?.let { request ->
@@ -277,6 +309,7 @@ class PlayerChannel(
                 val retiring = loaded?.releasePlayback == true
                 retireMedia()
                 loaded = null
+                cover = EpisodeCover.NONE
                 pendingInitial = null
                 clearFileState()
                 state = state.copy(idle = true, paused = true, buffering = false)
@@ -358,7 +391,7 @@ class PlayerChannel(
 
     private fun onDevice(url: String) = isLocal(url) || requested(url) != null
 
-    private fun load(page: LoadRequest, initial: Change? = null) {
+    private fun load(page: LoadRequest, initial: Change?, hold: Boolean) {
         if (!page.append) {
             val next = requested(page.url)
             if (next !== asked) leave(closed = false)
@@ -384,6 +417,8 @@ class PlayerChannel(
         // Start paused and apply the new file's initial controls only once its
         // exact start event arrives (mpv's loadfile returns before that event).
         if (!request.append) {
+            cover = if (hold && !request.live && request.episodeToken != null && initial?.paused == false)
+                EpisodeCover.LOADING else EpisodeCover.NONE
             pendingInitial = initial?.let { request.loadId to it }
             if (initial != null) {
                 settled = settled.then(initial.copy(audio = null, subtitle = null))

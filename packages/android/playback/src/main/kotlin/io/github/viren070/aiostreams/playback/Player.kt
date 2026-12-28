@@ -193,7 +193,8 @@ object PlayerProtocol {
         fun list(vararg names: String?) = JsonArray(names.filterNotNull().map { JsonPrimitive(it) })
         put("features", list(
             "audio", "chapters", "stats", "headers", "upscaling", "anyFormat", "miniPlayer", "skips",
-            "controlsShown", "otherEngine", "loadIdentity", "prepareEpisode".takeIf { tv }, "pictureInPicture".takeIf { pip },
+            "controlsShown", "otherEngine", "loadIdentity", "prepareEpisode".takeIf { tv },
+            "episodeCover".takeIf { tv }, "pictureInPicture".takeIf { pip },
         ))
         put("options", list(
             "engine-choice", "mpv-config", "background-play", "cache-size", "hardware-decoding", "dolby-vision",

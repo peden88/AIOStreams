@@ -412,22 +412,17 @@ export function PlayerPage({
       : engine.failed
         ? t`This version didn't start.`
         : t`This version is no longer available.`;
-  // Leave the retained video surface visible across a short switch. A slow
-  // start still gets the usual cover and all normal recovery controls.
-  const [slow, setSlow] = React.useState(false);
-  const fast = !!(incoming || warm || playing?.episodeToken) && !restart && !slow;
-  React.useEffect(() => {
-    if (!fast || !covered) return;
-    const timer = setTimeout(() => setSlow(true), 850);
-    return () => clearTimeout(timer);
-  }, [fast, covered]);
+  // The Android player prepares behind this cover and signals restart once
+  // both the first frame and the one-second episode introduction are ready.
+  const episodeCover = !restart && !!(incoming || warm || playing?.episodeToken);
   if (mini && !playing)
     return <MiniPlayer item={item.data} error={loading ? undefined : failed} />;
   return (
     <>
-      {!mini && !fast && (
+      {!mini && (!episodeCover || covered) && (
         <Cover
           vertical={vertical}
+          episode={episodeCover}
           item={item.data}
           hidden={!!playing && !covered}
           status={
@@ -443,6 +438,7 @@ export function PlayerPage({
           <Player
             key={restart?.n}
             {...playing}
+            episodeToken={restart ? undefined : playing.episodeToken}
             trace={channel || playing.launched || restart ? undefined : trace}
             vertical={vertical}
             startMs={restart?.at ?? startMs}

@@ -20,7 +20,7 @@ function evaluate(code: string, imports: Record<string, unknown> = {}, globals: 
   return exports;
 }
 
-function bridgeHarness(scoped: boolean, tv = false, enabled = true, gapless = false) {
+function bridgeHarness(scoped: boolean, tv = false, enabled = true, gapless = false, cover = false) {
   const listeners = new Set<(message: any) => void>();
   const messages: any[] = [];
   const bridge = {
@@ -38,7 +38,9 @@ function bridgeHarness(scoped: boolean, tv = false, enabled = true, gapless = fa
       subtitlePriority: { read: () => enabled }, releasePlayback: { read: () => enabled },
     } } },
     '@lingui/core/macro': { t: String },
-    './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity', ...(gapless ? ['prepareEpisode'] : [])] : [] }) },
+    './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? [
+      'loadIdentity', ...(gapless ? ['prepareEpisode'] : []), ...(cover ? ['episodeCover'] : []),
+    ] : [] }) },
     './player-stats': evaluate(source('lib/hosts/shell/player-stats.ts'), {
       '@lingui/core/macro': { t: String },
     }),
@@ -48,6 +50,9 @@ function bridgeHarness(scoped: boolean, tv = false, enabled = true, gapless = fa
     '@/lib/jellyfin/user-config': { subtitleLanguages: () => [] },
     '@/lib/playback/controller': { ownTrackLabel: (title: string) => title },
     '@/lib/playback/chapters': { parseChapters: (chapters: unknown) => chapters },
+  }, {
+    requestAnimationFrame: (fn: () => void) => setTimeout(fn, 16),
+    cancelAnimationFrame: clearTimeout,
   });
   function player(id: string) {
     const events: any[] = [];
@@ -167,8 +172,48 @@ test('only a supporting Android TV load can prepare, retire and adopt episode by
   assert.equal(messages.at(-1).type, 'player-load');
   assert.equal(messages.at(-1).episodeToken, 'b');
   assert.equal(messages.at(-1).measureEpisode, true);
+  assert.equal(messages.at(-1).holdForCover, undefined);
   assert.notEqual(messages.at(-1).loadId, old.id);
   next.engine.close();
+});
+
+test('prepared playback loads immediately but waits 1000 ms after paint to reveal once', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { player, messages } = bridgeHarness(true, true, true, true, true);
+  const { engine, file } = player('two');
+  assert.equal(messages.at(-1).holdForCover, undefined);
+  engine.load({ ...file, episodeToken: 'next' });
+  const load = messages.at(-1);
+  assert.equal(load.type, 'player-load');
+  assert.equal(load.holdForCover, true);
+  assert.equal(load.initial.paused, false);
+  t.mock.timers.tick(16);
+  t.mock.timers.tick(999);
+  assert.equal(messages.at(-1), load);
+  t.mock.timers.tick(1);
+  assert.equal(messages.at(-1).type, 'player-reveal-episode');
+  assert.equal(messages.at(-1).loadId, load.loadId);
+  engine.load({ ...file, episodeToken: 'next' });
+  assert.equal(messages.at(-1).holdForCover, undefined);
+  t.mock.timers.tick(2000);
+  assert.equal(messages.filter(m => m.type === 'player-reveal-episode').length, 1);
+  engine.close();
+});
+
+test('leaving, replacing, or pausing before startup cannot release a different load', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { player, messages } = bridgeHarness(true, true, true, true, true);
+  const { engine, file } = player('one');
+  engine.load({ ...file, episodeToken: 'paused', paused: true });
+  assert.equal(messages.at(-1).holdForCover, undefined);
+  engine.load({ ...file, episodeToken: 'a' });
+  t.mock.timers.tick(16);
+  engine.load({ ...file, episodeToken: 'b' });
+  t.mock.timers.tick(16);
+  t.mock.timers.tick(999);
+  engine.close();
+  t.mock.timers.tick(2000);
+  assert.ok(!messages.some(m => m.type === 'player-reveal-episode'));
 });
 
 function autoplayHarness(gapless = false) {

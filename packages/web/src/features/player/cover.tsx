@@ -13,11 +13,13 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
  */
 export function Cover({
   vertical,
+  episode = false,
   item,
   hidden = false,
   status,
 }: {
   vertical?: boolean;
+  episode?: boolean;
   item?: BaseItemDto;
   hidden?: boolean;
   status?: string;
@@ -34,12 +36,14 @@ export function Cover({
   if (gone) return null;
 
   const backdrop = item ? backdropUrl(client, item, { maxWidth: 1920 }) : null;
-  const logoSrc = item ? logoUrl(client, item, { maxWidth: 640 }) : null;
+  // Always show readable series and episode text immediately on a short handoff.
+  const logoSrc = item && !episode ? logoUrl(client, item, { maxWidth: 640 }) : null;
   const title = item ? itemTitle(item) : '';
   const detail = item?.Type === 'Episode' ? itemSubtitle(item) : '';
   return (
     <div
       data-ui="player-cover"
+      role={episode ? 'status' : undefined}
       data-vertical-cover={vertical || undefined}
       data-hidden={hidden || undefined}
       className={cn(
@@ -57,7 +61,8 @@ export function Cover({
           alt=""
           onLoad={() => setBackdropShown(true)}
           className={cn(
-            'absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 will-change-transform motion-safe:[animation:player-cover-drift_40s_ease-out_forwards]',
+            'absolute inset-0 h-full w-full object-cover transition-opacity',
+            episode ? 'duration-150' : 'duration-1000 will-change-transform motion-safe:[animation:player-cover-drift_40s_ease-out_forwards]',
             backdropShown ? 'opacity-40' : 'opacity-0'
           )}
         />
@@ -100,12 +105,20 @@ export function Cover({
           </p>
         )}
         <div className="relative mt-4" data-ui="cover-progress" data-status={!!status || undefined}>
-          <div
-            data-ui="player-cover-bar"
-            className="relative h-0.5 w-40 overflow-hidden rounded-full bg-white/15"
-          >
-            <div className="absolute inset-y-0 w-1/3 rounded-full bg-white/80 [animation:player-cover-sweep_1.4s_ease-in-out_infinite]" />
-          </div>
+          {episode ? (
+            <div
+              data-ui="episode-cover-spinner"
+              aria-hidden="true"
+              className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/30 border-t-white drop-shadow-md"
+            />
+          ) : (
+            <div
+              data-ui="player-cover-bar"
+              className="relative h-0.5 w-40 overflow-hidden rounded-full bg-white/15"
+            >
+              <div className="absolute inset-y-0 w-1/3 rounded-full bg-white/80 [animation:player-cover-sweep_1.4s_ease-in-out_infinite]" />
+            </div>
+          )}
           <p
             data-ui="player-cover-status"
             role="status"

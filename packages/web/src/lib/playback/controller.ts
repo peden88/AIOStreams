@@ -77,6 +77,7 @@ export type PlayerFeature =
   | 'controlsShown'
   | 'loadIdentity'
   | 'prepareEpisode'
+  | 'episodeCover'
   | 'otherEngine'
   | 'pipControls'
   | 'launch';
