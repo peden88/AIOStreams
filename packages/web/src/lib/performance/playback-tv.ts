@@ -21,7 +21,7 @@ export function usePlaybackMemory(started: boolean, trace?: PlaybackTrace) {
   React.useEffect(() => {
     const bridge = appBridge();
     if (!started || !bridge || !androidTvPlayback() ||
-        (!trace && !settings.performance.adaptiveNext.read() &&
+        (!trace && !settings.performance.adaptiveNext.read() && !settings.performance.gaplessEpisodes.read() &&
          !settings.performance.boundTrickplay.read())) return;
     const stop = bridge.subscribe(message => {
       if (message.type !== 'performance-memory') return;
@@ -33,18 +33,26 @@ export function usePlaybackMemory(started: boolean, trace?: PlaybackTrace) {
     };
     sample();
     let active = true;
-    // One native sample after the first frame. No continuous stats overlay.
-    if (trace) void ask({ type: 'player-stats' }, 'player-stats', { timeoutMs: 5000 })
+    // A second snapshot only for a prepared handoff, after the sync sample.
+    const readStats = () => {
+      if (!trace) return;
+      void ask({ type: 'player-stats' }, 'player-stats', { timeoutMs: 5000 })
       .then(({ stats }) => {
         if (!active || stats.engine !== 'exoplayer') return;
-        const { videoInitMs, audioInitMs, subtitleSetupMs } = stats;
+        const { videoInitMs, audioInitMs, subtitleSetupMs, episodeBytes, episodeClockMs } = stats;
+        if (typeof episodeBytes === 'number') trace.sample.episodeBytes = episodeBytes;
+        if (typeof episodeClockMs === 'number') trace.sample.episodeClockMs = episodeClockMs;
         if (typeof videoInitMs === 'number') trace.sample.videoDecoder ??= videoInitMs;
         if (typeof audioInitMs === 'number') trace.sample.audioDecoder ??= audioInitMs;
         if (typeof subtitleSetupMs === 'number') trace.sample.subtitleSetup ??= subtitleSetupMs;
       }).catch(() => {});
+    };
+    readStats();
+    const clock = trace?.sample.reusedStream !== undefined ? setTimeout(readStats, 4500) : undefined;
     const timer = setInterval(sample, 15_000);
     return () => {
       active = false;
+      clearTimeout(clock);
       clearInterval(timer);
       stop();
       pressure = undefined;

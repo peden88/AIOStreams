@@ -76,6 +76,7 @@ export type PlayerFeature =
   | 'skips'
   | 'controlsShown'
   | 'loadIdentity'
+  | 'prepareEpisode'
   | 'otherEngine'
   | 'pipControls'
   | 'launch';
@@ -196,6 +197,8 @@ export interface PlayerController {
   external?: string;
   /** Closes a player in its own window. */
   close?: () => void;
+  /** Prepares a single candidate without authorising playback. */
+  prepareEpisode?: import('../performance/episode-handoff').PrepareEpisode;
   /** Puts what plays next after this in the player's own playlist, in place of what it held. */
   queueNext?: (next: QueuedItem | null) => void;
   /** Whether the app's sound settings apply, which they do to its own player. */
@@ -221,6 +224,7 @@ export interface QueuedItem {
 }
 
 export interface PlayerOptions {
+  episodeToken?: string;
   trace?: import('../performance/playback-sample').PlaybackTrace;
   client: JellyfinClient;
   item: BaseItemDto;

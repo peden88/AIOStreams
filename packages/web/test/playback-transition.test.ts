@@ -20,7 +20,7 @@ function evaluate(code: string, imports: Record<string, unknown> = {}, globals: 
   return exports;
 }
 
-function bridgeHarness(scoped: boolean, tv = false, enabled = true) {
+function bridgeHarness(scoped: boolean, tv = false, enabled = true, gapless = false) {
   const listeners = new Set<(message: any) => void>();
   const messages: any[] = [];
   const bridge = {
@@ -34,10 +34,11 @@ function bridgeHarness(scoped: boolean, tv = false, enabled = true) {
   const emit = (message: any) => Array.from(listeners).forEach(listener => listener(message));
   const module = evaluate(source('lib/hosts/shell/player.ts'), {
     '@/lib/settings': { settings: { performance: {
+      playbackMetrics: { read: () => enabled },
       subtitlePriority: { read: () => enabled }, releasePlayback: { read: () => enabled },
     } } },
     '@lingui/core/macro': { t: String },
-    './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity'] : [] }) },
+    './bridge': { appBridge: () => bridge, appPlayer: () => ({ features: scoped ? ['loadIdentity', ...(gapless ? ['prepareEpisode'] : [])] : [] }) },
     './player-stats': evaluate(source('lib/hosts/shell/player-stats.ts'), {
       '@lingui/core/macro': { t: String },
     }),
@@ -141,7 +142,36 @@ test('Performance E does not enable subtitle and cleanup policies on older hosts
   }
 });
 
-function autoplayHarness() {
+test('only a supporting Android TV load can prepare, retire and adopt episode bytes', () => {
+  for (const [scoped, tv, gapless] of [[false, true, true], [true, false, true], [true, true, false]]) {
+    const old = bridgeHarness(scoped, tv, true, gapless).player('one');
+    assert.equal(old.engine.prepareEpisode, undefined);
+    old.engine.close();
+  }
+  const { player, messages } = bridgeHarness(true, true, true, true);
+  const old = player('one');
+  const headers = { 'X-Test': 'two' };
+  const cancel = old.engine.prepareEpisode('a', 'https://test.invalid/two', headers);
+  assert.equal(messages.at(-1).type, 'player-prepare-next');
+  assert.equal(messages.at(-1).loadId, old.id);
+  assert.equal(messages.at(-1).headers, headers);
+  assert.equal(messages.filter(m => m.type === 'player-load').length, 1);
+  cancel();
+  assert.equal(messages.at(-1).type, 'player-cancel-next');
+  const late = old.engine.prepareEpisode('b', 'https://test.invalid/two', headers);
+  old.engine.close();
+  assert.equal(messages.at(-1).retainSurface, true);
+  const next = player('two');
+  next.engine.load({ ...next.file, episodeToken: 'b', headers });
+  late();
+  assert.equal(messages.at(-1).type, 'player-load');
+  assert.equal(messages.at(-1).episodeToken, 'b');
+  assert.equal(messages.at(-1).measureEpisode, true);
+  assert.notEqual(messages.at(-1).loadId, old.id);
+  next.engine.close();
+});
+
+function autoplayHarness(gapless = false) {
   const file = source('features/player/next-episode.tsx');
   const ast = ts.createSourceFile('next-episode.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let body: string | undefined, setup: string | undefined;
@@ -157,7 +187,10 @@ function autoplayHarness() {
   visit(ast);
   assert(body && setup);
   const pending: ((value: any) => void)[] = [], moves: any[] = [];
+  const transfers: string[][] = [];
   const env = {
+    gapless, lowPlaybackMemory: () => false,
+    prepared: { current: { transfer: (...args: string[]) => transfers.push(args) } },
     mounted: { current: true }, leaving: { current: false }, wanted: { current: null },
     past: { current: true }, group: null, finish() {}, moveOn: (value: any) => moves.push(value),
     resumeMs: () => 0, setLoading() {}, downloaded: () => null, episodeCode: () => '',
@@ -167,8 +200,24 @@ function autoplayHarness() {
     carryOn: (values: any[]) => values[0], source: { Id: 'old' }, fallbackFirst: true, dismissNotice() {},
   };
   const actual = evaluate('const playOne=' + body + '; const dispose=(' + setup + ')(); exports.playOne=playOne;exports.dispose=dispose;', {}, env);
-  return { ...actual, moves, pending };
+  return { ...actual, moves, pending, transfers };
 }
+
+test('only the winning next lookup authorises the selected stream', async () => {
+  const h = autoplayHarness(true);
+  const a = h.playOne('next', { Id: 'episode2' });
+  const b = h.playOne('previous', { Id: 'episode0' });
+  const c = h.playOne('next', { Id: 'episode2' });
+  h.pending[0]([{ Id: 'old' }]);
+  h.pending[1]([{ Id: 'other' }]);
+  await Promise.all([a, b]);
+  assert.deepEqual(h.transfers, []);
+  h.pending[2]([{ Id: 'chosen' }]);
+  await c;
+  assert.deepEqual(h.transfers, [['episode2', 'chosen']]);
+  assert.equal(h.moves.length, 1);
+  h.dispose();
+});
 
 test('unmounted autoplay lookup cannot load another episode', async () => {
   const h = autoplayHarness();

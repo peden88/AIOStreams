@@ -1033,6 +1033,7 @@ export const settings = {
     releasePlayback: local(device<boolean>('aiostreams-tv-releasePlayback', true)),
     progressRecovery: local(device<boolean>('aiostreams-tv-progressRecovery', true)),
     boundTrickplay: local(device<boolean>('aiostreams-tv-boundTrickplay', true)),
+    gaplessEpisodes: local(device<boolean>('aiostreams-tv-gaplessEpisodes', false)),
     adaptiveNext: local(device<boolean>('aiostreams-tv-adaptiveNext', true)),
     playbackMetrics: local(device<boolean>('aiostreams-tv-playbackMetrics', true)),
     playbackPriority: local(device<boolean>('aiostreams-tv-playback-priority', true)),

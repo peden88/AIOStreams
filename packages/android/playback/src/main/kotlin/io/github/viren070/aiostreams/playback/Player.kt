@@ -36,6 +36,8 @@ data class LoadRequest(
     val loadId: String = UUID.randomUUID().toString(),
     val subtitlePriority: Boolean = false,
     val releasePlayback: Boolean = false,
+    val episodeToken: String? = null,
+    val measureEpisode: Boolean = false,
 )
 
 /** A track to show, or none at all with a null id. */
@@ -191,7 +193,7 @@ object PlayerProtocol {
         fun list(vararg names: String?) = JsonArray(names.filterNotNull().map { JsonPrimitive(it) })
         put("features", list(
             "audio", "chapters", "stats", "headers", "upscaling", "anyFormat", "miniPlayer", "skips",
-            "controlsShown", "otherEngine", "loadIdentity", "pictureInPicture".takeIf { pip },
+            "controlsShown", "otherEngine", "loadIdentity", "prepareEpisode".takeIf { tv }, "pictureInPicture".takeIf { pip },
         ))
         put("options", list(
             "engine-choice", "mpv-config", "background-play", "cache-size", "hardware-decoding", "dolby-vision",
@@ -212,6 +214,8 @@ object PlayerProtocol {
             append = message.flag("append") == true,
             subtitlePriority = message.flag("subtitlePriority") == true,
             releasePlayback = message.flag("releasePlayback") == true,
+            episodeToken = message.text("episodeToken")?.takeIf { it.length in 1..80 },
+            measureEpisode = message.flag("measureEpisode") == true,
             audioLanguages = languages(message["audioLanguages"]),
             subtitleLanguages = languages(message["subtitleLanguages"]),
             subtitleMode = modes[message.text("subtitleMode")] ?: SubtitleMode.DEFAULT,

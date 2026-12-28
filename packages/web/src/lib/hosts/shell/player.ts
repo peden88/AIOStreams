@@ -157,6 +157,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       ...(tv && !live && !file?.preview && {
         subtitlePriority: settings.performance.subtitlePriority.read(),
         releasePlayback: releasePrevious,
+        ...(!append && file?.episodeToken && {
+          episodeToken: file.episodeToken,
+          measureEpisode: settings.performance.playbackMetrics.read(),
+        }),
       }),
       append,
       ...(scoped && !append && file && { initial: {
@@ -512,6 +516,15 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
           shell.send({ type: 'external-close' });
         }
       : undefined,
+    prepareEpisode: tv && has('prepareEpisode') ? (token, url, headers) => {
+      const owner = loadId;
+      if (!owner || loadedBy !== self) return () => {};
+      send('player-prepare-next', { episodeToken: token, url, headers });
+      return () => {
+        if (owner === loadId && loadedBy === self)
+          send('player-cancel-next', { episodeToken: token });
+      };
+    } : undefined,
     queueNext: external
       ? (next) => {
           if (moved || (!next && !queued)) return;

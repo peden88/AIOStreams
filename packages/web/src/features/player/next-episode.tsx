@@ -7,6 +7,9 @@ import { androidTvPlayback, lowPlaybackMemory, notePlayRequest } from '@/lib/per
 import { preparation, type Preparation } from '@/lib/performance/playback-policy';
 import { tvLayout } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
+import { useItemOptions } from '@/lib/jellyfin/queries';
+import { prepareEpisode } from '@/lib/performance/episode-handoff';
+import { transcodes } from '@/lib/playback/transcoding';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
 import {
   useFollowing,
@@ -28,7 +31,7 @@ import {
   playOn as moveOn,
 } from '@/lib/playback/session';
 import { playableSources } from '@/lib/playback/sources';
-import { playerUrl, requiredHeaders } from '@/lib/playback/stream';
+import { directUrl, playerUrl, requiredHeaders } from '@/lib/playback/stream';
 import { openFromEngine, streamsFromEngine } from '@/lib/playback/start';
 import type { EngineStream } from '@/lib/streams';
 import { useFindDownloaded } from '@/lib/downloads';
@@ -179,6 +182,8 @@ export function useUpNextPrompt({
   const { client } = useSession();
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
+  const itemOptions = useLatest(useItemOptions());
+  const prepared = React.useRef<ReturnType<typeof prepareEpisode> | undefined>(undefined);
   const downloaded = useFindDownloaded();
   const own = useUpNext(item, playlist);
   const upNext = group ? partyUpNext(item, group.queued) : own;
@@ -196,7 +201,7 @@ export function useUpNextPrompt({
 
   const outro = segments?.find((s) => String(s.Type) === 'Outro');
   const at = promptAt(durationMs, outro, prompt, lead);
-  // Naming a version opens its stream on some servers, so that waits until it plays on.
+  // Some servers open a stream on a named lookup. Keep it near the prompt.
   const comesUpAt = at ?? durationMs;
   const { playhead } = player;
   const pastPrompt = usePlayhead(
@@ -207,9 +212,16 @@ export function useUpNextPrompt({
     playhead,
     (h) => h.positionMs >= comesUpAt - LIST_LEAD_MS
   );
+  const [gaplessEnabled] = useSetting(settings.performance.gaplessEpisodes);
+  const prepare = player.prepareEpisode;
+  const gapless = gaplessEnabled && !!prepare && androidTvPlayback() &&
+    !group && !player.external && !playlist && !listed &&
+    item.Type === 'Episode' && next?.Type === 'Episode' && !!item.SeriesId &&
+    item.SeriesId === next.SeriesId && !source.IsInfiniteStream;
   const pastOpen = usePlayhead(
     playhead,
-    (h) => h.positionMs >= (at ?? durationMs - OPEN_LEAD_MS)
+    (h) => h.positionMs >= (at === null ? durationMs - OPEN_LEAD_MS :
+      at - (gapless ? 15_000 : 0))
   );
   // Until it starts, a file still has the length of the one before it.
   const due = !!next && pastPrompt && player.state.started;
@@ -290,8 +302,11 @@ export function useUpNextPrompt({
           }
           leave();
           const version = carryOn(versions, source, fallbackFirst);
-          if (version) go(title, version.Id!);
-          else listVersionsFromPlayer(versionsPath(title, playlist));
+          if (version) {
+            if (key === 'next' && gapless && !lowPlaybackMemory())
+              prepared.current?.transfer(title.Id!, version.Id!);
+            go(title, version.Id!);
+          } else listVersionsFromPlayer(versionsPath(title, playlist));
           return true;
         }
       } catch {
@@ -318,6 +333,7 @@ export function useUpNextPrompt({
       group,
       downloaded,
       past,
+      gapless,
       following,
       finish,
     ]
@@ -374,10 +390,11 @@ export function useUpNextPrompt({
     (at !== null || autoplay) &&
     pastList;
   const [adaptiveNext] = useSetting(settings.performance.adaptiveNext);
-  const adaptive = adaptiveNext && androidTvPlayback() && !external && !group;
+  const adaptive = (gapless || adaptiveNext) && androidTvPlayback() && !external && !group;
   const [stage, setStage] = React.useState<Preparation>('none');
   const { started, waiting, error, rate } = player.state;
-  const stable = listWindow && !dismissed && started && !paused && !waiting && !error;
+  const stable = listWindow && !dismissed && started && !paused && !waiting && !error &&
+    (!gapless || (!asking && !player.state.seeking && !player.state.reconnecting));
   React.useEffect(() => {
     if (!adaptive || !stable) {
       setStage('none');
@@ -403,22 +420,43 @@ export function useUpNextPrompt({
   React.useEffect(() => {
     if (!openDue || !next || downloaded(next)) return;
     let current = true;
-    // A torrent opened ahead starts warm, its details and first bytes in.
+    let candidate: ReturnType<typeof prepareEpisode> | undefined;
+    if (gapless) void queryClient.prefetchQuery(itemOptions.current(next.Id!));
     let opened: EngineStream | null = null;
     queryClient
       .fetchQuery(infoOptions(next.Id!))
-      .then((info) => {
+      .then(async (info) => {
         const target = carryOn(playableSources(info), source, fallbackFirst);
-        if (!current || !target) return;
-        void queryClient.prefetchQuery(infoOptions(next.Id!, target.Id!));
-        opened = openFromEngine(client, next.Id!, target);
+        if (!current || !target?.Id) return;
+        const options = infoOptions(next.Id!, target.Id);
+        if (!gapless || !prepare) {
+          void queryClient.prefetchQuery(options);
+          opened = openFromEngine(client, next.Id!, target);
+          return;
+        }
+        // The named response has the actual route, headers and file selector.
+        await queryClient.fetchQuery(options);
+        const named = queryClient.getQueryData(options.queryKey);
+        const version = playableSources(named).find(v => v.Id === target.Id);
+        if (!current || leaving.current || !version || lowPlaybackMemory() ||
+            version.IsInfiniteStream || version.aiostreams?.ytId || transcodes(version)) return;
+        const stream = openFromEngine(client, next.Id!, version);
+        candidate = prepareEpisode(client, next.Id!, version, stream,
+          directUrl(client, next.Id!, version), requiredHeaders(version), prepare);
+        prepared.current = candidate;
       })
       .catch(() => {});
     return () => {
       current = false;
       opened?.close();
+      candidate?.release();
+      if (prepared.current === candidate) prepared.current = undefined;
     };
   }, [
+    gapless,
+    prepare,
+    client,
+    itemOptions,
     openDue,
     next,
     queryClient,

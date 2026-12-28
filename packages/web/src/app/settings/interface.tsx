@@ -257,6 +257,7 @@ function LanguageCard() {
 function PerformanceCard() {
   const [progressRecovery, setProgressRecovery] = useSetting(settings.performance.progressRecovery);
   const [boundTrickplay, setBoundTrickplay] = useSetting(settings.performance.boundTrickplay);
+  const [gapless, setGapless] = useSetting(settings.performance.gaplessEpisodes);
   const [adaptiveNext, setAdaptiveNext] = useSetting(settings.performance.adaptiveNext);
   const [playbackMetrics, setPlaybackMetrics] = useSetting(settings.performance.playbackMetrics);
   const [cancelObsolete, setCancelObsolete] = useSetting(settings.performance.cancelObsolete);
@@ -460,6 +461,13 @@ function PerformanceCard() {
         help={t`Wait for a healthy buffer before opening the next stream. Release it if playback stalls.`}
         value={adaptiveNext}
         onValueChange={setAdaptiveNext}
+      />
+      <Switch
+        side="right"
+        label={t`Gapless episode playback (experimental)`}
+        help={t`Prepare one episode ahead during autoplay and reuse its stream. Uses extra data. Changes in video or audio format may still cause a pause.`}
+        value={gapless}
+        onValueChange={setGapless}
       />
       <Switch
         side="right"

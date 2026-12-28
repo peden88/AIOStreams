@@ -9,6 +9,9 @@ export interface PlaybackSample {
   subtitleSetup?: number;
   frame?: number;
   transition?: number;
+  reusedStream?: boolean;
+  episodeBytes?: number;
+  episodeClockMs?: number;
   peakHeap?: number;
   stalls: number;
   stalledMs: number;

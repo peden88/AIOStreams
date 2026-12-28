@@ -192,6 +192,7 @@ export function usePlayer(
   const fileFor = (from: number): EngineFile => ({
     url,
     headers: opts.headers,
+    episodeToken: opts.episodeToken,
     startMs: from,
     paused: opts.startPaused,
     preview: opts.preview,
@@ -715,6 +716,7 @@ export function usePlayer(
     },
     external: engine.external,
     close: engine.closeWindow && (() => engine.closeWindow!()),
+    prepareEpisode: engine.prepareEpisode,
     queueNext: engine.queueNext && ((next) => engine.queueNext!(next)),
     sound: engine.sound,
     fit: engine.fits,

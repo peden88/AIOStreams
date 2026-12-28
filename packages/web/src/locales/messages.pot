@@ -8538,3 +8538,31 @@ msgstr ""
 #: src/app/settings/smart-home.tsx
 msgid "Watch state"
 msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Direct link"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Gapless episode playback (experimental)"
+msgstr ""
+
+#: src/app/settings/interface.tsx
+msgid "Prepare one episode ahead during autoplay and reuse its stream. Uses extra data. Changes in video or audio format may still cause a pause."
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Prepared episode source"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Prepared video data reused"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Reused engine stream"
+msgstr ""
+
+#: src/app/settings/performance-diagnostics.tsx
+msgid "Video vs audio clock (estimated median)"
+msgstr ""

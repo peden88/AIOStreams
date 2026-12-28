@@ -1,3 +1,4 @@
+import { incomingEpisode, type PreparedEpisode } from '@/lib/performance/episode-handoff';
 import { androidTvPlayback, consumePlayRequest, lowPlaybackMemory, startPlaybackTrace, usePlaybackMemory } from '@/lib/performance/playback-tv';
 import type { PlaybackTrace } from '@/lib/performance/playback-sample';
 import { t } from '@lingui/core/macro';
@@ -160,6 +161,7 @@ import { openPartySheet } from '@/features/party/sheet-state';
 import { usePlaylistEdits, usePlaylistName } from '@/lib/playlists';
 
 interface PlayerProps {
+  episodeToken?: string;
   trace?: PlaybackTrace;
   vertical?: boolean;
   mini: boolean;
@@ -314,10 +316,26 @@ export function PlayerPage({
   const youTube = useYouTubeStream(youTubeId);
   const fromEngine =
     !playing && !local && !!source && streamsFromEngine(source);
-  const engineStream = playing?.engine?.stream;
-  const engine = useEngineStart(client, itemId, source, fromEngine, engineStream);
+  // Claim in the commit phase. Until it settles neither a second engine start
+  // nor a normal link load should race the prepared episode.
+  const [prepared, setPrepared] = React.useState<PreparedEpisode | null>();
+  const incoming = prepared === undefined && source && !playing && !local && !mini &&
+    !instead && !restart && !channel && chosenPlayer().kind === 'app' &&
+    settings.performance.gaplessEpisodes.read() && androidTvPlayback()
+    ? incomingEpisode(client, itemId, source) : undefined;
+  React.useLayoutEffect(() => {
+    if (incoming) setPrepared(incoming.claim() ?? null);
+  }, [incoming]);
+  const warm = !restart && !local && prepared?.source === source ? prepared : undefined;
+  React.useLayoutEffect(() => {
+    if (warm && trace) trace.sample.reusedStream = !!warm.stream;
+  }, [warm, trace]);
+  // An adopted stream is owned here even if item loading fails before Player mounts.
+  React.useEffect(() => () => prepared?.stream?.close(), [prepared]);
+  const engineStream = playing?.episodeToken ? undefined : playing?.engine?.stream;
+  const engine = useEngineStart(client, itemId, source, fromEngine && !incoming && !warm, engineStream);
   React.useEffect(() => () => engineStream?.close(), [engineStream]);
-  const opened = engine.opened;
+  const opened = warm?.stream ? warm : engine.opened;
   const won = opened && opened.source.Id !== source?.Id ? opened : null;
   const fromLink =
     playing &&
@@ -357,6 +375,7 @@ export function PlayerPage({
     !playing &&
     item.data &&
     source &&
+    !incoming &&
     (!youTubeId || youTube.data) &&
     (!fromEngine || (opened && !won)) &&
     !playback.isLoading &&
@@ -371,6 +390,7 @@ export function PlayerPage({
       launched: player.kind === 'launched' ? player : undefined,
       local,
       youTube: youTube.data ?? undefined,
+      episodeToken: warm?.token,
       engine: opened ? { url: opened.url, stream: opened.stream } : undefined,
     });
   }
@@ -382,7 +402,7 @@ export function PlayerPage({
     playback.isLoading ||
     picks.isLoading ||
     youTube.isLoading ||
-    (fromEngine && !engine.opened && !engine.failed) ||
+    !!incoming || (fromEngine && !opened && !engine.failed) ||
     (missing && !channel);
   useFullWindowFor(mini || (!playing && !loading));
   const failed = missing
@@ -392,11 +412,20 @@ export function PlayerPage({
       : engine.failed
         ? t`This version didn't start.`
         : t`This version is no longer available.`;
+  // Leave the retained video surface visible across a short switch. A slow
+  // start still gets the usual cover and all normal recovery controls.
+  const [slow, setSlow] = React.useState(false);
+  const fast = !!(incoming || warm || playing?.episodeToken) && !restart && !slow;
+  React.useEffect(() => {
+    if (!fast || !covered) return;
+    const timer = setTimeout(() => setSlow(true), 850);
+    return () => clearTimeout(timer);
+  }, [fast, covered]);
   if (mini && !playing)
     return <MiniPlayer item={item.data} error={loading ? undefined : failed} />;
   return (
     <>
-      {!mini && (
+      {!mini && !fast && (
         <Cover
           vertical={vertical}
           item={item.data}
@@ -900,6 +929,7 @@ function useShownSegments(
  */
 function Player({
   trace,
+  episodeToken,
   vertical = false,
   item,
   source,
@@ -1038,6 +1068,7 @@ function Player({
     !local?.local && (!deferExtras || extrasReady));
   const own = usePlayer(engines, {
     trace,
+    episodeToken,
     client,
     item,
     url: local?.local

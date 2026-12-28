@@ -64,6 +64,11 @@ export function PerformanceDiagnostics() {
       [t`Play to tracks / file ready`, ms(video.tracks) + ' / ' + ms(video.loaded)],
       [t`Play to first frame`, ms(video.frame)],
       [t`Next episode to first frame`, ms(video.transition)],
+      ...(video.reusedStream === undefined ? [] : [
+        [t`Prepared episode source`, video.reusedStream ? t`Reused engine stream` : t`Direct link`],
+        [t`Prepared video data reused`, video.episodeBytes == null ? '—' : Math.round(video.episodeBytes / 1024) + ' KiB'],
+        [t`Video vs audio clock (estimated median)`, ms(video.episodeClockMs)],
+      ]),
       [t`Video / audio decoder initialisation`, ms(video.videoDecoder) + ' / ' + ms(video.audioDecoder)],
       [t`Subtitle setup (synchronous)`, ms(video.subtitleSetup)],
       [t`Rebuffers / time waiting`, video.stalls + ' / ' + ms(video.stalledMs)],

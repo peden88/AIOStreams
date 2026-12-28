@@ -138,6 +138,13 @@ class ExoEngine(
     private var videoInitMs: Long? = null
     private var audioInitMs: Long? = null
     private var subtitleSetupMs: Long? = null
+    // The player follows the audio clock. Compare it with scheduled frame
+    // timestamps on existing position polls. This excludes TV / AVR latency.
+    private class FrameTime(val us: Long, val releaseNs: Long)
+    @Volatile private var measureFrames = false
+    @Volatile private var recentFrame: FrameTime? = null
+    private var sampleUntilMs = 0L
+    private val offsets = mutableListOf<Long>()
     private val decoders = ConcurrentHashMap<String, String>()
 
     // The file playing and what the page asked of it.
@@ -215,7 +222,16 @@ class ExoEngine(
     // Exo has no queue of its own, so a file to play next waits for the page to load it.
     override fun load(request: LoadRequest) = post { if (!request.append) open(request) }
 
-    override fun stop() = post {
+    override fun prepareEpisode(request: LoadRequest) = post {
+        if (request.loadId == loadId && player.isPlaying && !loadErrors.live) cache.prepare(request)
+    }
+
+    override fun cancelEpisode(token: String) = post { cache.cancel(token) }
+
+    override fun stopForNext() = stop(retain = true)
+    override fun stop() = stop(retain = false)
+
+    private fun stop(retain: Boolean) = post {
         // A file that ended or failed is no longer playing, yet still holds its cache and the player's decoders.
         val playing = url != null
         url = null
@@ -225,7 +241,8 @@ class ExoEngine(
         selector.tracksKnown = false
         player.stop()
         player.clearMediaItems()
-        cache.play(null)
+        measureFrames = false
+        cache.stop(retain)
         subtitles.close()
         if (!playing) return@post
         listener?.onEnded("stop", null, null)
@@ -252,6 +269,7 @@ class ExoEngine(
 
     override fun seek(positionMs: Double, snapMs: Double) = post {
         if (url == null) return@post
+        measureFrames = false
         val snapUs = (snapMs * 1000).toLong()
         player.setSeekParameters(if (snapUs > 0) SeekParameters(snapUs, snapUs) else SeekParameters.EXACT)
         player.seekTo(positionMs.toLong().coerceAtLeast(0))
@@ -403,6 +421,10 @@ class ExoEngine(
     override fun stats(): JsonObject = onMain {
         buildJsonObject {
             put("engine", "exoplayer")
+            if (sampleUntilMs != 0L) {
+                put("episodeBytes", cache.reusedBytes)
+                if (offsets.size >= 3) put("episodeClockMs", offsets.sorted()[offsets.size / 2])
+            }
             videoInitMs?.let { put("videoInitMs", it) }
             audioInitMs?.let { put("audioInitMs", it) }
             subtitleSetupMs?.let { put("subtitleSetupMs", it) }
@@ -496,7 +518,12 @@ class ExoEngine(
         url = request.url
         loadId = request.loadId
         // The cache reconnects at an offset, which a live link can't serve.
-        cache.play(request.url.takeUnless { request.live })
+        cache.play(request)
+        measureFrames = false
+        sampleUntilMs = 0L
+        offsets.clear()
+        recentFrame = null
+        if (request.measureEpisode && request.episodeToken != null) sampleUntilMs = -1L
         options = TrackOptions(request)
         caps = MediaCaps.read(context)
         upscaler?.reset()
@@ -674,6 +701,16 @@ class ExoEngine(
     private fun reportPosition(): Boolean {
         if (url == null) return false
         reportFreezeSample()
+        if (measureFrames) {
+            if (SystemClock.elapsedRealtime() >= sampleUntilMs) measureFrames = false
+            val frame = recentFrame
+            if (frame != null && player.isPlaying && !seeking && player.audioFormat != null &&
+                player.playbackParameters.speed == 1f && !tunneling) {
+                val deltaMs = (frame.releaseNs - System.nanoTime()) / 1_000_000
+                if (deltaMs in -100L..100L)
+                    offsets.add(frame.us / 1000 - (player.currentPosition + deltaMs))
+            }
+        }
         val stalled = loaded && !seeking && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
         cache.setPlayer(player.totalBufferedDuration * 1000, player.isPlaying && !seeking || stalled)
         subtitles.trim(player.currentPosition * 1000)
@@ -845,6 +882,10 @@ class ExoEngine(
             if (!currentEvent(eventTime)) return
             subtitles.firstFrameShown()
             if (!firstFrame) AppLog.i(TAG, "first video frame load=$loadId positionMs=${player.currentPosition}")
+            if (!firstFrame && sampleUntilMs == -1L) {
+                sampleUntilMs = SystemClock.elapsedRealtime() + 4000
+                measureFrames = true
+            }
             firstFrame = true
             reportRestart()
         }
@@ -870,7 +911,10 @@ class ExoEngine(
             releaseTimeNs: Long,
             format: Format,
             mediaFormat: MediaFormat?,
-        ) = subtitles.frame(presentationTimeUs, releaseTimeNs)
+        ) {
+            if (measureFrames) recentFrame = FrameTime(presentationTimeUs, releaseTimeNs)
+            subtitles.frame(presentationTimeUs, releaseTimeNs)
+        }
 
         override fun onVideoInputFormatChanged(
             eventTime: AnalyticsListener.EventTime,

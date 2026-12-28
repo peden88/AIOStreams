@@ -13,6 +13,11 @@ interface Engine {
 
     fun load(request: LoadRequest)
 
+    /** Prepare bytes only. The page retains ownership of playback and decides when to advance. */
+    fun prepareEpisode(request: LoadRequest) {}
+    fun cancelEpisode(token: String) {}
+    fun stopForNext() = stop()
+
     fun stop()
 
     fun change(change: Change)

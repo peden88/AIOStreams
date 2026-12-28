@@ -263,6 +263,15 @@ class PlayerChannel(
                 if (identity != null) send(JsonObject(PlayerProtocol.ended("error", error.message, null) +
                     ("loadId" to JsonPrimitive(identity))))
             }
+            "player-prepare-next" -> if (identity != null && loaded?.live == false) {
+                PlayerProtocol.load(message) { false }.getOrNull()?.let { request ->
+                    if (!request.live && !request.append && request.episodeToken != null)
+                        engine.prepareEpisode(request)
+                }
+            }
+            "player-cancel-next" -> if (identity != null) {
+                message.text("episodeToken")?.let(engine::cancelEpisode)
+            }
             "player-stop" -> {
                 leave(closed = true)
                 val retiring = loaded?.releasePlayback == true
@@ -272,10 +281,11 @@ class PlayerChannel(
                 clearFileState()
                 state = state.copy(idle = true, paused = true, buffering = false)
                 session.onState(state)
-                engine.stop()
+                val retaining = (message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true
+                if (retaining) engine.stopForNext() else engine.stop()
                 if (!retiring) thumbnailer.execute(::closeThumbnails)
                 clearRetention()
-                if ((message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true) {
+                if (retaining) {
                     retainingVideo = true
                     // A failed next-episode lookup must not keep an idle HDR surface indefinitely.
                     val timeout = Runnable {

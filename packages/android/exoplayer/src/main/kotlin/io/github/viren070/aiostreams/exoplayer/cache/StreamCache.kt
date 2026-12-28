@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -13,7 +15,9 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
 import io.github.viren070.aiostreams.playback.CacheBudget
+import io.github.viren070.aiostreams.playback.LoadRequest
 import java.io.IOException
 import kotlin.math.min
 
@@ -75,9 +79,62 @@ internal class StreamCache(
         this.context.registerComponentCallbacks(this)
     }
 
-    fun play(url: String?) {
+    private class Pending(val token: String, val headers: Map<String, String>, val file: Stream)
+    private var pending: Pending? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val expire = Runnable { cancel() }
+    var reusedBytes = 0L
+        private set
+
+    fun prepare(request: LoadRequest) {
+        cancel()
+        val token = request.episodeToken ?: return
+        val uri = Uri.parse(request.url)
+        if (!cacheable(uri) || uri == stream?.uri || memory.short()) return
+        // Never mutate the playing file's headers or open a second decoder.
+        val ownLink = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+            .setReadTimeoutMs(10_000).setDefaultRequestProperties(request.headers)
+        val file = Stream(uri, ownLink, player, memory, budget(), aheadCap(), preparing = true)
+        pending = Pending(token, request.headers, file)
+        main.postDelayed(expire, 65_000)
+    }
+
+    fun cancel(token: String? = null) {
+        val old = pending ?: return
+        if (token != null && old.token != token) return
+        main.removeCallbacks(expire)
+        pending = null
+        old.file.close()
+    }
+
+    fun stop(retain: Boolean = false) {
         stream?.close()
-        stream = url?.let(Uri::parse)?.takeIf(::cacheable)?.let { Stream(it, link, player, memory, budget(), aheadCap()) }
+        stream = null
+        if (!retain) cancel()
+        else if (pending != null) {
+            main.removeCallbacks(expire)
+            main.postDelayed(expire, 8000)
+        }
+    }
+
+    fun play(request: LoadRequest) {
+        stream?.close()
+        stream = null
+        reusedBytes = 0
+        val uri = Uri.parse(request.url)
+        val next = pending
+        if (next != null && next.token == request.episodeToken && !request.live &&
+            next.file.uri == uri && next.headers == request.headers && !memory.short()) {
+            next.file.adopt()?.let { bytes ->
+                main.removeCallbacks(expire)
+                pending = null
+                reusedBytes = bytes
+                stream = next.file
+                return
+            }
+        }
+        cancel()
+        if (!request.live && cacheable(uri)) stream = Stream(uri, link, player, memory, budget(), aheadCap())
     }
 
     fun setDurationUs(us: Long) {
@@ -118,7 +175,7 @@ internal class StreamCache(
     fun stats(): Map<String, Number> = stream?.stats().orEmpty()
 
     fun release() {
-        play(null)
+        stop()
         context.unregisterComponentCallbacks(this)
     }
 
@@ -126,10 +183,14 @@ internal class StreamCache(
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         val unseen = level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN || level == ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && !unseen) stream?.shrink()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && !unseen) {
+            cancel()
+            stream?.shrink()
+        }
     }
 
     override fun onLowMemory() {
+        cancel()
         stream?.shrink()
     }
 
