@@ -154,7 +154,7 @@ function partyUpNext(
  * Offers what plays next near the end: the next episode, or the next title
  * of the playlist it plays from. It counts down to it when the user lets
  * titles play on, and asks whether anyone is still watching after a run of
- * them. `playOn` serves the end of the file.
+ * them. `onFileEnd` handles the end of the file.
  */
 export function useUpNextPrompt({
   item,
@@ -227,7 +227,12 @@ export function useUpNextPrompt({
       at - (gapless ? 15_000 : 0))
   );
   // Until it starts, a file still has the length of the one before it.
-  const due = !!next && pastPrompt && player.state.started;
+  // EOF can precede the last position report. Keep the card mounted even
+  // if the engine goes idle while there are seconds left to count.
+  const [atEnd, setAtEnd] = React.useState(false);
+  if (atEnd && (!player.state.started || (player.state.seeking && !pastPrompt)))
+    setAtEnd(false);
+  const due = !!next && (pastPrompt || atEnd) && player.state.started;
   const [dismissed, setDismissed] = React.useState(false);
   // Seeking back before the prompt brings it back next time.
   if (!due && dismissed) setDismissed(false);
@@ -530,10 +535,28 @@ export function useUpNextPrompt({
   ]);
 
   const [leftMs, setLeftMs] = React.useState(countdown * 1000);
-  const counting = shown && autoplay && !paused;
+  const counting = shown && autoplay && (!paused || atEnd);
+  const fired = React.useRef(false);
+  const onFileEnd = () => {
+    if (asking || leaving.current || wanted.current) return Promise.resolve(true);
+    // Only the timer may automatically advance a gapless episode with a
+    // prompt. A short outro must not cut the countdown short.
+    if (gapless && at !== null && !dismissed && started) {
+      setAtEnd(true);
+      return Promise.resolve(true);
+    }
+    return playOn();
+  };
+  const dismiss = () => {
+    if (atEnd) onBack();
+    else setDismissed(true);
+  };
   const seconds = Math.max(1, Math.ceil(leftMs / 1000));
   React.useEffect(() => {
-    if (!shown) setLeftMs(countdown * 1000);
+    if (!shown) {
+      fired.current = false;
+      setLeftMs(countdown * 1000);
+    }
   }, [shown, countdown]);
   React.useEffect(() => {
     if (!counting) return;
@@ -545,8 +568,12 @@ export function useUpNextPrompt({
     return () => clearInterval(timer);
   }, [counting]);
   React.useEffect(() => {
-    if (counting && leftMs <= 0) void playOn({ pause: true });
-  }, [counting, leftMs, playOn]);
+    if (!counting || leftMs > 0 || fired.current || leaving.current || wanted.current) return;
+    fired.current = true;
+    void playOn({ pause: !atEnd }).then(ok => {
+      if (!ok && mounted.current && atEnd) onBack();
+    });
+  }, [counting, leftMs, playOn, atEnd, onBack]);
 
   // While it shows, it stands in for the skip button, and Back from it hides it.
   const card = React.useRef<HTMLDivElement>(null);
@@ -571,7 +598,7 @@ export function useUpNextPrompt({
     () => {
       const el = keyboardFocus();
       if (!el || !card.current?.contains(el)) return false;
-      setDismissed(true);
+      dismiss();
     },
     shown
   );
@@ -661,7 +688,7 @@ export function useUpNextPrompt({
             <PlayerAction
               data-ui="next-episode-action"
               data-name="hide"
-              onClick={() => setDismissed(true)}
+              onClick={dismiss}
             >
               <Trans>Hide</Trans>
             </PlayerAction>
@@ -692,7 +719,7 @@ export function useUpNextPrompt({
     listed,
     autoplay,
     playNext,
-    playOn,
+    onFileEnd,
     playPrevious,
     playEpisode,
     playEntry,

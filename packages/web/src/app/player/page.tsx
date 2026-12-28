@@ -506,7 +506,7 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
   const connect = (next: ReturnType<typeof useUpNextPrompt>) => {
     ended.current = () => {
       if (!next.autoplay || !next.next) return stop();
-      void next.playOn().then((ok) => {
+      void next.onFileEnd().then((ok) => {
         if (!ok) stop();
       });
     };

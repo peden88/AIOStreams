@@ -489,3 +489,107 @@ test('native producers establish identity at exact engine start; stale queued ca
   assert.match(mpv, /commandNode\("loadfile"[\s\S]*?get\("playlist_entry_id"\)/);
   assert.match(mpv, /data\["playlist_entry_id"\]\?\.asInt\(\)[\s\S]*?loadIds\[entry\][\s\S]*?listener\.onStart\(id\)/);
 });
+
+// Exercise the actual prompt callbacks with a controllable native EOF and clock.
+function countdownHarness() {
+  const file = source('features/player/next-episode.tsx');
+  const prompt = file.slice(file.indexOf('const [atEnd,'), file.indexOf('const leaving ='));
+  const clock = file.slice(file.indexOf('const [leftMs,'), file.indexOf('// While it shows,'));
+  const state = {
+    countdown: 10, paused: false, autoplay: true, started: true, gapless: true,
+    at: 90000 as number | null, next: {}, pastPrompt: true,
+    player: { state: { started: true, seeking: false } },
+    mounted: { current: true }, leaving: { current: false }, wanted: { current: null as unknown },
+  };
+  const values: any[] = [];
+  let index = 0, stops = 0;
+  const calls: boolean[] = [];
+  const React = {
+    useState(value: unknown) {
+      const n = index++;
+      if (!(n in values)) values[n] = value;
+      return [values[n], (v: any) => { values[n] = typeof v === 'function' ? v(values[n]) : v; }];
+    },
+    useRef(value: unknown) { return values[index++] ??= { current: value }; },
+    useEffect(run: () => unknown, deps: unknown[]) {
+      const n = index++;
+      const old = values[n];
+      if (old && deps.every((x, i) => x === old.deps[i])) return;
+      old?.cleanup?.();
+      values[n] = { deps, cleanup: run() };
+    },
+  };
+  const { draw } = evaluate(`
+    exports.draw = state => {
+      const { countdown, paused, autoplay, started, gapless, at, next, pastPrompt,
+        player, mounted, leaving, wanted } = state;
+      ${prompt}
+      ${clock}
+      return { seconds, leftMs, dismiss, onFileEnd, shown };
+    };`, {}, {
+    React, onBack: () => { stops++; },
+    playOn: async ({ pause = false } = {}) => { calls.push(pause); return true; },
+  });
+  return { state, calls, stops: () => stops, render: () => { index = 0; return draw(state); } };
+}
+
+test('EOF with eight seconds left keeps the same gapless countdown, even if the player goes idle', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const h = countdownHarness();
+  h.render();
+  t.mock.timers.tick(2000);
+  const before = h.render();
+  assert.equal(before.seconds, 8);
+  await before.onFileEnd();
+  await before.onFileEnd();
+  h.state.paused = true;
+  h.state.pastPrompt = false;
+  assert.equal(h.render().seconds, 8);
+  t.mock.timers.tick(7999);
+  assert.equal(h.render().leftMs, 250);
+  assert.deepEqual(h.calls, []);
+  t.mock.timers.tick(1);
+  await h.render().onFileEnd();
+  h.render();
+  assert.deepEqual(h.calls, [false]);
+});
+
+test('pause freezes the timer, a seek resets it and an explicit Next owns the transition', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const h = countdownHarness();
+  h.render();
+  t.mock.timers.tick(2000);
+  h.state.paused = true;
+  h.render();
+  t.mock.timers.tick(12000);
+  assert.equal(h.render().seconds, 8);
+  h.state.pastPrompt = h.state.paused = false;
+  h.render();
+  h.state.pastPrompt = true;
+  assert.equal(h.render().seconds, 10);
+  h.state.wanted.current = { key: 'next' };
+  t.mock.timers.tick(10000);
+  await h.render().onFileEnd();
+  assert.deepEqual(h.calls, []);
+});
+
+test('a completed countdown fires once, hiding at EOF exits and prompt-off still advances immediately', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const h = countdownHarness();
+  h.render();
+  t.mock.timers.tick(10000);
+  h.render();
+  await h.render().onFileEnd();
+  h.render();
+  assert.deepEqual(h.calls, [true]);
+  const end = countdownHarness();
+  await end.render().onFileEnd();
+  end.render().dismiss();
+  assert.equal(end.stops(), 1);
+  assert.deepEqual(end.calls, []);
+  const off = countdownHarness();
+  off.state.at = null;
+  off.state.pastPrompt = false;
+  await off.render().onFileEnd();
+  assert.deepEqual(off.calls, [false]);
+});
