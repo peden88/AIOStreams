@@ -8753,3 +8753,39 @@ msgstr ""
 #: src/app/settings/performance-diagnostics.tsx
 msgid "Video vs audio clock (estimated median)"
 msgstr ""
+
+#: src/features/movie-collections/create.tsx
+msgid "Choose a box set with 2 to 100 available movies."
+msgstr ""
+
+#: src/features/movie-collections/create.tsx
+msgid "Could not create the movie collection."
+msgstr ""
+
+#: src/features/movie-collections/create.tsx
+msgid "Could not match all eight Harry Potter movies. Add the films individually instead."
+msgstr ""
+
+#: src/features/movie-collections/create.tsx
+msgid "Create Harry Potter collection (8 films)"
+msgstr ""
+
+#: src/features/movie-collections/page.tsx
+msgid "Movie collections"
+msgstr ""
+
+#: src/features/playlists/playlists.tsx
+msgid "Remove from movie collections"
+msgstr ""
+
+#: src/features/movie-collections/create.tsx
+msgid "Save movies as a collection"
+msgstr ""
+
+#: src/features/playlists/playlists.tsx
+msgid "Show as movie collection on Home"
+msgstr ""
+
+#: src/features/movie-collections/page.tsx
+msgid "This collection needs an available movie-only playlist."
+msgstr ""

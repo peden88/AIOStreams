@@ -4,6 +4,7 @@ import { createArtworkGate } from '@/lib/performance/tv-policy';
 import { HomeArtwork } from '@/hooks/use-in-view';
 import { CompactRow } from '@/components/media/media-row';
 import { StableMediaRow } from './stable-media-row';
+import { useHomeCollections } from '@/features/movie-collections/page';
 import { SmartHomeRows } from './smart-home-rows';
 import { PinnedShowsRow } from './pinned-shows-row';
 import { supportsPinnedShows } from '@/lib/jellyfin/pinned-shows';
@@ -99,6 +100,7 @@ function interleave(lists: BaseItemDto[][], max: number): BaseItemDto[] {
 }
 
 export function HomePage() {
+  const collections = useHomeCollections();
   const resume = useResume();
   const nextUp = useNextUp();
   const views = useViews();
@@ -174,7 +176,8 @@ export function HomePage() {
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
-        items={continueItems}
+        leading={collections.resume}
+        items={collections.replacing ? continueItems?.filter(item => item.Id !== collections.replacing) : continueItems}
         loading={continueLoading}
         premiereIds={placement === 'continue' ? premiereIds : undefined}
         dropSeriesIds={dropSeriesIds}
@@ -202,6 +205,7 @@ export function HomePage() {
       {supportsPinnedShows(currentHost().name) && <PinnedShowsRow />}
       {placement === 'row' && <EpisodeRow id="premieres" title={t`Premieres`}
         items={premiereItems} loading={premieresLoading} premiereIds={premiereIds} dropSeriesIds={dropSeriesIds} />}
+      {collections.row}
       <LiveRow />
       <UpcomingRow premieres={selectedPremieres} series={series} />
       <SmartHomeRows placement="before" views={all} />
@@ -264,6 +268,7 @@ export function HomePage() {
  * on their own page, which stays behind.
  */
 function EpisodeRow({
+  leading,
   id,
   title,
   items,
@@ -273,6 +278,7 @@ function EpisodeRow({
   premiereIds,
 }: {
   id: string;
+  leading?: React.ReactNode;
   premiereIds?: ReadonlySet<string | undefined | null>;
   action?: React.ReactNode;
   title: string;
@@ -298,6 +304,7 @@ function EpisodeRow({
       loading={loading}
       action={action}
     >
+      {leading}
       {items?.map((item) => {
         const progress = progressOf(item);
         const left = progress ? duration(remainingMs(item)) : '';

@@ -56,6 +56,9 @@ import { Artwork, ProgressBar, WatchedMark } from '@/components/media/cards';
 import { useVersionPicker } from '@/features/versions/version-picker';
 import { createLive, useLive } from '@/lib/live-value';
 
+import { CreateMovieCollection } from '@/features/movie-collections/create';
+import { collectionPrefix, collectionTitle, isCollection, isPotterFilm, movieList } from '@/features/movie-collections/model';
+
 const NAME_LENGTH = 200;
 /** Suggestions offered under a playlist. */
 const SUGGESTED = 8;
@@ -457,10 +460,12 @@ function PlaylistView({
   const [renaming, setRenaming] = React.useState(false);
   const name = playlists.data?.find((p) => p.Id === id)?.Name ?? '';
   const list = entries.data ?? [];
+  const collection = isCollection(name);
+  const [savingCollection, setSavingCollection] = React.useState(false);
   const runtime = duration(
     list.reduce((ms, e) => ms + ticksToMs(e.RunTimeTicks), 0)
   );
-  const ordered = inPlayOrder(list, order.seed);
+  const ordered = collection ? list : inPlayOrder(list, order.seed);
   const first =
     ordered.find((e) => playsOn(e) && !e.UserData?.Played) ??
     ordered.find(playable);
@@ -499,11 +504,11 @@ function PlaylistView({
       >
         {renaming ? (
           <NameForm
-            initial={name}
+            initial={collectionTitle(name)}
             placeholder={t`Name`}
             action={t`Save`}
             onSave={(next) =>
-              edits.rename(id, next).then(() => setRenaming(false))
+              edits.rename(id, collection ? collectionPrefix + next : next).then(() => setRenaming(false))
             }
             onCancel={() => setRenaming(false)}
           />
@@ -525,6 +530,7 @@ function PlaylistView({
               trigger={
                 <IconButton
                   data-ui="playlist-action"
+                  disabled={collection}
                   data-name="shuffle"
                   data-active={shuffled || undefined}
                   size="sm"
@@ -548,6 +554,7 @@ function PlaylistView({
               trigger={
                 <IconButton
                   data-ui="playlist-action"
+                  disabled={collection}
                   data-name="repeat"
                   data-active={order.repeat || undefined}
                   size="sm"
@@ -600,6 +607,18 @@ function PlaylistView({
             </Tooltip>
           </div>
         )}
+        {!renaming && (collection || (movieList(list) && name && name.length + collectionPrefix.length <= NAME_LENGTH)) && (
+          <Button size="sm" className="rounded-full" intent="gray-outline"
+            disabled={savingCollection}
+            onClick={() => {
+              setSavingCollection(true);
+              void edits.rename(id, collection ? collectionTitle(name) : collectionPrefix + name)
+                .catch(failed)
+                .finally(() => setSavingCollection(false));
+            }}>
+            {collection ? t`Remove from movie collections` : t`Show as movie collection on Home`}
+          </Button>
+        )}
       </div>
       {entries.isLoading ? (
         <ListSkeleton />
@@ -644,7 +663,7 @@ function PlaylistView({
               />
             ))}
           </div>
-          {entries.isSuccess && <Suggestions id={id} entries={list} />}
+          {entries.isSuccess && !collection && <Suggestions id={id} entries={list} />}
         </div>
       )}
       <ConfirmationDialog {...confirmDelete} />
@@ -814,10 +833,10 @@ function AddToPlaylist({
   useStart(box, open && !done && !playlists.isLoading);
   const last = open ? lastPlaylist.get(user.Id!) : null;
   const list = React.useMemo(() => {
-    const all = playlists.data ?? [];
+    const all = (playlists.data ?? []).filter(p => !isCollection(p.Name) || movieList(items ?? []));
     const recent = all.find((p) => p.Id === last);
     return recent ? [recent, ...all.filter((p) => p !== recent)] : all;
-  }, [playlists.data, last]);
+  }, [playlists.data, last, items]);
   const addTo = (playlist: BaseItemDto) => {
     if (!items || busy) return;
     const name = playlist.Name ?? '';
@@ -877,6 +896,12 @@ function AddToPlaylist({
         </>
       ) : (
         <>
+          {items?.length === 1 && isPotterFilm(items[0]) && (
+            <CreateMovieCollection onOpen={id => {
+              onClose();
+              openPlaylists(id);
+            }} />
+          )}
           <NameForm
             placeholder={t`New playlist`}
             action={t`Create`}

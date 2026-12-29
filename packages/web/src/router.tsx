@@ -14,6 +14,7 @@ import type { PageView } from './components/shell/page-stack';
 import { navigate, setNavigator, to } from './lib/paths';
 import { lastCatalog } from './lib/settings';
 import { openStartPage } from './lib/start-page';
+import { MovieCollectionPage } from './features/movie-collections/page';
 import { HomePage } from './app/home/page';
 import { DiscoverIndex, DiscoverPage } from './app/discover/page';
 import { FavouritesPage } from './app/favourites/page';
@@ -167,6 +168,14 @@ function LibraryRedirect({ viewId }: { viewId: string }): null {
   return null;
 }
 
+const movieCollectionRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/movie-collection/$playlistId',
+  staticData: {
+    page: ({ params }) => <MovieCollectionPage id={params.playlistId} />,
+  },
+});
+
 const itemRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/item/$itemId',
@@ -272,6 +281,7 @@ const routeTree = rootRoute.addChildren([
     discoverIndexRoute,
     discoverRoute,
     libraryRoute,
+    movieCollectionRoute,
     itemRoute,
     personRoute,
     playRoute,

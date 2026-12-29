@@ -18,6 +18,8 @@ import {
   type UpNext,
 } from '@/lib/playlists';
 import type { PartyNeighbours } from '@/lib/party/follow';
+import { isCollection } from '@/features/movie-collections/model';
+import { useRememberCollection } from '@/features/movie-collections/recent';
 import { landscapeUrl } from '@/lib/artwork/urls';
 import {
   fullTitle,
@@ -216,11 +218,15 @@ export function useUpNextPrompt({
     (h) => h.positionMs >= comesUpAt - LIST_LEAD_MS
   );
   const [gaplessEnabled] = useSetting(settings.performance.gaplessEpisodes);
+  const collection = !!upNext.playlist && isCollection(playlistName) && item.Type === 'Movie';
+  useRememberCollection(collection && player.state.started ? upNext.playlist : undefined, item.Id);
+  const movieNext = collection && next?.Type === 'Movie';
   const prepare = player.prepareEpisode;
   const gapless = gaplessEnabled && !!prepare && androidTvPlayback() &&
-    !group && !player.external && !playlist && !listed &&
-    item.Type === 'Episode' && next?.Type === 'Episode' && !!item.SeriesId &&
-    item.SeriesId === next.SeriesId && !source.IsInfiniteStream;
+    !group && !player.external && !source.IsInfiniteStream &&
+    (movieNext || (!playlist && !listed && item.Type === 'Episode' &&
+      next?.Type === 'Episode' && !!item.SeriesId && item.SeriesId === next.SeriesId));
+  const ranked = gapless || movieNext;
   const pastOpen = usePlayhead(
     playhead,
     (h) => h.positionMs >= (at === null ? durationMs - OPEN_LEAD_MS :
@@ -274,7 +280,7 @@ export function useUpNextPrompt({
         leaving.current = true;
         if (finishing) finish();
       };
-      const rankedNext = key === 'next' && gapless;
+      const rankedNext = key === 'next' && ranked;
       const go = (title: BaseItemDto, sourceId: string, ranked = false) =>
         moveOn({
           itemId: title.Id!,
@@ -300,7 +306,7 @@ export function useUpNextPrompt({
           );
           if (!current()) return true;
           const versions = playableSources(info);
-          if (!versions.length && key === 'next' && playlist) {
+          if (!versions.length && key === 'next' && playlist && !movieNext) {
             if (!after) {
               const rest = await following.current(item, playlist);
               if (!current()) return true;
@@ -315,7 +321,7 @@ export function useUpNextPrompt({
           leave();
           const version = carryOn(versions, source, fallbackFirst, rankedNext);
           if (version) {
-            if (rankedNext && !lowPlaybackMemory())
+            if (gapless && rankedNext && !lowPlaybackMemory())
               prepared.current?.transfer(title.Id!, version.Id!);
             go(title, version.Id!, rankedNext);
           } else listVersionsFromPlayer(versionsPath(title, playlist));
@@ -346,6 +352,8 @@ export function useUpNextPrompt({
       downloaded,
       past,
       gapless,
+      ranked,
+      movieNext,
       following,
       finish,
     ]
@@ -427,8 +435,8 @@ export function useUpNextPrompt({
     (!adaptive || stage === 'open');
   React.useEffect(() => {
     if (listDue && next && !downloaded(next))
-      void queryClient.prefetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }));
-  }, [listDue, next, queryClient, infoOptions, downloaded, gapless]);
+      void queryClient.prefetchQuery(infoOptions(next.Id!, undefined, { rankedNext: ranked }));
+  }, [listDue, next, queryClient, infoOptions, downloaded, ranked]);
   React.useEffect(() => {
     if (!openDue || !next || downloaded(next)) return;
     let current = true;
@@ -436,9 +444,9 @@ export function useUpNextPrompt({
     if (gapless) void queryClient.prefetchQuery(itemOptions.current(next.Id!));
     let opened: EngineStream | null = null;
     queryClient
-      .fetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }))
+      .fetchQuery(infoOptions(next.Id!, undefined, { rankedNext: ranked }))
       .then(async (info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
+        const target = carryOn(playableSources(info), source, fallbackFirst, ranked);
         if (!current || !target?.Id) return;
         const options = infoOptions(next.Id!, target.Id);
         if (!gapless || !prepare) {
@@ -466,6 +474,7 @@ export function useUpNextPrompt({
     };
   }, [
     gapless,
+    ranked,
     prepare,
     client,
     itemOptions,
@@ -501,7 +510,7 @@ export function useUpNextPrompt({
     queryClient
       .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
       .then(async (info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
+        const target = carryOn(playableSources(info), source, fallbackFirst, ranked);
         // The player can't read a torrent's address; it plays on through a start.
         if (!current || !target || streamsFromEngine(target)) return;
         const url = await playerUrl(client, next.Id!, target);
@@ -522,7 +531,7 @@ export function useUpNextPrompt({
   }, [
     queues,
     canQueue,
-    gapless,
+    ranked,
     next,
     queryClient,
     infoOptions,

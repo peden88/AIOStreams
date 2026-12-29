@@ -9,6 +9,7 @@ import { JellyfinError } from './jellyfin/client';
 import { useSession } from './jellyfin/session';
 import { storage, storedMap } from './storage';
 import { useAdjacentEpisodes, useEpisodesAfter } from './jellyfin/queries';
+import { isCollection } from '@/features/movie-collections/model';
 import { airsLater } from './format';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './jellyfin/types';
 
@@ -258,14 +259,17 @@ export function usePlaylistEdits() {
 export function useFollowing() {
   const { user } = useSession();
   const queryClient = useQueryClient();
-  const { entries } = usePlaylistOptions();
+  const { entries, list: playlists } = usePlaylistOptions();
   const episodesAfter = useEpisodesAfter();
   return async (
     item: BaseItemDto,
     playlist?: string
   ): Promise<BaseItemDto[]> => {
     if (!playlist) return episodesAfter(item);
-    const { seed, repeat } = playOrders(user.Id!).get(bare(playlist)) ?? {};
+    const saved = playOrders(user.Id!).get(bare(playlist));
+    const collection = saved && (await queryClient.fetchQuery(playlists()))
+      .some(p => sameId(p.Id, playlist) && isCollection(p.Name));
+    const { seed, repeat } = collection ? {} : saved ?? {};
     const list = inPlayOrder(
       await queryClient.fetchQuery(entries(playlist)),
       seed
@@ -292,7 +296,8 @@ export interface UpNext {
  */
 export function useUpNext(item: BaseItemDto, playlist?: string): UpNext {
   const entries = usePlaylistEntries(playlist);
-  const [{ seed, repeat }] = usePlayOrder(playlist);
+  const [order] = usePlayOrder(playlist);
+  const { seed, repeat } = isCollection(usePlaylistName(playlist)) ? {} : order;
   // A deleted playlist leaves the title as if it was never in one.
   const gone =
     entries.error instanceof JellyfinError && entries.error.status === 404;

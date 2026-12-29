@@ -22,6 +22,8 @@ import type {
   CollectionExtension,
   CollectionPart,
 } from '@/lib/jellyfin/types';
+import { CreateMovieCollection } from '@/features/movie-collections/create';
+import { openPlaylists } from '@/features/playlists/playlists';
 import { Section } from './section';
 
 export function Collection({ parent }: { parent: BaseItemDto }) {
@@ -32,6 +34,9 @@ export function Collection({ parent }: { parent: BaseItemDto }) {
     return (
       <>
         <SubCollections parent={parent} />
+        {parent.Id && parent.Name && !parts.length && (
+          <CreateMovieCollection box={parent} onOpen={openPlaylists} />
+        )}
         <AllMembers parent={parent} />
       </>
     );

@@ -217,7 +217,7 @@ test('leaving, replacing, or pausing before startup cannot release a different l
   assert.ok(!messages.some(m => m.type === 'player-reveal-episode'));
 });
 
-function autoplayHarness(gapless = false, fallbackFirst = true) {
+function autoplayHarness(gapless = false, fallbackFirst = true, movieNext = false) {
   const file = source('features/player/next-episode.tsx');
   const ast = ts.createSourceFile('next-episode.tsx', file, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let body: string | undefined, setup: string | undefined, select: string | undefined;
@@ -252,7 +252,7 @@ function autoplayHarness(gapless = false, fallbackFirst = true) {
       warmed.push(selected.Id);
       return { release() {}, transfer: (...args: string[]) => transfers.push(args) };
     },
-    gapless, lowPlaybackMemory: () => false,
+    gapless, movieNext, ranked: gapless || movieNext, lowPlaybackMemory: () => false,
     prepared: { current: { transfer: (...args: string[]) => transfers.push(args) } },
     mounted: { current: true }, leaving: { current: false }, wanted: { current: null },
     past: { current: true }, group: null, finish() {}, moveOn: (value: any) => moves.push(value),
@@ -592,4 +592,27 @@ test('a completed countdown fires once, hiding at EOF exits and prompt-off still
   off.state.pastPrompt = false;
   await off.render().onFileEnd();
   assert.deepEqual(off.calls, [false]);
+});
+
+test('movie collections retain playlist and rank one with or without native preparation', async () => {
+  for (const gapless of [true, false]) {
+    const h = autoplayHarness(gapless, false, true);
+    const play = h.playOne('next', { Id: 'film2' }, 'collection');
+    h.pending[0]([{ Id: 'first' }, { Id: 'later', aiostreams: { bingeGroup: 'previous' } }]);
+    assert.equal(await play, true);
+    assert.equal(h.moves[0].playlist, 'collection');
+    assert.equal(h.moves[0].sourceId, 'first');
+    assert.equal(h.transfers.length, Number(gapless));
+    h.dispose();
+  }
+});
+
+test('no playable version opens selection for that film instead of skipping ahead', async () => {
+  const h = autoplayHarness(true, true, true);
+  const play = h.playOne('next', { Id: 'film2' }, 'collection');
+  h.pending[0]([]);
+  assert.equal(await play, true);
+  assert.deepEqual(h.lists, ['film2']);
+  assert.equal(h.moves.length, 0);
+  h.dispose();
 });

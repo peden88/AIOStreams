@@ -8754,3 +8754,39 @@ msgstr "Reused engine stream"
 #: src/app/settings/performance-diagnostics.tsx
 msgid "Video vs audio clock (estimated median)"
 msgstr "Video vs audio clock (estimated median)"
+
+#: src/features/movie-collections/create.tsx
+msgid "Choose a box set with 2 to 100 available movies."
+msgstr "Choose a box set with 2 to 100 available movies."
+
+#: src/features/movie-collections/create.tsx
+msgid "Could not create the movie collection."
+msgstr "Could not create the movie collection."
+
+#: src/features/movie-collections/create.tsx
+msgid "Could not match all eight Harry Potter movies. Add the films individually instead."
+msgstr "Could not match all eight Harry Potter movies. Add the films individually instead."
+
+#: src/features/movie-collections/create.tsx
+msgid "Create Harry Potter collection (8 films)"
+msgstr "Create Harry Potter collection (8 films)"
+
+#: src/features/movie-collections/page.tsx
+msgid "Movie collections"
+msgstr "Movie collections"
+
+#: src/features/playlists/playlists.tsx
+msgid "Remove from movie collections"
+msgstr "Remove from movie collections"
+
+#: src/features/movie-collections/create.tsx
+msgid "Save movies as a collection"
+msgstr "Save movies as a collection"
+
+#: src/features/playlists/playlists.tsx
+msgid "Show as movie collection on Home"
+msgstr "Show as movie collection on Home"
+
+#: src/features/movie-collections/page.tsx
+msgid "This collection needs an available movie-only playlist."
+msgstr "This collection needs an available movie-only playlist."
