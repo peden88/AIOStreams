@@ -266,6 +266,14 @@ export function CardPreviewHost({ children }: { children: React.ReactNode }) {
         const known = pending.current ?? shownRef.current;
         if (known?.item === target.item && known.card === target.card) return;
         shut();
+        // Home's wide cards already show the details. Skip artwork and trailer prep too.
+        if (
+          target.card.closest('[data-ui="home-rows"]') &&
+          target.card.querySelector(
+            '[data-ui="wide-card"], [data-ui="poster-card"][data-shape="landscape"]'
+          )
+        )
+          return;
         pending.current = target;
         const inPlace =
           target.byFocus && !!slideOf(target.card) && !!frameOf(target.card);
