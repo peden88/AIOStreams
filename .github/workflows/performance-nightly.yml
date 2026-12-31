@@ -137,6 +137,8 @@ jobs:
           VERSION: ${{ steps.candidate.outputs.version }}
           CODE: ${{ steps.candidate.outputs.code }}
           ROLLBACK: ${{ steps.candidate.outputs.rollback }}
+          PERFORMANCE_YOUTUBE_CLIENT_ID: ${{ secrets.PERFORMANCE_YOUTUBE_CLIENT_ID }}
+          PERFORMANCE_YOUTUBE_CLIENT_SECRET: ${{ secrets.PERFORMANCE_YOUTUBE_CLIENT_SECRET }}
           KEYSTORE_BASE64: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PERFORMANCE_ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.PERFORMANCE_ANDROID_KEY_ALIAS }}
