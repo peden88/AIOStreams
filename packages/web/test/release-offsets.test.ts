@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BaseItemDto } from '../src/lib/jellyfin/types.ts';
 import {
-  adjustEpisode, adjustKnownEpisode, findOffset, releaseNext, releaseUpcoming, releasePosition,
+  withSeasonPremiereDates, adjustEpisode, adjustKnownEpisode, findOffset, releaseNext, releaseUpcoming, releasePosition,
   reconcileReleaseFeed, reconcileReleaseCalendar, shiftedDate, validOffset, releaseProfileKey, updateReleaseOffsets, readReleaseOffsets,
   type ReleaseSchedule,
 } from '../src/lib/jellyfin/release-offsets.ts';
@@ -115,4 +115,27 @@ test('profile storage is isolated, validates saved settings and resetting an ali
   assert.equal(reset.length, 1);
   assert.equal(reset[0].series.Id, conflicting.Id);
   assert.deepEqual(readReleaseOffsets([null, { days: 8, series }, { days: 0, series }, { days: -7, series: { Id: 7, Type: 'Series' } }]), []);
+});
+
+test('Next Up accepts a returning opener dated by its own season and hides an undated placeholder', async () => {
+  const opener = ep(1, 'TBA', { Id: 's2e1', ParentIndexNumber: 2, SeasonId: 's2' });
+  const other = ep(2, '', { Id: 'regular', SeriesId: 'other' });
+  const raw = [opener, other];
+  for (const schedules of [[], [schedule(1, [e10, opener])], [schedule(1, [])]]) {
+    assert.deepEqual(reconcileReleaseFeed(raw, schedules, parents, 'next', now(9)), [other]);
+  }
+  const dated = await withSeasonPremiereDates(raw, async id => {
+    assert.equal(id, series.Id);
+    return [
+      { Id: 's1', Type: 'Season', IndexNumber: 1, PremiereDate: dec(1) },
+      { Id: 's2', Type: 'Season', IndexNumber: 2, PremiereDate: dec(8) },
+    ];
+  });
+  assert.equal(dated[0].PremiereDate, dec(8));
+  assert.equal(dated[1], other);
+  assert.equal(opener.PremiereDate, 'TBA');
+  const adjusted = schedule(1, [e10, dated[0]]);
+  assert.equal(releaseUpcoming(adjusted, now(8))?.PremiereDate, dec(9));
+  assert.equal(releaseNext(adjusted, now(9))?.Id, opener.Id);
+  assert.equal(releaseNext(schedule(0, [e10, opener, dated[0]]), now(9))?.PremiereDate, dec(8));
 });

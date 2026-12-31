@@ -7,7 +7,7 @@ import { useLive } from '@/lib/live-value';
 import { profileData } from '@/lib/settings/profile-data';
 import type { JellyfinClient } from './client';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
-import { findOffset, sameReleaseSeries, validOffset, seriesOf, releaseProfileKey, readReleaseOffsets, updateReleaseOffsets, type ReleaseOffset, type ReleaseSchedule } from './release-offsets';
+import { withSeasonPremiereDates, findOffset, sameReleaseSeries, validOffset, seriesOf, releaseProfileKey, readReleaseOffsets, updateReleaseOffsets, type ReleaseOffset, type ReleaseSchedule } from './release-offsets';
 
 const profileStore = profileData(readReleaseOffsets);
 
@@ -51,6 +51,22 @@ export async function loadReleaseEpisodes(client: JellyfinClient, userId: string
   return result.Items ?? [];
 }
 
+export function resolveSeasonPremieres(query: QueryClient, client: JellyfinClient, userId: string, items: BaseItemDto[]) {
+  return withSeasonPremiereDates(items, async id => {
+    try {
+      return await query.fetchQuery({
+        queryKey: ['jf', client.base, userId, 'season-premiere-dates', id],
+        staleTime: 60_000,
+        queryFn: async ({ signal }) => (await client.get<BaseItemDtoQueryResult>(
+          `/Shows/${id}/Seasons`, { userId }, signal)).Items ?? [],
+      });
+    } catch {
+      // A missing season response leaves undated openers unconfirmed.
+      return [];
+    }
+  });
+}
+
 /** Shared, short-lived raw watch-state queries: all shelves reuse them. */
 export async function loadReleaseSchedules(
   query: QueryClient, client: JellyfinClient, userId: string, offsets: readonly ReleaseOffset[], dedupe = true,
@@ -70,7 +86,7 @@ export async function loadReleaseSchedules(
               loadReleaseEpisodes(client, userId, current.series.Id!, signal),
             ]);
             if (!series) throw new Error('Series not found');
-            return { series, episodes };
+            return { series, episodes: await resolveSeasonPremieres(query, client, userId, episodes) };
           },
         });
         schedules.push({ offset: current, ...loaded });

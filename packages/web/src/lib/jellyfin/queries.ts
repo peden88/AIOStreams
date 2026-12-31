@@ -1,6 +1,6 @@
 import { usePageShown } from '@/lib/page-shown';
-import { useReleaseOffsets, releaseKey, loadReleaseSchedules, offsetForSeries, releaseParents } from './use-release-offsets';
-import { adjustEpisode, reconcileReleaseCalendar, reconcileReleaseFeed, releaseNext } from './release-offsets';
+import { useReleaseOffsets, releaseKey, resolveSeasonPremieres, loadReleaseSchedules, offsetForSeries, releaseParents } from './use-release-offsets';
+import { undatedReturningOpener, adjustEpisode, reconcileReleaseCalendar, reconcileReleaseFeed, releaseNext } from './release-offsets';
 import { loadEpisodePages } from './episode-pages';
 import { t } from '@lingui/core/macro';
 import React from 'react';
@@ -113,7 +113,7 @@ export function useNextUp() {
   const shown = usePageShown();
   const query = useQueryClient();
   return useQuery({
-    queryKey: [...useKey(), 'next-up', ...releaseKey(offsets)],
+    queryKey: [...useKey(), 'next-up', 'dated-openers', ...releaseKey(offsets)],
     meta: { cache: 'home' },
     refetchInterval: shown && offsets.length ? 60_000 : false,
     refetchIntervalInBackground: false,
@@ -121,9 +121,13 @@ export function useNextUp() {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
         userId: user.Id, Limit: 24, EnableResumable: false, Fields: 'ProviderIds',
       }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
-      if (!schedules.length) return result;
+      const raw = await resolveSeasonPremieres(query, client, user.Id!, result.Items ?? []);
+      if (!schedules.length) {
+        const items = raw.filter(item => !undatedReturningOpener(item));
+        return { ...result, Items: items, TotalRecordCount: Math.max(0, (result.TotalRecordCount ?? raw.length) - (raw.length - items.length)) };
+      }
       const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
-      const items = reconcileReleaseFeed(result.Items ?? [], schedules, parents, 'next', Date.now())
+      const items = reconcileReleaseFeed(raw, schedules, parents, 'next', Date.now())
         .sort((a, b) => upNextAt(b) - upNextAt(a));
       return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
     },

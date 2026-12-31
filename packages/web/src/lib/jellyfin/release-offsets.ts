@@ -78,6 +78,31 @@ const numbered = (e: BaseItemDto) => e.Type === 'Episode' && !!e.Id &&
   (e.ParentIndexNumber ?? 0) > 0 && (e.IndexNumber ?? 0) > 0;
 const dated = (e: BaseItemDto) => Date.parse(e.PremiereDate ?? '');
 
+export function undatedReturningOpener(item: BaseItemDto) {
+  return item.Type === 'Episode' && (item.ParentIndexNumber ?? 0) > 1 &&
+    item.IndexNumber === 1 && !isPlayed(item) && !resumable(item) && !Number.isFinite(dated(item));
+}
+
+/** A season date can stand in for its first episode's missing air date only. */
+export async function withSeasonPremiereDates(
+  items: BaseItemDto[], loadSeasons: (seriesId: string) => Promise<readonly BaseItemDto[]>,
+): Promise<BaseItemDto[]> {
+  const ids = new Set(items.filter(undatedReturningOpener).map(e => e.SeriesId).filter((id): id is string => !!id));
+  if (!ids.size) return items;
+  const seasons = new Map<string, readonly BaseItemDto[]>();
+  const queue = ids.values();
+  async function worker() {
+    for (const id of queue) seasons.set(id, await loadSeasons(id));
+  }
+  await Promise.all(Array.from({ length: Math.min(3, ids.size) }, worker));
+  return items.map(item => {
+    if (!item.SeriesId || !undatedReturningOpener(item)) return item;
+    const season = seasons.get(item.SeriesId)?.find(s => s.Type === 'Season' &&
+      (item.SeasonId && s.Id ? s.Id === item.SeasonId : s.IndexNumber === item.ParentIndexNumber));
+    return season && Number.isFinite(dated(season)) ? { ...item, PremiereDate: season.PremiereDate } : item;
+  });
+}
+
 /** Mirror the server's furthest-watched anchor, including a newer partial episode.
  * An unstarted series must never be added to the global Next Up shelf. */
 export function releasePosition(schedule: ReleaseSchedule) {
@@ -88,7 +113,9 @@ export function releasePosition(schedule: ReleaseSchedule) {
     // Duplicate metadata spellings of the very same episode must not re-offer
     // a slot that was already watched.
     const rank = (e: BaseItemDto) => isPlayed(e) ? 3 : resumable(e) ? 2 : e.LocationType !== 'Virtual' ? 1 : 0;
-    if (!previous || rank(episode) > rank(previous)) slots.set(key, episode);
+    if (!previous || rank(episode) > rank(previous) ||
+        (rank(episode) === rank(previous) && undatedReturningOpener(previous) && Number.isFinite(dated(episode))))
+      slots.set(key, episode);
   }
   const episodes = [...slots.values()]
     .sort((a, b) => a.ParentIndexNumber! - b.ParentIndexNumber! || a.IndexNumber! - b.IndexNumber!);
@@ -143,7 +170,7 @@ export function reconcileReleaseFeed(
     }
     return item ? [item] : [];
   });
-  return [...kept, ...replacements].filter((item, i, all) => all.findIndex(e => e.Id === item.Id) === i);
+  return [...kept, ...replacements].filter(item => mode !== 'next' || !undatedReturningOpener(item)).filter((item, i, all) => all.findIndex(e => e.Id === item.Id) === i);
 }
 
 /** Calendar results can be outside the original API date window. Add only the

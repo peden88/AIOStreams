@@ -175,3 +175,13 @@ test('pinned badges count contiguous ready episodes without duplicate or future 
   assert.equal(pinnedStatus(schedule([first]), [], at(8)).kind, 'caught-up');
   assert.equal(pinnedStatus(schedule([]), [], at(8)).kind, 'unknown');
 });
+
+test('an undated returning-season opener is not a next episode or a ready badge', () => {
+  const finale = ep(8, 7, played);
+  const opener = ep(1, 1, { Id: 's2e1', ParentIndexNumber: 2, PremiereDate: null });
+  assert.deepEqual(pinnedStatus(schedule([finale, opener]), [], at(8)), { kind: 'caught-up' });
+  const behind = pinnedStatus(schedule([{ ...finale, UserData: {} }, opener]), [], at(8));
+  assert.equal(behind.kind === 'ready' && behind.readyCount, 1);
+  const resumed = { ...opener, UserData: { PlaybackPositionTicks: 42 } };
+  assert.equal(pinnedStatus(schedule([finale, resumed]), [], at(8)).episode?.Id, opener.Id);
+});
