@@ -45,6 +45,12 @@ export type ShellMessage = { loadId?: string } & (
       originalLanguage?: string;
     }
   | {
+      type: 'range-read';
+      request: string;
+      size: number | null;
+      data: string | null;
+    }
+  | {
       type: 'player-state';
       positionMs?: number;
       durationMs?: number;

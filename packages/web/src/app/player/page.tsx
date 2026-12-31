@@ -1065,17 +1065,21 @@ function Player({
       (source.MediaStreams ?? []).filter(s => s.Type === 'Subtitle'), prefs
     )), [priority, local, launched, youTube, source, item.Type, prefs]);
   const [extrasReady, setExtrasReady] = React.useState(false);
-  const laterSubtitles = useLaterSubtitles(item.Id!, source,
-    !local?.local && (!deferExtras || extrasReady));
+  const streamed = engine?.url ?? directUrl(client, item.Id!, source);
+  const headers = local?.local ? undefined : requiredHeaders(source);
+  const laterSubtitles = useLaterSubtitles(
+    item.Id!,
+    source,
+    !local?.local && (!deferExtras || extrasReady),
+    youTube ? undefined : { url: streamed, headers }
+  );
   const own = usePlayer(engines, {
     trace,
     episodeToken,
     client,
     item,
-    url: local?.local
-      ? local.local.video
-      : (youTube ?? engine?.url ?? directUrl(client, item.Id!, source)),
-    headers: local?.local ? undefined : requiredHeaders(source),
+    url: local?.local ? local.local.video : (youTube ?? streamed),
+    headers,
     subtitleUrl: local ? localSubtitle : undefined,
     laterSubtitles,
     source,
