@@ -35,6 +35,7 @@ internal class Stream(
     private val memory: Memory,
     private var budget: Long,
     private val aheadCap: Long,
+    @Volatile private var preparing: Boolean = false,
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -84,6 +85,15 @@ internal class Stream(
     init {
         lock.withLock { startFetch(0) }
         Thread(::watch, "stream-cache-watch").apply { isDaemon = true }.start()
+    }
+
+    /** Hand off the existing connection and blocks only after a successful read. */
+    fun adopt(): Long? = lock.withLock {
+        val bytes = blocks.end(0)
+        if (closed || failure != null || bytes == 0L) return null
+        preparing = false
+        changed.signalAll()
+        bytes
     }
 
     fun close() = lock.withLock {
@@ -255,7 +265,7 @@ internal class Stream(
                 }
                 at += n
                 task.failures = 0
-                if (!indexChecked) checkIndex()
+                if (!preparing && !indexChecked) checkIndex()
             } catch (e: Exception) {
                 if (task.abandoned) break
                 retire(source)
@@ -272,7 +282,7 @@ internal class Stream(
     /** False once the fetch should end. */
     private fun failed(task: Task, e: Exception): Boolean = lock.withLock {
         if (task.abandoned || closed) return false
-        if (e !is HttpDataSource.InvalidResponseCodeException && task.failures <= RETRIES) {
+        if (!preparing && e !is HttpDataSource.InvalidResponseCodeException && task.failures <= RETRIES) {
             changed.awaitNanos(RETRY_NS shl (task.failures - 1))
         } else {
             failure = e as? IOException ?: IOException(e)
@@ -292,6 +302,12 @@ internal class Stream(
             }
             val from = aheadEnd()
             val ahead = aheadBytes()
+            // Stop at one small prefix. A short read can straddle a block, so
+            // stop one chunk early and never request the index until adoption.
+            if (preparing && ahead >= PREPARE_BYTES - CHUNK) {
+                await()
+                continue
+            }
             val high = (aheadLimit() - landingBytes()).coerceAtLeast(MIN_AHEAD_BYTES)
             val low = lowWater(high)
             if (ahead >= high) refilling = false else if (ahead < low) refilling = true
@@ -431,7 +447,11 @@ internal class Stream(
         while (!closed) {
             SystemClock.sleep(WATCH_MS)
             fetchLanding()
-            if (++ticks % MEMORY_TICKS == 0 && memory.short() && !shrink()) memory.onShort?.invoke()
+            if (++ticks % MEMORY_TICKS == 0 && memory.short()) {
+                if (preparing) {
+                    lock.withLock { if (preparing) close() }
+                } else if (!shrink()) memory.onShort?.invoke()
+            }
             val now = SystemClock.elapsedRealtimeNanos()
             for ((source, waited) in waiting) {
                 if (now - waited.since < STALL_NS || waiting.remove(source) == null) continue
@@ -553,6 +573,7 @@ internal class Stream(
     private companion object {
         const val TAG = "stream-cache"
         const val CHUNK = 64 * 1024
+        const val PREPARE_BYTES = 4L shl 20
         const val HEAD_BYTES = 64 * 1024
         const val MIN_BYTES = 32L shl 20
         const val MIN_HEAD_BYTES = 4 * 1024

@@ -143,7 +143,7 @@ export function usePlaybackInfoOptions() {
     (
       itemId: string,
       sourceId?: string,
-      opts: { purpose?: Purpose; full?: boolean; addonSubtitles?: boolean } = {}
+      opts: { purpose?: Purpose; full?: boolean; addonSubtitles?: boolean; rankedNext?: boolean } = {}
     ) =>
       queryOptions({
         queryKey: [
@@ -159,7 +159,12 @@ export function usePlaybackInfoOptions() {
           ...(usenet ? ['usenet'] : []),
         ],
         queryFn: () => request(itemId, { sourceId, ...opts }),
-        staleTime: 10 * 60_000,
+        // The normal list already requests AllVersions. Share it with the
+        // picker, but join a pending refresh rather than taking its old order.
+        staleTime: opts.rankedNext
+          ? (query) => query.state.fetchStatus === 'idle' && query.state.status === 'success'
+            ? PRELOADED_MS : 0
+          : 10 * 60_000,
       }),
     [key, request, maxBitrate, p2p, usenet]
   );

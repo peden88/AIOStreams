@@ -3,8 +3,13 @@ import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { toast } from '@/lib/toast';
 import { useQueryClient } from '@tanstack/react-query';
+import { androidTvPlayback, lowPlaybackMemory } from '@/lib/performance/playback-tv';
+import { preparation, type Preparation } from '@/lib/performance/playback-policy';
 import { tvLayout } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
+import { useItemOptions } from '@/lib/jellyfin/queries';
+import { prepareEpisode } from '@/lib/performance/episode-handoff';
+import { transcodes } from '@/lib/playback/transcoding';
 import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
 import {
   useFollowing,
@@ -26,7 +31,7 @@ import {
   playOn as moveOn,
 } from '@/lib/playback/session';
 import { playableSources } from '@/lib/playback/sources';
-import { playerUrl, requiredHeaders } from '@/lib/playback/stream';
+import { directUrl, playerUrl, requiredHeaders } from '@/lib/playback/stream';
 import { openFromEngine, streamsFromEngine } from '@/lib/playback/start';
 import type { EngineStream } from '@/lib/streams';
 import { useFindDownloaded } from '@/lib/downloads';
@@ -48,6 +53,7 @@ import type {
   SourceInfo,
 } from '@/lib/jellyfin/types';
 import { CachedImage } from '@/components/cached-image';
+import { FloatingLoadingSpinner } from '@/components/loading-indicator';
 import { PlayerAction } from './buttons';
 import { usePlayhead } from '@/lib/playback/playhead';
 
@@ -84,14 +90,16 @@ function promptAt(
 }
 
 /**
- * The version of what plays next that carries on from this one: the one in
- * the same binge group, else the only or first one when allowed.
+ * Gapless Next follows the same server order as the unfiltered Versions list.
+ * Other transitions keep the viewer's binge-group and fallback preferences.
  */
 function carryOn(
   sources: SourceInfo[],
   current: SourceInfo,
-  fallbackFirst: boolean
+  fallbackFirst: boolean,
+  rankedNext: boolean
 ): SourceInfo | undefined {
+  if (rankedNext) return sources.find((s) => !!s.Id);
   const group = current.aiostreams?.bingeGroup;
   const same = group
     ? sources.find((s) => s.aiostreams?.bingeGroup === group)
@@ -146,7 +154,7 @@ function partyUpNext(
  * Offers what plays next near the end: the next episode, or the next title
  * of the playlist it plays from. It counts down to it when the user lets
  * titles play on, and asks whether anyone is still watching after a run of
- * them. `playOn` serves the end of the file.
+ * them. `onFileEnd` handles the end of the file.
  */
 export function useUpNextPrompt({
   item,
@@ -177,6 +185,8 @@ export function useUpNextPrompt({
   const { client } = useSession();
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
+  const itemOptions = useLatest(useItemOptions());
+  const prepared = React.useRef<ReturnType<typeof prepareEpisode> | undefined>(undefined);
   const downloaded = useFindDownloaded();
   const own = useUpNext(item, playlist);
   const upNext = group ? partyUpNext(item, group.queued) : own;
@@ -194,7 +204,7 @@ export function useUpNextPrompt({
 
   const outro = segments?.find((s) => String(s.Type) === 'Outro');
   const at = promptAt(durationMs, outro, prompt, lead);
-  // Naming a version opens its stream on some servers, so that waits until it plays on.
+  // Some servers open a stream on a named lookup. Keep it near the prompt.
   const comesUpAt = at ?? durationMs;
   const { playhead } = player;
   const pastPrompt = usePlayhead(
@@ -205,12 +215,24 @@ export function useUpNextPrompt({
     playhead,
     (h) => h.positionMs >= comesUpAt - LIST_LEAD_MS
   );
+  const prepare = player.prepareEpisode;
+  // Built into Max. Autoplay and still-watching consent remain independent.
+  const gapless = !!prepare && androidTvPlayback() &&
+    !group && !player.external && !playlist && !listed &&
+    item.Type === 'Episode' && next?.Type === 'Episode' && !!item.SeriesId &&
+    item.SeriesId === next.SeriesId && !source.IsInfiniteStream;
   const pastOpen = usePlayhead(
     playhead,
-    (h) => h.positionMs >= (at ?? durationMs - OPEN_LEAD_MS)
+    (h) => h.positionMs >= (at === null ? durationMs - OPEN_LEAD_MS :
+      at - (gapless ? 15_000 : 0))
   );
   // Until it starts, a file still has the length of the one before it.
-  const due = !!next && pastPrompt && player.state.started;
+  // EOF can precede the last position report. Keep the card mounted even
+  // if the engine goes idle while there are seconds left to count.
+  const [atEnd, setAtEnd] = React.useState(false);
+  if (atEnd && (!player.state.started || (player.state.seeking && !pastPrompt)))
+    setAtEnd(false);
+  const due = !!next && (pastPrompt || atEnd) && player.state.started;
   const [dismissed, setDismissed] = React.useState(false);
   // Seeking back before the prompt brings it back next time.
   if (!due && dismissed) setDismissed(false);
@@ -252,12 +274,14 @@ export function useUpNextPrompt({
         leaving.current = true;
         if (finishing) finish();
       };
-      const go = (title: BaseItemDto, sourceId: string) =>
+      const rankedNext = key === 'next' && gapless;
+      const go = (title: BaseItemDto, sourceId: string, ranked = false) =>
         moveOn({
           itemId: title.Id!,
           sourceId,
           startMs: resumeMs(title),
           playlist,
+          rankedNext: ranked || undefined,
         });
       setLoading(key);
       try {
@@ -271,7 +295,9 @@ export function useUpNextPrompt({
             go(title, local.source!.Id!);
             return true;
           }
-          const info = await queryClient.fetchQuery(infoOptions(title.Id!));
+          const info = await queryClient.fetchQuery(
+            infoOptions(title.Id!, undefined, { rankedNext })
+          );
           if (!current()) return true;
           const versions = playableSources(info);
           if (!versions.length && key === 'next' && playlist) {
@@ -287,9 +313,12 @@ export function useUpNextPrompt({
             }
           }
           leave();
-          const version = carryOn(versions, source, fallbackFirst);
-          if (version) go(title, version.Id!);
-          else listVersionsFromPlayer(versionsPath(title, playlist));
+          const version = carryOn(versions, source, fallbackFirst, rankedNext);
+          if (version) {
+            if (rankedNext && !lowPlaybackMemory())
+              prepared.current?.transfer(title.Id!, version.Id!);
+            go(title, version.Id!, rankedNext);
+          } else listVersionsFromPlayer(versionsPath(title, playlist));
           return true;
         }
       } catch {
@@ -316,6 +345,7 @@ export function useUpNextPrompt({
       group,
       downloaded,
       past,
+      gapless,
       following,
       finish,
     ]
@@ -363,35 +393,77 @@ export function useUpNextPrompt({
     wasPaused.current = paused;
   }, [external, paused]);
 
-  const listDue =
+  const listWindow =
     !!next &&
     durationMs >= MIN_DURATION_MS &&
     (at !== null || autoplay) &&
     pastList;
-  const openDue = listDue && autoplay && !asksFirst(stillWatching) && pastOpen;
+  const [stage, setStage] = React.useState<Preparation>('none');
+  const { started, waiting, error, rate } = player.state;
+  const stable = listWindow && !dismissed && started && !paused && !waiting && !error &&
+    !asking && !player.state.seeking && !player.state.reconnecting;
+  React.useEffect(() => {
+    if (!gapless || !stable) {
+      setStage('none');
+      return;
+    }
+    let last: Preparation = 'none';
+    const update = () => {
+      const nextStage = preparation(playhead, durationMs, rate, last, lowPlaybackMemory());
+      if (nextStage !== last) setStage(nextStage);
+      last = nextStage;
+    };
+    setStage('none');
+    update();
+    return playhead.subscribe(update);
+  }, [gapless, stable, playhead, durationMs, rate]);
+  const listDue = listWindow && (!gapless || (stable && stage !== 'none'));
+  const openDue = listDue && autoplay && !asksFirst(stillWatching) && pastOpen &&
+    (!gapless || stage === 'open');
   React.useEffect(() => {
     if (listDue && next && !downloaded(next))
-      void queryClient.prefetchQuery(infoOptions(next.Id!));
-  }, [listDue, next, queryClient, infoOptions, downloaded]);
+      void queryClient.prefetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }));
+  }, [listDue, next, queryClient, infoOptions, downloaded, gapless]);
   React.useEffect(() => {
     if (!openDue || !next || downloaded(next)) return;
     let current = true;
-    // A torrent opened ahead starts warm, its details and first bytes in.
+    let candidate: ReturnType<typeof prepareEpisode> | undefined;
+    if (gapless) void queryClient.prefetchQuery(itemOptions.current(next.Id!));
     let opened: EngineStream | null = null;
     queryClient
-      .fetchQuery(infoOptions(next.Id!))
-      .then((info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst);
-        if (!current || !target) return;
-        void queryClient.prefetchQuery(infoOptions(next.Id!, target.Id!));
-        opened = openFromEngine(client, next.Id!, target);
+      .fetchQuery(infoOptions(next.Id!, undefined, { rankedNext: gapless }))
+      .then(async (info) => {
+        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
+        if (!current || !target?.Id) return;
+        const options = infoOptions(next.Id!, target.Id);
+        if (!gapless || !prepare) {
+          void queryClient.prefetchQuery(options);
+          opened = openFromEngine(client, next.Id!, target);
+          return;
+        }
+        // The named response has the actual route, headers and file selector.
+        await queryClient.fetchQuery(options);
+        const named = queryClient.getQueryData(options.queryKey);
+        const version = playableSources(named).find(v => v.Id === target.Id);
+        if (!current || leaving.current || !version || lowPlaybackMemory() ||
+            version.IsInfiniteStream || version.aiostreams?.ytId || transcodes(version)) return;
+        const stream = openFromEngine(client, next.Id!, version);
+        candidate = prepareEpisode(client, next.Id!, version, stream,
+          directUrl(client, next.Id!, version), requiredHeaders(version), prepare);
+        prepared.current = candidate;
       })
       .catch(() => {});
     return () => {
       current = false;
       opened?.close();
+      candidate?.release();
+      if (prepared.current === candidate) prepared.current = undefined;
     };
   }, [
+    gapless,
+    prepare,
+    client,
+    itemOptions,
     openDue,
     next,
     queryClient,
@@ -424,7 +496,7 @@ export function useUpNextPrompt({
     queryClient
       .fetchQuery(infoOptions(next.Id!, undefined, { full: true }))
       .then(async (info) => {
-        const target = carryOn(playableSources(info), source, fallbackFirst);
+        const target = carryOn(playableSources(info), source, fallbackFirst, gapless);
         // The player can't read a torrent's address; it plays on through a start.
         if (!current || !target || streamsFromEngine(target)) return;
         const url = await playerUrl(client, next.Id!, target);
@@ -445,6 +517,7 @@ export function useUpNextPrompt({
   }, [
     queues,
     canQueue,
+    gapless,
     next,
     queryClient,
     infoOptions,
@@ -457,10 +530,32 @@ export function useUpNextPrompt({
   ]);
 
   const [leftMs, setLeftMs] = React.useState(countdown * 1000);
-  const counting = shown && autoplay && !paused;
+  const counting = shown && autoplay && (!paused || atEnd);
+  const fired = React.useRef(false);
+  const onFileEnd = () => {
+    if (asking || leaving.current || wanted.current) return Promise.resolve(true);
+    // Only the timer may automatically advance a gapless episode with a
+    // prompt. A short outro must not cut the countdown short.
+    if (gapless && at !== null && !dismissed && started) {
+      setAtEnd(true);
+      return Promise.resolve(true);
+    }
+    return playOn();
+  };
+  const dismiss = () => {
+    if (gapless && wanted.current?.key === 'next') {
+      wanted.current = null;
+      setLoading(null);
+    }
+    if (atEnd) onBack();
+    else setDismissed(true);
+  };
   const seconds = Math.max(1, Math.ceil(leftMs / 1000));
   React.useEffect(() => {
-    if (!shown) setLeftMs(countdown * 1000);
+    if (!shown) {
+      fired.current = false;
+      setLeftMs(countdown * 1000);
+    }
   }, [shown, countdown]);
   React.useEffect(() => {
     if (!counting) return;
@@ -472,8 +567,12 @@ export function useUpNextPrompt({
     return () => clearInterval(timer);
   }, [counting]);
   React.useEffect(() => {
-    if (counting && leftMs <= 0) void playOn({ pause: true });
-  }, [counting, leftMs, playOn]);
+    if (!counting || leftMs > 0 || fired.current || leaving.current || wanted.current) return;
+    fired.current = true;
+    void playOn({ pause: !atEnd }).then(ok => {
+      if (!ok && mounted.current && atEnd) onBack();
+    });
+  }, [counting, leftMs, playOn, atEnd, onBack]);
 
   // While it shows, it stands in for the skip button, and Back from it hides it.
   const card = React.useRef<HTMLDivElement>(null);
@@ -498,7 +597,7 @@ export function useUpNextPrompt({
     () => {
       const el = keyboardFocus();
       if (!el || !card.current?.contains(el)) return false;
-      setDismissed(true);
+      dismiss();
     },
     shown
   );
@@ -588,7 +687,7 @@ export function useUpNextPrompt({
             <PlayerAction
               data-ui="next-episode-action"
               data-name="hide"
-              onClick={() => setDismissed(true)}
+              onClick={dismiss}
             >
               <Trans>Hide</Trans>
             </PlayerAction>
@@ -619,7 +718,7 @@ export function useUpNextPrompt({
     listed,
     autoplay,
     playNext,
-    playOn,
+    onFileEnd,
     playPrevious,
     playEpisode,
     playEntry,
@@ -635,19 +734,7 @@ function EpisodeLookupSpinner() {
     return () => clearTimeout(timer);
   }, []);
   if (!visible) return null;
-  return (
-    <div
-      data-ui="episode-lookup-spinner"
-      role="status"
-      aria-label={t`Loading`}
-      className="pointer-events-none fixed inset-x-0 top-[calc(1.5rem+env(safe-area-inset-top))] z-30 flex justify-center"
-    >
-      <span
-        aria-hidden="true"
-        className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/30 border-t-white drop-shadow-md"
-      />
-    </div>
-  );
+  return <FloatingLoadingSpinner name="episode-lookup-spinner" />;
 }
 
 function StillWatching({

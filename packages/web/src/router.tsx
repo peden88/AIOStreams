@@ -202,6 +202,7 @@ const playRoute = createRoute({
   path: '/play/$itemId',
   validateSearch: (search: Record<string, unknown>) => ({
     source: search.source == null ? '' : String(search.source),
+    rankedNext: Number(search.rankedNext) === 1,
     start: Number(search.start) || 0,
     playlist: search.playlist == null ? undefined : String(search.playlist),
   }),
@@ -251,10 +252,10 @@ function LinkRouteView(): null {
 /** The layout draws the player, which plays on in the mini player after its page closes. */
 function PlayRouteView(): null {
   const { itemId } = playRoute.useParams();
-  const { source, start, playlist } = playRoute.useSearch();
+  const { source, start, playlist, rankedNext } = playRoute.useSearch();
   React.useLayoutEffect(() => {
-    openPlayback({ itemId, sourceId: source, startMs: start, playlist });
-  }, [itemId, source, start, playlist]);
+    openPlayback({ itemId, sourceId: source, startMs: start, playlist, rankedNext });
+  }, [itemId, source, start, playlist, rankedNext]);
   return null;
 }
 

@@ -127,6 +127,7 @@ export function PlayerControls({
   onPrevious,
   onNext,
   onEpisode,
+  episodeCover = false,
   loadingEpisode = null,
   offeringNext = false,
   caption,
@@ -149,6 +150,7 @@ export function PlayerControls({
   onPrevious?: () => void;
   onNext?: () => void;
   onEpisode?: (episode: BaseItemDto) => void;
+  episodeCover?: boolean;
   loadingEpisode?: string | null;
   offeringNext?: boolean;
   /** Under the title, in place of an episode's own line. */
@@ -587,7 +589,9 @@ export function PlayerControls({
       id: 'play',
       element:
         state.waiting && !state.error && !(vertical && scrubbing) ? (
-          <LoadingSpinner containerClass="size-16 flex-none" iconClass="me-0" />
+          !episodeCover && (
+            <LoadingSpinner containerClass="size-16 flex-none" iconClass="me-0" />
+          )
         ) : (
           !tv && (
             <MiddleButton

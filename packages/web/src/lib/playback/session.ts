@@ -11,6 +11,8 @@ export interface Playback {
   sourceId: string;
   startMs: number;
   playlist?: string;
+  /** Give the server's first result the first attempt, even on a cold start. */
+  rankedNext?: boolean;
 }
 
 /** A link from search, played outside any title. */
@@ -166,7 +168,7 @@ export function zapTo(next: Playback): void {
 /** A title the player moves on to: its page shows it, or the mini player plays it on. */
 export function playOn(next: Playback): void {
   if (onPlayerPage())
-    navigate(to.play(next.itemId, next.sourceId, next.startMs, next.playlist), {
+    navigate(to.play(next.itemId, next.sourceId, next.startMs, next.playlist, next.rankedNext), {
       replace: true,
     });
   else set({ ...next, mini: true, docked: current?.docked });

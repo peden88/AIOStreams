@@ -1,3 +1,5 @@
+import { androidTvPlayback, usePlaybackMemory } from '@/lib/performance/playback-tv';
+import { incomingEpisode, type PreparedEpisode } from '@/lib/performance/episode-handoff';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -157,6 +159,7 @@ import { openPartySheet } from '@/features/party/sheet-state';
 import { usePlaylistEdits, usePlaylistName } from '@/lib/playlists';
 
 interface PlayerProps {
+  episodeToken?: string;
   vertical?: boolean;
   mini: boolean;
   item: BaseItemDto;
@@ -228,12 +231,14 @@ export function pageEngines(
 export function PlayerPage({
   itemId,
   sourceId,
+  rankedNext,
   startMs,
   playlist,
   mini,
 }: {
   itemId: string;
   sourceId: string;
+  rankedNext?: boolean;
   startMs: number;
   playlist?: string;
   mini: boolean;
@@ -282,6 +287,8 @@ export function PlayerPage({
     []
   );
   const [covered, setCovered] = React.useState(true);
+  const firstAttempt = !!rankedNext && !instead && !restart && !mini && !local &&
+    androidTvPlayback();
   const sources = local ? [local.source!] : playableSources(info.data);
   const source = named ? sources.find((s) => s.Id === named) : sources[0];
   const channel = item.data?.Type === 'TvChannel';
@@ -294,9 +301,10 @@ export function PlayerPage({
   let standIn: SourceInfo | undefined;
   if (gone && info.data && !instead && !channel) {
     const last = lastVersions.get(itemId);
-    standIn =
-      findVersion(sources, last?.id === named ? last : undefined) ??
-      (autoPlay ? sources[0] : undefined);
+    standIn = firstAttempt
+      ? (settings.failover.enabled.read() ? sources[0] : undefined)
+      : findVersion(sources, last?.id === named ? last : undefined) ??
+        (autoPlay ? sources[0] : undefined);
     if (standIn) setInstead(standIn.Id!);
   }
   const missing = gone && !standIn;
@@ -305,10 +313,23 @@ export function PlayerPage({
   const youTube = useYouTubeStream(youTubeId);
   const fromEngine =
     !playing && !local && !!source && streamsFromEngine(source);
-  const engine = useEngineStart(client, itemId, source, fromEngine);
-  const engineStream = playing?.engine?.stream;
+  // Claim in the commit phase. Until it settles neither a second engine start
+  // nor a normal link load should race the prepared episode.
+  const [prepared, setPrepared] = React.useState<PreparedEpisode | null>();
+  const incoming = prepared === undefined && source && !playing && !local && !mini &&
+    !instead && !restart && !channel && chosenPlayer().kind === 'app' &&
+    androidTvPlayback()
+    ? incomingEpisode(client, itemId, source) : undefined;
+  React.useLayoutEffect(() => {
+    if (incoming) setPrepared(incoming.claim() ?? null);
+  }, [incoming]);
+  const warm = !restart && !local && prepared?.source === source ? prepared : undefined;
+  // An adopted stream is owned here even if item loading fails before Player mounts.
+  React.useEffect(() => () => prepared?.stream?.close(), [prepared]);
+  const engineStream = playing?.episodeToken ? undefined : playing?.engine?.stream;
+  const engine = useEngineStart(client, itemId, source, fromEngine && !incoming && !warm, engineStream, firstAttempt);
   React.useEffect(() => () => engineStream?.close(), [engineStream]);
-  const opened = engine.opened;
+  const opened = warm?.stream ? warm : engine.opened;
   const won = opened && opened.source.Id !== source?.Id ? opened : null;
   const fromLink =
     playing &&
@@ -319,7 +340,7 @@ export function PlayerPage({
     !playing.source.IsInfiniteStream
       ? playing.source
       : undefined;
-  const standby = useStandby(client, itemId, fromLink, covered);
+  const standby = useStandby(client, itemId, fromLink, covered && !firstAttempt);
   const winner = won ?? standby;
   // A later version that won plays under its own id, which switching versions goes by.
   React.useEffect(() => {
@@ -348,6 +369,7 @@ export function PlayerPage({
     !playing &&
     item.data &&
     source &&
+    !incoming &&
     (!youTubeId || youTube.data) &&
     (!fromEngine || (opened && !won)) &&
     !playback.isLoading &&
@@ -362,6 +384,7 @@ export function PlayerPage({
       launched: player.kind === 'launched' ? player : undefined,
       local,
       youTube: youTube.data ?? undefined,
+      episodeToken: warm?.token,
       engine: opened ? { url: opened.url, stream: opened.stream } : undefined,
     });
   }
@@ -373,7 +396,7 @@ export function PlayerPage({
     playback.isLoading ||
     picks.isLoading ||
     youTube.isLoading ||
-    (fromEngine && !engine.opened && !engine.failed) ||
+    !!incoming || (fromEngine && !opened && !engine.failed) ||
     (missing && !channel);
   useFullWindowFor(mini || (!playing && !loading));
   const failed = missing
@@ -383,13 +406,17 @@ export function PlayerPage({
       : engine.failed
         ? t`This version didn't start.`
         : t`This version is no longer available.`;
+  // The Android player prepares behind this cover and signals restart once
+  // both the first frame and the 600 ms episode introduction are ready.
+  const episodeCover = !restart && !!(incoming || warm || playing?.episodeToken);
   if (mini && !playing)
     return <MiniPlayer item={item.data} error={loading ? undefined : failed} />;
   return (
     <>
-      {!mini && (
+      {!mini && (!episodeCover || covered) && (
         <Cover
           vertical={vertical}
+          episode={episodeCover}
           item={item.data}
           hidden={!!playing && !covered}
           status={
@@ -405,6 +432,7 @@ export function PlayerPage({
           <Player
             key={restart?.n}
             {...playing}
+            episodeToken={restart ? undefined : playing.episodeToken}
             vertical={vertical}
             startMs={restart?.at ?? startMs}
             playlist={playlist}
@@ -466,7 +494,7 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
   const connect = (next: ReturnType<typeof useUpNextPrompt>) => {
     ended.current = () => {
       if (!next.autoplay || !next.next) return stop();
-      void next.playOn().then((ok) => {
+      void next.onFileEnd().then((ok) => {
         if (!ok) stop();
       });
     };
@@ -889,6 +917,7 @@ function useShownSegments(
  * drive it.
  */
 function Player({
+  episodeToken,
   vertical = false,
   item,
   source,
@@ -1013,6 +1042,7 @@ function Player({
   }, [local, youTube, client, item, source]);
   const laterSubtitles = useLaterSubtitles(item.Id!, source, !local?.local);
   const own = usePlayer(engines, {
+    episodeToken,
     client,
     item,
     url: local?.local
@@ -1048,6 +1078,8 @@ function Player({
     chapters: fromServer.chapters,
     pictures: fromServer.pictures,
   });
+  usePlaybackMemory(own.state.started && !!own.prepareEpisode && !mini &&
+    !launched && item.Type === 'Episode');
   const player = usePartyPlayer(own, playlistItemId);
   close.current = player.close;
   const position = useLatest(() => player.playhead.positionMs);
@@ -1180,6 +1212,7 @@ function Player({
                   onPrevious={next.previous ? next.playPrevious : undefined}
                   onNext={next.next ? next.playNext : undefined}
                   onEpisode={next.playEpisode}
+                  episodeCover={!!episodeToken && covered}
                   loadingEpisode={next.loading}
                   steps={next.listed ? 'playlist' : undefined}
                   playlist={

@@ -54,6 +54,7 @@ const statsPages = (): Track[] => [
 
 /** How long a player in its own window waits for the next episode's page. */
 const LINGER_MS = 10_000;
+const EPISODE_COVER_MS = 600;
 let linger: ReturnType<typeof setTimeout> | undefined;
 /** What a launched player moved on to by itself, which the next page takes over. */
 let advanced: { itemId: string; sourceId: string } | null = null;
@@ -121,6 +122,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
     !external && features.includes(feature);
   const target = external ? { external: true } : {};
   const scoped = has('loadIdentity');
+  const tv = scoped && shell.platform === 'android' && shell.tv === true;
+  const releasePrevious = tv && has('prepareEpisode');
   let loadId: string | undefined;
   const send = (type: string, fields: Record<string, unknown> = {}) =>
     shell.send({ type, ...fields, ...target, ...(scoped && loadId && { loadId }) });
@@ -138,16 +141,49 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
   let statsPage: string | null = null;
   let fullscreen = false;
   let unsubscribe = () => {};
+  const pendingIndexes = new Set<() => void>();
+  const retireIndexes = () => {
+    for (const cancel of pendingIndexes) cancel();
+  };
 
+  let shownEpisode: string | undefined;
+  let cancelCover = () => {};
   const load = (played: PlayedFile, append: boolean) => {
     const prefs = file?.prefs ?? {};
     const live = !!played.source.IsInfiniteStream;
+    const token = file?.episodeToken;
+    const cover = tv && has('episodeCover') && !append && !live && !file?.preview &&
+      !file?.paused && !!token && token !== shownEpisode;
+    if (cover) {
+      shownEpisode = token;
+      const owner = loadId;
+      // Start the clock at paint, not at the previous episode's Next press.
+      // Decoding proceeds while Android holds the playback clock still.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const frame = requestAnimationFrame(() => {
+        timer = setTimeout(() => {
+          if (loadedBy === self && owner === loadId) send('player-reveal-episode');
+        }, EPISODE_COVER_MS);
+      });
+      cancelCover = () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+        cancelCover = () => {};
+      };
+    }
     send('player-load', {
+      ...(cover && { holdForCover: true }),
       url: played.url,
       headers: live ? liveHeaders(played.headers) : played.headers,
       startMs: played.startMs,
       live,
       preview: !!file?.preview,
+      ...(tv && !live && !file?.preview && {
+        releasePlayback: releasePrevious,
+        ...(!append && file?.episodeToken && {
+          episodeToken: file.episodeToken,
+        }),
+      }),
       append,
       ...(scoped && !append && file && { initial: {
         paused: !!file.paused, subtitleDelayMs: file.subtitleDelayMs,
@@ -185,6 +221,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
 
   return {
     load(next) {
+      cancelCover();
+      retireIndexes();
       unsubscribe();
       if (!external) loadedBy = self;
       file = next;
@@ -224,6 +262,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               ...(m.paused !== undefined && { paused: m.paused }),
               ...((m.buffering !== undefined || m.seeking !== undefined) && {
                 waiting: buffering || seeking,
+                seeking,
               }),
               ...(m.volume !== undefined && { volume: m.volume }),
               ...(m.maxVolume !== undefined && { maxVolume: m.maxVolume }),
@@ -266,7 +305,7 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               tracks = [];
               emit({ type: 'tracks', tracks: [] });
               emit({ type: 'chapters', chapters: [] });
-              report({ started: false, loaded: false, waiting: true, audio: null, subtitle: null });
+              report({ started: false, loaded: false, waiting: true, seeking: false, audio: null, subtitle: null });
               return;
             }
             // The next file it starts is the queued one.
@@ -274,13 +313,17 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
               moved = true;
               advanced = { itemId: queued.itemId, sourceId: queued.source.Id! };
               emit({ type: 'advanced', next: queued });
-            } else if (m.name === 'restart')
-              report({ started: true, waiting: false });
+            } else if (m.name === 'restart') {
+              seeking = false;
+              buffering = false;
+              report({ started: true, waiting: false, seeking: false });
+            }
             else if (m.name === 'loaded') emit({ type: 'loaded' });
             return;
           case 'player-ended': {
             if (m.reason === 'eof' && !queued) emit({ type: 'ended' });
             if (m.reason !== 'error') return;
+            cancelCover();
             const other = playsWithExoPlayer() ? 'mpv' : 'exoplayer';
             const offer =
               !retried &&
@@ -340,6 +383,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       if (!adopting) load(next, false);
     },
     close() {
+      cancelCover();
+      retireIndexes();
       unsubscribe();
       unsubscribe = () => {};
       if (statsPage) showOverlay(null);
@@ -432,7 +477,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
       : () =>
           new Promise((resolve) => {
             const owner = loadId;
+            const cancel = () => done(null);
             const done = (tracks: Record<string, Span[]> | null) => {
+              pendingIndexes.delete(cancel);
               clearTimeout(timer);
               stop();
               resolve(tracks);
@@ -441,27 +488,29 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
             const stop = shell.subscribe((m) => {
               if (m.type === 'player-subtitle-index' && (!scoped || m.loadId === owner)) done(m.tracks);
             });
+            if (releasePrevious) pendingIndexes.add(cancel);
             send('player-subtitle-index');
           }),
     thumbnails: external
       ? undefined
-      : ({ url, headers }, onThumbnail) => ({
-          want: (positionMs, showingMs) =>
-            shell.send({
-              type: 'player-thumbnail',
-              url,
-              headers,
-              positionMs,
-              showingMs,
-            }),
-          prepare: () => shell.send({ type: 'player-thumbnail', url, headers }),
+      : ({ url, headers }, onThumbnail) => {
+        const thumbnail = (positionMs?: number, showingMs?: number) => {
+          // A retry can keep the same feed but issue a new native load ID.
+          if (releasePrevious && file?.url !== url) return;
+          shell.send({ type: 'player-thumbnail', url, headers, positionMs, showingMs,
+            ...(releasePrevious && loadId && { loadId }) });
+        };
+        return {
+          want: thumbnail,
+          prepare: () => thumbnail(),
           stop: shell.subscribe((m) => {
-            if (m.type !== 'player-thumbnail' || m.url !== url) return;
+            if (m.type !== 'player-thumbnail' || m.url !== url || (releasePrevious && file?.url !== url)) return;
             onThumbnail(
               m.src ? { positionMs: m.positionMs ?? 0, src: m.src } : null
             );
           }),
-        }),
+        };
+      },
     subtitleFiles: {
       types: SUBTITLE_TYPES,
       add: async (picked) => {
@@ -492,6 +541,15 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
           shell.send({ type: 'external-close' });
         }
       : undefined,
+    prepareEpisode: tv && has('prepareEpisode') ? (token, url, headers) => {
+      const owner = loadId;
+      if (!owner || loadedBy !== self) return () => {};
+      send('player-prepare-next', { episodeToken: token, url, headers });
+      return () => {
+        if (owner === loadId && loadedBy === self)
+          send('player-cancel-next', { episodeToken: token });
+      };
+    } : undefined,
     queueNext: external
       ? (next) => {
           if (moved || (!next && !queued)) return;

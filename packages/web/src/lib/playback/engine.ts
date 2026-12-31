@@ -35,6 +35,7 @@ export interface EngineTrack extends Track {
 }
 
 export interface EngineFile {
+  episodeToken?: string;
   url: string;
   headers?: Record<string, string>;
   startMs: number;
@@ -79,6 +80,7 @@ export type EngineState = Partial<
     | 'loaded'
     | 'paused'
     | 'waiting'
+    | 'seeking'
     | 'durationMs'
     | 'volume'
     | 'maxVolume'
@@ -219,6 +221,7 @@ export interface PlayerEngine {
   /** The player in its own window it drives. */
   external?: string;
   closeWindow?(): void;
+  prepareEpisode?: import('../performance/episode-handoff').PrepareEpisode;
   queueNext?(next: QueuedItem | null): void;
 }
 

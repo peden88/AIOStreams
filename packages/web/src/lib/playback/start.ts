@@ -115,7 +115,8 @@ function race(
   rest: () => Promise<SourceInfo[]>,
   onStats: (stats: StreamStats | null) => void,
   /** Slots the player already takes up with a version of its own. */
-  taken = 0
+  taken = 0,
+  rankedNext = false
 ): { done: Promise<Opened | null>; cancel(): void } {
   const on = settings.failover.enabled.read();
   const candidates = [first];
@@ -198,7 +199,9 @@ function race(
         if (!settled && !best && pending() < parallel) launch();
       }
     );
-    if (on && pending() < parallel)
+    // A gapless top pick gets an exclusive first attempt. Its rejection
+    // still starts failover above, with the usual parallelism for backups.
+    if (on && pending() < parallel && !(rankedNext && next.index === 0))
       later(() => {
         if (!best && pending() < parallel) launch();
       }, staggerMs);
@@ -232,7 +235,9 @@ export function useEngineStart(
   client: JellyfinClient,
   itemId: string,
   source: SourceInfo | undefined,
-  enabled: boolean
+  enabled: boolean,
+  adopted?: EngineStream,
+  rankedNext = false
 ): { opened: Opened | null; status?: string; failed: boolean } {
   const queryClient = useQueryClient();
   const infoOptions = usePlaybackInfoOptions();
@@ -244,6 +249,9 @@ export function useEngineStart(
   const [stats, setStats] = React.useState<StreamStats | null>(null);
   const latest = React.useRef({ source, infoOptions });
   latest.current = { source, infoOptions };
+  const claimed = React.useRef(adopted);
+  // The parent commits ownership before the startup effect's passive cleanup.
+  React.useLayoutEffect(() => { claimed.current = adopted; }, [adopted]);
   const id = enabled ? source?.Id : undefined;
   React.useEffect(() => {
     const { source, infoOptions } = latest.current;
@@ -252,12 +260,20 @@ export function useEngineStart(
       queryClient
         .fetchQuery(infoOptions(itemId))
         .then((info) => nextVersions(itemId, playableSources(info), source));
-    const run = race(client, itemId, source, rest, setStats);
-    void run.done.then((opened) =>
-      setState({ for: id, opened, failed: !opened })
-    );
-    return run.cancel;
-  }, [client, queryClient, itemId, id]);
+    const run = race(client, itemId, source, rest, setStats, 0, rankedNext);
+    let closed = false;
+    let ready: EngineStream | undefined;
+    void run.done.then((opened) => {
+      if (closed) return opened?.stream?.close();
+      ready = opened?.stream;
+      setState({ for: id, opened, failed: !opened });
+    });
+    return () => {
+      closed = true;
+      run.cancel();
+      if (rankedNext && ready && ready !== claimed.current) ready.close();
+    };
+  }, [client, queryClient, itemId, id, rankedNext]);
   const current = state.for === id ? state : { opened: null, failed: false };
   return { ...current, status: waitingText(stats) };
 }

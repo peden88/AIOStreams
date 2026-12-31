@@ -36,6 +36,7 @@ export interface PlayerState {
   loaded: boolean;
   paused: boolean;
   waiting: boolean;
+  seeking?: boolean;
   durationMs: number;
   volume: number;
   /** Above 1 where the player can boost past the file's own level. */
@@ -75,6 +76,8 @@ export type PlayerFeature =
   | 'skips'
   | 'controlsShown'
   | 'loadIdentity'
+  | 'prepareEpisode'
+  | 'episodeCover'
   | 'otherEngine'
   | 'pipControls'
   | 'launch';
@@ -195,6 +198,8 @@ export interface PlayerController {
   external?: string;
   /** Closes a player in its own window. */
   close?: () => void;
+  /** Prepares a single candidate without authorising playback. */
+  prepareEpisode?: import('../performance/episode-handoff').PrepareEpisode;
   /** Puts what plays next after this in the player's own playlist, in place of what it held. */
   queueNext?: (next: QueuedItem | null) => void;
   /** Whether the app's sound settings apply, which they do to its own player. */
@@ -220,6 +225,7 @@ export interface QueuedItem {
 }
 
 export interface PlayerOptions {
+  episodeToken?: string;
   client: JellyfinClient;
   item: BaseItemDto;
   source: SourceInfo;

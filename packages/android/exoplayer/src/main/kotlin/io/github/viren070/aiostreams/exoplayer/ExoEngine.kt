@@ -138,7 +138,7 @@ class ExoEngine(
 
     // The file playing and what the page asked of it.
     private var url: String? = null
-    private var loadId: String? = null
+    @Volatile private var loadId: String? = null
     private var options = TrackOptions(null)
     private var loaded = false
     private var chosen = false
@@ -210,7 +210,16 @@ class ExoEngine(
     // Exo has no queue of its own, so a file to play next waits for the page to load it.
     override fun load(request: LoadRequest) = post { if (!request.append) open(request) }
 
-    override fun stop() = post {
+    override fun prepareEpisode(request: LoadRequest) = post {
+        if (request.loadId == loadId && player.isPlaying && !loadErrors.live) cache.prepare(request)
+    }
+
+    override fun cancelEpisode(token: String) = post { cache.cancel(token) }
+
+    override fun stopForNext() = stop(retain = true)
+    override fun stop() = stop(retain = false)
+
+    private fun stop(retain: Boolean) = post {
         // A file that ended or failed is no longer playing, yet still holds its cache and the player's decoders.
         val playing = url != null
         url = null
@@ -220,7 +229,7 @@ class ExoEngine(
         selector.tracksKnown = false
         player.stop()
         player.clearMediaItems()
-        cache.play(null)
+        cache.stop(retain)
         subtitles.close()
         if (!playing) return@post
         listener?.onEnded("stop", null, null)
@@ -486,7 +495,7 @@ class ExoEngine(
         url = request.url
         loadId = request.loadId
         // The cache reconnects at an offset, which a live link can't serve.
-        cache.play(request.url.takeUnless { request.live })
+        cache.play(request)
         options = TrackOptions(request)
         caps = MediaCaps.read(context)
         upscaler?.reset()
@@ -725,7 +734,8 @@ class ExoEngine(
         override fun skipping(uri: Uri, position: Long, length: Long) = cache.skipping(uri, position, length)
 
         override fun attachments(found: Attachments) {
-            main.post { if (found.uri.toString() == url) subtitles.loadFonts(found) }
+            val owner = loadId ?: return
+            main.post { if (owner == loadId && found.uri.toString() == url) subtitles.loadFonts(found) }
         }
 
         override fun route(profile: Int) = dolbyVisionRoute(profile, caps, useDolbyVision)

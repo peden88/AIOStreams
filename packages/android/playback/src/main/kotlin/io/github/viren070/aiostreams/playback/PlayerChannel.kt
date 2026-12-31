@@ -61,6 +61,13 @@ class PlayerChannel(
     private var positionSentAt = 0L
     private var listener: ScopedListener? = null
     private var pendingInitial: Pair<String, Change>? = null
+    // Keep the user's requested pause state in settled. Only the physical
+    // engine is held while the next episode's cover is on screen.
+    private enum class EpisodeCover { NONE, LOADING, READY }
+    private var cover = EpisodeCover.NONE
+    private fun duringCover(change: Change) =
+        if (cover != EpisodeCover.NONE && change.paused == false) change.copy(paused = true) else change
+
     private var retainingVideo = false
     private var retainTimeout: Runnable? = null
 
@@ -86,11 +93,16 @@ class PlayerChannel(
                 receive(state)
                 pendingInitial?.takeIf { it.first == loadId }?.let {
                     pendingInitial = null
-                    engine.change(it.second)
+                    engine.change(duringCover(it.second))
                 }
             }
         }
-        override fun onState(state: PlayerState) = deliver { receive(state) }
+        override fun onState(state: PlayerState) = deliver {
+            // A physical hold is invisible to remote Play/Pause and the pause screen.
+            if (cover != EpisodeCover.NONE && state.paused != null)
+                receive(state.copy(paused = settled.paused))
+            else receive(state)
+        }
         override fun onTracks(tracks: List<PlayerTrack>) = deliver {
             this@PlayerChannel.tracks = tracks
             sendScoped(PlayerProtocol.tracks(tracks))
@@ -101,21 +113,24 @@ class PlayerChannel(
         }
         override fun onEvent(name: String) = deliver {
             if (name == "loaded") addRequestedSubtitles()
-            if (name == "restart") receive(PlayerState(buffering = false, seeking = false))
-            session.onEvent(name)
-            sendScoped(buildJsonObject { put("type", "player-event"); put("name", name) })
+            if (cover != EpisodeCover.NONE && name == "restart") cover = EpisodeCover.READY
+            else reportEvent(name)
         }
         override fun onEnded(reason: String, error: String?, cause: String?) {
             if (error == null) AppLog.i(TAG, "ended reason=$reason")
             else AppLog.w(TAG, "ended reason=$reason error=\"$error\" cause=\"$cause\"")
             deliver {
+                cover = EpisodeCover.NONE
                 if (reason == "eof") finished = true
                 sendScoped(PlayerProtocol.ended(reason, error, cause))
             }
         }
         override fun onUnplayable(error: String) = deliver {
             AppLog.w(TAG, "unplayable: $error")
-            if (!fallBack()) sendScoped(PlayerProtocol.ended("error", error, null))
+            if (!fallBack()) {
+                cover = EpisodeCover.NONE
+                sendScoped(PlayerProtocol.ended("error", error, null))
+            }
         }
         override fun onSubtitleLines(track: String, lines: List<SubtitleLine>) = deliver {
             sendScoped(PlayerProtocol.subtitleLines(track, lines))
@@ -124,6 +139,12 @@ class PlayerChannel(
             frameRate?.takeIf { it > 0 }?.let(this@PlayerChannel.frameRate)
             if (width != null && height != null) session.onVideoSize(width, height)
         }
+    }
+
+    private fun reportEvent(name: String) {
+        if (name == "restart") receive(PlayerState(buffering = false, seeking = false))
+        session.onEvent(name)
+        sendScoped(buildJsonObject { put("type", "player-event"); put("name", name) })
     }
 
     private fun sendScoped(message: JsonObject) {
@@ -146,6 +167,18 @@ class PlayerChannel(
         engine.start(scoped)
     }
 
+    /** Executed once at stop or replacement. Surface handoff is independent. */
+    private fun retireMedia() {
+        if (loaded?.releasePlayback != true) return
+        mediaGeneration++
+        indexed = null
+        indexing = null
+        waiting.clear()
+        reference = null
+        synchronized(thumbnailImages) { thumbnailImages.clear() }
+        thumbnailer.execute(::closeThumbnails)
+    }
+
     private fun clearRetention() {
         retainingVideo = false
         retainTimeout?.let(main::removeCallbacks)
@@ -164,6 +197,7 @@ class PlayerChannel(
     private val waiting = mutableListOf<Pair<String, (List<List<SubtitleLine>>?) -> Unit>>()
     private val reader = Executors.newSingleThreadExecutor { Thread(it, "subtitle-index") }
 
+    @Volatile private var mediaGeneration = 0L
     /** The file seek-bar thumbnails come from and its handle, used only on [thumbnailer]. */
     private var thumbnails: Pair<String, Long>? = null
     private var thumbnailFiles = 0
@@ -200,7 +234,8 @@ class PlayerChannel(
         AppLog.i(TAG, "engine \"$previous\" -> \"${next.description}\"")
         settings?.let { next.setSettings(applied(it)) }
         style?.let(next::setStyle)
-        next.change(settled)
+        if (cover == EpisodeCover.READY) cover = EpisodeCover.LOADING
+        next.change(duringCover(settled))
         reference?.let(next::watchSubtitleLines)
         if (reload) loaded?.let { load ->
             val from = if (load.live) null else at?.takeIf { it > 0 }
@@ -229,10 +264,12 @@ class PlayerChannel(
 
     fun change(change: Change) {
         settled = settled.then(change.copy(audio = null, subtitle = null))
+        if (cover != EpisodeCover.NONE && change.paused != null)
+            receive(PlayerState(paused = change.paused))
         val pending = pendingInitial
         if (pending != null && pending.first == loaded?.loadId) {
             pendingInitial = pending.first to pending.second.then(change)
-        } else engine.change(change)
+        } else engine.change(duringCover(change))
     }
 
     /** False for a message that isn't the player's. */
@@ -244,23 +281,44 @@ class PlayerChannel(
         when (type) {
             "player-load" -> PlayerProtocol.load(message, ::onDevice).onSuccess { request ->
                 val initial = (message["initial"] as? JsonObject)?.let { PlayerProtocol.change(it).getOrNull() }
-                load(request, initial)
+                val hold = (message["holdForCover"] as? JsonPrimitive)?.booleanOrNull == true
+                load(request, initial, hold)
             }.onFailure { error ->
                 reject(error)
                 if (identity != null) send(JsonObject(PlayerProtocol.ended("error", error.message, null) +
                     ("loadId" to JsonPrimitive(identity))))
             }
+            "player-reveal-episode" -> if (identity != null && cover != EpisodeCover.NONE) {
+                val ready = cover == EpisodeCover.READY
+                cover = EpisodeCover.NONE
+                // A user pause or Android background pause during the hold wins.
+                change(Change(paused = settled.paused))
+                if (ready) reportEvent("restart")
+            }
+            "player-prepare-next" -> if (identity != null && loaded?.live == false) {
+                PlayerProtocol.load(message) { false }.getOrNull()?.let { request ->
+                    if (!request.live && !request.append && request.episodeToken != null)
+                        engine.prepareEpisode(request)
+                }
+            }
+            "player-cancel-next" -> if (identity != null) {
+                message.text("episodeToken")?.let(engine::cancelEpisode)
+            }
             "player-stop" -> {
                 leave(closed = true)
+                val retiring = loaded?.releasePlayback == true
+                retireMedia()
                 loaded = null
+                cover = EpisodeCover.NONE
                 pendingInitial = null
                 clearFileState()
                 state = state.copy(idle = true, paused = true, buffering = false)
                 session.onState(state)
-                engine.stop()
-                thumbnailer.execute(::closeThumbnails)
+                val retaining = (message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true
+                if (retaining) engine.stopForNext() else engine.stop()
+                if (!retiring) thumbnailer.execute(::closeThumbnails)
                 clearRetention()
-                if ((message["retainSurface"] as? JsonPrimitive)?.booleanOrNull == true) {
+                if (retaining) {
                     retainingVideo = true
                     // A failed next-episode lookup must not keep an idle HDR surface indefinitely.
                     val timeout = Runnable {
@@ -333,7 +391,7 @@ class PlayerChannel(
 
     private fun onDevice(url: String) = isLocal(url) || requested(url) != null
 
-    private fun load(page: LoadRequest, initial: Change? = null) {
+    private fun load(page: LoadRequest, initial: Change?, hold: Boolean) {
         if (!page.append) {
             val next = requested(page.url)
             if (next !== asked) leave(closed = false)
@@ -344,6 +402,7 @@ class PlayerChannel(
         beforeLoad()
         clearRetention()
         if (!page.append) {
+            retireMedia()
             clearFileState()
             reference = null
             engine.watchSubtitleLines(null)
@@ -358,6 +417,8 @@ class PlayerChannel(
         // Start paused and apply the new file's initial controls only once its
         // exact start event arrives (mpv's loadfile returns before that event).
         if (!request.append) {
+            cover = if (hold && !request.live && request.episodeToken != null && initial?.paused == false)
+                EpisodeCover.LOADING else EpisodeCover.NONE
             pendingInitial = initial?.let { request.loadId to it }
             if (initial != null) {
                 settled = settled.then(initial.copy(audio = null, subtitle = null))
@@ -422,12 +483,15 @@ class PlayerChannel(
         waiting += load.url to { lines: List<List<SubtitleLine>>? -> if (loaded?.loadId == load.loadId) then(lines) }
         if (indexing == load.url) return
         indexing = load.url
+        val generation = mediaGeneration
         reader.execute {
+            if (generation != mediaGeneration) return@execute
             val headers = load.headers.flatMap { listOf(it.key, it.value) }.toTypedArray()
             val lines = runCatching { indexLines(SubtitleTimeline.read(load.url, headers, trustedRoots())) }
                 .onFailure { AppLog.w(TAG, "couldn't read the subtitle index", it) }
                 .getOrNull()
             main.post {
+                if (generation != mediaGeneration) return@post
                 if (indexing == load.url) indexing = null
                 val ready = waiting.filter { it.first == load.url }
                 waiting.removeAll(ready)
@@ -459,19 +523,23 @@ class PlayerChannel(
         val headers = (message["headers"] as? JsonObject).orEmpty()
             .flatMap { (name, value) -> listOf(name, (value as? JsonPrimitive)?.contentOrNull.orEmpty()) }
             .toTypedArray()
+        val generation = mediaGeneration
         thumbnailer.execute {
+            if (generation != mediaGeneration) return@execute
             val handle = thumbnails?.takeIf { it.first == url }?.second ?: runCatching {
                 closeThumbnails()
                 val file = ++thumbnailFiles
                 Thumbnails.open(url, headers, trustedRoots()) { at, jpeg, error ->
                     val src = jpeg?.let {
                         "/thumbnail/$file-$at.jpg".also { path ->
-                            synchronized(thumbnailImages) { thumbnailImages[path] = it }
+                            synchronized(thumbnailImages) {
+                                if (generation == mediaGeneration) thumbnailImages[path] = it
+                            }
                         }
                     }
-                    main.post { sendThumbnail(url, at, src, error) }
+                    main.post { if (generation == mediaGeneration) sendThumbnail(url, at, src, error) }
                 }
-            }.onFailure { main.post { sendThumbnail(url, -1, null, it.toString()) } }
+            }.onFailure { main.post { if (generation == mediaGeneration) sendThumbnail(url, -1, null, it.toString()) } }
                 .getOrNull()?.also { thumbnails = url to it }
             handle?.let { if (position == null) Thumbnails.prepare(it) else Thumbnails.want(it, position, showing) }
         }

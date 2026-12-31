@@ -459,6 +459,7 @@ export function WebLayout() {
             key={playbackKey(playback)}
             itemId={playback.itemId}
             sourceId={playback.sourceId}
+            rankedNext={playback.rankedNext}
             startMs={playback.startMs}
             playlist={playback.playlist}
             mini={playback.mini}
