@@ -1,5 +1,5 @@
 import type { BaseItemDto } from './types';
-import { adjustEpisode, findOffset, releasePosition, sameReleaseSeries, shiftedDate, RELEASE_DAY_MS, type ReleaseOffset, type ReleaseSchedule } from './release-offsets.ts';
+import { undatedReturningOpener, adjustEpisode, findOffset, releasePosition, sameReleaseSeries, shiftedDate, RELEASE_DAY_MS, type ReleaseOffset, type ReleaseSchedule } from './release-offsets.ts';
 
 /** Only our packaged apps, not a server-hosted web page or a Jellyfin client. */
 export const supportsPinnedShows = (host: string) => host === 'android-app' || host === 'desktop';
@@ -95,6 +95,7 @@ function countdown(at: number, now: number, episode?: BaseItemDto): PinnedStatus
  * or turn a virtual episode into a playable card merely because its date passed. */
 export function episodeReleaseStatus(item: BaseItemDto, now: number, resume = false): PinnedStatus {
   const at = Date.parse(item.PremiereDate ?? '');
+  if (!resume && undatedReturningOpener(item)) return { kind: 'caught-up' };
   if (!resume && at > now) return countdown(at, now, item);
   if (item.LocationType === 'Virtual')
     return { kind: Number.isFinite(at) ? 'waiting' : 'unknown', episode: item };
