@@ -20,7 +20,6 @@ import { DiscoverIndex, DiscoverPage } from './app/discover/page';
 import { FavouritesPage } from './app/favourites/page';
 import { CalendarPage } from './app/calendar/page';
 import { LiveTvPage } from './app/live-tv/page';
-import { YouTubePage } from './features/youtube/page';
 import { SearchPage } from './app/search/page';
 import { ItemPage } from './app/item/page';
 import { PersonPage } from './app/person/page';
@@ -114,12 +113,6 @@ const settingsRoute = createRoute({
       <SettingsPage tab={search.tab ?? ''} who={search.for ?? ''} />
     ),
   },
-});
-
-const youtubeRoute = createRoute({
-  getParentRoute: () => shellRoute,
-  path: '/youtube',
-  staticData: { page: () => <YouTubePage /> },
 });
 
 const searchRoute = createRoute({
@@ -285,7 +278,6 @@ const routeTree = rootRoute.addChildren([
     calendarRoute,
     settingsRoute,
     searchRoute,
-    youtubeRoute,
     discoverIndexRoute,
     discoverRoute,
     libraryRoute,

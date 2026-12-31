@@ -8807,35 +8807,3 @@ msgstr "Show as movie collection on Home"
 #: src/features/movie-collections/page.tsx
 msgid "This collection needs an available movie-only playlist."
 msgstr "This collection needs an available movie-only playlist."
-
-#: src/features/youtube/page.tsx
-msgid "YouTube sign-in failed. Please try again."
-msgstr "YouTube sign-in failed. Please try again."
-
-#: src/features/youtube/page.tsx
-msgid "Sign in to YouTube"
-msgstr "Sign in to YouTube"
-
-#: src/features/youtube/page.tsx
-msgid "Search YouTube"
-msgstr "Search YouTube"
-
-#: src/features/youtube/page.tsx
-msgid "Subscriptions"
-msgstr "Subscriptions"
-
-#: src/features/youtube/page.tsx
-msgid "Sign-out failed."
-msgstr "Sign-out failed."
-
-#: src/features/youtube/page.tsx
-msgid "YouTube could not load this list. Retry"
-msgstr "YouTube could not load this list. Retry"
-
-#: src/features/youtube/page.tsx
-msgid "No results"
-msgstr "No results"
-
-#: src/features/youtube/page.tsx
-msgid "Show more"
-msgstr "Show more"

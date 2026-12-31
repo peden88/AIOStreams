@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-router';
 import {
   BiCalendar,
-  BiLogoYoutube,
   BiTv,
   BiGroup,
   BiDownload,
@@ -231,7 +230,6 @@ export function WebLayout() {
     iconType: BiListUl,
     onClick: () => openPlaylists(),
   };
-  const [youtube] = useSetting(settings.interface.youtube);
   const availableItems: SidebarItem[] = [
     {
       id: 'home',
@@ -262,10 +260,6 @@ export function WebLayout() {
       isCurrent: pathname.startsWith('/favourites'),
       onClick: go(to.favourites()),
     },
-    ...(youtube && currentHost().name === 'android-app' && tvLayout() ? [{
-      id: 'youtube', name: 'YouTube', iconType: BiLogoYoutube,
-      isCurrent: pathname === '/youtube', onClick: go('/youtube'),
-    }] : []),
     ...(live ? [live] : []),
     calendar,
     activity,

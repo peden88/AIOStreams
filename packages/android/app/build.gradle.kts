@@ -45,11 +45,6 @@ android {
     namespace = "io.github.viren070.aiostreams"
 
     defaultConfig {
-        for (field in listOf("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET")) {
-            val value = providers.environmentVariable("PERFORMANCE_" + field).orElse("").get()
-            require(value.all { it.isLetterOrDigit() || it in "._-" }) { "Unexpected OAuth client format" }
-            buildConfigField("String", field, "\"" + value + "\"")
-        }
         applicationId = when {
             performanceNightly -> "io.github.viren070.aiostreams.performance"
             combinedNightly -> "io.github.viren070.aiostreams.combinednightly"

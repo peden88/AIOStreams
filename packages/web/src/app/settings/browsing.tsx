@@ -57,7 +57,6 @@ function HomeCard() {
   const [mergeNextUp, setMergeNextUp] = useSetting(
     settings.interface.mergeNextUp
   );
-  const [youtube, setYoutube] = useSetting(settings.interface.youtube);
   const [liveTv, setLiveTv] = useSetting(settings.interface.liveTv);
   const [rowLength, setRowLength] = useSetting(settings.interface.rowLength);
   const hasLiveTv = !!useLiveTvView().data;
@@ -151,9 +150,6 @@ function HomeCard() {
         value={mergeNextUp}
         onValueChange={setMergeNextUp}
       />
-      {currentHost().name === 'android-app' && currentHost().tv && (
-        <Switch side="right" label="YouTube" value={youtube} onValueChange={setYoutube} />
-      )}
       {hasLiveTv && (
         <Select
           label={t`Live TV`}

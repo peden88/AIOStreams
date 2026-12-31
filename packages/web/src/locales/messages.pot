@@ -8806,35 +8806,3 @@ msgstr ""
 #: src/features/movie-collections/page.tsx
 msgid "This collection needs an available movie-only playlist."
 msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "YouTube sign-in failed. Please try again."
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "Sign in to YouTube"
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "Search YouTube"
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "Subscriptions"
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "Sign-out failed."
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "YouTube could not load this list. Retry"
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "No results"
-msgstr ""
-
-#: src/features/youtube/page.tsx
-msgid "Show more"
-msgstr ""
