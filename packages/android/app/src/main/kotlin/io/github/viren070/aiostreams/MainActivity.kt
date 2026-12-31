@@ -83,6 +83,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var mini: MiniPlayer
     private lateinit var focus: AudioFocus
     private lateinit var passthrough: Passthrough
+    private val tubeAccount by lazy { YouTubeAccount(applicationContext) { result ->
+        runOnUiThread { if (!isDestroyed) page.send(result) }
+    } }
     private val youtube = YouTube { message -> runOnUiThread { page.send(message) } }
     private lateinit var controller: ListenableFuture<MediaController>
     private val screen = PlayerWindow(this)
@@ -365,6 +368,21 @@ class MainActivity : ComponentActivity() {
                     nightMode = message["nightMode"]?.jsonPrimitive?.booleanOrNull == true,
                     ac3Encode = message["ac3Encode"]?.jsonPrimitive?.booleanOrNull == true,
                 )
+            }
+            "youtube-account" -> if (BuildConfig.PERFORMANCE_NIGHTLY) tubeAccount.handle(message) else Unit
+            "youtube-watch" -> {
+                val id = message["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) runOnUiThread {
+                    val url = Uri.parse("https://www.youtube.com/watch?v=" + id)
+                    val view = Intent(Intent.ACTION_VIEW, url)
+                    try {
+                        startActivity(Intent(view).setPackage("com.google.android.youtube.tv"))
+                    } catch (_: ActivityNotFoundException) {
+                        try { startActivity(view) } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(this, "YouTube is unavailable", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             }
             "youtube-resolve" -> youtube.resolve(
                 message["request"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -780,6 +798,7 @@ class MainActivity : ComponentActivity() {
         PlaybackService.player = null
         focus.release()
         passthrough.release()
+        tubeAccount.release()
         youtube.release()
         playback.engine.release()
         traceRendererSurface("renderer destroy begin")

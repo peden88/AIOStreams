@@ -546,6 +546,7 @@ export const settings = {
     blurSpoilers: syncedFlag('blurSpoilers'),
     heroMode: syncedChoice<HeroMode>('heroMode', HERO_MODES, 'rotate'),
     heroSeconds: syncedChoice<number>('heroSeconds', HERO_SECONDS, 9),
+    youtube: syncedFlag('youtubeTv', false),
     liveTv: syncedChoice<LiveTvPlace>('liveTv', LIVE_TV_PLACES, 'home'),
     episodeLayout: device<EpisodeLayout>(
       'aiostreams-web-interface-episode-layout',
