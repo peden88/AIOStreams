@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PiPauseDuotone, PiPlayDuotone } from 'react-icons/pi';
 import { LuFastForward, LuRotateCcw, LuRotateCw } from 'react-icons/lu';
 import { clock } from '@/lib/format';
@@ -33,25 +33,32 @@ export function useNotice(): [
   return [text && <Notice text={text} />, show];
 }
 
-export function useToggleFlash(): [React.ReactNode, (paused: boolean) => void] {
+export function useToggleFlash(
+  enabled: boolean
+): [React.ReactNode, (paused: boolean) => void] {
+  const still = useReducedMotion();
   const [flash, setFlash] = React.useState<{
     key: number;
     playing: boolean;
   } | null>(null);
-  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  React.useEffect(() => () => clearTimeout(timer.current), []);
-  const show = React.useCallback((wasPaused: boolean) => {
-    clearTimeout(timer.current);
-    setFlash({ key: Date.now(), playing: wasPaused });
-    timer.current = setTimeout(() => setFlash(null), 200);
-  }, []);
+  // Touch or loading unmounts the icon before its animation can finish.
+  if (!enabled && flash) setFlash(null);
+  const show = React.useCallback(
+    (wasPaused: boolean) => {
+      if (enabled) setFlash({ key: Date.now(), playing: wasPaused });
+    },
+    [enabled]
+  );
   const Icon = flash?.playing ? PiPlayDuotone : PiPauseDuotone;
   const node = flash && (
     <motion.div
       key={flash.key}
-      initial={{ opacity: 0.2, scale: 1 }}
-      animate={{ opacity: 0.5, scale: 1.6 }}
-      transition={{ duration: 0.06, ease: 'easeOut' }}
+      initial={{ opacity: 0.2, scale: still ? 1.6 : 1 }}
+      animate={{ opacity: [0.2, 0.5, 0.5, 0], scale: 1.6 }}
+      transition={{ duration: 0.32, ease: 'easeOut' }}
+      onAnimationComplete={() =>
+        setFlash((current) => (current === flash ? null : current))
+      }
       data-ui="play-flash"
       className="pointer-events-none absolute inset-0 flex items-center justify-center"
     >
@@ -86,11 +93,25 @@ export function useSeekFlash(): [React.ReactNode, (deltaMs: number) => void] {
 
 function SeekFlash({ flash: shown }: { flash: Live<SeekFlashed> }) {
   const flash = useLive(shown);
-  if (!flash) return null;
-  const back = flash.ms < 0;
+  const still = useReducedMotion();
+  return (
+    <AnimatePresence>
+      {flash && <SeekIndicator key={flash.key} ms={flash.ms} still={!!still} />}
+    </AnimatePresence>
+  );
+}
+
+function SeekIndicator({ ms, still }: { ms: number; still: boolean }) {
+  const back = ms < 0;
   const Icon = back ? LuRotateCcw : LuRotateCw;
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+    <motion.div
+      initial={{ opacity: 0.4 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16, ease: 'easeOut' }}
+      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+    >
       <div
         className={
           back
@@ -99,20 +120,19 @@ function SeekFlash({ flash: shown }: { flash: Live<SeekFlashed> }) {
         }
       >
         <motion.div
-          key={flash.key}
-          initial={{ opacity: 0.4, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ scale: still ? 1 : 0.9 }}
+          animate={{ scale: 1 }}
           transition={{ duration: 0.12, ease: 'easeOut' }}
           data-ui="seek-flash"
           className="flex flex-col items-center gap-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]"
         >
           <Icon className="size-8 lg:size-10" />
           <span className="text-sm font-semibold tabular-nums lg:text-base">
-            {Math.abs(flash.ms) / 1000}s
+            {Math.abs(ms) / 1000}s
           </span>
         </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
