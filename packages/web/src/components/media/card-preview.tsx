@@ -3,14 +3,14 @@ import React from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
-import { SLIDE_RESIZE } from '@aiostreams/ui/carousel';
+import { closeSlide, openSlide, frameOf, slideOf, still, EASE } from './row-expansion';
 import { tvLayout } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
 import { useItem } from '@/lib/jellyfin/queries';
 import { currentHost } from '@/lib/hosts';
 import { settings, useSetting } from '@/lib/settings';
 import { pageRtl } from '@/lib/direction';
-import { easeLayers, GLIDE_MS } from '@/lib/input/glide';
+import { GLIDE_MS } from '@/lib/input/glide';
 import { inOverlay } from '@/lib/input/focus';
 import {
   backdropUrls,
@@ -43,9 +43,6 @@ const READY_MS = 800;
 const TRAILER_MS = 1500;
 /** How long a trailer plays before the details over it fade. */
 const DETAILS_MS = 3000;
-/** The cards after an opening one that slide, at most: the rest are out of sight. */
-const SLIDING = 8;
-const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 // A collection's card already shows all it has.
 const previewed = ({ Type }: BaseItemDto) =>
   Type === 'Movie' || Type === 'Series' || Type === 'Episode';
@@ -86,131 +83,6 @@ export function useCardPreview(item: BaseItemDto) {
     onBlur: (e: React.FocusEvent<HTMLElement>) =>
       previews.blur(e.relatedTarget),
   };
-}
-
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const slideOf = (card: HTMLElement) =>
-  card.closest<HTMLElement>('[data-ui=media-row-item]');
-
-const frameOf = (card: HTMLElement) =>
-  card.querySelector<HTMLElement>('[data-focus-frame]');
-
-function following(slide: HTMLElement): HTMLElement[] {
-  const all = [...(slide.parentElement?.children ?? [])];
-  const at = all.indexOf(slide);
-  return all
-    .slice(at + 1, at + 1 + SLIDING)
-    .filter((el): el is HTMLElement => el instanceof HTMLElement);
-}
-
-function growthOf(frame: HTMLElement): number {
-  return Math.max(
-    0,
-    Math.round((frame.offsetHeight * 16) / 9) - frame.offsetWidth
-  );
-}
-
-function slideFrom(cards: HTMLElement[], lefts: number[]) {
-  cards.forEach((el, i) => {
-    const dx = lefts[i] - el.offsetLeft;
-    if (dx)
-      el.animate(
-        [{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
-        { duration: GLIDE_MS, easing: EASE }
-      );
-  });
-}
-
-/** Scrolls a row so an opened card at its end shows whole. */
-function reveal(slide: HTMLElement) {
-  const scroller = slide.closest<HTMLElement>('[data-nav-self-scroll]');
-  if (!scroller) {
-    slide.dispatchEvent(new Event(SLIDE_RESIZE, { bubbles: true }));
-    return;
-  }
-  if (pageRtl()) return;
-  const view = scroller.getBoundingClientRect();
-  const over = slide.getBoundingClientRect().right + 16 - view.right;
-  if (over <= 0) return;
-  const from = scroller.scrollLeft;
-  scroller.scrollLeft = from + over;
-  const layer = scroller.firstElementChild;
-  if (layer instanceof HTMLElement && layer.hasAttribute('data-glide-layer'))
-    easeLayers(layer, 'X', scroller.scrollLeft - from);
-}
-
-/**
- * Lays the card out opened at once, then eases what moved: the cards after
- * it slide over, and the card is uncovered from its old edge, its frame and
- * opened layer moving opposite ways.
- */
-function openSlide(card: HTMLElement) {
-  const slide = slideOf(card);
-  const frame = frameOf(card);
-  if (!slide || !frame) return;
-  const grow = growthOf(frame);
-  const height = frame.offsetHeight;
-  const after = following(slide);
-  const lefts = after.map((el) => el.offsetLeft);
-  slide.style.flexBasis = `${slide.offsetWidth + grow}px`;
-  slide.style.maxWidth = 'none';
-  frame.style.height = `${height}px`;
-  frame.style.aspectRatio = 'auto';
-  slide.setAttribute('data-open', '');
-  if (grow) reveal(slide);
-  if (still()) return;
-  const layer = frame.querySelector<HTMLElement>('[data-ui=open-card]');
-  const poster = frame.querySelector<HTMLElement>('[data-ui=open-card-poster]');
-  const shift = pageRtl() ? grow : -grow;
-  const timing = { duration: GLIDE_MS, easing: EASE };
-  // Already its opened shape, it only shows its details.
-  if (!grow) {
-    layer?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
-    return;
-  }
-  slide.setAttribute('data-opening', '');
-  slideFrom(after, lefts);
-  frame
-    .animate(
-      [{ transform: `translateX(${shift}px)` }, { transform: 'none' }],
-      timing
-    )
-    .finished.then(
-      () => slide.removeAttribute('data-opening'),
-      () => {}
-    );
-  layer?.animate(
-    [{ transform: `translateX(${-shift}px)` }, { transform: 'none' }],
-    timing
-  );
-  poster?.animate([{ opacity: 1 }, { opacity: 0 }], {
-    ...timing,
-    fill: 'forwards',
-  });
-}
-
-/** At once, before focus moves on and its row measures where to scroll. */
-function closeSlide(card: HTMLElement) {
-  const slide = slideOf(card);
-  const frame = frameOf(card);
-  if (!slide?.hasAttribute('data-open') || !frame) return;
-  const layer = frame.querySelector<HTMLElement>('[data-ui=open-card]');
-  if (layer) layer.style.visibility = 'hidden';
-  for (const el of [frame, layer])
-    el?.getAnimations().forEach((a) => a.cancel());
-  const after = following(slide);
-  const lefts = after.map((el) => el.offsetLeft);
-  slide.style.flexBasis = '';
-  slide.style.maxWidth = '';
-  frame.style.height = '';
-  frame.style.aspectRatio = '';
-  slide.removeAttribute('data-open');
-  slide.removeAttribute('data-opening');
-  slide.removeAttribute('data-trailer');
-  if (!slide.closest('[data-nav-self-scroll]'))
-    slide.dispatchEvent(new Event(SLIDE_RESIZE, { bubbles: true }));
-  if (!still()) slideFrom(after, lefts);
 }
 
 export function CardPreviewHost({ children }: { children: React.ReactNode }) {

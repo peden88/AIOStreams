@@ -397,7 +397,7 @@ html[data-pointer-focus] :focus-visible [data-focus-frame] {
 /* A card opened in its row draws its opened layer in place of its own parts.
    While it opens, its frame moves to uncover the layer and draws nothing
    itself; under a trailer, nothing covers the video beneath the page. */
-[data-ui='media-row-item'][data-open]
+[data-ui='media-row-item'][data-open]:not([data-adaptive-open])
   [data-focus-frame]
   > :not([data-ui='open-card']) {
   visibility: hidden;
@@ -822,3 +822,9 @@ html[data-tv-compact] [data-ui='hero-rows'] [data-ui='home-rows'] [data-ui='medi
   border-radius: 5px;
   text-shadow: none;
 }
+
+/* Adaptive artwork is prepared at its final width, invisible until the row opens. */
+[data-adaptive-open] [data-ui='adaptive-landscape-art'] { opacity: 1; }
+[data-adaptive-row] [data-ui='wide-card-text'] { min-height: 2.5rem; }
+[data-adaptive-row] [data-ui='wide-card-meta'] { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-wide-overlay] [data-adaptive-row] [data-ui='wide-card-text'] { min-height: 0; }

@@ -11,7 +11,8 @@ import { t } from '@lingui/core/macro';
 import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { Switch } from '@/components/switch';
-import { phone, touchScreen } from '@/lib/device';
+import { phone, touchScreen, tvLayout } from '@/lib/device';
+import { WIDE_DELAYS, type WideDelay, type WideLayout } from '@/lib/performance/adaptive-wide';
 import { currentHost } from '@/lib/hosts';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
 import { libraryLabel } from '@/lib/format';
@@ -238,6 +239,8 @@ export function BrowsingSection() {
     settings.interface.combineSearch
   );
   const [posterSize, setPosterSize] = useSetting(settings.interface.posterSize);
+  const [wideLayout, setWideLayout] = useSetting(settings.interface.wideHomeLayout);
+  const [wideDelay, setWideDelay] = useSetting(settings.interface.wideHomeDelay);
   const [posterLines, setPosterLines] = useSetting(
     settings.interface.posterLines
   );
@@ -280,6 +283,14 @@ export function BrowsingSection() {
           value={posterSize}
           onValueChange={(value) => setPosterSize(value as PosterSize)}
         />
+        {currentHost().name === 'android-app' && tvLayout() && <DeviceOnly>
+          <Select label={t`Landscape row layout`} help={t`Home media rows only. Live TV keeps its current layout.`}
+            options={[option('landscape', t`Landscape`), option('portrait', t`Portrait`), option('adaptive', t`Adaptive — expand on focus`)]}
+            value={wideLayout} onValueChange={value => setWideLayout(value as WideLayout)} />
+          {wideLayout === 'adaptive' && <Select label={t`Expansion delay`}
+            options={WIDE_DELAYS.map(value => option(String(value), t`${value} ms`))}
+            value={String(wideDelay)} onValueChange={value => setWideDelay(Number(value) as WideDelay)} />}
+        </DeviceOnly>}
         <Combobox
           multiple
           label={t`Under posters`}

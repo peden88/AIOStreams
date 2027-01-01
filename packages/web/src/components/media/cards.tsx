@@ -20,6 +20,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { CachedImage } from '@/components/cached-image';
 import { Anchor } from '@/components/anchor';
 import { useLatest } from '@/hooks/use-latest';
+import { RowWideLayout, useAdaptiveCard } from './adaptive-row';
 
 type Sources = string | string[] | null;
 
@@ -396,6 +397,7 @@ export interface PosterCardProps {
   href: string;
   shape?: CardShape;
   image: ArtworkSource;
+  portraitImage?: ArtworkSource;
   title: string;
   subtitle?: string;
   itemType?: string;
@@ -431,6 +433,8 @@ export function PosterCard(props: PosterCardProps) {
   const { href, image, title, subtitle, itemType, watched } = props;
   const { favourite, unwatched, progress } = props;
   const shape = props.shape ?? 'poster';
+  const layout = useAdaptiveCard(shape === 'landscape' && props.portraitImage !== undefined);
+  const displayShape = layout.portrait ? 'poster' : shape;
   // Mounted only while active, so a row of them decodes nothing at rest.
   const [active, setActive] = React.useState(false);
   const still = useReducedMotion();
@@ -443,6 +447,7 @@ export function PosterCard(props: PosterCardProps) {
     <Anchor
       data-ui="poster-card"
       data-shape={shape}
+      {...layout.handlers}
       data-type={itemType}
       data-watched={watched || undefined}
       data-favourite={favourite || undefined}
@@ -464,15 +469,16 @@ export function PosterCard(props: PosterCardProps) {
         data-focus-frame
         className={cn(
           'relative w-full overflow-hidden rounded-lg bg-gray-900 ring-1 ring-white/5',
-          SHAPE_CLASS[shape]
+          SHAPE_CLASS[displayShape]
         )}
       >
         <Artwork
-          src={image}
+          src={layout.portrait ? props.portraitImage! : image}
           alt={title}
           className="group-hover/poster:scale-[1.04] group-focus-visible/poster:scale-[1.04]"
         />
-        {animated && active && <AnimatedPoster src={animated} />}
+        {!layout.portrait && animated && active && <AnimatedPoster src={animated} />}
+        {layout.width !== null && <AdaptiveLandscapeArt width={layout.width} image={image} title={title} onShown={layout.onShown} />}
         <div
           data-ui="poster-card-shade"
           className="absolute inset-0 bg-black/20 opacity-0 transition-opacity [transition-duration:250ms] group-hover/poster:opacity-100 group-focus-visible/poster:opacity-100"
@@ -519,6 +525,7 @@ export interface WideCardProps {
   badgeSide?: 'start' | 'end';
   onClick?: () => void;
   image: ArtworkSource;
+  portraitImage?: ArtworkSource;
   title: string;
   subtitle?: string;
   meta?: React.ReactNode;
@@ -535,6 +542,12 @@ export interface WideCardProps {
   /** Drawn when there is no image, in place of the title. */
   standIn?: React.ReactNode;
   className?: string;
+}
+
+function AdaptiveLandscapeArt({ width, image, title, onShown }: { width: number; image: ArtworkSource; title: string; onShown: () => void }) {
+  return <div data-ui="adaptive-landscape-art" aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 bg-gray-900 opacity-0" style={{ width }}>
+    <Artwork src={image} alt={title} onShown={onShown} />
+  </div>;
 }
 
 /** A landscape card for an episode, a resume point or a live playback. */
@@ -554,18 +567,20 @@ export function WideCard(props: WideCardProps) {
     badge,
     standIn,
   } = props;
+  const layout = useAdaptiveCard(props.portraitImage !== undefined);
   const body = (
     <>
       <div
         data-ui="wide-card-image"
         data-focus-frame
         className={cn(
-          'relative aspect-video w-full overflow-hidden rounded-xl bg-gray-900 ring-1 ring-white/5',
+          'relative w-full overflow-hidden rounded-xl bg-gray-900 ring-1 ring-white/5',
+          layout.portrait ? SHAPE_CLASS.poster : SHAPE_CLASS.landscape,
           highlighted && 'ring-2 ring-brand-400'
         )}
       >
         <Artwork
-          src={image}
+          src={layout.portrait ? props.portraitImage! : image}
           alt={title}
           standIn={standIn}
           className={cn(
@@ -573,6 +588,7 @@ export function WideCard(props: WideCardProps) {
             dimmed && 'opacity-40 grayscale'
           )}
         />
+        {layout.width !== null && <AdaptiveLandscapeArt width={layout.width} image={image} title={title} onShown={layout.onShown} />}
         {!unavailable && (
           <div
             data-ui="wide-card-play"
@@ -628,6 +644,7 @@ export function WideCard(props: WideCardProps) {
   return (
     <div
       data-ui="wide-card"
+      {...layout.handlers}
       data-watched={watched || undefined}
       data-in-progress={(!!progress && progress > 0) || undefined}
       data-highlighted={highlighted || undefined}
@@ -673,9 +690,11 @@ export function SeeAllCard({
   /** The row's own artwork, asked for at its cards' width so the wall reuses it. */
   images: ((width: number) => Sources)[];
 }) {
+  const { mode } = React.useContext(RowWideLayout);
+  const displayShape = shape === 'landscape' && mode !== 'landscape' ? 'poster' : shape;
   const frame = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(0);
-  React.useLayoutEffect(() => setWidth(frame.current?.clientWidth ?? 0), []);
+  React.useLayoutEffect(() => setWidth(frame.current?.clientWidth ?? 0), [displayShape]);
   const wall = React.useMemo(
     () =>
       width && images.length
@@ -697,7 +716,7 @@ export function SeeAllCard({
         data-focus-frame
         className={cn(
           'relative w-full overflow-hidden rounded-lg bg-gray-900 ring-1 ring-white/5',
-          SHAPE_CLASS[shape]
+          SHAPE_CLASS[displayShape]
         )}
       >
         <div className="absolute -inset-[25%] grid -rotate-12 auto-rows-max grid-cols-3 content-center gap-2">

@@ -1,5 +1,6 @@
 import React from 'react';
-import { CarouselAnatomy } from '@aiostreams/ui/carousel';
+import { CarouselAnatomy, SLIDE_RESIZE } from '@aiostreams/ui/carousel';
+import { adaptiveVisibleRange } from '@/lib/performance/adaptive-wide';
 import { cn } from '@aiostreams/ui/core/styling';
 import { tvLayout } from '@/lib/device';
 import { scrolled, scrollToStart, startOf } from '@/lib/direction';
@@ -21,7 +22,15 @@ function cardsInView(
   const [first, second] = row.children;
   if (!(first instanceof HTMLElement) || !(second instanceof HTMLElement))
     return;
-  // The cards are all one width.
+  if (row.closest('[data-adaptive-row]')) {
+    const from = scrolled(el) - startOf(row, el);
+    return adaptiveVisibleRange(row.children.length, from, from + el.clientWidth, i => {
+      const card = row.children[i] as HTMLElement;
+      const left = startOf(card, row);
+      return [left, left + card.offsetWidth];
+    });
+  }
+  // Ordinary rows have one width.
   const pitch = startOf(second, row) - startOf(first, row);
   if (pitch <= 0) return;
   const from = scrolled(el) - startOf(row, el) - startOf(first, row);
@@ -118,9 +127,11 @@ export function NativeRow({
       });
     look();
     el.addEventListener('scroll', look, { passive: true });
+    el.addEventListener(SLIDE_RESIZE, look);
     return () => {
       live = false;
       el.removeEventListener('scroll', look);
+      el.removeEventListener(SLIDE_RESIZE, look);
     };
   }, [restoreKey, onEnd, onView, cardsKey]);
   useMarkOutOfView(content, cardsKey, ref, undefined, tvLayout());

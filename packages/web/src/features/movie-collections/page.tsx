@@ -38,6 +38,7 @@ export function useHomeCollections() {
       href={href(path(active.Id!))}
       title={collectionTitle(active.Name)}
       subtitle={itemTitle(next)}
+      portraitImage={(width) => cardImages(client, next, 'poster', { maxWidth: width })}
       image={(width) => landscapeUrls(client, next, { maxWidth: width })}
       progress={
         (100 * (movies.indexOf(next) + (progressOf(next) ?? 0) / 100)) /

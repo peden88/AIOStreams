@@ -9,6 +9,7 @@ import { CompactHome, useTvOption } from '@/lib/performance/tv-visuals';
 import { createArtworkGate } from '@/lib/performance/tv-policy';
 import { HomeArtwork } from '@/hooks/use-in-view';
 import { CompactRow } from '@/components/media/media-row';
+import { HomeWideLayout } from '@/components/media/adaptive-row';
 import { StableMediaRow } from './stable-media-row';
 import { useHomeCollections } from '@/features/movie-collections/page';
 import { SmartHomeRows } from './smart-home-rows';
@@ -38,7 +39,7 @@ import {
   useUpcoming,
   useViews,
 } from '@/lib/jellyfin/queries';
-import { landscapeUrls } from '@/lib/artwork/urls';
+import { cardImages, landscapeUrls } from '@/lib/artwork/urls';
 import {
   scheduledAiringLabel,
   airDay,
@@ -171,6 +172,9 @@ export function HomePage() {
   const follow = heroMode !== 'rotate' && canFollow;
 
   const compact = React.useContext(CompactHome);
+  const [wideLayout] = useSetting(settings.interface.wideHomeLayout);
+  const [wideDelay] = useSetting(settings.interface.wideHomeDelay);
+  const wide = React.useMemo(() => ({ mode: currentHost().name === 'android-app' && tvLayout() ? wideLayout : 'landscape' as const, delay: wideDelay }), [wideLayout, wideDelay]);
   const overlay = useTvOption(settings.performance.wideOverlay);
   const pace = useTvOption(settings.performance.paceArtwork);
   const pageShown = usePageShown();
@@ -188,6 +192,7 @@ export function HomePage() {
     <HomeArtwork.Provider value={pace ? (pageShown ? gate : false) : null}>
       <HomePrediction.Provider value={prediction}>
       <CompactRow.Provider value={compact}>
+      <HomeWideLayout.Provider value={wide}>
       <EpisodeRow
         id="resume"
         title={t`Continue watching`}
@@ -234,6 +239,7 @@ export function HomePage() {
         ))
       )}
       <SmartHomeRows placement="after" views={all} />
+    </HomeWideLayout.Provider>
     </CompactRow.Provider>
     </HomePrediction.Provider>
     </HomeArtwork.Provider>
@@ -348,6 +354,7 @@ function EpisodeRow({
                   {unaired ? <Trans>Upcoming premiere</Trans> : count > 1 ? <Trans>Episodes 1–{count} available</Trans> : (item.ParentIndexNumber ?? 1) > 1 ? <Trans>Season premiere</Trans> : <Trans>Premiere</Trans>}
                 </Badge>
               ) : undefined}
+              portraitImage={(width) => cardImages(client, item, 'poster', { maxWidth: width })}
               image={(width) =>
                 landscapeUrls(client, item, { maxWidth: width })
               }
@@ -408,6 +415,7 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
   const cards = (films: Film[], upcomingFilm: boolean) => films.map(item => (
     <ItemMenu key={item.Id} item={item} upcomingPremiere={upcomingFilm && !!item.releaseKind}>
       <WideCard href={href(itemPath(item))} unavailable={upcomingFilm}
+        portraitImage={(width) => cardImages(client, item, 'poster', { maxWidth: width })}
         image={(width) => landscapeUrls(client, item, { maxWidth: width })}
         title={itemTitle(item)} subtitle={itemSubtitle(item)}
         badge={item.PremiereDate ? (

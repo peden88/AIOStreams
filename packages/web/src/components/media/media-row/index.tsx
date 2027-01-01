@@ -11,6 +11,8 @@ import { ITEM_WIDTH, Placeholder, Slide, type RowShape } from './slide';
 import { useWindow, within } from './window';
 
 import { compactColumns } from '@/lib/performance/tv-policy';
+import { wideHomeLayout } from '@/lib/performance/adaptive-wide';
+import { HomeWideLayout, RowWideLayout } from '../adaptive-row';
 
 export const CompactRow = React.createContext(false);
 
@@ -73,14 +75,18 @@ export function MediaRow({
   const [start] = React.useState(startIndex ?? 0);
   const [lines] = useSetting(settings.interface.posterLines);
   const compact = React.useContext(CompactRow);
-  const columns = compact && !itemClass ? compactColumns(shape) : undefined;
-  const width = itemClass ?? (columns ? 'tv-home-slide' : ITEM_WIDTH[shape]);
+  const home = React.useContext(HomeWideLayout);
+  const mode = wideHomeLayout(home.mode, shape, id, !!itemClass);
+  const layout = React.useMemo(() => ({ mode, delay: home.delay }), [mode, home.delay]);
+  const displayShape = mode === 'landscape' ? shape : 'poster';
+  const columns = compact && !itemClass ? compactColumns(displayShape) : undefined;
+  const width = itemClass ?? (columns ? 'tv-home-slide' : ITEM_WIDTH[displayShape]);
   const items = React.useMemo(
     () => React.Children.toArray(children),
     [children]
   );
   const empty = !loading && !items.length;
-  const { drawn, fading, onView } = useWindow(items.length, start, shape, columns);
+  const { drawn, fading, onView } = useWindow(items.length, start, displayShape, columns);
   const section = React.useRef<HTMLElement>(null);
   const ref = React.useMemo(() => mergeRefs([section, rowRef]), [rowRef]);
   const rushed = useRushed(section, !loading && !empty);
@@ -91,7 +97,7 @@ export function MediaRow({
   if (empty && !held) return null;
   const native = tvLayout() || touch;
   const placeholder = (
-    <Placeholder shape={shape} still={waiting || rushed || empty} />
+    <Placeholder shape={displayShape} still={waiting || rushed || empty} />
   );
   const placeholders = (count: number) =>
     Array.from({ length: count }, (_, i) => (
@@ -149,16 +155,18 @@ export function MediaRow({
     </div>
   );
   return (
+    <RowWideLayout.Provider value={layout}>
     <section
       ref={ref}
       data-ui="media-row"
       data-row={id}
-      data-shape={shape}
+      data-shape={displayShape}
+      data-adaptive-row={mode !== 'landscape' ? mode : undefined}
       data-nav-group
       data-nav-box
       data-nav-resume
       data-compact-row={columns}
-      style={{ '--poster-text': posterText(lines), '--tv-columns': columns } as React.CSSProperties}
+      style={{ '--poster-text': mode !== 'landscape' ? '3.25rem' : posterText(lines), '--tv-columns': columns } as React.CSSProperties}
     >
       {native ? (
         <>
@@ -185,5 +193,6 @@ export function MediaRow({
         </CarouselRow>
       )}
     </section>
+    </RowWideLayout.Provider>
   );
 }

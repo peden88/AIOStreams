@@ -76,6 +76,7 @@ export function ItemsRow({
             href={href(itemPath(item))}
             shape={shapeOf(item)}
             image={imageOf(item)}
+            portraitImage={width => cardImages(client, item, 'poster', { maxWidth: width })}
             animated={animatedPosterOf(item)}
             title={item.Name ?? ''}
             subtitle={itemSubtitle(item)}

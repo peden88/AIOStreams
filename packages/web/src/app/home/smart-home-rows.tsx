@@ -147,7 +147,7 @@ function SmartHomeRow({ row, views, active, shown }: {row: SmartRow; views: Base
     {items.map(item => {
       const ready = pinItems.ready.get(item.Id!) ?? 0;
       return <ItemMenu key={item.Id} item={item} upcomingPremiere={calendar && (item.LocationType === 'Virtual' || Date.parse(item.PremiereDate ?? '') > now)}>
-        {wide ? <WideCard href={href(itemPath(item))} image={width => landscapeUrls(client,item,{maxWidth:width})}
+        {wide ? <WideCard href={href(itemPath(item))} portraitImage={width => cardImages(client,item,'poster',{maxWidth:width})} image={width => landscapeUrls(client,item,{maxWidth:width})}
           title={itemTitle(item)} subtitle={itemSubtitle(item)} progress={progressOf(item)}
           unavailable={calendar && (item.LocationType === 'Virtual' || Date.parse(item.PremiereDate ?? '') > now)}
           meta={pinned ? (ready ? t`${ready} ready` : undefined) : item.PremiereDate ? dayLabel(item.PremiereDate) : undefined} />

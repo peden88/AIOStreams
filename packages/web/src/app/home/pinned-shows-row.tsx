@@ -12,7 +12,7 @@ import { pinnedReturnTarget, pinnedStatus, sortPinnedShows } from '@/lib/jellyfi
 import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
 import { useNow } from '@/features/live-tv/live-tv';
 import { usePageShown } from '@/lib/page-shown';
-import { landscapeUrls } from '@/lib/artwork/urls';
+import { cardImages, landscapeUrls } from '@/lib/artwork/urls';
 import { scheduledAiringLabel, itemSubtitle, itemTitle, progressOf, ticksToMs } from '@/lib/format';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useLatest } from '@/hooks/use-latest';
@@ -143,6 +143,7 @@ export function PinnedShowsRow() {
           <WideCard
             focusAddress={`pinned:${pin.Id}`}
             unavailable={status.kind !== 'ready'}
+            portraitImage={width => cardImages(client, series, 'poster', { maxWidth: width })}
             image={width => landscapeUrls(client, series, { maxWidth: width })}
             title={itemTitle(series)}
             subtitle={status.episode ? itemSubtitle(status.episode) : itemSubtitle(series)}
