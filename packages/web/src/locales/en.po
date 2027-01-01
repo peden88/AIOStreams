@@ -8644,3 +8644,31 @@ msgstr ""
 #: src/app/settings/smart-home.tsx
 msgid "Watch state"
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Landscape row layout"
+msgstr "Landscape row layout"
+
+#: src/app/settings/browsing.tsx
+msgid "Home media rows only. Live TV keeps its current layout."
+msgstr "Home media rows only. Live TV keeps its current layout."
+
+#: src/app/settings/browsing.tsx
+msgid "Landscape"
+msgstr "Landscape"
+
+#: src/app/settings/browsing.tsx
+msgid "Portrait"
+msgstr "Portrait"
+
+#: src/app/settings/browsing.tsx
+msgid "Adaptive — expand on focus"
+msgstr "Adaptive — expand on focus"
+
+#: src/app/settings/browsing.tsx
+msgid "Expansion delay"
+msgstr "Expansion delay"
+
+#: src/app/settings/browsing.tsx
+msgid "{value} ms"
+msgstr "{value} ms"

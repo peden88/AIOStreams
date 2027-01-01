@@ -8980,3 +8980,31 @@ msgstr ""
 #: src/app/settings/movie-dates.tsx
 msgid "LiveChart HTTPS feed URL"
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Landscape row layout"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Home media rows only. Live TV keeps its current layout."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Landscape"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Portrait"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Adaptive — expand on focus"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Expansion delay"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "{value} ms"
+msgstr ""
