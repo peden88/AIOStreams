@@ -1,6 +1,7 @@
 import { SLIDE_RESIZE } from '@aiostreams/ui/carousel';
 import { pageRtl } from '@/lib/direction';
 import { easeLayers, GLIDE_MS } from '@/lib/input/glide';
+import { CARD_EXPANSION_MS, ADAPTIVE_ART_FADE_MS, ADAPTIVE_COLLAPSE_MS } from '@/lib/performance/adaptive-wide';
 
 const SLIDING = 8;
 export const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
@@ -80,23 +81,35 @@ export function openSlide(card: HTMLElement, adaptive = false) {
   if (adaptive) slide.dispatchEvent(new Event(SLIDE_RESIZE, { bubbles: true }));
   if (still()) return;
   if (adaptive) {
-    slideFrom(after, lefts);
+    slideFrom(after, lefts, CARD_EXPANSION_MS);
+    // Commit final layout immediately for navigation, but reveal the added
+    // width gradually instead of snapping the frame open on the first frame.
+    if (grow) {
+      const edge = Math.max(0, grow - 4);
+      const from = pageRtl()
+        ? `inset(-4px -4px -4px ${edge}px round 12px)`
+        : `inset(-4px ${edge}px -4px -4px round 12px)`;
+      frame.animate(
+        [{ clipPath: from }, { clipPath: 'inset(-4px round 12px)' }],
+        { duration: CARD_EXPANSION_MS, easing: EASE }
+      );
+    }
     frame.querySelector<HTMLElement>('[data-ui=adaptive-landscape-art]')?.animate(
-      [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: EASE }
+      [{ opacity: 0 }, { opacity: 1 }], { duration: ADAPTIVE_ART_FADE_MS, easing: EASE }
     );
     return;
   }
   const layer = frame.querySelector<HTMLElement>('[data-ui=open-card]');
   const poster = frame.querySelector<HTMLElement>('[data-ui=open-card-poster]');
   const shift = pageRtl() ? grow : -grow;
-  const timing = { duration: GLIDE_MS, easing: EASE };
+  const timing = { duration: grow ? CARD_EXPANSION_MS : GLIDE_MS, easing: EASE };
   // Already its opened shape, it only shows its details.
   if (!grow) {
     layer?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
     return;
   }
   slide.setAttribute('data-opening', '');
-  slideFrom(after, lefts);
+  slideFrom(after, lefts, CARD_EXPANSION_MS);
   frame
     .animate(
       [{ transform: `translateX(${shift}px)` }, { transform: 'none' }],
@@ -122,6 +135,7 @@ export function closeSlide(card: HTMLElement) {
   const frame = frameOf(card);
   if (!slide?.hasAttribute('data-open') || !frame) return;
   const adaptive = slide.hasAttribute('data-adaptive-open');
+  const openedWidth = frame.offsetWidth;
   const layer = frame.querySelector<HTMLElement>(adaptive ? '[data-ui=adaptive-landscape-art]' : '[data-ui=open-card]');
   if (layer) layer.style.visibility = 'hidden';
   for (const el of [frame, layer])
@@ -138,6 +152,6 @@ export function closeSlide(card: HTMLElement) {
   slide.removeAttribute('data-trailer');
   if (adaptive || !slide.closest('[data-nav-self-scroll]'))
     slide.dispatchEvent(new Event(SLIDE_RESIZE, { bubbles: true }));
-  if (!still()) slideFrom(after, lefts, adaptive ? 150 : GLIDE_MS);
+  if (!still()) slideFrom(after, lefts, adaptive ? ADAPTIVE_COLLAPSE_MS : openedWidth > frame.offsetWidth ? CARD_EXPANSION_MS : GLIDE_MS);
 }
 

@@ -11,6 +11,7 @@ import { currentHost } from '@/lib/hosts';
 import { settings, useSetting } from '@/lib/settings';
 import { pageRtl } from '@/lib/direction';
 import { GLIDE_MS } from '@/lib/input/glide';
+import { CARD_EXPANSION_MS } from '@/lib/performance/adaptive-wide';
 import { inOverlay } from '@/lib/input/focus';
 import {
   backdropUrls,
@@ -344,10 +345,11 @@ function pushAside(
     const out = r.left + dx < box.left - 1 || r.right + dx > box.right + 1;
     return [{ el, dx, out }];
   });
+  const duration = past.left || past.right ? CARD_EXPANSION_MS : GLIDE_MS;
   const transition = still()
     ? ''
     : // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS
-      `transform ${GLIDE_MS}ms ${EASE}, opacity ${GLIDE_MS}ms ${EASE}`;
+      `transform ${duration}ms ${EASE}, opacity ${duration}ms ${EASE}`;
   // Cards slid past its edge would widen the page, which a TV's web view zooms out to fit.
   grid.style.overflowX = 'clip';
   for (const { el, dx, out } of moved) {
@@ -368,7 +370,7 @@ function pushAside(
         (el) => el instanceof HTMLElement && el.style.transform
       );
       if (!pushed) grid.style.overflowX = '';
-    }, GLIDE_MS);
+    }, duration);
   };
 }
 
@@ -421,7 +423,7 @@ function Preview({
   React.useLayoutEffect(() => {
     const { past } = at;
     if (!opened || !past || still()) return;
-    const timing = { duration: GLIDE_MS, easing: EASE };
+    const timing = { duration: past.left || past.right ? CARD_EXPANSION_MS : GLIDE_MS, easing: EASE };
     // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS
     const round = `round ${PREVIEW_RADIUS}px`;
     box.current?.animate(

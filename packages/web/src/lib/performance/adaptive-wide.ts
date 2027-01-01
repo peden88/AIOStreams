@@ -21,3 +21,8 @@ export function adaptiveVisibleRange(count: number, from: number, to: number, bo
   };
   return [Math.min(count, lower(from, 1)), Math.min(count, lower(to, 0) + 1)];
 }
+
+/** Deliberately slower artwork shape changes, independent of remote navigation. */
+export const CARD_EXPANSION_MS = 750;
+export const ADAPTIVE_ART_FADE_MS = 660;
+export const ADAPTIVE_COLLAPSE_MS = 450;
