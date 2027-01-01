@@ -21,7 +21,7 @@ function following(slide: HTMLElement): HTMLElement[] {
     .filter((el): el is HTMLElement => el instanceof HTMLElement);
 }
 
-function growthOf(frame: HTMLElement): number {
+export function growthOf(frame: HTMLElement): number {
   return Math.max(
     0,
     Math.round((frame.offsetHeight * 16) / 9) - frame.offsetWidth

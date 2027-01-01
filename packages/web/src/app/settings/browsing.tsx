@@ -283,14 +283,14 @@ export function BrowsingSection() {
           value={posterSize}
           onValueChange={(value) => setPosterSize(value as PosterSize)}
         />
-        {currentHost().name === 'android-app' && tvLayout() && <DeviceOnly>
-          <Select label={t`Landscape row layout`} help={t`Home media rows only. Live TV keeps its current layout.`}
+        {currentHost().name === 'android-app' && tvLayout() && <>
+          <DeviceOnly><Select label={t`Landscape row layout`} help={t`Home media rows only. Live TV keeps its current layout.`}
             options={[option('landscape', t`Landscape`), option('portrait', t`Portrait`), option('adaptive', t`Adaptive — expand on focus`)]}
-            value={wideLayout} onValueChange={value => setWideLayout(value as WideLayout)} />
-          {wideLayout === 'adaptive' && <Select label={t`Expansion delay`}
+            value={wideLayout} onValueChange={value => setWideLayout(value as WideLayout)} /></DeviceOnly>
+          {wideLayout === 'adaptive' && <DeviceOnly><Select label={t`Expansion delay`}
             options={WIDE_DELAYS.map(value => option(String(value), t`${value} ms`))}
-            value={String(wideDelay)} onValueChange={value => setWideDelay(Number(value) as WideDelay)} />}
-        </DeviceOnly>}
+            value={String(wideDelay)} onValueChange={value => setWideDelay(Number(value) as WideDelay)} /></DeviceOnly>}
+        </>}
         <Combobox
           multiple
           label={t`Under posters`}

@@ -3,7 +3,7 @@ import React from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
-import { closeSlide, openSlide, frameOf, slideOf, still, EASE } from './row-expansion';
+import { closeSlide, openSlide, frameOf, slideOf, still, EASE, growthOf } from './row-expansion';
 import { tvLayout } from '@/lib/device';
 import { useSession } from '@/lib/jellyfin/session';
 import { useItem } from '@/lib/jellyfin/queries';
