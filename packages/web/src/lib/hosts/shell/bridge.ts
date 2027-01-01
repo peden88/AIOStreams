@@ -35,6 +35,7 @@ export type VideoOutput = 'mpv' | 'system' | 'compatibility';
 
 /** `external` marks what the player in its own window sends. */
 export type ShellMessage = { loadId?: string } & (
+  | { type: "movie-dates-result"; request: string; configured: boolean; status: number; dates?: string[] }
   | {type:'multiscreen-state';request:string;status:'loading'|'ready'|'closed'|'failed'}
   | {
       type: 'youtube-resolved';

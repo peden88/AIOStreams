@@ -106,6 +106,7 @@ function Builder() {
     {!edit && <div className="flex flex-wrap gap-2">
       <Button intent="white-outline" disabled={limit} onClick={() => start(newRow(mainView ? 'view:' + mainView.Id : 'favourites', t`My smart row`))}>{t`Create row`}</Button>
       <Button intent="gray-subtle" disabled={limit} onClick={() => start(newRow('calendar', t`Airing today`, {window:'today',kind:'Episode',sort:'soonest'}))}>{t`Airing today`}</Button>
+      <Button intent="gray-subtle" disabled={limit} onClick={() => start(newRow('calendar', t`Movie releases in the next 30 days`, {window:'next30',kind:'Movie',sort:'soonest',filter:'upcoming'}))}>{t`Movie releases in the next 30 days`}</Button>
       <Button intent="gray-subtle" disabled={limit || !movieView} onClick={() => movieView && start(newRow('view:' + movieView.Id,t`Recent unwatched movies`, {kind:'Movie',watch:'unwatched',filter:'released',window:'last30',sort:'release'}))}>{t`Recent unwatched movies`}</Button>
       <Button intent="gray-subtle" disabled={limit} onClick={() => start(newRow('pinned',t`Shows with 3+ episodes ready`, {kind:'Series',minimumReady:3,sort:'ready'}))}>{t`Shows with 3+ episodes ready`}</Button>
     </div>}

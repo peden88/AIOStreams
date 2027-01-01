@@ -8807,3 +8807,161 @@ msgstr "Show as movie collection on Home"
 #: src/features/movie-collections/page.tsx
 msgid "This collection needs an available movie-only playlist."
 msgstr "This collection needs an available movie-only playlist."
+
+#: src/app/settings/movie-dates.tsx
+msgid "Check your TMDB API key or read token"
+msgstr "Check your TMDB API key or read token"
+
+#: src/app/settings/movie-dates.tsx
+#: src/lib/jellyfin/use-movie-dates.ts
+msgid "Cinema"
+msgstr "Cinema"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Could not update the TMDB key"
+msgstr "Could not update the TMDB key"
+
+#: src/app/settings/movie-dates.tsx
+#: src/lib/jellyfin/use-movie-dates.ts
+msgid "Digital"
+msgstr "Digital"
+
+#: src/lib/jellyfin/use-movie-dates.ts
+msgid "Disc"
+msgstr "Disc"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Encrypted on this device and shared by its profiles. Excluded from backups in App Sync. Movie IDs are sent to TMDB to check dates."
+msgstr "Encrypted on this device and shared by its profiles. Excluded from backups in App Sync. Movie IDs are sent to TMDB to check dates."
+
+#: src/app/home/page.tsx
+msgid "Favourite movies released today"
+msgstr "Favourite movies released today"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Hide movies without a confirmed date from Upcoming and Calendar"
+msgstr "Hide movies without a confirmed date from Upcoming and Calendar"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Include disc releases when earlier"
+msgstr "Include disc releases when earlier"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Include TV releases when earlier"
+msgstr "Include TV releases when earlier"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Key saved. Enter a replacement here."
+msgstr "Key saved. Enter a replacement here."
+
+#: src/app/settings/movie-dates.tsx
+msgid "Movie release dates"
+msgstr "Movie release dates"
+
+#: src/app/item/movie-dates.tsx
+msgid "Movie release offset (days)"
+msgstr "Movie release offset (days)"
+
+#: src/app/settings/smart-home.tsx
+msgid "Movie releases in the next 30 days"
+msgstr "Movie releases in the next 30 days"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Notify me on Home when a favourite movie is released"
+msgstr "Notify me on Home when a favourite movie is released"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Please wait"
+msgstr "Please wait"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Preferred release"
+msgstr "Preferred release"
+
+#: src/app/item/movie-dates.tsx
+msgid "Preferred release date unconfirmed"
+msgstr "Preferred release date unconfirmed"
+
+#: src/app/home/page.tsx
+msgid "Recently released favourites"
+msgstr "Recently released favourites"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Release region"
+msgstr "Release region"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Remove key"
+msgstr "Remove key"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Requires a TMDB key on each device. Dates refresh daily. A release date does not guarantee a playable stream."
+msgstr "Requires a TMDB key on each device. Dates refresh daily. A release date does not guarantee a playable stream."
+
+#: src/app/settings/movie-dates.tsx
+msgid "Show cinema dates on movie pages"
+msgstr "Show cinema dates on movie pages"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Show upcoming and recent favourite movie rows"
+msgstr "Show upcoming and recent favourite movie rows"
+
+#: src/app/settings/about.tsx
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr "This product uses the TMDB API but is not endorsed or certified by TMDB."
+
+#: src/app/settings/movie-dates.tsx
+msgid "TMDB API key"
+msgstr "TMDB API key"
+
+#: src/app/settings/movie-dates.tsx
+msgid "TMDB API key or read token"
+msgstr "TMDB API key or read token"
+
+#: src/app/settings/movie-dates.tsx
+msgid "TMDB is busy. Try again later."
+msgstr "TMDB is busy. Try again later."
+
+#: src/app/settings/movie-dates.tsx
+msgid "TMDB key removed"
+msgstr "TMDB key removed"
+
+#: src/app/settings/movie-dates.tsx
+msgid "TMDB key verified and saved"
+msgstr "TMDB key verified and saved"
+
+#: src/app/item/movie-dates.tsx
+msgid "TMDB release dates unavailable"
+msgstr "TMDB release dates unavailable"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Track movie releases with TMDB"
+msgstr "Track movie releases with TMDB"
+
+#: src/lib/jellyfin/use-movie-dates.ts
+msgid "TV"
+msgstr "TV"
+
+#: src/app/settings/movie-dates.tsx
+msgid "United Kingdom"
+msgstr "United Kingdom"
+
+#: src/app/item/movie-dates.tsx
+msgid "Upcoming and Calendar"
+msgstr "Upcoming and Calendar"
+
+#: src/app/home/page.tsx
+msgid "Upcoming favourite movies"
+msgstr "Upcoming favourite movies"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Use movie release dates in Calendar and smart rows"
+msgstr "Use movie release dates in Calendar and smart rows"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Verify and save"
+msgstr "Verify and save"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Worldwide"
+msgstr "Worldwide"

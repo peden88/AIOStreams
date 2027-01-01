@@ -1,3 +1,5 @@
+import type { Film } from '@/lib/jellyfin/movie-dates';
+import { releaseLabel } from '@/lib/jellyfin/use-movie-dates';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
@@ -93,7 +95,8 @@ function EpisodeRow({
 }) {
   const { client } = useSession();
   const played = !!item.UserData?.Played;
-  const subtitle = itemSubtitle(item);
+  const kind = (item as Film).releaseKind;
+  const subtitle = kind ? releaseLabel(kind) : itemSubtitle(item);
   const time = item.PremiereDate && airTime(item.PremiereDate);
   return (
     <Anchor

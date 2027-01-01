@@ -1,3 +1,4 @@
+import { MovieDates } from './movie-dates';
 import { beginRender, recordRendered } from '@/lib/performance/capture';
 import React from 'react';
 import { t } from '@lingui/core/macro';
@@ -138,6 +139,7 @@ export function ItemPage({
           <ItemTrailerContext.Provider value={trailer.context}>
             <EpisodeChoiceProvider series={data}>
               <Header item={data} season={season} hero={hero} />
+              {data.Type === "Movie" && !item.isPlaceholderData && <MovieDates item={data} />}
               {data.Type === 'BoxSet' && <Collection parent={data} />}
               <AfterHeader loading={item.isPlaceholderData}>
                 {data.Type === 'Series' && (

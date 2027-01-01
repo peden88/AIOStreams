@@ -1,3 +1,8 @@
+import { mergeDates, alertKey, type Film } from '@/lib/jellyfin/movie-dates';
+import { useMovieDates, releaseLabel } from '@/lib/jellyfin/use-movie-dates';
+import { storage } from '@/lib/storage';
+import { toast } from '@/lib/toast';
+import { usePlayback } from '@/lib/playback/session';
 import { HomePrediction, useHomePrediction } from '@/lib/performance/browse-ahead';
 import { CompactHome, useTvOption } from '@/lib/performance/tv-visuals';
 import { createArtworkGate } from '@/lib/performance/tv-policy';
@@ -34,6 +39,7 @@ import {
 } from '@/lib/jellyfin/queries';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import {
+  airDay,
   dayLabel,
   libraryLabel,
   duration,
@@ -363,45 +369,67 @@ function EpisodeRow({
 function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: SeriesLookup }) {
   const { client } = useSession();
   const upcoming = useUpcoming();
-  return (
-    <MediaRow
-      id="upcoming"
-      title={t`Upcoming`}
-      shape="wide"
-      loading={upcoming.isLoading}
+  const shown = usePageShown();
+  const playing = usePlayback();
+  const [rows] = useSetting(settings.interface.movieDatesRows);
+  const [alerts] = useSetting(settings.interface.movieDatesAlerts);
+  const source = upcoming.data?.Items ?? [];
+  const { active, table, policy, favourites, profile } = useMovieDates(source);
+  const now = useNow(60_000, shown && active);
+  const today = new Date(now);
+  today.setHours(0,0,0,0);
+  const start = new Date(today);
+  start.setDate(start.getDate() - 29);
+  const future = mergeDates([], favourites, table, policy, now + 1, Infinity);
+  const recent = mergeDates([], favourites, table, policy, start.getTime(), now).reverse();
+  const items: Film[] = active && table.size > 0
+    ? mergeDates(source, rows ? [] : favourites, table, policy, now + 1, Infinity)
+      .filter(item => !rows || !future.some(f => f.Id === item.Id)).slice(0,24)
+    : source;
+  React.useEffect(() => {
+    if (!active || !alerts || !shown || playing || document.hidden) return;
+    const key = 'tmdb:alerts:' + profile;
+    const previous = storage.get<string[]>(key);
+    const seen = new Set(Array.isArray(previous) ? previous : []);
+    const fresh = recent.filter(item => item.PremiereDate &&
+      airDay(item.PremiereDate).getTime() === today.getTime() && !seen.has(alertKey(item)));
+    if (!fresh.length) return;
+    fresh.forEach(item => seen.add(alertKey(item)));
+    storage.set(key, Array.from(seen).slice(-250));
+    toast(t`Favourite movies released today`, {
+      description: fresh.map(item => itemTitle(item) + ' · ' + releaseLabel(item.releaseKind!)).join(', '),
+    });
+  }, [active, alerts, shown, playing, recent, profile, today]);
+  const cards = (films: Film[], upcomingFilm: boolean) => films.map(item => (
+    <ItemMenu key={item.Id} item={item} upcomingPremiere={upcomingFilm && !!item.releaseKind}>
+      <WideCard href={href(itemPath(item))} unavailable={upcomingFilm}
+        image={(width) => landscapeUrls(client, item, { maxWidth: width })}
+        title={itemTitle(item)} subtitle={itemSubtitle(item)}
+        badge={item.PremiereDate ? (
+          <Badge size="sm" intent="gray-solid">
+            {item.releaseKind && releaseLabel(item.releaseKind) + ' · '}{dayLabel(item.PremiereDate)}
+          </Badge>
+        ) : undefined}
+        meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined} />
+    </ItemMenu>
+  ));
+  return <>
+    <MediaRow id="upcoming" title={t`Upcoming`} shape="wide" loading={upcoming.isLoading}
       action={
-        <Button
-          size="sm"
-          intent="gray-subtle"
-          className="rounded-full"
-          leftIcon={<BiCalendar />}
-          onClick={() => navigate(to.calendar())}
-        >
+        <Button size="sm" intent="gray-subtle" className="rounded-full"
+          leftIcon={<BiCalendar />} onClick={() => navigate(to.calendar())}>
           <Trans>Calendar</Trans>
         </Button>
-      }
-    >
-      {upcoming.data?.Items?.filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series))).map((item) => (
-        <ItemMenu key={item.Id} item={item}>
-          <WideCard
-            href={href(itemPath(item))}
-            unavailable
-            image={(width) => landscapeUrls(client, item, { maxWidth: width })}
-            title={itemTitle(item)}
-            subtitle={itemSubtitle(item)}
-            badge={
-              item.PremiereDate ? (
-                <Badge size="sm" intent="gray-solid">
-                  {dayLabel(item.PremiereDate)}
-                </Badge>
-              ) : undefined
-            }
-            meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined}
-          />
-        </ItemMenu>
-      ))}
+      }>
+      {cards(items.filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series))), true)}
     </MediaRow>
-  );
+    {rows && future.length > 0 && <MediaRow id="movie-dates-next" title={t`Upcoming favourite movies`} shape="wide" loading={false}>
+      {cards(future.slice(0,24), true)}
+    </MediaRow>}
+    {rows && recent.length > 0 && <MediaRow id="movie-dates-recent" title={t`Recently released favourites`} shape="wide" loading={false}>
+      {cards(recent.slice(0,24), false)}
+    </MediaRow>}
+  </>;
 }
 
 /** Favourite channels, then those played here lately, with what is on. */

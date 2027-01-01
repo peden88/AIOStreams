@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
     private val started get() = ::page.isInitialized
     /** The page's renderer ended, leaving a web view that can't be used. */
     private var pageGone = false
+    private var movieDates: MovieDates? = null
     private var splash: View? = null
     private lateinit var authBackdrop: View
 
@@ -282,6 +283,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onMessage(type: String, message: JsonObject) {
+        if (type == "movie-dates") {
+            val service = movieDates ?: MovieDates(applicationContext).also { movieDates = it }
+            service.handle(message) { result ->
+                runOnUiThread { if (!isDestroyed && !pageGone) page.send(result) }
+            }
+            return
+        }
         // Loaded, so its storage can be read; it stays under the splash until it moves.
         if (renderer.moveDue) return chooseRenderer(true)
         if (player.handle(type, message) || downloads.handle(type, message) || updater.handle(type, message)) return
@@ -781,6 +789,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        movieDates?.close()
         if (!started) return super.onDestroy()
         updater.release()
         voice.release()

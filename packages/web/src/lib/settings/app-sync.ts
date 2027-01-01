@@ -36,6 +36,7 @@ export function appSyncAvailable() {
 function category(key: string): Category | undefined {
   if (key.startsWith('aiostreams-experimental-')) return undefined;
   if (key === 'seriesTracks') return 'playback';
+  if (key.startsWith('movieDates')) return 'personalisation';
   if (['personalLists','savedSearches','recommendationFeedback','followedSeries','libraryStatuses','excludedGenres','catalogLayouts','smartRows'].includes(key)) return 'personalisation';
   // Explicitly exclude secrets, external commands/URLs, telemetry consent, and hardware identifiers.
   if (/wireguard|vpn|network|audio-device|player-link|player-choice|mini-corner|usage-stats|user-agent/i.test(key)) return;

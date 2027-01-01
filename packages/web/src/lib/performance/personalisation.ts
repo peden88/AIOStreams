@@ -53,7 +53,7 @@ export function parseSmartRows(value: unknown): SmartRow[] {
   return out;
 }
 const date = (value?: string | null) => {
-  const ms = Date.parse(value ?? '');
+  const ms = Date.parse(value?.length === 10 ? value + 'T00:00:00' : value ?? '');
   return Number.isFinite(ms) ? ms : undefined;
 };
 const movieOrSeries = (item: BaseItemDto) => !!item.Id && (item.Type === 'Movie' || item.Type === 'Series');

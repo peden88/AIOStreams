@@ -1,3 +1,5 @@
+import { useMovieDates } from './use-movie-dates';
+import { mergeDates } from './movie-dates';
 import { usePageShown } from '@/lib/page-shown';
 import { useReleaseOffsets, releaseKey, resolveSeasonPremieres, loadReleaseSchedules, offsetForSeries, releaseParents } from './use-release-offsets';
 import { undatedReturningOpener, adjustEpisode, reconcileReleaseCalendar, reconcileReleaseFeed, releaseNext } from './release-offsets';
@@ -331,7 +333,7 @@ export function useCalendar(from: Date, to: Date, enabled = true, refreshMs?: nu
   const { client, user } = useSession();
   const { offsets } = useReleaseOffsets();
   const query = useQueryClient();
-  return useQuery({
+  const calendar = useQuery({
     queryKey: [...useKey(), 'calendar', from.getTime(), to.getTime(), ...releaseKey(offsets)],
     meta: { cache: 'home' },
     enabled,
@@ -350,6 +352,12 @@ export function useCalendar(from: Date, to: Date, enabled = true, refreshMs?: nu
     },
     staleTime: 30 * 60_000,
   });
+  const [include] = useSetting(settings.interface.movieDatesCalendar);
+  const source = calendar.data?.Items ?? [];
+  const { active, table, policy, favourites } = useMovieDates(source, enabled && include);
+  if (!active || !calendar.data) return calendar;
+  const items = mergeDates(source, favourites, table, policy, from.getTime(), to.getTime());
+  return { ...calendar, data: { ...calendar.data, Items: items, TotalRecordCount: items.length } };
 }
 
 function useGenresOptions() {

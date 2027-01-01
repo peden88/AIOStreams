@@ -1,3 +1,4 @@
+import { MovieDateSettings } from './movie-dates';
 import { SmartHomeBuilder } from './smart-home';
 import { Button } from '@aiostreams/ui/button';
 import { TRAILER_VOLUME_STEPS } from '@/lib/performance/v413';
@@ -262,6 +263,7 @@ export function BrowsingSection() {
       <HomeCard />
       <SmartHomeBuilder />
       <ReleaseOffsetsCard />
+      {currentHost().name === "android-app" && <MovieDateSettings />}
       <SettingsCard
         name="posters-and-grids"
         title={t`Posters and grids`}
