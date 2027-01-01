@@ -46,9 +46,9 @@ export function liveChartTime(item: BaseItemDto, season: BaseItemDto | undefined
   const time = matches[0].airingAt * 1000;
   if (time > now && Math.floor(time / 86400000) === day) return time;
 }
-export function liveChartUrl(value: string): string | undefined {
+export function liveChartUrl(value: string | undefined): string | undefined {
   try {
-    const url = new URL(value.trim() || DEFAULT_LIVECHART_URL);
+    const url = new URL(value?.trim() || DEFAULT_LIVECHART_URL);
     if (url.protocol === 'https:' && !url.username && !url.password && !url.hash) return url.href;
   } catch { /* invalid configuration */ }
 }

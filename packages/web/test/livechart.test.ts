@@ -21,6 +21,8 @@ test('conflicts, placeholders, duplicate events, wrong episodes and stale feeds 
   assert.equal(parseLiveChart({...body, stale: true}, now), undefined);
   assert.equal(parseLiveChart(body, now + 86400000), undefined);
   assert.equal(liveChartUrl('http://example.com'), undefined);
+  assert.equal(liveChartUrl(undefined), 'https://livechart.peden88.stream/schedule.json');
+  assert.equal(liveChartUrl('  '), 'https://livechart.peden88.stream/schedule.json');
 });
 test('concurrent lookups share one network request', async t => {
   const request = t.mock.method(globalThis, 'fetch', async () => new Response('Forbidden', {status: 403}));
