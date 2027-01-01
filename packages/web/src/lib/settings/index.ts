@@ -544,6 +544,7 @@ export const settings = {
     premiereTypes: syncedChoice<PremiereType>('premiereTypes', PREMIERE_TYPES, DEFAULT_PREMIERES.types),
     premiereLimit: syncedChoice<PremiereLimit>('premiereLimit', PREMIERE_LIMITS, DEFAULT_PREMIERES.limit),
     liveChartFallback: syncedFlag('liveChartFallback'),
+    liveChartFeedUrl: syncedText('liveChartFeedUrl'),
     movieDatesEnabled: syncedFlag('movieDatesEnabled', true),
     movieDatesRegion: syncedChoice<'world' | 'GB'>('movieDatesRegion', ['world','GB'], 'world'),
     movieDatesPreferred: syncedChoice<'digital' | 'cinema'>('movieDatesPreferred', ['digital','cinema'], 'digital'),

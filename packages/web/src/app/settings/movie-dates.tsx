@@ -21,6 +21,7 @@ export function MovieDateSettings() {
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState('');
   const prefs = settings.interface;
+  const [feedUrl, setFeedUrl] = useSetting(prefs.liveChartFeedUrl);
   const [region, setRegion] = useSetting(prefs.movieDatesRegion);
   const [preferred, setPreferred] = useSetting(prefs.movieDatesPreferred);
   async function change(value: string | null) {
@@ -50,7 +51,8 @@ export function MovieDateSettings() {
   return (
     <>
       <SettingsCard name="anime-airtimes" title={t`Anime airtimes`} holds="profile">
-        <Toggle pref={prefs.liveChartFallback} label={t`Look up missing airtimes on LiveChart (experimental)`} />
+        <Toggle pref={prefs.liveChartFallback} label={t`Look up missing airtimes using the LiveChart feed`} />
+        <TextInput aria-label={t`LiveChart HTTPS feed URL`} placeholder="https://livechart.peden88.stream/schedule.json" value={feedUrl} onValueChange={setFeedUrl} />
       </SettingsCard>
       <SettingsCard
         name="tmdb"
