@@ -8972,3 +8972,11 @@ msgstr ""
 #: src/app/settings/movie-dates.tsx
 msgid "Look up missing airtimes on LiveChart (experimental)"
 msgstr ""
+
+#: src/app/settings/movie-dates.tsx
+msgid "Look up missing airtimes using the LiveChart feed"
+msgstr ""
+
+#: src/app/settings/movie-dates.tsx
+msgid "LiveChart HTTPS feed URL"
+msgstr ""

@@ -8973,3 +8973,11 @@ msgstr "Anime airtimes"
 #: src/app/settings/movie-dates.tsx
 msgid "Look up missing airtimes on LiveChart (experimental)"
 msgstr "Look up missing airtimes on LiveChart (experimental)"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Look up missing airtimes using the LiveChart feed"
+msgstr "Look up missing airtimes using the LiveChart feed"
+
+#: src/app/settings/movie-dates.tsx
+msgid "LiveChart HTTPS feed URL"
+msgstr "LiveChart HTTPS feed URL"
