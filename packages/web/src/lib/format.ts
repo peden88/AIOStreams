@@ -326,6 +326,12 @@ export function dayLabel(iso: string): string {
   }).format(airDay(iso));
 }
 
+/** A confirmed broadcast instant, using the device's local date and preferred clock. */
+export function scheduledAiringLabel(at: number | undefined) {
+  if (at === undefined) return undefined;
+  return dayLabel(new Date(at).toISOString()) + ' · ' + clockTime(at);
+}
+
 /** `today`, `tomorrow`, `in 6 days` or `in 3 weeks`, counted in calendar days. */
 export function untilLabel(iso: string): string {
   const midnight = (d: Date) =>

@@ -1,3 +1,4 @@
+import { useAnimeAirtimes } from '@/lib/jellyfin/use-anime-airtimes';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -28,6 +29,7 @@ import {
 } from '@/lib/artwork/urls';
 import {
   clock,
+  clockTime,
   dayLabel,
   duration,
   episodeCode,
@@ -469,11 +471,14 @@ function NextAiring({ series }: { series: BaseItemDto }) {
     [seasons.data]
   );
   const episodes = useEpisodes(series.Id!, latest?.Id ?? undefined);
+  const airtimes = useAnimeAirtimes(episodes.data?.Items ?? [], new Map([[series.Id!, latest?.ProviderIds?.AniList ? latest : series]]));
   const next = episodes.data?.Items?.find(
-    (e) => e.PremiereDate && Date.parse(e.PremiereDate) > Date.now()
+    (e) => e.PremiereDate && (airtimes.get(e.Id!) ?? Date.parse(e.PremiereDate)) > Date.now()
   );
   if (!next?.PremiereDate) return null;
-  const until = untilLabel(next.PremiereDate);
+  const time = airtimes.get(next.Id!);
+  const date = time ? new Date(time).toISOString() : next.PremiereDate;
+  const until = untilLabel(date);
   return (
     <p
       data-ui="item-next-airing"
@@ -486,7 +491,7 @@ function NextAiring({ series }: { series: BaseItemDto }) {
       <span>
         <Trans>airs {until}</Trans>
       </span>
-      <span className="text-[--muted]">{dayLabel(next.PremiereDate)}</span>
+      <span className="text-[--muted]">{dayLabel(date)}{time && ' · ' + clockTime(time)}</span>
     </p>
   );
 }

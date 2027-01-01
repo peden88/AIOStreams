@@ -1,3 +1,4 @@
+import { useAnimeAirtimes } from '@/lib/jellyfin/use-anime-airtimes';
 import type { Film } from '@/lib/jellyfin/movie-dates';
 import { releaseLabel } from '@/lib/jellyfin/use-movie-dates';
 import { t } from '@lingui/core/macro';
@@ -397,8 +398,11 @@ export function CalendarPage({ month }: { month?: string }) {
   until.setDate(until.getDate() + 2);
   const calendar = useCalendar(from, until);
 
+  const airtimes = useAnimeAirtimes(calendar.data?.Items ?? []);
   const byDay = new Map<string, BaseItemDto[]>();
-  for (const item of calendar.data?.Items ?? []) {
+  for (const entry of calendar.data?.Items ?? []) {
+    const time = airtimes.get(entry.Id!);
+    const item = time ? { ...entry, PremiereDate: new Date(time).toISOString() } : entry;
     if (!item.PremiereDate) continue;
     const key = dayKey(airDay(item.PremiereDate));
     byDay.set(key, [...(byDay.get(key) ?? []), item]);

@@ -1,3 +1,4 @@
+import { useAnimeAirtimes } from '@/lib/jellyfin/use-anime-airtimes';
 import React from 'react';
 import { t } from '@lingui/core/macro';
 import { ReleaseStatusBadge } from '@/components/media/release-status-badge';
@@ -12,7 +13,7 @@ import { useReleaseOffsets } from '@/lib/jellyfin/use-release-offsets';
 import { useNow } from '@/features/live-tv/live-tv';
 import { usePageShown } from '@/lib/page-shown';
 import { landscapeUrls } from '@/lib/artwork/urls';
-import { itemSubtitle, itemTitle, progressOf, ticksToMs } from '@/lib/format';
+import { scheduledAiringLabel, itemSubtitle, itemTitle, progressOf, ticksToMs } from '@/lib/format';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { useLatest } from '@/hooks/use-latest';
 import { itemPath, navigate, versionsPath } from '@/lib/paths';
@@ -45,6 +46,9 @@ export function PinnedShowsRow() {
     const schedule = byId.get(pin.Id);
     return { pin, schedule, series: schedule?.series ?? pin, status: pinnedStatus(schedule, offsets, now) };
   }), [pins, byId, offsets, now]);
+  const airtimes = useAnimeAirtimes(cards.flatMap(({ status }) =>
+    status.episode && (status.kind === 'countdown' || status.kind === 'waiting') ? [status.episode] : []),
+    new Map(cards.map(({ pin, series }) => [pin.Id!, series])));
   const ordered = React.useMemo(() => sortPinnedShows(cards, sort), [cards, sort]);
   const playback = usePlayback();
   const launch = React.useRef<PinnedLaunch | null>(null);
@@ -142,6 +146,7 @@ export function PinnedShowsRow() {
             image={width => landscapeUrls(client, series, { maxWidth: width })}
             title={itemTitle(series)}
             subtitle={status.episode ? itemSubtitle(status.episode) : itemSubtitle(series)}
+            meta={scheduledAiringLabel(airtimes.get(status.episode?.Id ?? ''))}
             badgeSide="end"
             badge={<ReleaseStatusBadge pinned status={status} loading={loading} />}
             progress={status.episode && progressOf(status.episode)}

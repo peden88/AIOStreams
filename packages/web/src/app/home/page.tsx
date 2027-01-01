@@ -1,3 +1,4 @@
+import { useAnimeAirtimes } from '@/lib/jellyfin/use-anime-airtimes';
 import { mergeDates, alertKey, type Film } from '@/lib/jellyfin/movie-dates';
 import { useMovieDates, releaseLabel } from '@/lib/jellyfin/use-movie-dates';
 import { storage } from '@/lib/storage';
@@ -39,6 +40,7 @@ import {
 } from '@/lib/jellyfin/queries';
 import { landscapeUrls } from '@/lib/artwork/urls';
 import {
+  scheduledAiringLabel,
   airDay,
   dayLabel,
   libraryLabel,
@@ -305,6 +307,7 @@ function EpisodeRow({
   const [continueAction] = useSetting(settings.interface.continueAction);
   const [premiereAction] = useSetting(settings.interface.premiereAction);
   const shown = usePageShown();
+  const airtimes = useAnimeAirtimes(items ?? []);
   const stable = id === 'resume' || id === 'premieres';
   const now = useNow(30_000, shown && !!premiereIds?.size);
   return (
@@ -351,7 +354,8 @@ function EpisodeRow({
               title={itemTitle(item)}
               subtitle={itemSubtitle(item)}
               meta={
-                premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left ? t`${left} left` : undefined
+                scheduledAiringLabel(airtimes.get(item.Id!)) ??
+                (premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : left ? t`${left} left` : undefined)
               }
               progress={progress}
             />
@@ -374,6 +378,7 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
   const [rows] = useSetting(settings.interface.movieDatesRows);
   const [alerts] = useSetting(settings.interface.movieDatesAlerts);
   const source = upcoming.data?.Items ?? [];
+  const airtimes = useAnimeAirtimes(source, series);
   const { active, table, policy, favourites, profile } = useMovieDates(source);
   const now = useNow(60_000, shown && active);
   const today = new Date(now);
@@ -407,7 +412,7 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
         title={itemTitle(item)} subtitle={itemSubtitle(item)}
         badge={item.PremiereDate ? (
           <Badge size="sm" intent="gray-solid">
-            {item.releaseKind && releaseLabel(item.releaseKind) + ' · '}{dayLabel(item.PremiereDate)}
+            {item.releaseKind && releaseLabel(item.releaseKind) + ' · '}{scheduledAiringLabel(airtimes.get(item.Id!)) ?? dayLabel(item.PremiereDate)}
           </Badge>
         ) : undefined}
         meta={item.PremiereDate ? untilLabel(item.PremiereDate) : undefined} />
