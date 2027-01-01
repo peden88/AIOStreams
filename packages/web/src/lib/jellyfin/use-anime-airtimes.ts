@@ -1,4 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { airTime } from '@/lib/format';
+import { settings, useSetting } from '@/lib/settings';
+import { liveChartTime, loadLiveChart } from './livechart';
 import { currentHost } from '@/lib/hosts';
 import { usePageShown } from '@/lib/page-shown';
 import { animeSeasonId, loadAirtimes, matchedAirtime } from './anime-airtimes';
@@ -10,6 +13,7 @@ const unique = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
 
 /** Supplement display dates only. Playback and release offsets stay server-driven. */
 export function useAnimeAirtimes(items: readonly BaseItemDto[], parents?: ReadonlyMap<string, BaseItemDto>) {
+  const [liveChart] = useSetting(settings.interface.liveChartFallback);
   const shown = usePageShown();
   const options = useShowOptions();
   const now = Date.now();
@@ -42,6 +46,25 @@ export function useAnimeAirtimes(items: readonly BaseItemDto[], parents?: Readon
   for (const { item } of entries) {
     const time = matchedAirtime(item, seasons.get(item.SeasonId!), schedule.data ?? [], now);
     if (item.Id && time) matches.set(item.Id, time);
+  }
+  const missing = liveChart ? candidates.flatMap(item => {
+    if (!item.Id || matches.has(item.Id) || !item.PremiereDate || airTime(item.PremiereDate)) return [];
+    const season = seasons.get(item.SeasonId!);
+    if (!season?.ProviderIds?.MyAnimeList && !season?.ProviderIds?.AniList) return [];
+    if (animeSeasonId(item, season) && schedule.isPending) return [];
+    const term = (item.SeriesName || parents?.get(item.SeriesId!)?.Name)?.trim();
+    return term ? [{ item, season, term }] : [];
+  }) : [];
+  const terms = [...new Set(missing.map(entry => entry.term))];
+  const fallback = useQueries({ queries: terms.map(term => ({
+    queryKey: ['livechart-release-schedules', term],
+    queryFn: ({ signal }: { signal: AbortSignal }) => loadLiveChart(term, signal),
+    staleTime: 30 * 60_000, refetchInterval: 30 * 60_000, retry: false as const,
+  })) });
+  const byTitle = new Map(terms.map((term, i) => [term, fallback[i].data ?? []]));
+  for (const { item, season, term } of missing) {
+    const time = liveChartTime(item, season, byTitle.get(term) ?? [], now);
+    if (time) matches.set(item.Id!, time);
   }
   return matches;
 }

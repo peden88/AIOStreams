@@ -543,6 +543,7 @@ export const settings = {
     premiereWindow: syncedChoice<PremiereWindow>('premiereWindow', PREMIERE_WINDOWS, DEFAULT_PREMIERES.days),
     premiereTypes: syncedChoice<PremiereType>('premiereTypes', PREMIERE_TYPES, DEFAULT_PREMIERES.types),
     premiereLimit: syncedChoice<PremiereLimit>('premiereLimit', PREMIERE_LIMITS, DEFAULT_PREMIERES.limit),
+    liveChartFallback: syncedFlag('liveChartFallback'),
     movieDatesEnabled: syncedFlag('movieDatesEnabled', true),
     movieDatesRegion: syncedChoice<'world' | 'GB'>('movieDatesRegion', ['world','GB'], 'world'),
     movieDatesPreferred: syncedChoice<'digital' | 'cinema'>('movieDatesPreferred', ['digital','cinema'], 'digital'),

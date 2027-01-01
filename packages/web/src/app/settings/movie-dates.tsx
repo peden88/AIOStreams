@@ -49,6 +49,9 @@ export function MovieDateSettings() {
   }
   return (
     <>
+      <SettingsCard name="anime-airtimes" title={t`Anime airtimes`} holds="profile">
+        <Toggle pref={prefs.liveChartFallback} label={t`Look up missing airtimes on LiveChart (experimental)`} />
+      </SettingsCard>
       <SettingsCard
         name="tmdb"
         title={t`TMDB API key`}

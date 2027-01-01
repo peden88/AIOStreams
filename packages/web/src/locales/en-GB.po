@@ -8965,3 +8965,11 @@ msgstr "Verify and save"
 #: src/app/settings/movie-dates.tsx
 msgid "Worldwide"
 msgstr "Worldwide"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Anime airtimes"
+msgstr "Anime airtimes"
+
+#: src/app/settings/movie-dates.tsx
+msgid "Look up missing airtimes on LiveChart (experimental)"
+msgstr "Look up missing airtimes on LiveChart (experimental)"
