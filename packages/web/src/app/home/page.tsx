@@ -10,6 +10,7 @@ import { createArtworkGate } from '@/lib/performance/tv-policy';
 import { HomeArtwork } from '@/hooks/use-in-view';
 import { CompactRow } from '@/components/media/media-row';
 import { HomeWideLayout } from '@/components/media/adaptive-row';
+import { adaptivePosterLabel, episodeCaptionKind } from '@/lib/performance/adaptive-wide';
 import { StableMediaRow } from './stable-media-row';
 import { useHomeCollections } from '@/features/movie-collections/page';
 import { SmartHomeRows } from './smart-home-rows';
@@ -341,6 +342,8 @@ function EpisodeRow({
         const left = progress ? duration(remainingMs(item)) : '';
         const identity = stable ? continueKey(item) : item.Id;
         const premiere = premiereIds?.has(item.Id);
+        const captionKind = episodeCaptionKind(id, !!premiere);
+        const airing = scheduledAiringLabel(airtimes.get(item.Id!)) ?? (premiere && item.PremiereDate ? dayLabel(item.PremiereDate) : undefined);
         const count = premiere ? premiereCount(item) : 0;
         const unaired = !!premiere && (futurePremiere(item, now) || item.LocationType === 'Virtual');
         const cardAction = premiere && premiereAction !== 'auto' ? premiereAction : continueAction;
@@ -348,6 +351,7 @@ function EpisodeRow({
           <ItemMenu key={identity} item={item} cardContext={id === 'resume' || id === 'next-up' ? 'continue' : 'standard'} offerDrop={!!item.Id && dropSeriesIds.get(item.Id) === item.SeriesId && !!item.SeriesId} upcomingPremiere={unaired}>
             <WideCard
               focusAddress={stable ? `continue:${identity}` : undefined}
+              adaptiveCaption={captionKind ? { kind: captionKind, posterLabel: adaptivePosterLabel(captionKind, left ? t`${left} left` : undefined, airing) } : undefined}
               unavailable={unaired}
               onClick={() => {
                 const startMs = ticksToMs(item.UserData?.PlaybackPositionTicks);

@@ -21,6 +21,7 @@ import { CachedImage } from '@/components/cached-image';
 import { Anchor } from '@/components/anchor';
 import { useLatest } from '@/hooks/use-latest';
 import { RowWideLayout, useAdaptiveCard } from './adaptive-row';
+import type { AdaptiveCaptionKind } from '@/lib/performance/adaptive-wide';
 
 type Sources = string | string[] | null;
 
@@ -520,6 +521,8 @@ export function PosterCard(props: PosterCardProps) {
 }
 
 export interface WideCardProps {
+  /** Optional Home-only caption policy for adaptive cards, not permanent layouts. */
+  adaptiveCaption?: { kind: AdaptiveCaptionKind; posterLabel?: string };
   href?: string;
   focusAddress?: string;
   badgeSide?: 'start' | 'end';
@@ -568,6 +571,7 @@ export function WideCard(props: WideCardProps) {
     standIn,
   } = props;
   const layout = useAdaptiveCard(props.portraitImage !== undefined);
+  const caption = layout.adaptive ? props.adaptiveCaption : undefined;
   const body = (
     <>
       <div
@@ -605,6 +609,7 @@ export function WideCard(props: WideCardProps) {
             {badge}
           </div>
         )}
+        {caption?.posterLabel && <span data-ui="adaptive-poster-label" title={caption.posterLabel}>{caption.posterLabel}</span>}
         {watched && <WatchedMark />}
         {progress != null && progress > 0 && <ProgressBar percent={progress} />}
       </div>
@@ -620,7 +625,14 @@ export function WideCard(props: WideCardProps) {
           >
             <bdi>{title}</bdi>
           </p>
-          {subtitle && (
+          {caption ? (
+            <div data-ui="adaptive-caption-second-line">
+              <p data-ui="wide-card-subtitle" className="min-w-0 truncate text-sm text-[--muted]" title={subtitle}>{subtitle}</p>
+              {caption.kind === 'pinned' && meta && (
+                <span data-ui="adaptive-caption-meta" className="truncate text-xs text-[--muted]">{meta}</span>
+              )}
+            </div>
+          ) : subtitle && (
             <p
               data-ui="wide-card-subtitle"
               className="truncate text-sm text-[--muted]"
@@ -630,7 +642,7 @@ export function WideCard(props: WideCardProps) {
             </p>
           )}
         </div>
-        {meta && (
+        {!caption && meta && (
           <div
             data-ui="wide-card-meta"
             className="flex-none pt-0.5 text-xs text-[--muted]"
@@ -644,6 +656,7 @@ export function WideCard(props: WideCardProps) {
   return (
     <div
       data-ui="wide-card"
+      data-adaptive-caption={caption?.kind}
       {...layout.handlers}
       data-watched={watched || undefined}
       data-in-progress={(!!progress && progress > 0) || undefined}

@@ -8,7 +8,7 @@ import { MediaRow } from '@/components/media/media-row';
 import { useSession } from '@/lib/jellyfin/session';
 import type { BaseItemDto } from '@/lib/jellyfin/types';
 import { cardImages, landscapeUrls, backdropUrls } from '@/lib/artwork/urls';
-import { itemTitle, progressOf, ticksToMs, duration } from '@/lib/format';
+import { itemTitle, progressOf, ticksToMs, duration, remainingMs } from '@/lib/format';
 import { href, itemPath, navigate } from '@/lib/paths';
 import { playsOn, usePlaylists, usePlaylistEntries } from '@/lib/playlists';
 import { openPlaylists } from '@/features/playlists/playlists';
@@ -32,9 +32,11 @@ export function useHomeCollections() {
   const entries = usePlaylistEntries(active?.Id).data ?? [];
   const movies = entries.filter(playsOn);
   const next = movieList(entries) ? continueFilm(movies, recent?.movie) : undefined;
+  const left = next && progressOf(next) ? duration(remainingMs(next)) : '';
   const resume = active && next && (
     <WideCard
       key={'collection:' + active.Id}
+      adaptiveCaption={{ kind: 'resume', posterLabel: left ? t`${left} left` : undefined }}
       href={href(path(active.Id!))}
       title={collectionTitle(active.Name)}
       subtitle={itemTitle(next)}

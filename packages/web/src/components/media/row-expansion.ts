@@ -94,6 +94,16 @@ export function openSlide(card: HTMLElement, adaptive = false) {
         { duration: CARD_EXPANSION_MS, easing: EASE }
       );
     }
+    // Reveal the caption at the same rate as the widening artwork. The final
+    // layout is already committed, so focus and virtualisation remain stable.
+    if (card.hasAttribute('data-adaptive-caption')) {
+      const caption = card.querySelector<HTMLElement>('[data-ui=wide-card-text]');
+      const clip = pageRtl() ? `inset(0 0 0 ${grow}px)` : `inset(0 ${grow}px 0 0)`;
+      caption?.animate(
+        [{ opacity: 0, clipPath: clip }, { opacity: 1, clipPath: 'inset(0)' }],
+        { duration: CARD_EXPANSION_MS, easing: EASE }
+      );
+    }
     frame.querySelector<HTMLElement>('[data-ui=adaptive-landscape-art]')?.animate(
       [{ opacity: 0 }, { opacity: 1 }], { duration: ADAPTIVE_ART_FADE_MS, easing: EASE }
     );
@@ -138,7 +148,8 @@ export function closeSlide(card: HTMLElement) {
   const openedWidth = frame.offsetWidth;
   const layer = frame.querySelector<HTMLElement>(adaptive ? '[data-ui=adaptive-landscape-art]' : '[data-ui=open-card]');
   if (layer) layer.style.visibility = 'hidden';
-  for (const el of [frame, layer])
+  const caption = adaptive && card.hasAttribute('data-adaptive-caption') ? card.querySelector<HTMLElement>('[data-ui=wide-card-text]') : null;
+  for (const el of [frame, layer, caption])
     el?.getAnimations().forEach((a) => a.cancel());
   const after = following(slide);
   const lefts = after.map((el) => el.offsetLeft);

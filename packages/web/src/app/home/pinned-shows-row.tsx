@@ -143,6 +143,7 @@ export function PinnedShowsRow() {
         }}>
           <WideCard
             focusAddress={`pinned:${pin.Id}`}
+            adaptiveCaption={{ kind: 'pinned' }}
             unavailable={status.kind !== 'ready'}
             portraitImage={width => cardImages(client, series, 'poster', { maxWidth: width })}
             image={width => landscapeUrls(client, series, { maxWidth: width })}

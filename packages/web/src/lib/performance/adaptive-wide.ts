@@ -26,3 +26,18 @@ export function adaptiveVisibleRange(count: number, from: number, to: number, bo
 export const CARD_EXPANSION_MS = 750;
 export const ADAPTIVE_ART_FADE_MS = 660;
 export const ADAPTIVE_COLLAPSE_MS = 450;
+
+export type AdaptiveCaptionKind = 'resume' | 'next-up' | 'pinned' | 'premiere';
+
+/** A premiere merged into Continue Watching still uses its premiere presentation. */
+export function episodeCaptionKind(row: string, premiere: boolean): AdaptiveCaptionKind | undefined {
+  if (premiere || row === 'premieres') return 'premiere';
+  if (row === 'resume') return 'resume';
+  if (row === 'next-up') return 'next-up';
+  return undefined;
+}
+
+/** The only metadata placed on a closed adaptive poster (status badges are separate). */
+export function adaptivePosterLabel(kind: AdaptiveCaptionKind, remaining?: string, airing?: string): string | undefined {
+  return (kind === 'resume' ? remaining : kind === 'premiere' ? airing : undefined) || undefined;
+}

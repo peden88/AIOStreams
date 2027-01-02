@@ -828,3 +828,70 @@ html[data-tv-compact] [data-ui='hero-rows'] [data-ui='home-rows'] [data-ui='medi
 [data-adaptive-row] [data-ui='wide-card-text'] { min-height: 2.5rem; }
 [data-adaptive-row] [data-ui='wide-card-meta'] { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-wide-overlay] [data-adaptive-row] [data-ui='wide-card-text'] { min-height: 0; }
+
+/* Adaptive watch-row captions: reserve two lines so vertical focus and row
+ * height stay stable, but only reveal text when the landscape card opens.
+ * These four rows intentionally override the optional wide-card text overlay. */
+[data-adaptive-row='adaptive'] [data-adaptive-caption] [data-ui='wide-card-text'] {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: none;
+}
+[data-adaptive-row='adaptive'] [data-adaptive-open] [data-adaptive-caption] [data-ui='wide-card-text'] {
+  opacity: 1;
+}
+[data-adaptive-caption] :is([data-ui='wide-card-title'], [data-ui='wide-card-subtitle']) {
+  line-height: 1.25rem;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-adaptive-caption] [data-ui='adaptive-caption-second-line'] {
+  display: flex;
+  align-items: baseline;
+  gap: .375rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  height: 1.25rem;
+}
+[data-adaptive-caption] [data-ui='adaptive-caption-second-line'] [data-ui='wide-card-subtitle'] { flex: 1 1 auto; }
+[data-adaptive-caption] [data-ui='adaptive-caption-meta'] { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+[data-wide-overlay] [data-adaptive-caption] [data-ui='wide-card-image']::after { content: none; }
+[data-adaptive-caption] [data-ui='adaptive-poster-label'] {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  max-width: calc(100% - 1rem);
+  border-radius: .375rem;
+  background: #000b;
+  color: #fff;
+  padding: .2rem .4rem;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+[data-adaptive-caption='resume'] [data-ui='adaptive-poster-label'] {
+  top: .5rem;
+  right: .5rem;
+}
+[data-adaptive-caption='premiere'] [data-ui='adaptive-poster-label'] {
+  bottom: .5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
