@@ -102,11 +102,11 @@ export function useContinueWatching(
     },
   });
   const candidates = showPremieres ? premieres.data ?? EMPTY : EMPTY;
-  // Up to 144 premiere candidates plus 48 resume/next-up titles. Each batch
-  // respects even a server with the minimum 100-item browse limit.
+  // Include parents from every candidate source. The /Items requests below
+  // stay within the server's 100-item browse limit.
   const ids = React.useMemo(() => [...new Set(
     [...resumed, ...next, ...candidates].flatMap(item => item.Type === 'Episode' && item.SeriesId ? [item.SeriesId] : [])
-  )].slice(0, 200).sort(), [resumed, next, candidates]);
+  )].sort(), [resumed, next, candidates]);
   const parents = useQuery<BaseItemDtoQueryResult>({
     queryKey: [...key, 'continue-series', ids],
     enabled: showPremieres && ids.length > 0,

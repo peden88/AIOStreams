@@ -6,6 +6,7 @@ import { settings, useSetting } from '@/lib/settings';
 import { StableMediaRow } from './stable-media-row';
 import { WideCard } from '@/components/media/cards';
 import { ItemMenu } from '@/components/media/item-menu';
+import { HOME_ROW_LIMIT } from '@/lib/jellyfin/queries';
 import { useSession } from '@/lib/jellyfin/session';
 import { usePinnedSchedules } from '@/lib/jellyfin/use-pinned-shows';
 import { pinnedReturnTarget, pinnedStatus, sortPinnedShows } from '@/lib/jellyfin/pinned-shows';
@@ -49,7 +50,7 @@ export function PinnedShowsRow() {
   const airtimes = useAnimeAirtimes(cards.flatMap(({ status }) =>
     status.episode && (status.kind === 'countdown' || status.kind === 'waiting') ? [status.episode] : []),
     new Map(cards.map(({ pin, series }) => [pin.Id!, series])));
-  const ordered = React.useMemo(() => sortPinnedShows(cards, sort), [cards, sort]);
+  const ordered = React.useMemo(() => sortPinnedShows(cards, sort).slice(0, HOME_ROW_LIMIT), [cards, sort]);
   const playback = usePlayback();
   const launch = React.useRef<PinnedLaunch | null>(null);
   const row = React.useRef<HTMLElement | null>(null);
@@ -124,7 +125,7 @@ export function PinnedShowsRow() {
     if (!versions && straight(episode, startMs)) picker.play(episode, { startMs });
     else navigate(versionsPath(episode));
   };
-  const ready = cards.filter(card => card.status.kind === 'ready').length;
+  const ready = ordered.filter(card => card.status.kind === 'ready').length;
   if (!pins.length) return null;
   return (
     <StableMediaRow id="pinned-shows" shown={shown} shape="wide" stableCards retainFirstCard rowRef={row} title={

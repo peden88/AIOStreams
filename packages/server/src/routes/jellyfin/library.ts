@@ -1024,7 +1024,7 @@ const NEXT_UP_SHOWS = 200;
 router.get(
   '/Shows/NextUp',
   jf(async (req, res, ctx) => {
-    const limit = Math.min(Math.max(1, qi(req, 'Limit', 12)), 50);
+    const limit = Math.min(Math.max(1, qi(req, 'Limit', 12)), 100);
     /* A ParentId that is a library cannot resolve to a series, so it answers empty. */
     const seriesId = qs(req, 'SeriesId') ?? qs(req, 'ParentId');
     const includeResumable = qb(req, 'EnableResumable') ?? true;

@@ -27,6 +27,7 @@ import type {
 } from './types';
 
 export const PAGE = 60;
+export const HOME_ROW_LIMIT = 100;
 /** Within most catalogs' own page, so the first answer waits on one upstream page. */
 const FIRST_PAGE = 20;
 
@@ -103,7 +104,7 @@ export function useResume() {
     queryFn: () =>
       client.get<BaseItemDtoQueryResult>('/UserItems/Resume', {
         userId: user.Id,
-        Limit: 24,
+        Limit: HOME_ROW_LIMIT,
         MediaTypes: 'Video',
       }),
   });
@@ -121,7 +122,7 @@ export function useNextUp() {
     refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/NextUp', {
-        userId: user.Id, Limit: 24, EnableResumable: false, Fields: 'ProviderIds',
+        userId: user.Id, Limit: HOME_ROW_LIMIT, EnableResumable: false, Fields: 'ProviderIds',
       }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
       const raw = await resolveSeasonPremieres(query, client, user.Id!, result.Items ?? []);
       if (!schedules.length) {
@@ -131,7 +132,7 @@ export function useNextUp() {
       const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
       const items = reconcileReleaseFeed(raw, schedules, parents, 'next', Date.now())
         .sort((a, b) => upNextAt(b) - upNextAt(a));
-      return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
+      return { ...result, Items: items.slice(0, HOME_ROW_LIMIT), TotalRecordCount: items.length };
     },
   });
 }
@@ -314,13 +315,13 @@ export function useUpcoming() {
     meta: { cache: 'home' },
     queryFn: async ({ signal }) => {
       const [result, schedules] = await Promise.all([client.get<BaseItemDtoQueryResult>('/Shows/Upcoming', {
-        userId: user.Id, Limit: 24,
+        userId: user.Id, Limit: HOME_ROW_LIMIT,
       }, signal), loadReleaseSchedules(query, client, user.Id!, offsets)]);
       if (!schedules.length) return result;
       const parents = await releaseParents(client, user.Id!, result.Items ?? [], schedules, signal);
       const items = reconcileReleaseFeed(result.Items ?? [], schedules, parents, 'upcoming', Date.now())
         .sort((a, b) => Date.parse(a.PremiereDate ?? '') - Date.parse(b.PremiereDate ?? ''));
-      return { ...result, Items: items.slice(0, 24), TotalRecordCount: items.length };
+      return { ...result, Items: items.slice(0, HOME_ROW_LIMIT), TotalRecordCount: items.length };
     },
     staleTime: offsets.length ? 60_000 : 30 * 60_000,
     refetchInterval: shown && offsets.length ? 60_000 : false,

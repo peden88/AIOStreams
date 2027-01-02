@@ -30,6 +30,7 @@ import { tvLayout } from '@/lib/device';
 import { currentHost } from '@/lib/hosts';
 import { useSession } from '@/lib/jellyfin/session';
 import {
+  HOME_ROW_LIMIT,
   libraryTypes,
   needsGenre,
   NEWEST,
@@ -122,6 +123,14 @@ export function HomePage() {
     premieresLoading, selectedPremieres, nextItems, nextLoading, series, dropSeriesIds } =
     useContinueWatching(resume, nextUp, mergeNextUp, placement, options);
 
+  const continueCandidates = collections.replacing
+    ? continueItems.filter(item => item.Id !== collections.replacing)
+    : continueItems;
+  const visibleContinue = continueCandidates.slice(0, HOME_ROW_LIMIT - (collections.resume ? 1 : 0));
+  const shownPremieres = placement === 'continue'
+    ? selectedPremieres.filter(item => visibleContinue.includes(item))
+    : selectedPremieres;
+
   const all = views.data?.Items ?? [];
   const noCatalogs = views.isSuccess && !all.length;
   const genreRequired = useFeature('genreRequired');
@@ -197,7 +206,7 @@ export function HomePage() {
         id="resume"
         title={t`Continue watching`}
         leading={collections.resume}
-        items={collections.replacing ? continueItems?.filter(item => item.Id !== collections.replacing) : continueItems}
+        items={visibleContinue}
         loading={continueLoading}
         premiereIds={placement === 'continue' ? premiereIds : undefined}
         dropSeriesIds={dropSeriesIds}
@@ -217,7 +226,7 @@ export function HomePage() {
         <EpisodeRow
           id="next-up"
           title={t`Next up`}
-          items={nextItems}
+          items={nextItems.slice(0, HOME_ROW_LIMIT)}
           loading={nextLoading}
           dropSeriesIds={dropSeriesIds}
         />
@@ -227,7 +236,7 @@ export function HomePage() {
         items={premiereItems} loading={premieresLoading} premiereIds={premiereIds} dropSeriesIds={dropSeriesIds} />}
       {collections.row}
       <LiveRow />
-      <UpcomingRow premieres={selectedPremieres} series={series} />
+      <UpcomingRow premieres={shownPremieres} series={series} />
       <SmartHomeRows placement="before" views={all} />
       {noCatalogs ? (
         <div className="flex flex-1 flex-col justify-center">
@@ -396,8 +405,11 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
   const recent = mergeDates([], favourites, table, policy, start.getTime(), now).reverse();
   const items: Film[] = active && table.size > 0
     ? mergeDates(source, rows ? [] : favourites, table, policy, now + 1, Infinity)
-      .filter(item => !rows || !future.some(f => f.Id === item.Id)).slice(0,24)
+      .filter(item => !rows || !future.some(f => f.Id === item.Id))
     : source;
+  const visibleUpcoming = items
+    .filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series)))
+    .slice(0, HOME_ROW_LIMIT);
   React.useEffect(() => {
     if (!active || !alerts || !shown || playing || document.hidden) return;
     const key = 'tmdb:alerts:' + profile;
@@ -434,7 +446,7 @@ function UpcomingRow({ premieres, series }: { premieres: BaseItemDto[]; series: 
           <Trans>Calendar</Trans>
         </Button>
       }>
-      {cards(items.filter(item => !premieres.some(premiere => samePremiereEpisode(item, premiere, series))), true)}
+      {cards(visibleUpcoming, true)}
     </MediaRow>
     {rows && future.length > 0 && <MediaRow id="movie-dates-next" title={t`Upcoming favourite movies`} shape="wide" loading={false}>
       {cards(future.slice(0,24), true)}
