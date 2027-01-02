@@ -895,3 +895,33 @@ html[data-tv-compact] [data-ui='hero-rows'] [data-ui='home-rows'] [data-ui='medi
   transform: translateX(-50%);
   width: max-content;
 }
+
+/* Actual row and grid geometry, never a visual transform. Keep the fixed
+ * following hero's existing height budget, including the adaptive captions. */
+[data-ui='media-row'][data-card-scale][data-compact-row][data-shape='poster'] .tv-home-slide {
+  max-width: calc((var(--row-card-h,100vh) - var(--poster-text))*2/3 + 1rem);
+}
+[data-ui='media-row'][data-card-scale][data-compact-row][data-shape='wide'] .tv-home-slide {
+  max-width: calc((var(--row-card-h,100vh) - 3.25rem)*16/9 + 1rem);
+}
+/* An expanded 2:3 card becomes 16:9 at the same height. Its final width
+ * must fit the row viewport; inline expansion geometry still takes precedence. */
+[data-ui='media-row'][data-card-scale][data-adaptive-row='adaptive'] [data-ui='media-row-item'] {
+  max-width: min(calc((var(--row-card-h,100vh) - var(--poster-text))*2/3 + 1rem), calc((100% - 2rem)*3/8 + .5rem));
+}
+[data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-base), minmax(0, 1fr)); }
+@media (min-width: 640px) {
+  [data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-sm), minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  [data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-md), minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  [data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-lg), minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  [data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-xl), minmax(0, 1fr)); }
+}
+@media (min-width: 1400px) {
+  [data-ui='card-grid'][data-card-scale] { grid-template-columns: repeat(var(--scaled-grid-2xl), minmax(0, 1fr)); }
+}

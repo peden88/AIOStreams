@@ -12,6 +12,7 @@ import { Select } from '@aiostreams/ui/select';
 import { Combobox } from '@aiostreams/ui/combobox';
 import { Switch } from '@/components/switch';
 import { phone, touchScreen, tvLayout } from '@/lib/device';
+import type { CardScale } from '@/lib/performance/card-scale';
 import { WIDE_DELAYS, type WideDelay, type WideLayout } from '@/lib/performance/adaptive-wide';
 import { currentHost } from '@/lib/hosts';
 import { useLiveTvView, useViews } from '@/lib/jellyfin/queries';
@@ -239,6 +240,7 @@ export function BrowsingSection() {
     settings.interface.combineSearch
   );
   const [posterSize, setPosterSize] = useSetting(settings.interface.posterSize);
+  const [cardScale, setCardScale] = useSetting(settings.interface.cardScale);
   const [wideLayout, setWideLayout] = useSetting(settings.interface.wideHomeLayout);
   const [wideDelay, setWideDelay] = useSetting(settings.interface.wideHomeDelay);
   const [posterLines, setPosterLines] = useSetting(
@@ -284,6 +286,9 @@ export function BrowsingSection() {
           onValueChange={(value) => setPosterSize(value as PosterSize)}
         />
         {currentHost().name === 'android-app' && tvLayout() && <>
+          <DeviceOnly><Select label={t`Card scale`} help={t`Scales title cards in Home, browsing grids and episode rows. Live TV and player controls are unchanged.`}
+            options={[option('100', t`Standard 100%`), option('130', t`Medium 130%`), option('150', t`Large 150%`), option('180', t`Extra Large 180%`)]}
+            value={String(cardScale)} onValueChange={value => setCardScale(Number(value) as CardScale)} /></DeviceOnly>
           <DeviceOnly><Select label={t`Landscape row layout`} help={t`Home media rows only. Live TV keeps its current layout.`}
             options={[option('landscape', t`Landscape`), option('portrait', t`Portrait`), option('adaptive', t`Adaptive — expand on focus`)]}
             value={wideLayout} onValueChange={value => setWideLayout(value as WideLayout)} /></DeviceOnly>

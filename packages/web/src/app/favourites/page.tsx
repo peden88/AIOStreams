@@ -177,7 +177,7 @@ function FavouriteChannels() {
   return (
     <>
       <div data-nav-start>
-        <CardGrid shape="wide">
+        <CardGrid shape="wide" scaleCards={false}>
           {channels.map((channel) => (
             <ChannelCard
               key={channel.Id}

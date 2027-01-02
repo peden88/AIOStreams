@@ -9008,3 +9008,27 @@ msgstr ""
 #: src/app/settings/browsing.tsx
 msgid "{value} ms"
 msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Card scale"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Scales title cards in Home, browsing grids and episode rows. Live TV and player controls are unchanged."
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Standard 100%"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Medium 130%"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Large 150%"
+msgstr ""
+
+#: src/app/settings/browsing.tsx
+msgid "Extra Large 180%"
+msgstr ""

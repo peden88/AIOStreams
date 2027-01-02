@@ -1,3 +1,4 @@
+import { useCardScale } from '@/lib/performance/use-card-scale';
 import { useSeasonAhead } from '@/lib/performance/browse-ahead';
 import React from 'react';
 import { plural, t } from '@lingui/core/macro';
@@ -158,6 +159,7 @@ export const Seasons = React.memo(function Seasons({
               key="loading"
               shape="wide"
               itemClass={ROW_WIDTH}
+              scaleCustomWidth
               loading
             />
           </div>
@@ -168,6 +170,7 @@ export const Seasons = React.memo(function Seasons({
               id={`episodes:${seasonId}`}
               shape="wide"
               itemClass={ROW_WIDTH}
+              scaleCustomWidth
               startIndex={focusIndex >= 0 ? focusIndex : upToIndex(items)}
               header={summaryLine}
               action={
@@ -209,7 +212,7 @@ export const Seasons = React.memo(function Seasons({
 });
 
 const ROW_WIDTH =
-  'basis-[85%] sm:basis-[20rem] lg:basis-[22rem] 2xl:basis-[24rem]';
+  'basis-[85%] sm:basis-[calc(20rem*var(--title-card-scale,1))] lg:basis-[calc(22rem*var(--title-card-scale,1))] 2xl:basis-[calc(24rem*var(--title-card-scale,1))]';
 
 function useSlidingBar(selected: string | undefined) {
   const bars = React.useRef(new Map<string, HTMLElement>());
@@ -249,17 +252,19 @@ const SeasonPosters = React.memo(function SeasonPosters({
 }) {
   const { client } = useSession();
   const bar = useSlidingBar(selected);
+  const scale = useCardScale();
   return (
     <div {...tabList}>
       <MediaRow
         id="seasons"
         title={t`Seasons`}
         shape="poster"
-        itemClass="basis-[7rem] sm:basis-[8rem] lg:basis-[8.5rem]"
+        scaleCustomWidth
+        itemClass="basis-[calc(7rem*var(--title-card-scale,1))] sm:basis-[calc(8rem*var(--title-card-scale,1))] lg:basis-[calc(8.5rem*var(--title-card-scale,1))]"
       >
         {seasons.map((s) => {
           const isSelected = s.Id === selected;
-          const poster = posterUrl(client, s, { maxWidth: 120 });
+          const poster = posterUrl(client, s, { maxWidth: Math.round(120 * scale / 100) });
           return (
             <ItemMenu key={s.Id} item={s} onPage>
               <button

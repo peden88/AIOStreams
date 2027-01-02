@@ -3,6 +3,8 @@ import { cn } from '@aiostreams/ui/core/styling';
 import { settings, useSetting, type PosterSize } from '@/lib/settings';
 import { ScrollRoot } from '@/hooks/use-in-view';
 import { useMarkOutOfView } from '@/hooks/use-mark-out-of-view';
+import { useCardScale } from '@/lib/performance/use-card-scale';
+import { scaledGridColumns } from '@/lib/performance/card-scale';
 import type { RowShape } from './media-row/slide';
 
 const GRID_COLUMNS: Record<PosterSize, { poster: string; wide: string }> = {
@@ -25,17 +27,23 @@ const GRID_COLUMNS: Record<PosterSize, { poster: string; wide: string }> = {
 
 export function CardGrid({
   shape = 'poster',
+  scaleCards = true,
   children,
 }: {
   shape?: RowShape;
+  scaleCards?: boolean;
   children: React.ReactNode;
 }) {
   const [size] = useSetting(settings.interface.posterSize);
+  const savedScale = useCardScale();
+  const scale = scaleCards ? savedScale : 100;
+  const classes = shape === 'wide' ? GRID_COLUMNS[size].wide : GRID_COLUMNS[size].poster;
+  const scaled = React.useMemo(() => scale === 100 ? undefined : scaledGridColumns(classes, scale), [classes, scale]);
   const grid = React.useRef<HTMLDivElement>(null);
   // Half a screen past each edge, so the next row down is still weighed.
   useMarkOutOfView(
     grid,
-    React.Children.count(children),
+    `${React.Children.count(children)}:${scale}:${size}:${shape}`,
     React.useContext(ScrollRoot),
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a root margin
     '50% 0px'
@@ -46,11 +54,13 @@ export function CardGrid({
       data-ui="card-grid"
       data-shape={shape}
       data-size={size}
+      data-card-scale={scaled ? scale : undefined}
+      style={scaled as React.CSSProperties | undefined}
       data-nav-group
       data-nav-wrap
       className={cn(
         'grid gap-4',
-        shape === 'wide' ? GRID_COLUMNS[size].wide : GRID_COLUMNS[size].poster
+        classes
       )}
     >
       {children}

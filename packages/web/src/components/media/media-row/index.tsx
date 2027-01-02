@@ -10,6 +10,8 @@ import { useRushed } from './rushed';
 import { ITEM_WIDTH, Placeholder, Slide, type RowShape } from './slide';
 import { useWindow, within } from './window';
 
+import { useCardScale } from '@/lib/performance/use-card-scale';
+import { rowCardScale, scaledRowColumns } from '@/lib/performance/card-scale';
 import { compactColumns } from '@/lib/performance/tv-policy';
 import { wideHomeLayout } from '@/lib/performance/adaptive-wide';
 import { HomeWideLayout, RowWideLayout } from '../adaptive-row';
@@ -40,6 +42,7 @@ export function MediaRow({
   header,
   shape,
   itemClass,
+  scaleCustomWidth = false,
   loading = false,
   waiting = false,
   loadingMore,
@@ -58,6 +61,8 @@ export function MediaRow({
   shape: RowShape;
   /** Replaces the shape's card width, for rows of something else. */
   itemClass?: string;
+  /** Opt in only for custom-width title cards (never player controls). */
+  scaleCustomWidth?: boolean;
   loading?: boolean;
   /** Not fetching yet, out of sight, so one still placeholder holds its place. */
   waiting?: boolean;
@@ -79,8 +84,11 @@ export function MediaRow({
   const mode = wideHomeLayout(home.mode, shape, id, !!itemClass);
   const layout = React.useMemo(() => ({ mode, delay: home.delay }), [mode, home.delay]);
   const displayShape = mode === 'landscape' ? shape : 'poster';
-  const columns = compact && !itemClass ? compactColumns(displayShape) : undefined;
-  const width = itemClass ?? (columns ? 'tv-home-slide' : ITEM_WIDTH[displayShape]);
+  const scale = rowCardScale(useCardScale(), id, !!itemClass, scaleCustomWidth);
+  const baseColumns = compact && !itemClass ? compactColumns(displayShape) : undefined;
+  const scaledColumns = baseColumns ? scaledRowColumns(baseColumns, scale) : undefined;
+  const columns = scaledColumns?.visible;
+  const width = itemClass ?? (baseColumns ? 'tv-home-slide' : ITEM_WIDTH[displayShape]);
   const items = React.useMemo(
     () => React.Children.toArray(children),
     [children]
@@ -166,7 +174,8 @@ export function MediaRow({
       data-nav-box
       data-nav-resume
       data-compact-row={columns}
-      style={{ '--poster-text': mode !== 'landscape' ? '3.25rem' : posterText(lines), '--tv-columns': columns } as React.CSSProperties}
+      data-card-scale={scale !== 100 ? scale : undefined}
+      style={{ '--poster-text': mode !== 'landscape' ? '3.25rem' : posterText(lines), '--tv-columns': scaledColumns?.pitch, '--title-card-scale': scale / 100 } as React.CSSProperties}
     >
       {native ? (
         <>
@@ -176,7 +185,7 @@ export function MediaRow({
             start={start}
             onEnd={onEndReached}
             onView={onView}
-            cardsKey={`${cards.length} ${drawn} ${rushed} ${columns ?? 0}`}
+            cardsKey={`${cards.length} ${drawn} ${rushed} ${columns ?? 0} ${scale}`}
           >
             {cards}
           </NativeRow>

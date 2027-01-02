@@ -8672,3 +8672,27 @@ msgstr "Expansion delay"
 #: src/app/settings/browsing.tsx
 msgid "{value} ms"
 msgstr "{value} ms"
+
+#: src/app/settings/browsing.tsx
+msgid "Card scale"
+msgstr "Card scale"
+
+#: src/app/settings/browsing.tsx
+msgid "Scales title cards in Home, browsing grids and episode rows. Live TV and player controls are unchanged."
+msgstr "Scales title cards in Home, browsing grids and episode rows. Live TV and player controls are unchanged."
+
+#: src/app/settings/browsing.tsx
+msgid "Standard 100%"
+msgstr "Standard 100%"
+
+#: src/app/settings/browsing.tsx
+msgid "Medium 130%"
+msgstr "Medium 130%"
+
+#: src/app/settings/browsing.tsx
+msgid "Large 150%"
+msgstr "Large 150%"
+
+#: src/app/settings/browsing.tsx
+msgid "Extra Large 180%"
+msgstr "Extra Large 180%"

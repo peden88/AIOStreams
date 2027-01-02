@@ -10,10 +10,10 @@ import { fadeIn } from '@/components/media/fade-in';
  */
 export const ITEM_WIDTH = {
   poster:
-    'basis-[9rem] sm:basis-[10.5rem] lg:basis-[11.5rem] 2xl:basis-[12.5rem] max-w-[calc((var(--row-card-h,100vh)-var(--poster-text))*2/3+1rem)]',
+    'basis-[calc(9rem*var(--title-card-scale,1))] sm:basis-[calc(10.5rem*var(--title-card-scale,1))] lg:basis-[calc(11.5rem*var(--title-card-scale,1))] 2xl:basis-[calc(12.5rem*var(--title-card-scale,1))] max-w-[calc((var(--row-card-h,100vh)-var(--poster-text))*2/3+1rem)]',
   square:
-    'basis-[10rem] sm:basis-[11.5rem] lg:basis-[12.5rem] max-w-[calc(var(--row-card-h,100vh)-var(--poster-text)+1rem)]',
-  wide: 'basis-[16rem] sm:basis-[18rem] lg:basis-[20rem] 2xl:basis-[22rem] max-w-[calc((var(--row-card-h,100vh)-3.25rem)*16/9+1rem)]',
+    'basis-[calc(10rem*var(--title-card-scale,1))] sm:basis-[calc(11.5rem*var(--title-card-scale,1))] lg:basis-[calc(12.5rem*var(--title-card-scale,1))] max-w-[calc(var(--row-card-h,100vh)-var(--poster-text)+1rem)]',
+  wide: 'basis-[calc(16rem*var(--title-card-scale,1))] sm:basis-[calc(18rem*var(--title-card-scale,1))] lg:basis-[calc(20rem*var(--title-card-scale,1))] 2xl:basis-[calc(22rem*var(--title-card-scale,1))] max-w-[calc((var(--row-card-h,100vh)-3.25rem)*16/9+1rem)]',
 };
 
 const SKELETON_SHAPE = {

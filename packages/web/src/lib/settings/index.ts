@@ -1,3 +1,4 @@
+import { CARD_SCALES, DEFAULT_CARD_SCALE, type CardScale } from '@/lib/performance/card-scale';
 import { WIDE_LAYOUTS, WIDE_DELAYS, type WideLayout, type WideDelay } from '@/lib/performance/adaptive-wide';
 import { restDelays, snapshotSizes, snapshotHours, snapshotBudgets, windowRows } from '@/lib/performance/snapshot-policy';
 import { tvCacheSizes } from '@/lib/performance/vod-policy';
@@ -527,6 +528,7 @@ export const settings = {
     homeRows: local(device<string>('aiostreams-home-rows', '')),
     personalRecommendations: local(device<boolean>('aiostreams-personal-recommendations', false)),
     libraryLayout: local(device<'grid' | 'list'>('aiostreams-library-layout', 'grid', ['grid','list'])),
+    cardScale: local(device<CardScale>('aiostreams-card-scale', DEFAULT_CARD_SCALE, CARD_SCALES)),
     wideHomeLayout: local(device<WideLayout>('aiostreams-wide-home-layout', 'adaptive', WIDE_LAYOUTS)),
     wideHomeDelay: local(device<WideDelay>('aiostreams-wide-home-delay', 500, WIDE_DELAYS)),
     homeDensity: local(device<HomeDensity>('aiostreams-home-density', 'standard', HOME_DENSITIES)),
